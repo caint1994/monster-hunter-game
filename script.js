@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-cup1")
+          import("./cloud-save.mjs?v=20261228-war1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -115,7 +115,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const secureWildPending = () => !!secureWild?.view().encounter;
 
   let accountHuntRequest = null;
-  let accountClubRequest = null, accountClubHub = null, accountClubHQ = null, accountClubRaid = null, accountClubCup = null, closeClubHub = null;
+  let accountClubRequest = null, accountClubHub = null, accountClubHQ = null, accountClubRaid = null, accountClubCup = null, accountClubWar = null, closeClubHub = null;
   let accountGiftRequest = null;
   let giftRefreshBusy = false;
   let requestInviteReward = null;
@@ -137,10 +137,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-cup1"),
+        import("./cloud-save.mjs?v=20261228-war1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261227-cup1"),
-        import("./cloud-autosave.mjs?v=20261227-cup1")
+        import("./account-storage.mjs?v=20261228-war1"),
+        import("./cloud-autosave.mjs?v=20261228-war1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -160,6 +160,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountClubHQ = null;
           accountClubRaid = null;
           accountClubCup = null;
+          accountClubWar = null;
           closeClubHub?.();
           accountGiftRequest = null;
           requestInviteReward = null;
@@ -321,6 +322,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return result;
       };
+      accountClubWar = async (club, event, signal) => {
+        if (accountEnded) throw Error("Account changed");
+        const state = await transport.clubWar(userId, club, event, signal);
+        if (accountEnded) throw Error("Account changed");
+        return state;
+      };
       accountClubCup = async (club, event, signal) => {
         if (accountEnded) throw Error("Account changed");
         const state = await transport.clubCup(userId, club, event, signal);
@@ -473,7 +480,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-cup1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261228-war1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -558,13 +565,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261227-cup1").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-war1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,
         requestHQ: accountClubHQ,
         requestRaid: accountClubRaid,
         requestCup: accountClubCup,
+        requestWar: accountClubWar, typeFactor,
         find: id => document.getElementById(id),
         copy: code => navigator.clipboard.writeText(code),
         share: navigator.share?.bind(navigator),
@@ -10248,7 +10256,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-cup1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261228-war1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -16908,7 +16916,7 @@ window.ScanbornNativePvP={
       window.ScanbornOnlineBattleView?.renderResult?.(document,match,renderBattleMetrics);
       document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
       document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
-      battleAgainButton.textContent=match.clubCup?'RETURN TO CLUB CUP':'RETURN TO ONLINE ARENA';
+      battleAgainButton.textContent=match.clubWar?'RETURN TO WAR ROOM':match.clubCup?'RETURN TO CLUB CUP':'RETURN TO ONLINE ARENA';
       battleResult.style.display='block';
       // On small screens the record sits below the arena. Only move the
       // view when the final poses have finished and the result is visible.

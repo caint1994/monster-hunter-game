@@ -1,6 +1,7 @@
-import {improvements,validProgress} from "./club-progress.mjs?v=20261227-growth1";
+import {improvements,validProgress} from "./club-progress.mjs?v=20261228-war1";
 import {crest} from "./club-art.mjs?v=20261227-club2";
-import {sites,gestures,createWorld,arrivalSpots} from "./club-hq-world.mjs?v=20261227-growth1";
+import {sites,gestures,createWorld,arrivalSpots} from "./club-hq-world.mjs?v=20261228-war1";
+import {drawWarTable} from "./club-hq-land.mjs?v=20261228-war1";
 
 const el=(type,cls,...children)=>{
   const node=document.createElement(type);node.className=cls;
@@ -175,6 +176,16 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose,
           doIt("Open Club Cup","cup"),note("Choose Casual in the Live Seeker Arena for a level 50 friendly battle. Share your invitation code privately."),
           doIt("Open Live Seeker Arena","arena"),second("Plan a friendly battle","schedule","battle"));
         break;
+      case "war":{
+        const table=el("canvas","hq-war-table");
+        table.setAttribute("aria-hidden","true");
+        drawWarTable(table);
+        view(table,title("Club vs Club Championships"),
+          note("Register a squad on Monday or Tuesday UTC. Scout the rival club and use up to three attacks a day from Wednesday to Sunday."),
+          doIt("Open War Room","war"),
+          club.warChampion===true&&second("View our championship banners","war","Honours"));
+        break;
+      }
       case "raid":{
         const boss=find("clubBossArena"),health=find("clubBossHealthLabel").textContent;
         view(title("Radiant Lavathan"),note("Weekend raid · Share attacks and defences with your club."),
@@ -189,7 +200,8 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose,
         break;
       case "trophy":{
         const rows=state.members.filter(m=>m.count&&!m.muted).sort((a,b)=>b.count-a.count).slice(0,3);
-        view(doIt("Club Cup trophies","cup","Trophies"),title(goal.value>=goal.max?"🏆  Weekly goal complete":"Weekly discoveries"),sub(weekly),progress(),
+        view(doIt("Club Cup trophies","cup","Trophies"),doIt("Championship banners","war","Honours"),
+          title(goal.value>=goal.max?"🏆  Weekly goal complete":"Weekly discoveries"),sub(weekly),progress(),
           ...rows.map(p=>line(identity(p),title(p.count+" scans"))),
           !rows.length&&note("Your club’s discoveries this week will appear here."),
           doIt("See contributions","members"));break;

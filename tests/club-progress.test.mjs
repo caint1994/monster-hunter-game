@@ -14,7 +14,10 @@ test('every level after the first builds a unique improvement at a reachable isl
   assert.equal(thresholds.length,10);
   assert.equal(improvements.length,9);
   assert.equal(new Set(improvements.map(u=>u.name)).size,9);
-  assert.equal(new Set(improvements.map(u=>u.site)).size,sites.length);
+  // The War Room opens at level one. All eight existing sites retain upgrades.
+  const upgraded=new Set(improvements.map(u=>u.site));
+  assert.equal(upgraded.size,8);
+  assert.deepEqual(sites.filter(site=>!upgraded.has(site.id)).map(site=>site.id),['war']);
   for(const [i,u] of improvements.entries()){
     assert.equal(u.level,i+2);
     assert.equal(u.xp,thresholds[i+1]);

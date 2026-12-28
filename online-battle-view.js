@@ -72,9 +72,10 @@ function renderResult(doc,match,renderMetrics){
  overview.replaceChildren();
  const note=doc.createElement('p');
  if(match.clubCup){
-   get('battleResultContext').textContent=(match.ranked?'Club Cup':'Club friendly')+' · '+match.opponent;
+   get('battleResultContext').textContent=(match.clubWar?'Club War':match.ranked?'Club Cup':'Club friendly')+' · '+match.opponent;
    get('moveHint').textContent='';
-   note.textContent=match.ranked?'Your battle is recorded. Open the draw to see who advances.':'Practice complete. Your standings stay unchanged.';
+   note.textContent=match.clubWar?(match.result==='Victory'?'3 stars for your club':match.result==='Draw'?'1 star for your club':'No stars this attack'):
+     match.ranked?'Your battle is recorded. Open the draw to see who advances.':'Practice complete. Your standings stay unchanged.';
    overview.append(note);
    return;
  }
@@ -208,10 +209,10 @@ function create(native,submit){
  function tick(){
   if(!active||!match)return;
   if(match.clubCup){
-    byId('pvpLiveInfo').textContent=(match.ranked?'Club Cup':'Friendly')+' · '+match.opponent;
+    byId('pvpLiveInfo').textContent=(match.clubWar?'Club War':match.ranked?'Club Cup':'Friendly')+' · '+match.opponent;
     byId('pvpTimer').textContent='Turn '+match.turn+' · Offline squad';
-    byId('moveHint').textContent='Club Cup · No items or equipment';
-    byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Cup':'Pause';
+    byId('moveHint').textContent=match.clubWar?'Club War · Level 50 · No items or equipment':'Club Cup · No items or equipment';
+    byId('pvpExitBattle').textContent=match.phase==='done'?(match.clubWar?'Return to War Room':'Return to Cup'):'Pause';
     return;
   }
   const remaining=match.phase==='active'?Math.max(0,Math.ceil((Date.parse(match.deadline)-Date.now())/1000)||0):0;

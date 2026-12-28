@@ -144,8 +144,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 #battleArena[data-online-pvp="true"] #battleTurnStatus{font-size:11px}
 </style>
 <link rel="stylesheet" href="club-hub.css?v=20261227-growth1">
-<link rel="stylesheet" href="club-hq.css?v=20261227-hq1">
-<link rel="stylesheet" href="club-cup.css?v=20261227-cup1">
+<link rel="stylesheet" href="club-hq.css?v=20261228-war1">
+<link rel="stylesheet" href="club-cup.css?v=20261228-war1">
+<link rel="stylesheet" href="club-war.css?v=20261228-war1">
 <link rel="stylesheet" href="club-raid.css?v=20261227-raids1">
 <link rel="stylesheet" href="club-raid-stage.css?v=20261227-raids1">
 </head>
@@ -1496,8 +1497,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="ascension-session.js?v=20261227-asc1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
 <script src="seeker-tokens.js?v=20261227-items1"></script>
-<script src="script.js?v=20261227-sprite1"></script>
-<script src="online-battle-view.js?v=20261227-cup1"></script>
+<script src="script.js?v=20261228-war1"></script>
+<script src="online-battle-view.js?v=20261228-war1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261227-radiant1"></script>
@@ -2029,7 +2030,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-cup1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261228-war1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

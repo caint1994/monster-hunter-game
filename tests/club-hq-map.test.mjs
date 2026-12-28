@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {walkable} from '../club-hq-land.mjs';
+import {walkable,drawGround} from '../club-hq-land.mjs';
 import {sites,pathTo,arrivalSpots} from '../club-hq-world.mjs';
 
 test('every HQ arrival and destination is connected without crossing scenery',()=>{
-  assert.equal(sites.length,8);
+  assert.equal(sites.length,9);
   const arrivals=arrivalSpots.map(([x,y])=>({x,y}));
   const places=sites.map(({x,y})=>({x,y}));
-  assert.equal(new Set(places.map(p=>p.x+','+p.y)).size,8);
+  assert.equal(new Set(places.map(p=>p.x+','+p.y)).size,9);
   for(const start of arrivals.concat(places)){
     assert.ok(walkable(start.x,start.y));
     for(const goal of places){
@@ -18,6 +18,39 @@ test('every HQ arrival and destination is connected without crossing scenery',()
         last=step;
       }
       assert.deepEqual(last,goal);
+    }
+  }
+});
+
+test('both canal bridges lead to the War Room and nobody walks through its walls',()=>{
+  const war=sites.find(s=>s.id==='war');
+  assert.equal(war.name,'War Room');
+  assert.equal(war.index,9);
+  for(let x=war.x-2;x<=war.x+2;x++)for(let y=war.y-5;y<war.y;y++)assert.equal(walkable(x,y),false);
+  for(const x of [12,21]){
+    const route=pathTo({x,y:23},war);
+    assert.ok(route.some(t=>t.x===x&&t.y===25));
+    assert.deepEqual(route.at(-1),{x:war.x,y:war.y});
+  }
+});
+
+test('championship banners are visible at level one and stay up at level ten',()=>{
+  function render(level,warChampion){
+    let image;
+    drawGround({
+      createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+      putImageData:out=>{image=new Uint32Array(out.data.buffer)}
+    },{level,warChampion});
+    return image;
+  }
+  for(const level of [1,10]){
+    const standard=render(level,false),winner=render(level,true);
+    for(const tower of [375,465]){
+      let changed=0;
+      for(let y=622;y<655;y++)for(let x=tower-10;x<=tower+10;x++){
+        if(winner[840*y+x]!==standard[840*y+x])changed++;
+      }
+      assert.ok(changed>250,'A pennant should cover the tower window');
     }
   }
 });

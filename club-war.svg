@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 124" fill="none">
+ <defs>
+  <linearGradient id="metal" x2="0" y2="1">
+   <stop stop-color="#fffdcc"/><stop stop-color="#ffd865" offset=".32"/><stop stop-color="#be5f2d" offset=".55"/><stop stop-color="#ffd487" offset=".76"/><stop stop-color="#fff2ae" offset="1"/>
+  </linearGradient>
+  <linearGradient id="sky" x2=".6" y2="1">
+   <stop stop-color="#8cffff"/><stop stop-color="#007ec3" offset=".5"/><stop stop-color="#222b79" offset="1"/>
+  </linearGradient>
+  <linearGradient id="fire" x2=".6" y2="1">
+   <stop stop-color="#ffb054"/><stop stop-color="#e73348" offset=".48"/><stop stop-color="#72113e" offset="1"/>
+  </linearGradient>
+  <g id="blade" stroke="#141733" stroke-linejoin="round" stroke-width="2">
+   <path d="M0 36V63" stroke-width="9"/><path d="M0 36V63" stroke="#a86247" stroke-width="5"/>
+   <path fill="url(#metal)" d="M0 69 -6 62 0 56 6 62Z"/>
+   <path fill="#99d6fc" d="M-7 38 -6-49 0-68 6-49 7 38Z"/>
+   <path fill="#fffddf" d="M0 38V-64L-5-48 -6 38Z" stroke="none"/>
+   <path fill="url(#metal)" d="M-20 42 -17 33 0 30 17 33 20 42 9 38 0 47 -9 38Z"/>
+  </g>
+ </defs>
+ <g transform="translate(60 60)">
+  <use href="#blade" transform="rotate(-45)"/><use href="#blade" transform="rotate(45)"/>
+ </g>
+ <path fill="url(#metal)" stroke="#251633" stroke-width="3" d="M60 12 80 26 103 29 98 66Q96 87 60 110 24 87 22 66L17 29 40 26Z"/>
+ <path fill="#38234d" d="M60 19 79 32 96 34 92 66Q90 85 60 102 30 85 28 66L24 34 41 32Z"/>
+ <path fill="url(#sky)" d="M60 22V98Q31 80 31 65L27 37 43 34Z"/>
+ <path fill="url(#fire)" d="M60 22V98Q89 80 89 65L93 37 77 34Z"/>
+ <path fill="#fff" opacity=".2" d="M27 37 43 34 60 22 77 34 93 37 32 64Z"/>
+ <path fill="url(#metal)" stroke="#422651" stroke-width="2" d="M60 30 68 50 87 55 68 64 60 86 51 64 33 55 51 50Z"/>
+ <path fill="#613356" d="M60 42 70 56 60 74 50 56Z"/><path fill="#fffeba" d="M60 47 66 56 60 68 54 56Z"/>
+ <path fill="#fff4ac" d="M21 19 23 28 32 30 23 32 21 40 19 32 10 30 19 28ZM95 56 97 62 103 64 97 66 95 72 93 66 87 64 93 62Z"/>
+</svg>

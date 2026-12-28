@@ -86,6 +86,7 @@ html:has(#clubHQ[open]),body:has(#clubHQ[open]){overflow:hidden;overscroll-behav
   display:flex;flex-direction:column;gap:13px;
 }
 #clubHQ .hq-sheet>* {flex:none}
+#clubHQ .hq-war-table {width:100%;height:auto;display:block;image-rendering:pixelated;border-radius:12px;border:1px solid #607997}
 #clubHQ .hq-sheet>.hq-row:first-child {border-bottom:1px solid #3d586b;padding-bottom:10px}
 #clubHQ .hq-sheet .hq-close {border-radius:50%}
 #clubHQ .hq-visitors {display:grid;gap:7px}
@@ -97,10 +98,11 @@ html:has(#clubHQ[open]),body:has(#clubHQ[open]){overflow:hidden;overscroll-behav
 #clubHQ .hq-gallery .hq-face {width:67px;height:67px}
 #clubHQ .hq-gallery small {text-align:center}
 #clubHQ .hq-map-layout {display:grid;align-items:center;gap:10px}
-#clubHQ .hq-island {width:min(100%,42dvh);margin:auto;position:relative}
+#clubHQ .hq-island {width:min(100%,clamp(188px,100dvh - 380px,42dvh));margin:auto;position:relative}
 #clubHQ .hq-island canvas {display:block;width:100%;height:auto;aspect-ratio:1;border-radius:12px}
 #clubHQ .hq-locations {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #clubHQ .hq-locations button {justify-items:start;padding:6px 7px;text-align:left;font-size:13px;border-radius:9px}
+#clubHQ .hq-locations button:last-child:nth-child(odd) {grid-column:1/-1;background:linear-gradient(110deg,#17406a,#392942 65%,#6a2d37);border-color:#997458}
 #clubHQ .hq-number,#clubHQ .hq-locations b {background:#102b43;border:2px solid var(--gold);color:var(--gold);border-radius:50%;padding:0;display:grid;place-items:center;width:23px;height:23px;flex:none;min-height:0;font-size:12px;line-height:1}
 #clubHQ .hq-number {width:29px;height:29px;position:absolute;transform:translate(-50%,-50%);box-shadow:0 1px 4px #000a}
 #clubHQ .hq-number:active:not(:disabled) {transform:translate(-50%,-50%) scale(.94)}

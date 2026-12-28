@@ -374,6 +374,19 @@ export function cloudTransport(client, bindToken) {
       }
       return data;
     },
+    async clubWar(userId, club, event, signal) {
+      const request = await clubSession(userId);
+      const {action, week, day, ids, opponent, slot, id, seq, move} = event;
+      const args = action === "enter" ? {week, ids} :
+        action === "attack" ? {week, day, opponent, slot} :
+        action === "move" ? {week, id, seq, move} : {};
+      const query = request.rpc("scanborn_club_war", {
+        p_expected:userId, p_club:club, p_action:action, p_arg:args
+      });
+      const {data, error} = await (signal ? query.abortSignal(signal) : query);
+      if (error) throw error;
+      return data;
+    },
     async clubCup(userId, club, event, signal) {
       const request = await clubSession(userId);
       const {action, week, ids, opponent, ranked, round, id, seq, move} = event;
