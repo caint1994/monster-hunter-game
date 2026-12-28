@@ -312,7 +312,7 @@ before(async () => {
     'assets/radiant/lavathan.webp','assets/radiant/portraits/lavathan.webp',
     'assets/stills/riptalon.webp','assets/stills/tremormaw.webp','assets/stills/frosthorn.webp',
     'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-progress.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
-    'battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
+    'scanner-encounter.js','scanner-encounter.css','battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -1029,6 +1029,11 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
     const reveal=page.locator('#scannerRevealDialog');
     await reveal.waitFor({state:'visible'});
+    await reveal.locator('.scan-warning').waitFor({state:'visible'});
+    assert.equal(await reveal.locator('#monsterPanel').isVisible(),false);
+    assert.equal(await reveal.locator('#scannerRevealNext').isEnabled(),false);
+    assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
+    await reveal.locator('.scan-warning').waitFor({state:'detached'});
     assert.ok(await reveal.locator('#monsterPanel .creature-artwork img').isVisible());
     assert.match(await reveal.locator('#monsterPanel h2').innerText(),/challenges you!/);
     assert.equal(await page.evaluate(()=>document.getElementById('scannerRevealDialog').matches(':modal')),true);
