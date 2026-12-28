@@ -11,7 +11,7 @@
   const stem=id=>"artwork/"+id+"/"+id;
   const rigs = Object.freeze({
     ...Object.fromEntries(Object.entries(additions).map(([name,id])=>[name,stem(id)+".js?v=1"])),
-    Emberfang:"emberfang.js?v=20261227-radiant1", Blazetail:"blazetail.js?v=20261221-poses2",
+    Emberfang:"emberfang.js?v=20261228-sfx2", Blazetail:"blazetail.js?v=20261221-poses2",
     Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=20261223-roster52",
     Lavabastion:"lavabastion.js?v=20261223-roster52", Volcanox:"volcanox.js?v=20261223-roster52",
     Tideclaw:"tideclaw.js?v=20261221-poses2", Riptalon:"riptalon.js?v=20261221-poses2", Abyssalord:"abyssalord.js?v=20261221-poses2",

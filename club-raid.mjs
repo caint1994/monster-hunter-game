@@ -1,6 +1,6 @@
 // Raid progress lives on the server. Only the explicitly labelled practice
 // arena below runs locally. It cannot submit moves, honours or contributions.
-import {createRaidStage} from "./club-raid-stage.mjs?v=20261228-ending1";
+import {createRaidStage} from "./club-raid-stage.mjs?v=20261228-sfx2";
 
 const moves={
   aqua:["Aqua","Riptalon","M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM8 15q0 3 3 3"],

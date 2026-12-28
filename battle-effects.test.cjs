@@ -20,6 +20,18 @@ await page.evaluate(()=>{
 });
 await page.addScriptTag({path:'battle-effects.js'});
 const status=['burn','poison','paralysis','freeze','rooted','blindness','confusion','sleep','bleeding','armour break','disruption','signal jam'];
+// Applying a condition cues it once, on the correct side. Restoring a snapshot,
+// repainting it, and switching in a monster with an existing condition stay quiet.
+const sounds=await page.evaluate(keys=>{
+ const heard=[];window.ScanbornBattleAudio={play:e=>heard.push(e),stop(){}};
+ for(const key of keys){
+  ScanbornBattleFX.reset();sync(key,null);sync(key,key);sync(key,key);e={};sync(key,key);
+ }
+ ScanbornBattleFX.reset();delete window.ScanbornBattleAudio;
+ return heard.filter(e=>e.kind==='status');
+},status);
+assert.deepEqual(sounds.map(e=>e.key),status.map(k=>({'armour break':'armour','signal jam':'jam'})[k]||k));
+assert.ok(sounds.every(e=>e.side==='enemy'&&e.delay===360));
 for(const key of status){
  const r=await page.evaluate(key=>{ScanbornBattleFX.reset();sync(null,key);step(900);step(500);let a=pixels();step(1500);let b=pixels();sync(null,null);step(450);return {a,b,cleared:pixels()};},key);
  assert.ok(r.a.right>20&&r.b.right>20,key+' persistent pixels');assert.equal(r.a.left,0,key+' correct side');assert.equal(r.b.left,0);assert.equal(r.cleared.hidden,true,key+' expiry');assert.equal(r.cleared.frames,0);
