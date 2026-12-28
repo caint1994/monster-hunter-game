@@ -7047,6 +7047,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         battle(id,finished,preview){return startStoryBattle(id,finished,preview);},
         party:(action,input)=>storyParty(action,input),
         plan:id=>storyOpponentPlan(id),
+        // Read the saved look, including legacy profiles, without sharing the profile or editor draft.
+        appearance:()=>window.ScanbornSeekerAvatar?.fromProfile(expansion.profile),
         details:()=>({
           wins:missionState.lifetimeWins,discoveries:uniqueDiscoveryCount(),
           name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
