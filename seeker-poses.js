@@ -225,10 +225,76 @@ function tintBody(d,s,rect,frame,ending){
         continue;
       }
     }
+    // Suppress the bright rim at the top of the first body's neck.
+    // Return gradually to the jacket sheet's normal shading at the collar.
+    if(ending&&s.sex===0&&Math.abs(left+(i/4)%w-rect[4])<28){
+      const depth=top+Math.floor(i/(4*w))-rect[5];
+      if(depth<28){
+        const shade=Math.max(0,(depth-14)/14);
+        pigment(d,i,tone,Math.min(g,201+54*shade)/218,Math.max(0,r-174)*.55*shade);
+        continue;
+      }
+    }
     pigment(d,i,tone,g/218,Math.max(0,r-174)*.55);
   }
 }
-function layer(id,image,rect,state,frame,ending=false){
+// The cropped portraits include a short, inked neck. The jacket already
+// supplies the neck all the way to the collar. Blend out the excess under
+// the jaw once when tinting the face, keeping the hair and jaw ink intact.
+// Each hair row has four (nape X, jaw Y) offsets from the portrait anchor,
+// in source pixels. Victory, defeat and command sheets use different crops.
+const neckFit={
+  w:[
+    [-38,-42, -45,-36, -49,-37, -52,-34],
+    [-38,-35, -44,-34, -54,-36, -60,-38],
+    [-39,-33, -43,-35, -55,-34, -57,-36],
+    [-38,-36, -45,-35, -37,-40, -41,-47],
+    [-45,-41, -45,-36, -47,-48, -53,-44],
+    [-45,-41, -40,-38, -46,-47, -50,-44]
+  ],
+  l:[
+    [-37,-39, -48,-34, -60,-25, -69,-27],
+    [-37,-42, -47,-34, -59,-25, -74,-14],
+    [-38,-38, -46,-36, -62,-27, -78,-5],
+    [-34,-38, -36,-40, -62,-32, -64,-10],
+    [-44,-36, -46,-37, -65,-34, -76,-17],
+    [-44,-33, -42,-38, -64,-27, -66,-16]
+  ],
+  c:[
+    [-38,-32, -40,-30, -42,-33, -54,-30],
+    [-38,-31, -43,-28, -50,-34, -53,-31],
+    [-38,-31, -41,-30, -58,-34, -59,-32],
+    [-35,-31, -43,-29, -42,-36, -42,-36],
+    [-44,-34, -45,-30, -56,-37, -55,-38],
+    [-43,-33, -40,-30, -51,-35, -52,-36]
+  ]
+};
+function neckJoint(s,set,emotion){
+  // Only the first body type's portraits have the inked lower edge.
+  if(s.sex!==0)return null;
+  const row=neckFit[set][s.hair],back=row[2*emotion],jaw=row[2*emotion+1];
+  const slope=set==="l"?[.65,.78,1.04,1.09][emotion]:[.68,.91,.72,.72][emotion];
+  return {back,jaw,slope};
+}
+function blendNeck(d,rect,joint){
+  const [left,top,w,h,nx,ny]=rect,{back,jaw,slope}=joint;
+  // Taper the overlap towards the chin. A deeper bow shifts the visible
+  // shadow back towards the ear and leaves less room below the jaw.
+  const bowed=slope>.95,tilted=slope>.8;
+  const ear=bowed?-32:tilted?-21:-18;
+  const chin=bowed?7:tilted?17:26;
+  for(let x=back-16;x<57;x++){
+    const line=jaw+Math.max(x,ear)*slope;
+    const fade=Math.max(1.5,Math.min(bowed?9:14,(chin-x)*.52));
+    const edge=ny-top+line+Math.max(0,Math.min(tilted?2:4,(chin-x)*.25));
+    for(let y=Math.ceil(edge);y<h;y++){
+      const p=(y*w+nx-left+x)*4;
+      if(d[p+2]>d[p])continue; // blue-keyed hair, including the ponytail
+      d[p+3]*=Math.max(0,1-(y-edge)/fade);
+    }
+  }
+}
+function layer(id,image,rect,state,{frame,ending=false,joint}){
   const cached=touch(layers,id);
   if(cached)return cached;
   const [x,y,w,h]=rect,canvas=document.createElement("canvas");
@@ -236,6 +302,7 @@ function layer(id,image,rect,state,frame,ending=false){
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   ctx.drawImage(image,x,y,w,h,0,0,w,h);
   const pixels=ctx.getImageData(0,0,w,h);
+  if(joint)blendNeck(pixels.data,rect,joint);
   if(frame===undefined)tintFace(pixels.data,state);
   else tintBody(pixels.data,state,rect,frame,ending);
   ctx.putImageData(pixels,0,0);
@@ -262,8 +329,9 @@ function paint(ctx,s,frame){
   if(!garment||!portrait||(items&&!equipment))return null;
   const expression=expressions[frame],b=bodies[s.jacket][s.sex][frame],f=faces[s.sex][s.hair][expression];
   const [left,top,width,,nx,ny,sx,sy,bx,by]=b;
-  const torso=layer([body,s.sex,s.skinColor,s.gloves,frame].join("/"),garment,b,s,frame);
-  const face=layer([head,s.hair,s.hairColor,s.skinColor,s.eyeColor,expression].join("/"),portrait,f,s);
+  const torso=layer([body,s.sex,s.skinColor,s.gloves,frame].join("/"),garment,b,s,{frame});
+  const joint=neckJoint(s,"c",expression);
+  const face=layer([head,s.hair,s.hairColor,s.skinColor,s.eyeColor,expression].join("/"),portrait,f,s,{joint});
   // Register both pointing drawings to the same shoulder. Leave space for
   // the longer reach so the chin stays level and both fingertips fit.
   const reach=r=>(r[0]+r[2]-r[4])/(r[9]-r[5]);
@@ -275,7 +343,9 @@ function paint(ctx,s,frame){
   // The opponent sits higher than the near platform. Mount the two
   // pointing cels on the same incline, keeping the gaze level.
   const y=frame<4?518-length:209,angle=frame<4?0:-.31;
-  const h=164,ratio=h/f[6],chin=y+(expression===1?.16:.12)*h;
+  const h=164,ratio=h/f[6];
+  const headX=joint?x-19*scale-joint.back*ratio:x;
+  const chin=joint?y+(frame<4?9:12)-joint.jaw*ratio:y+(expression===1?.16:.12)*h;
   ctx.save();
   ctx.imageSmoothingQuality="high";
   ctx.save();
@@ -285,8 +355,8 @@ function paint(ctx,s,frame){
   if(s.waist==="pouch")ctx.drawImage(equipment,...gear.pouch,(bx-nx)*scale-89,length-70,88,68);
   ctx.restore();
   if(s.neck==="scarf")ctx.drawImage(equipment,...gear.scarf,x-105,y-7,178,132);
-  ctx.drawImage(face,x+(f[0]-f[4])*ratio,chin+(f[1]-f[5])*ratio,f[2]*ratio,f[3]*ratio);
-  headwear(ctx,s,equipment,expression,x,chin,h);
+  ctx.drawImage(face,headX+(f[0]-f[4])*ratio,chin+(f[1]-f[5])*ratio,f[2]*ratio,f[3]*ratio);
+  headwear(ctx,s,equipment,expression,headX,chin,h);
   ctx.restore();
   const dx=(sx-nx)*scale,dy=(sy-ny)*scale;
   return frame===0?[]:[x+dx*Math.cos(angle)-dy*Math.sin(angle),y+dx*Math.sin(angle)+dy*Math.cos(angle)];
@@ -508,24 +578,33 @@ async function loadEnding(s,won){
     const emotion=(won?[0,0,1,2,2,3]:[0,1,2,2,3,2])[frame];
     const tilt=(won?[.06,.28,0,0]:[.04,.12,.28,.42])[emotion];
     const b=poses[i],f=expressions[emotion];
-    const torso=layer([body,s.skinColor,s.gloves,i].join("/"),garment,b,s,i,true);
-    const face=layer([head,s.hair,s.hairColor,s.skinColor,s.eyeColor,emotion].join("/"),portrait,f,s);
-    return {i,emotion,tilt,b,f,torso,face};
+    const torso=layer([body,s.skinColor,s.gloves,i].join("/"),garment,b,s,{frame:i,ending:true});
+    const joint=neckJoint(s,set,emotion);
+    const face=layer([head,s.hair,s.hairColor,s.skinColor,s.eyeColor,emotion].join("/"),portrait,f,s,{joint});
+    return {i,emotion,tilt,b,f,torso,face,joint};
   }
   function draw(ctx,frame,height){
-    const {i,emotion,tilt,b,f,torso,face}=picture(frame);
+    const {i,emotion,tilt,b,f,torso,face,joint}=picture(frame);
     const [left,top,width,bh,nx,ny,bx,by]=b;
     const fist=won&&(frame===3||frame===4);
     const dip=(won?[0,-4,13,-13,-7,0]:[0,-3,6,10,27,16])[frame];
     const length=293-dip,scale=length/(by-ny);
     const h=s.sex?131:135,ratio=h/f[6];
-    const x=(nx-bx)*scale+(fist?-9:0),chin=-length+(tilt>.3?26:tilt>.15?22:15);
+    const neckX=(nx-bx)*scale,collarX=neckX+(fist?-9:0);
+    let x=collarX,chin=-length+(tilt>.3?26:tilt>.15?22:15);
+    if(joint){
+      // Match the nape to the back of the jacket neck, allowing the jaw
+      // to dip during the bow. Keep the scarf fixed to the shoulders.
+      const reach=fist?-2:won?6:19;
+      x=neckX+Math.min(reach,-21*scale-joint.back*ratio);
+      chin=-length+(won?[4,9,4,4]:[5,6,16,23])[emotion]-joint.jaw*ratio;
+    }
     ctx.save();
     ctx.scale(height/403,height/403);
     ctx.drawImage(torso,(left-bx)*scale,(top-by)*scale,width*scale,bh*scale);
     if(s.waist==="pouch")ctx.drawImage(equipment,...gear.pouch,-70,-78,81,63);
     if(s.neck==="scarf"){
-      ctx.drawImage(equipment,...gear.scarf,x-85,-length-8,150,105);
+      ctx.drawImage(equipment,...gear.scarf,collarX-85,-length-8,150,105);
       // A raised hand is closer to the viewer than the collar.
       if([1,2,5,7,9].includes(i)){
         ctx.save();
@@ -533,6 +612,12 @@ async function loadEnding(s,won){
         ctx.drawImage(torso,(left-bx)*scale,(top-by)*scale,width*scale,bh*scale);
         ctx.restore();
       }
+    }
+    if(joint&&fist){
+      // Lift the face and its headgear together, clear of the raised fist.
+      ctx.translate(x,-length);
+      ctx.rotate(-.095);
+      ctx.translate(-x,length);
     }
     ctx.drawImage(face,x+(f[0]-f[4])*ratio,chin+(f[1]-f[5])*ratio,f[2]*ratio,f[3]*ratio);
     headwear(ctx,s,equipment,emotion,x,chin,h,tilt);

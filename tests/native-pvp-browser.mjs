@@ -634,3 +634,38 @@ test('Seeker endings draw six distinct cels for both outcomes across every hairs
  });
  assert.equal(count,864);
 }));
+
+test('custom Seeker has continuous skin between the jaw and collar in all twelve ending poses',()=>withNativeArena(async page=>{
+ const defects=await page.evaluate(async()=>{
+  const canvas=document.createElement('canvas');
+  canvas.width=720;canvas.height=820;
+  const g=canvas.getContext('2d',{willReadFrequently:true});
+  g.setTransform(2,0,0,2,360,806);
+  const look=ScanbornSeekerAvatar.normalize({sex:0,hair:0,headgear:'headband',eyeColor:3,jacket:5});
+  // Neck centres in the original 403-unit pose space for the purple jacket.
+  // Probe exposed skin clear of the jaw, hair and collar, including the bow.
+  const centres=[
+   [[177,110],[184,106],[211,123],[180,97],[170,103],[184,110]],
+   [[182,110],[178,107],[184,116],[197,120],[203,137],[193,126]]
+  ];
+  const failed=[];
+  for(const [side,poses] of centres.entries()){
+   const {draw}=await ScanbornSeekerPoses.loadEnding(look,side===0);
+   for(const [frame,[x,y]] of poses.entries()){
+    g.clearRect(-180,-403,360,410);
+    draw(g,frame,403);
+    const strip=g.getImageData(2*(x-6),2*(y-16),5,88).data;
+    let gap=false,ink=0;
+    for(let i=0;i<strip.length;i+=4){
+     const row=Math.floor(i/20);
+     if(strip[i+3]<240)gap=true;
+     // The old diagonal cut drew a second dark outline through the neck.
+     if(row>=48&&row<74&&strip[i]<140)ink++;
+    }
+    if(gap||ink>=3)failed.push({outcome:side?'defeat':'victory',frame,gap,ink});
+   }
+  }
+  return failed;
+ });
+ assert.deepEqual(defects,[]);
+}));
