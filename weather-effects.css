@@ -1,9 +1,13 @@
 /* Persistent arena weather: purely decorative and independent of creature rigs. */
 #battleWeatherFX {
-  position:absolute; left:0; width:100%; z-index:3;
+  position:absolute; left:0; width:100%; z-index:2;
   pointer-events:none; user-select:none; -webkit-user-select:none;
   display:block; opacity:1;
+  -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 93%,transparent);
+  mask-image:linear-gradient(transparent,#000 9%,#000 93%,transparent);
 }
+/* Replace the centre badge with the weather disc without affecting layout. */
+.battle-stage-3d:is([data-weather="eclipse"],[data-weather="dawn"]) .battle-versus { visibility:hidden; }
 #battleWeatherFX[hidden] { display:none !important; }
 #battleArena .battle-stage-3d[data-weather="heat"] { background:radial-gradient(ellipse at 50% 0%,#98542988,transparent 80%),linear-gradient(160deg,#36261c,#10131c); }
 #battleArena .battle-stage-3d[data-weather="rain"] { background:radial-gradient(ellipse at 50% 0%,#447c9e88,transparent 80%),linear-gradient(160deg,#193650,#090e1b); }

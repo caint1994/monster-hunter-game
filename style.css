@@ -1502,13 +1502,12 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 #collectionList .monster-card>.creature-artwork{position:relative;isolation:isolate;border-radius:10px;min-height:125px;background:radial-gradient(ellipse at 50% 40%,var(--card-light),transparent 68%),linear-gradient(160deg,#23344a,#0b1424);box-shadow:inset 0 0 24px 10px #07101d99,inset 0 1px 0 #ffffff33;overflow:hidden}
 #collectionList .monster-card>.creature-artwork::before{content:"";position:absolute;z-index:-1;bottom:7%;left:15%;right:15%;height:16%;border-radius:50%;background:#020617aa;box-shadow:0 3px 9px #0009}
 #collectionList .monster-card>.creature-artwork>img,#collectionList .monster-card>.creature-artwork>.monster-sprite-crop{filter:drop-shadow(0 5px 4px #0008)}
-#collectionList .monster-card.rarity-epic::after,#collectionList .monster-card.rarity-legendary::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.22;background:linear-gradient(115deg,transparent 20%,#a78bfa33 32%,#67e8f955 40%,#fff8 48%,#fbbf2455 55%,transparent 70%);background-size:240% 100%;background-position:75% 0}
 #collectionList .monster-card.rarity-legendary{box-shadow:inset 0 1px 0 #fff8,inset 0 0 0 3px #fbbf2422,0 5px 0 #211909,0 8px 17px #fbbf2426}
 #collectionList .monster-card>strong{display:block;margin-top:8px;text-shadow:0 2px 3px #000}
 #collectionList .monster-card button{position:relative;z-index:3}
-@media(hover:hover) and (pointer:fine){#collectionList .monster-card:hover{transform:perspective(700px) rotateX(2deg) rotateY(-3deg) translateY(-3px);box-shadow:0 10px 20px #0008}#collectionList .monster-card:hover::after{background-position:20% 0;transition:background-position .6s ease}}
+@media(hover:hover) and (pointer:fine){#collectionList .monster-card:hover{transform:perspective(700px) rotateX(2deg) rotateY(-3deg) translateY(-3px);box-shadow:0 10px 20px #0008}}
 #collectionList .monster-card:focus-within{outline:2px solid var(--rarity);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){#collectionList .monster-card,#collectionList .monster-card::after{transition:none!important}#collectionList .monster-card:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){#collectionList .monster-card{transition:none!important}#collectionList .monster-card:hover{transform:none}}
 
 /* V82: compact iPhone combat controls, no battle logic changes. */
 #battleControls{margin-top:8px}
@@ -1548,16 +1547,8 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 #adventureSection .region-locked .region-terrain{filter:saturate(.25);opacity:.7}
 #adventureSection .region-cleared .region-terrain{box-shadow:inset 0 0 0 2px #4ade80,inset 0 0 35px #0008}
 
-/* V84: bounded exploration atmosphere; no extra DOM or asset requests. */
-#adventureSection .region-terrain::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 18% 68%,var(--glow) 0 1px,transparent 2px),radial-gradient(circle at 78% 38%,var(--glow) 0 2px,transparent 3px),radial-gradient(circle at 65% 76%,var(--glow) 0 1px,transparent 2px),radial-gradient(circle at 32% 24%,var(--glow) 0 1px,transparent 2px);opacity:.65;animation:ambient-drift-v84 5s ease-in-out infinite}
-#adventureSection .type-water .region-terrain::after{background:radial-gradient(circle at 18% 68%,transparent 0 3px,#7dd3fc99 4px 5px,transparent 6px),radial-gradient(circle at 78% 38%,transparent 0 5px,#7dd3fc88 6px 7px,transparent 8px),radial-gradient(circle at 65% 76%,transparent 0 2px,#7dd3fc99 3px 4px,transparent 5px)}
-#adventureSection .type-earth .region-terrain::after{background:radial-gradient(ellipse at 18% 68%,#a3e635aa 0 3px,transparent 4px),radial-gradient(ellipse at 78% 38%,#84cc16aa 0 4px,transparent 5px),radial-gradient(ellipse at 65% 76%,#bef264aa 0 2px,transparent 3px)}
-#adventureSection .type-electric .region-terrain::after{animation:ambient-spark-v84 3.5s ease-in-out infinite}
-#adventureSection .region-locked .region-terrain::after{animation:none;opacity:.15}
+/* Static collection borders */
 #collectionList .rarity-legendary>.creature-artwork,#collectionList .rarity-mythical>.creature-artwork{box-shadow:inset 0 0 22px #fbbf2444,inset 0 0 0 1px var(--rarity),0 0 8px #fbbf2422}
-@keyframes ambient-drift-v84{0%,100%{transform:translateY(3px);opacity:.35}50%{transform:translateY(-9px);opacity:.8}}
-@keyframes ambient-spark-v84{0%,100%{opacity:.25}40%,65%{opacity:.8}50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){#adventureSection .region-terrain::after{animation:none!important}}
 
 /* V85: unified dimensional interface; preserve V82 combat geometry. */
 body{background:radial-gradient(ellipse at 50% 0,#20364a 0,transparent 520px),#070d19}
@@ -1798,7 +1789,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 /* V125 original collectible prestige cards */
 .monster-card.prestige-card{--card-metal:#9299a4;position:relative;border:3px solid var(--card-metal);border-radius:14px;padding:10px;background:linear-gradient(150deg,#263444,#111923 65%);color:#f4f1e8;box-shadow:inset 0 0 0 2px #ffffff18,0 4px 12px #0005;min-width:0;overflow:hidden}
 .prestige-card.rarity-uncommon{--card-metal:#57b77a}.prestige-card.rarity-rare{--card-metal:#569be8}.prestige-card.rarity-epic{--card-metal:#b47ce9}.prestige-card.rarity-legendary{--card-metal:#e5b951}.prestige-card.rarity-mythical{--card-metal:#ef799c}
-.prestige-card>strong{display:block;padding:7px;border:1px solid var(--card-metal);background:#101923;border-radius:5px;color:#fff;font-size:1rem;overflow-wrap:anywhere}.prestige-card .creature-artwork{border:2px solid var(--card-metal);border-radius:6px;background:radial-gradient(ellipse at center,#425568,#121b28);box-sizing:border-box;width:100%}.prestige-stars{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;margin:5px 0;font-size:1.1rem}.prestige-earned{color:#ffd166;text-shadow:0 0 5px #e6b34180}.prestige-locked{color:#a0aab8}.prestige-stars small{flex-basis:100%;text-align:center;font-size:.65rem;letter-spacing:.12em;color:inherit}.prestige-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:.75rem}.prestige-stat-grid span{padding:4px;background:#0c1420;border:1px solid #ffffff20;border-radius:4px}.prestige-card.prestige-perfect{border-color:#ffe29a;box-shadow:0 0 14px #e6b34199,inset 0 0 10px #e6b34155;animation:prestige-glow 3s ease-in-out infinite alternate}@keyframes prestige-glow{to{box-shadow:0 0 22px #ffe29abb,inset 0 0 12px #e6b34188}}@media(prefers-reduced-motion:reduce){.prestige-card.prestige-perfect{animation:none}}
+.prestige-card>strong{display:block;padding:7px;border:1px solid var(--card-metal);background:#101923;border-radius:5px;color:#fff;font-size:1rem;overflow-wrap:anywhere}.prestige-card .creature-artwork{border:2px solid var(--card-metal);border-radius:6px;background:radial-gradient(ellipse at center,#425568,#121b28);box-sizing:border-box;width:100%}.prestige-stars{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;margin:5px 0;font-size:1.1rem}.prestige-earned{color:#ffd166;text-shadow:0 0 5px #e6b34180}.prestige-locked{color:#a0aab8}.prestige-stars small{flex-basis:100%;text-align:center;font-size:.65rem;letter-spacing:.12em;color:inherit}.prestige-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:.75rem}.prestige-stat-grid span{padding:4px;background:#0c1420;border:1px solid #ffffff20;border-radius:4px}.prestige-card.prestige-perfect{border-color:#ffe29a;box-shadow:0 0 14px #e6b34199,inset 0 0 10px #e6b34155}
 
 /* V125.3 achievement-specific stars */
 .prestige-stars .prestige-level{color:#38bdf8}.prestige-stars .prestige-training{color:#4ade80}.prestige-stars .prestige-rarity{color:#eab308}.prestige-stars .prestige-mastery{color:#f87171}.prestige-stars .prestige-bond{color:#c084fc}.prestige-stars .prestige-perfection{color:#f1f5f9}.prestige-stars .prestige-earned{font-size:1.4rem;text-shadow:0 0 6px currentColor}.prestige-legend{flex-basis:100%;font-size:.72rem;text-align:center}.prestige-legend small{display:block;letter-spacing:normal;text-align:left;padding:3px 0}.prestige-legend[open]{background:#111923;color:#fff;border-radius:5px;padding:5px}
@@ -1807,16 +1798,10 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 .collectible-inspection{box-sizing:border-box;width:min(96vw,440px);max-height:94vh;max-height:94dvh;overflow:auto;padding:12px;border:1px solid #a88b50;border-radius:16px;background:#101923;color:#fff}.collectible-inspection::backdrop{background:#030812e8}.collectible-inspection .prestige-card{margin:0 auto 10px;width:100%;box-sizing:border-box}.collectible-inspection .creature-artwork{height:clamp(140px,36vh,320px);max-height:320px}.collectible-inspection .creature-artwork img{object-fit:contain;max-height:100%}.collectible-inspection>button{width:100%}.collectible-inspection .prestige-stat-grid{font-size:.9rem}
 
-/* V125.6 collectible foil finishes; artwork and stars remain unobscured */
+/* Keep static rarity borders and star colours outside the artwork. */
 .prestige-card.rarity-legendary{background:linear-gradient(135deg,#594521 0%,#202b38 28%,#111923 65%,#493719 100%);border-color:#e5b951}
 .prestige-card.rarity-mythical{background:linear-gradient(135deg,#553455,#202b38 28%,#111923 65%,#284d58);border-color:#ef799c;box-shadow:0 0 9px #c084fc55,inset 0 0 0 2px #ffffff20}
 .prestige-card:is(.rarity-legendary,.rarity-mythical,.prestige-perfect) .creature-artwork{position:relative;isolation:isolate;overflow:hidden}
-.prestige-card:is(.rarity-legendary,.rarity-mythical,.prestige-perfect) .creature-artwork::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(115deg,transparent 32%,#ffe6a82b 46%,#fff4d74a 50%,transparent 65%);background-size:260% 100%;background-position:100% 0;opacity:.7}
-.prestige-card.rarity-mythical .creature-artwork::after{background-image:linear-gradient(115deg,transparent 28%,#c084fc33 40%,#67e8f944 48%,#f9a8d433 56%,transparent 68%)}
-.prestige-card.prestige-perfect .creature-artwork::after{background-image:linear-gradient(115deg,transparent 25%,#fbbf2433 38%,#ffffff55 48%,#a5f3fc33 57%,transparent 72%)}
-.collectible-inspection .prestige-card:is(.rarity-legendary,.rarity-mythical,.prestige-perfect) .creature-artwork::after{animation:collectible-foil 5s ease-in-out infinite}
-@keyframes collectible-foil{0%,20%{background-position:100% 0}70%,100%{background-position:0% 0}}
-@media(prefers-reduced-motion:reduce){.collectible-inspection .prestige-card .creature-artwork::after{animation:none}}
 
 #prestigeHall{margin:12px 0;padding:12px;border:1px solid #b99a55;border-radius:12px;background:linear-gradient(145deg,#263344,#111923);color:#f5f1e7}#prestigeHall h3{color:#f5d58b}.prestige-hall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.prestige-hall-grid>div{display:grid;gap:4px;padding:8px;background:#101923;border:1px solid #ffffff20;border-radius:8px;overflow-wrap:anywhere}.prestige-hall-grid small{color:#c0c9d5}.prestige-hall-grid strong{color:#ffe4a3}
 
