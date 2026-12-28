@@ -1,6 +1,6 @@
 name: Guardian progression and beginner assistance checks
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [main]
 permissions:
@@ -10,6 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

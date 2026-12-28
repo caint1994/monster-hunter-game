@@ -1,12 +1,6 @@
 name: Seeker Profile mobile regression
 on:
-  pull_request:
-    paths:
-      - 'index.html'
-      - 'script.js'
-      - 'style.css'
-      - 'tests/quality-of-life-browser.mjs'
-      - '.github/workflows/seeker-profile-dashboard.yml'
+  # Full browser and battle suites cover these focused cases on every PR.
   workflow_dispatch:
 permissions:
   contents: read

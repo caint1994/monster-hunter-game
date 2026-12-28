@@ -1,9 +1,11 @@
 name: Squad PvP database checks
 on:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  squad-pvp:
+  transactions:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -19,13 +21,53 @@ jobs:
           --health-retries 12
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: tests/gifting/package-lock.json
-      - run: npm ci --prefix tests/gifting
+      - run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
       - run: node tests/pvp/squad-pvp-db.mjs
         env:
           SCANBORN_DISPOSABLE_PG_URL: postgresql://postgres:local-test-only@127.0.0.1:55439/postgres
-      - run: node --test tests/native-pvp-browser.mjs
+
+  replays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        selector: [name, skip]
+    steps:
+      - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/gifting/package-lock.json
+      - run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
+      # Run the full roster independently from the animated matches.
+      - run: node --test '--test-${{ matrix.selector }}-pattern=^all [0-9]+ original creature' tests/native-pvp-browser.mjs
+
+  squad-pvp:
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [transactions, replays]
+    steps:
+      - run: test "${{ needs.transactions.result }}" = success && test "${{ needs.replays.result }}" = success

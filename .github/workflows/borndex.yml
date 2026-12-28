@@ -1,12 +1,6 @@
 name: BornDex mobile regression
 on:
-  pull_request:
-    paths:
-      - 'script.js'
-      - 'index.html'
-      - 'style.css'
-      - 'tests/borndex-browser.mjs'
-      - '.github/workflows/borndex.yml'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,8 +10,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --prefix tests/gifting
+      - run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
       - run: node tests/borndex-browser.mjs

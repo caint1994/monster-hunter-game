@@ -25,7 +25,7 @@ before(async()=>{
   if(local)browser=await playwright.launch({headless:true,executablePath:local,args:["--no-sandbox"]});
   else{
     const chromium=require("@sparticuz/chromium").default;
-    browser=await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+    browser=await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:[...chromium.args,'--disable-gpu']});
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});

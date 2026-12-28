@@ -64,7 +64,7 @@ async function withNativeArena(check){
   try{const data=await readFile(new URL(path.slice(1),root));res.writeHead(200,{'Content-Type':types[extname(path)]});res.end(data);}catch{res.writeHead(404);res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
- const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+ const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:[...chromium.args,'--disable-gpu']});
  try{
  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
@@ -80,6 +80,34 @@ async function withNativeArena(check){
  // Record even short-lived appearances during ordinary moves, KOs and switches.
  await page.evaluate(()=>{
   const stage=document.querySelector('#battleArena .battle-stage-3d');
+  // Capture each real ending while it is on screen. On busy runners several
+  // separate Playwright round trips can outlast the whole animation.
+  fakePvP.endings=[];
+  const endings=new WeakMap();
+  function capture(canvas){
+   if(canvas?.id!=='pair-end'||!canvas.isConnected)return;
+   const frame=Number(canvas.dataset.frame);
+   if(!Number.isInteger(frame))return;
+   let entry=endings.get(canvas);
+   if(!entry){
+    entry={outcome:canvas.dataset.outcome,rival:canvas.dataset.rival};
+    endings.set(canvas,entry);
+    fakePvP.endings.push(entry);
+   }
+   const visible=el=>el.getClientRects().length>0&&getComputedStyle(el).visibility==='visible';
+   if(!visible(canvas))return;
+   const hidden=!visible(document.getElementById('battleResult'));
+   entry.start??={hidden,disabled:document.getElementById('pvpExitBattle').disabled,
+    status:document.getElementById('pvpActionStatus').innerText,
+    inert:document.getElementById('battleControls').inert&&document.getElementById('battleUtility').inert};
+   if(frame>=4)entry.late??={frame,hidden};
+  }
+  new MutationObserver(records=>{
+   for(const record of records){
+    if(record.type==='attributes')capture(record.target);
+    else for(const el of record.addedNodes)capture(el);
+   }
+  }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-frame']});
   fakePvP.commands=[];
   fakePvP.defeats=[];
   const defeat=ScanbornNativePvP.defeat;
@@ -105,14 +133,14 @@ async function assertMonsterField(page){
 }
 
 async function assertSeekerEnding(page,outcome){
- const pair=page.locator('#pair-end[data-rival="true"][data-outcome="'+outcome+'"]');
- await pair.waitFor({timeout:15000});
- assert.equal(await page.locator('#battleResult').isVisible(),false);
- assert.equal(await page.locator('#pvpExitBattle').isDisabled(),true);
- assert.equal(await page.locator('#pvpActionStatus').innerText(),'Resolving turn');
- assert.ok(await page.evaluate(()=>document.getElementById('battleControls').inert&&document.getElementById('battleUtility').inert));
- await page.waitForFunction(()=>Number(document.getElementById('pair-end')?.dataset.frame)>=4);
- assert.equal(await page.locator('#battleResult').isVisible(),false);
+ await page.waitForFunction(()=>fakePvP.endings[0]?.start,null,{timeout:15000});
+ await page.waitForFunction(()=>fakePvP.endings[0]?.late);
+ const ending=await page.evaluate(()=>fakePvP.endings.shift());
+ assert.equal(ending.rival,'true');
+ assert.equal(ending.outcome,outcome);
+ assert.deepEqual(ending.start,{hidden:true,disabled:true,status:'Resolving turn',inert:true});
+ assert.ok(ending.late.frame>=4);
+ assert.equal(ending.late.hidden,true);
  await page.locator('#battleResult').waitFor();
  assert.equal(await page.locator('body.end-focus,#pair-end').count(),0);
 }
@@ -552,7 +580,7 @@ test('all 52 original creature artworks and motion renderers load on both sides 
   try{const data=await readFile(new URL(path.slice(1),root));res.writeHead(200,{'Content-Type':types[extname(path)]});res.end(data);}catch{res.writeHead(404);res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
- const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+ const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:[...chromium.args,'--disable-gpu']});
  try{
   // Each of the 52 appears once on each side (rotation swaps the same two
   // fighters). Validate lazy rig mounting, then invoke the actual attack,

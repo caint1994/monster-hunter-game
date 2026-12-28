@@ -1,12 +1,6 @@
 name: Home dashboard mobile regression
 on:
-  pull_request:
-    paths:
-      - 'index.html'
-      - 'script.js'
-      - 'style.css'
-      - 'tests/quality-of-life-browser.mjs'
-      - '.github/workflows/home-dashboard.yml'
+  # Full browser and battle suites cover these focused cases on every PR.
   workflow_dispatch:
 permissions:
   contents: read

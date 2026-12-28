@@ -9,15 +9,24 @@ const require = createRequire(new URL('./gifting/package.json', import.meta.url)
 const { chromium, webkit, firefox, devices } = require('playwright');
 const engineName = process.env.SCANBORN_TEST_ENGINE || 'chromium';
 const engine = { chromium, webkit, firefox }[engineName];
-assert.ok(engine, 'Supported engine');
-// WebKit ran out of job time in the final chapters. Distribute the tests
-// after expanding device profiles, retaining every per-test timeout.
-// Without a shard number the local command still runs the entire suite.
-const shard=process.env.SCANBORN_WEBKIT_SHARD;
-if(shard)assert.ok(engineName==='webkit'&&/^[123]$/.test(shard),'Invalid WebKit shard');
-let testIndex=0;
-function test(...args){
- if(!shard||testIndex++ % 3===Number(shard)-1)return registerTest(...args);
+assert.ok(engine?.launch, 'Supported engine');
+// The original WebKit command retains its three round-robin groups. Without
+// either variable a local run still registers every case for the engine.
+const legacy = process.env.SCANBORN_WEBKIT_SHARD;
+if (legacy) assert.ok(engineName === 'webkit' && /^[123]$/.test(legacy) && !process.env.SCANBORN_DEVICE_SHARD, 'Invalid WebKit shard');
+const shard = process.env.SCANBORN_DEVICE_SHARD || (legacy ? legacy+'/3' : '1/1');
+assert.match(shard, /^[1-9]\d*\/[1-9]\d*$/, 'Expected SCANBORN_DEVICE_SHARD=index/count');
+const [index, count] = shard.split('/').map(Number);
+assert.ok(index <= count && count <= 256, 'Invalid device shard');
+const loads = Array(count).fill(0);
+function test(name, options, run) {
+ // Assign each expanded device case to exactly one worker, in declaration
+ // order. The longest battles in PR #255 cost several times a navigation
+ // test. Weights affect scheduling only, never the test or its timeout.
+ const worker = loads.indexOf(Math.min(...loads));
+ const longBattle = /Oaklord warns|Thundoraptor warns|Frostlock,|Skyreach, Flight|Ironveil, Flight/.test(name);
+ loads[worker] += legacy ? 1 : longBattle ? 4 : options.timeout > 120000 ? 3 : 1;
+ if (worker === index - 1) return registerTest(name, options, run);
 }
 const root = new URL('../', import.meta.url);
 const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.mp4':'video/mp4' };
@@ -4409,3 +4418,4 @@ for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+assert.ok(loads[index - 1] > 0, 'Empty device shard');

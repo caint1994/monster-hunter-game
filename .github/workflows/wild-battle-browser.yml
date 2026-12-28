@@ -1,6 +1,7 @@
 name: Wild battle browser checks
 on:
   push:
+    branches: [main]
     paths:
       - 'wild-battle-*.mjs'
       - 'tests/wild-battle-*.mjs'
@@ -64,7 +65,7 @@ on:
       - 'battle-focus.css'
       - 'style.css'
       - '.github/workflows/wild-battle-browser.yml'
-  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -72,12 +73,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --check script.js && node --check cloud-save.mjs && node --check wild-battle-client.mjs && node --check wild-battle-panel.mjs && node --check wild-battle-visuals.mjs
       - run: node --test tests/wild-battle-client.test.mjs
-      - run: npm ci --prefix tests/gifting
+      - run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
       - run: node tests/wild-battle-layout-browser.mjs
       - run: node --test tests/normal-move-effects.test.cjs tests/emberfang-stills.test.cjs tests/mourveil-frame-timing.test.cjs tests/final-roster-stills.test.cjs
       - run: node tests/emberfang-stills-browser.cjs

@@ -1,38 +1,83 @@
 name: Developer gifting security checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  gifting:
+  suites:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    name: ${{ matrix.suite }}${{ matrix.selector == 'name' && ' 1/2' || matrix.selector == 'skip' && ' 2/2' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each browser file runs both halves of the same pattern. New titles
+        # automatically land in one half, including names outside A-Z.
+        suite: [account-session, quality-of-life]
+        selector: [name, skip]
+        include:
+          - suite: security
+          - suite: media
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: tests/gifting/package-lock.json
       - name: Install pinned isolated test dependencies
-        run: npm ci --prefix tests/gifting
+        run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
+      - name: Verify browser partitions
+        if: matrix.suite == 'security'
+        run: node --test tests/gifting-browser-shards.test.mjs
       - name: Check Club HQ routes, member visibility and shared progression
+        if: matrix.suite == 'security'
         run: node --test tests/club-hq-map.test.mjs tests/club-hq-db.mjs tests/club-progress-db.mjs tests/club-progress.test.mjs tests/club-raids-db.mjs tests/club-raid.test.mjs tests/club-tournaments-db.mjs tests/club-cup.test.mjs tests/club-championships-db.mjs tests/club-war.test.mjs
       - name: Run verified transport and save synchronization checks
+        if: matrix.suite == 'security'
         run: node --test tests/gifting-client.test.mjs tests/gifting-transport.test.mjs tests/game-music.test.cjs
       - name: Run database permission, transaction and concurrency checks
+        if: matrix.suite == 'security'
         run: node --test tests/developer-gifting-db.test.mjs tests/scanner-energy-db.test.mjs tests/wild-encounter-settlement-db.test.mjs
       - name: Run gift game and browser interaction checks
+        if: matrix.suite == 'media'
         run: node --test tests/gifting-game.test.mjs tests/gifting-ui-browser.mjs
+      # Boundaries balance the recorded runtimes of the full suites.
       - name: Run persistent account login browser checks
-        run: node --test tests/account-session-browser.mjs
-
+        if: matrix.suite == 'account-session'
+        run: node --test '--test-${{ matrix.selector }}-pattern=^[A-Ra-r]' tests/account-session-browser.mjs
+      - name: Run collection, squad and EXP quality-of-life browser checks
+        if: matrix.suite == 'quality-of-life'
+        run: node --test '--test-${{ matrix.selector }}-pattern=^[A-Da-d]' tests/quality-of-life-browser.mjs
       - name: Run artwork integrity, lazy-loading and Seeker rendering checks
+        if: matrix.suite == 'media'
         run: node --test tests/artwork-performance.test.cjs tests/seeker-avatar.test.cjs tests/seeker-avatar-performance-browser.mjs tests/artwork-performance-browser.mjs
-      - name: Verify all 52 Radiant animation sets and stone redemption
+      - name: Verify Radiant animation sets and stone redemption
+        if: matrix.suite == 'media'
         run: |
           node --test tests/radiant-stills.test.cjs tests/radiant-stones.test.mjs
           node tests/radiant-stills-browser.cjs
       - name: Run public beta launch and privacy checks
+        if: matrix.suite == 'media'
         run: node --test tests/beta-launch-browser.mjs
-      - name: Run collection, squad and EXP quality-of-life browser checks
-        run: node --test tests/quality-of-life-browser.mjs
+
+  # Keep the existing required check name even when a matrix job fails.
+  gifting:
+    needs: suites
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every suite to succeed
+        run: test "${{ needs.suites.result }}" = success

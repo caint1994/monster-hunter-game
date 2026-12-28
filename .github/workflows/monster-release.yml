@@ -1,14 +1,6 @@
 name: Scanborn release mobile regression
 on:
-  pull_request:
-    paths:
-      - 'index.html'
-      - 'script.js'
-      - 'style.css'
-      - 'collection-ui.js'
-      - 'tests/quality-of-life-browser.mjs'
-      - 'tests/battle-smoke.test.cjs'
-      - '.github/workflows/monster-release.yml'
+  # Full browser and battle suites cover these focused cases on every PR.
   workflow_dispatch:
 permissions:
   contents: read

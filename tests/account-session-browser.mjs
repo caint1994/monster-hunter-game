@@ -340,7 +340,7 @@ before(async () => {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = 'http://127.0.0.1:' + server.address().port;
-  browser = await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+  browser = await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:[...chromium.args,'--disable-gpu']});
 });
 
 after(async () => {

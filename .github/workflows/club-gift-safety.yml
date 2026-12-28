@@ -1,6 +1,6 @@
 name: Seeker Club and gifting safety checks
 on:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,14 @@ jobs:
           --health-retries 12
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -30,7 +38,7 @@ jobs:
           node --check club-blocking-page.mjs
           node --check hunter-clubs.mjs
           node --test tests/club-safety.test.mjs
-      - run: npm ci --prefix tests/gifting
+      - run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
       - name: Supply pinned safety review dependencies when not yet present
         shell: bash
         run: |

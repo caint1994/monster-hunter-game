@@ -1,0 +1,174 @@
+name: Scanborn verification
+on:
+  pull_request:
+  workflow_dispatch:
+
+# Only a newer revision of this same PR can supersede an in-flight run.
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      devices: ${{ steps.select.outputs.devices }}
+      onboarding: ${{ steps.select.outputs.onboarding }}
+      borndex: ${{ steps.select.outputs.borndex }}
+      collection: ${{ steps.select.outputs.collection }}
+      squad: ${{ steps.select.outputs.squad }}
+      balance: ${{ steps.select.outputs.balance }}
+      workers: ${{ steps.priority.outputs.workers }}
+    steps:
+      - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: &plan-checkout
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            /.github/
+            /tests/cross-device-browser.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: *plan-checkout
+      - run: node --test .github/ci/*.test.mjs
+      - id: select
+        env:
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node .github/ci/select.mjs
+      - id: priority
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ci/priority.mjs
+
+  devices:
+    needs: plan
+    if: needs.plan.outputs.devices == 'true'
+    uses: ./.github/workflows/cross-device-audit.yml
+    with:
+      workers: ${{ fromJSON(needs.plan.outputs.workers) }}
+  onboarding:
+    needs: plan
+    if: needs.plan.outputs.onboarding == 'true'
+    uses: ./.github/workflows/onboarding-audit.yml
+  borndex:
+    needs: plan
+    if: needs.plan.outputs.borndex == 'true'
+    uses: ./.github/workflows/borndex.yml
+  collection:
+    needs: plan
+    if: needs.plan.outputs.collection == 'true'
+    uses: ./.github/workflows/collection-controls.yml
+  squad:
+    needs: plan
+    if: needs.plan.outputs.squad == 'true'
+    uses: ./.github/workflows/squad-builder.yml
+  balance:
+    needs: plan
+    if: needs.plan.outputs.balance == 'true'
+    uses: ./.github/workflows/battle-balance.yml
+
+  # These independent checks always run, including on server-only changes.
+  gifting-tests:
+    uses: ./.github/workflows/gifting-tests.yml
+  account-entry:
+    uses: ./.github/workflows/account-entry.yml
+  beta-feedback:
+    uses: ./.github/workflows/beta-feedback.yml
+  cloud-tests:
+    uses: ./.github/workflows/cloud-tests.yml
+  club-gift-safety:
+    uses: ./.github/workflows/club-gift-safety.yml
+  family-arena-access:
+    uses: ./.github/workflows/family-arena-access.yml
+  guardian-progression:
+    uses: ./.github/workflows/guardian-progression.yml
+  legacy-unranked-beta:
+    uses: ./.github/workflows/legacy-unranked-beta.yml
+  live-arena:
+    uses: ./.github/workflows/live-arena.yml
+  player-blocking:
+    uses: ./.github/workflows/player-blocking.yml
+  player-safety:
+    uses: ./.github/workflows/player-safety.yml
+  private-save-protection:
+    uses: ./.github/workflows/private-save-protection.yml
+  scanner-recovery:
+    uses: ./.github/workflows/scanner-recovery.yml
+  shared-name-safety:
+    uses: ./.github/workflows/shared-name-safety.yml
+  signal-arena:
+    uses: ./.github/workflows/signal-arena.yml
+  squad-pvp:
+    uses: ./.github/workflows/squad-pvp.yml
+  standalone-species:
+    uses: ./.github/workflows/standalone-species.yml
+  story-campaign:
+    uses: ./.github/workflows/story-campaign.yml
+  wild-battle-browser:
+    uses: ./.github/workflows/wild-battle-browser.yml
+  wild-parity-database:
+    uses: ./.github/workflows/wild-parity-database.yml
+
+  verified:
+    name: Verified ${{ github.sha }}
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    needs:
+      - plan
+      - devices
+      - onboarding
+      - borndex
+      - collection
+      - squad
+      - balance
+      - account-entry
+      - beta-feedback
+      - cloud-tests
+      - club-gift-safety
+      - family-arena-access
+      - gifting-tests
+      - guardian-progression
+      - legacy-unranked-beta
+      - live-arena
+      - player-blocking
+      - player-safety
+      - private-save-protection
+      - scanner-recovery
+      - shared-name-safety
+      - signal-arena
+      - squad-pvp
+      - standalone-species
+      - story-campaign
+      - wild-battle-browser
+      - wild-parity-database
+    steps:
+      - name: Require success for every selected and mandatory suite
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node <<'NODE'
+          const results = JSON.parse(process.env.RESULTS);
+          const plan = results.plan.outputs;
+          for (const suite of ['devices','onboarding','borndex','collection','squad','balance']) {
+            if (!['true','false'].includes(plan[suite])) throw Error('Missing decision for ' + suite);
+          }
+          for (const [suite, {result}] of Object.entries(results)) {
+            const expected = plan[suite] === 'false' ? 'skipped' : 'success';
+            console.log(suite, result);
+            if (result !== expected) process.exitCode = 1;
+          }
+          NODE

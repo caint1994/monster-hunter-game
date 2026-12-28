@@ -1,47 +1,66 @@
 name: Cross-device beta compatibility
 on:
-  pull_request:
-    paths:
-      - 'tests/cross-device-browser.mjs'
-      - '.github/workflows/cross-device-audit.yml'
-      - 'index.html'
-      - 'account.html'
-      - 'beta*.html'
-      - 'privacy.html'
-      - '*.css'
-      - '*.js'
-      - '*.mjs'
+  workflow_call:
+    inputs:
+      workers:
+        type: number
+        default: 11
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   compatibility:
-    name: Compatibility (${{ matrix.engine }}${{ matrix.label }})
+    name: Compatibility (${{ matrix.engine }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.engine == 'webkit' && 25 || 15 }}
     strategy:
       fail-fast: false
+      max-parallel: ${{ inputs.workers || 11 }}
       matrix:
         include:
-          - engine: chromium
-          - engine: firefox
-          - engine: webkit
-            label: ' 1/3'
-            shard: 1
-          - engine: webkit
-            label: ' 2/3'
-            shard: 2
-          - engine: webkit
-            label: ' 3/3'
-            shard: 3
+          # Start the slowest iPhone tests first if runners are busy.
+          - {engine: webkit, shard: '1/6'}
+          - {engine: webkit, shard: '2/6'}
+          - {engine: webkit, shard: '3/6'}
+          - {engine: webkit, shard: '4/6'}
+          - {engine: webkit, shard: '5/6'}
+          - {engine: webkit, shard: '6/6'}
+          - {engine: chromium, shard: '1/3'}
+          - {engine: chromium, shard: '2/3'}
+          - {engine: chromium, shard: '3/3'}
+          - {engine: firefox, shard: '1/2'}
+          - {engine: firefox, shard: '2/2'}
     env:
-      SCANBORN_WEBKIT_SHARD: ${{ matrix.shard }}
+      SCANBORN_DEVICE_SHARD: ${{ matrix.shard }}
       SCANBORN_TEST_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --prefix tests/gifting
-      - run: npm exec --prefix tests/gifting -- playwright install --with-deps "$SCANBORN_TEST_ENGINE"
+          cache: npm
+          cache-dependency-path: tests/gifting/package-lock.json
+      - run: npm ci --prefix tests/gifting --ignore-scripts --omit=optional --no-audit --no-fund --prefer-offline
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.engine }}-${{ hashFiles('tests/gifting/package-lock.json') }}
+      # OS libraries are per runner. The pinned CLI reuses cached browsers,
+      # restores missing files, and only needs the headless Chromium shell.
+      - run: tests/gifting/node_modules/.bin/playwright install --with-deps --only-shell "$SCANBORN_TEST_ENGINE"
       - run: node --test tests/cross-device-browser.mjs
+  compatibility-result:
+    name: Cross-device compatibility
+    needs: compatibility
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.compatibility.result }}" = success

@@ -1,41 +1,38 @@
 name: New player onboarding audit
 on:
-  pull_request:
-    paths:
-      - 'tests/onboarding-browser.mjs'
-      - 'tests/quality-of-life-browser.mjs'
-      - '.github/workflows/onboarding-audit.yml'
-      - 'script.js'
-      - 'index.html'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   onboarding:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --prefix tests/gifting
+      - run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
       - run: node --test tests/onboarding-browser.mjs
-
-  gameplay-journey:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci --prefix tests/gifting
+      # The same scenarios run in the full quality-of-life suite on every PR.
       - name: First Hunt, tutorial victory, scan, daily reward and backup restore
+        if: github.event_name == 'workflow_dispatch'
         run: node --test --test-name-pattern="blank guest completes|First Hunt can be retried" tests/quality-of-life-browser.mjs
       - name: Scanner outcomes, retry safety and discovery handoff
+        if: github.event_name == 'workflow_dispatch'
         run: node --test --test-name-pattern="full-screen discovery holds|accepted item save failure|successful duplicate scan" tests/quality-of-life-browser.mjs
       - name: EXP use, failed save rollback and offline checkpoints
+        if: github.event_name == 'workflow_dispatch'
         run: node --test --test-name-pattern="successful EXP use remembers|bulk EXP rollback|guest progress creates" tests/quality-of-life-browser.mjs
       - name: Battle selection and beta boundaries with preserved veteran saves
+        if: github.event_name == 'workflow_dispatch'
         run: node --test --test-name-pattern="exact opponent preview|public beta scope displays" tests/quality-of-life-browser.mjs
