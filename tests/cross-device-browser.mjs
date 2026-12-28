@@ -1165,6 +1165,33 @@ test(engineName+' / Coralith challenge tap does not leak into battle controls',{
  }finally{await context.close()}
 });
 
+// Solve through the rendered controls so the same test covers the move
+// counter, checkpoint, Perfect Move flag and return to the correct quest.
+function installEmberSolver(){
+ window.solveEmber=async index=>{
+  const start=performance.now();
+  let frame;
+  while(!(frame=document.querySelector('#harbourGame:not([hidden])'))){
+   if(performance.now()-start>12000)throw Error('Missing Ember Line puzzle '+index);
+   await new Promise(resolve=>setTimeout(resolve,25))
+  }
+  const board=frame.contentWindow,doc=frame.contentDocument,session=frame.emberSession;
+  if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong Ember Line puzzle '+index);
+  if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Ember Line puzzle does not fit '+index);
+  const {c,target}=board.createBoard(index,session.seed),keys=board.solution(index,c,c.start);
+  if(!keys.length||keys.length!==target)throw Error('Unreachable target '+index);
+  for(const k of keys){
+   const button=doc.querySelector('#board [data-k="'+k+'"]:enabled');
+   if(!button)throw Error('Missing Ember Line move '+index+' '+k);
+   button.click()
+  }
+  if(!doc.querySelector('.result.perfect')||emberPuzzles.done(index))throw Error('Bad Ember Line solve '+index);
+  doc.querySelector('dialog[open] [data-k="return"]').click();
+  if(!emberPuzzles.done(index)||!progress.ember.perfect.includes(index)||progress.ember.boards[index]||modal?.type==='harbour')throw Error('Ember Line result lost '+index);
+  return modal?.page||modal?.type
+ }
+}
+
 test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both lifts',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
@@ -1195,7 +1222,8 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
   const point=await position.jsonValue(),view=frame.locator('#world');
   if(options.hasTouch)await view.tap({position:point});else await view.click({position:point});
   assert.equal(await frame.evaluate(()=>modal?.type),'map');
-  const tour=await frame.evaluate(()=>{
+  await frame.evaluate(installEmberSolver);
+  const tour=await frame.evaluate(async()=>{
    const s=progress.roads,p=s.cut;
    function visit(dest,type,n){
     go(dest);
@@ -1225,15 +1253,19 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
    for(const n of [1,2,3])visit('cutOre'+n,'cutCard');
    visit('cutSpring','cutCard');tap('Rest for free');
    if(cut.kits()!==3)throw Error('Free rest spent a field kit');
-   visit('cutWest','cutSignal',0);tap('Flip 1');tap('Flip 2');tap('Flip 3');
+   visit('cutWest','harbour');
+   if(p.levers.length||await solveEmber(0)!=='cutSignal'||modal.n!==0||!p.levers.includes(0))throw Error('West signal not repaired');
    visit('cutEast','rivalIntro',1);beat(1);gate(68);
    visit('cutStoker','cutCard');visit('cutVault','cutCard');
    if(p.vault)throw Error('Vault opened early');
-   visit('cutOre4','cutCard');visit('cutEast','cutSignal',1);tap('Flip 1');tap('Flip 3');
-   visit('cutVault','cutCard');tap('View stops');tap('Sunstone');
+   visit('cutOre4','cutCard');visit('cutEast','harbour');
+   if(p.levers.length!==1||await solveEmber(2)!=='cutSignal'||modal.n!==1||!p.levers.includes(1))throw Error('East signal not repaired');
+   visit('cutVault','harbour');
+   if(p.vault||await solveEmber(3)!=='vault'||!p.vault)throw Error('Rail pass awarded at wrong time');
+   tap('View stops');tap('Sunstone');
    const jumped=[scene,player.x,player.y];
-   visit('eastRoad','dialogue');visit('roadRival2','cutCard');
-   if(p.trace!==2||modal.page!=='tag')throw Error('Missing torn barcode');
+   visit('eastRoad','dialogue');visit('roadRival2','harbour');
+   if(p.trace!==1||objectFor('cutBeast')||await solveEmber(1)!=='tag'||p.trace!==2)throw Error('Missing torn barcode');
    visit('cutScout','cutCard');
    if(modal.page!=='alert'||player.x!==61||player.y!==36)throw Error('Blazetail approach failed');
    // The real battle, including a failed attempt, is exercised by chart-arena.
@@ -1248,6 +1280,16 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[scene,roadGoal().target,progress.roads.cut,objects().some(o=>o.kind.startsWith('cutOre'))]),
    ['trail','eastRoad',{clear:true,trace:2,miner:false,stoker:false,scout:false,levers:[0,1],vault:true,found:[0,1,2,3,4,5,6],used:1},false]);
+  assert.deepEqual(await frame.evaluate(()=>progress.ember.perfect.slice().sort()),[0,1,2,3]);
+  // A guided replay of a future puzzle must leave the story untouched.
+  await frame.locator('#world').press('Escape');
+  for(const key of ['extra','puzzles','ember'])await frame.locator('[data-field='+key+']').click();
+  const practice=frame.frameLocator('#harbourGame');
+  await practice.locator('[data-k=go4]').click();
+  const snapshot=await frame.evaluate(()=>JSON.stringify(progress));
+  await frame.evaluate(()=>document.querySelector('#harbourGame').contentWindow.action('solve'));
+  await practice.locator('[data-k=return]').click();
+  assert.equal(await frame.evaluate(()=>JSON.stringify(progress)),snapshot);
   function ride(dest){
    go(dest);
    for(let j=0;j<500&&(step||route.length||arrive);j++)moveFrame(160);
@@ -1632,7 +1674,20 @@ test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crow
   await tap('Rivals');await tap('Team');await tap('Finds');
   for(const dest of ['fall_nix','fall_orin','fall_mae'])await visit(dest,'rival');
   for(let i=0;i<3;i++)await visit('glass'+i,'find');
-  await visit('fallLumi','lens');await tap('Open Finds');await tap('Rail End');
+  await frame.evaluate(installEmberSolver);
+  await visit('fallLumi','harbour');
+  const lens=frame.frameLocator('#harbourGame');
+  await lens.locator('#board .mirror').first().click();
+  const resume=await frame.evaluate(()=>progress.ember.boards[5]);
+  assert.ok(resume);
+  await lens.locator('#list').click();
+  assert.equal(await frame.evaluate(()=>progress.fire.fall.lens),false);
+  await visit('fallLumi','harbour');
+  await lens.locator('#undo:enabled').waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>progress.ember.boards[5]),resume);
+  await lens.locator('#undo').click();
+  assert.equal(await frame.evaluate(()=>solveEmber(5)),'lens');
+  await tap('Open Finds');await tap('Rail End');
   await frame.evaluate(()=>{for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160)});
   assert.equal(await frame.evaluate(()=>modal?.o?.n),3);
   await visit('glass4','find');
@@ -1640,12 +1695,13 @@ test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crow
   assert.equal(await frame.evaluate(()=>{const m=chartHost.party().roster[0];return m.hp===m.max}),true);
   await visit('shaft','dialogue');
   await visit('escapee','dialogue');
-  await visit('fallBrake','brake');
-  await tap('Brake 1');await tap('Brake 2');await tap('Brake 1');await tap('Brake 3');
-  assert.equal(await frame.evaluate(()=>modal?.page),'stop');
+  await visit('fallBrake','harbour');
+  assert.equal(await frame.evaluate(()=>progress.fire.fall.brake),false);
+  assert.equal(await frame.evaluate(()=>solveEmber(4)),'stop');
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[objective().target,progress.fire.fall,fall.items().length]),
    ['escapee',{warned:true,brake:true,lens:true,found:[0,1,2,3,4],used:1,rivals:[]},0]);
+  assert.deepEqual(await frame.evaluate(()=>progress.ember.perfect.slice().sort()),[4,5]);
   await visit('escapee','town');
   assert.equal(await frame.getByRole('button',{name:'Battle Cragclaw'}).isVisible(),true);
   await frame.locator('#townPanel .cross').click();
@@ -1661,11 +1717,10 @@ test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crow
   for(let i=5;i<8;i++)await visit('glass'+i,'find');
   await visit('sanctum','mine');
   assert.equal(await frame.evaluate(()=>!!pathTo(player,[objectFor('sanctum')])),false);
-  await visit('eastVent','mine');await visit('westVent','mine');await visit('cooler','coolant');
-  assert.equal(await frame.evaluate(()=>{
-   for(let i=0;i<15&&modal?.type==='coolant';i++)coolant(nextPour(modal.v));
-   return modal?.type
-  }),'bridge');
+  await visit('eastVent','mine');await visit('westVent','mine');await visit('cooler','harbour');
+  await frame.evaluate(installEmberSolver);
+  assert.equal(await frame.evaluate(()=>progress.fire.bridge),false);
+  assert.equal(await frame.evaluate(()=>solveEmber(6)),'bridge');
   await visit('sanctum','heart');
   await visit('glass8','find');await visit('glass9','find');
   await visit('fallKeeper','dialogue');await visit('fallSpring','spring');await tap('Rest for free');
@@ -1674,6 +1729,7 @@ test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crow
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[scene,objective().target,progress.fire.fall.found.length,progress.fire.fall.used,progress.fire.won]),
    ['heart','tyrant',10,1,false]);
+  assert.deepEqual(await frame.evaluate(()=>progress.ember.perfect.slice().sort()),[4,5,6]);
   // A player who won on the former map can pick up the crown without a refight.
   await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),
    {...save,area:'heart',field:{cleared:[0,1,2,3]},fire:{...save.fire,vents:['westVent','eastVent'],bridge:true,won:true}});

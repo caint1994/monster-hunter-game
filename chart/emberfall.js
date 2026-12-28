@@ -70,15 +70,23 @@ const fall=(()=>{
    return send('A barcode split open. Cragclaw is snagged on the runaway cart! Lock the brakes from the lightest wagon to the heaviest or the train will tip.','Reach the brake',brake.kind)
   }
   if(who===brake.kind){
-   if(!loose())return;
+   if(scene!=='ember'||!loose())return;
    if(!s.warned)return go(engineer.kind);
    if(s.brake)return warn();
-   return openPanel('fallCard',{page:'brake',locks:0})
+   return emberChallenge(4,()=>{
+    s.brake=true;sound('forge');
+    openPanel('fallCard',{page:'stop'});
+    sayLive('Cart stopped. Rescue Cragclaw.')
+   })
   }
   if(who===maker.kind){
+   if(scene!=='ember')return;
    if(s.lens)return talk(who,[s.found.length===10?'Ten pieces, ten shades of fire. I made a lantern with your colours. Look for it on the market stall.':'The lens reads the glint of buried glass. Open Finds on the Crater map and pick a glint.'],'See finds',()=>openPanel('map',{tab:2}));
    if(s.found.length<3)return talk(who,['I can grind a lens from three shards of fireglass. Look for little blue flashes on the ground. Try the orchard and the end of the quay first.'],'See finds',()=>openPanel('map',{tab:2}));
-   s.lens=true;remember(true);sound('glass');return openPanel('fallCard',{page:'lens'})
+   return emberChallenge(5,()=>{
+    s.lens=true;sound('glass');
+    openPanel('fallCard',{page:'lens'})
+   })
   }
   if(who===keeper.kind)return send('The crater shudders twice before Infernodrake unleashes Magma Surge. Guard when you see the warning. The spring will restore your team.','Visit the spring',spring.kind);
   if(who===spring.kind)return openPanel('fallCard',{page:'spring'});
@@ -88,16 +96,6 @@ const fall=(()=>{
   s.found.push(o.n);remember(true);sound('glass');
   openPanel('fallCard',{page:'find',o});
   sayLive(o.name+' cache. One fireglass shard and a field kit.')
- }
- function pull(n){
-  const d=modal,s=state();
-  if(scene!=='ember'||d?.type!=='fallCard'||d.page!=='brake'||!loose()||!s.warned||s.brake)return;
-  if(n!==[1,0,2][d.locks]){d.locks=0;d.slip=true;sayLive('Brake slipped. Start with two tonnes.');return}
-  d.slip=false;d.locks++;sound('forge');
-  if(d.locks===3){
-   s.brake=true;remember(true);openPanel('fallCard',{page:'stop'});
-   sayLive('Cart stopped. Rescue Cragclaw.')
-  }
  }
  function rescued(){
   sound('glass');
@@ -227,7 +225,7 @@ const fall=(()=>{
    else foot('“'+a.line+'”','Optional match  ·  Three opponents',(s.rivals.includes(a.id)?'Rematch ':'Challenge ')+a.name.split(' ').at(-1),challenge,true);
    return
   }
-  const boss=d.page==='boss',cart=['brake','stop'].includes(d.page),springCard=d.page==='spring';
+  const boss=d.page==='boss',cart=d.page==='stop',springCard=d.page==='spring';
   box(l,top,S,height,13,'#251936',boss||cart?'#e57946':'#5486a3',2);
   g.save();g.beginPath();g.roundRect(l,top,S,height,13);g.clip();
   const glow=g.createRadialGradient(cx,base,1,cx,base,Math.max(S*.65,height));
@@ -239,16 +237,8 @@ const fall=(()=>{
    const u=l+(i*83%353)*S/353,v=base-((i*47+t/(26+i%9))%height);
    g.fillStyle=i%3?(boss||cart?'#ff9f43':'#62f7e6'):'#fff8be';g.fillRect(u,v,2,2+i%3)
   }
-  if(boss||d.page==='stop'){
+  if(boss||cart){
    drawImageFit(boss?'Infernodrake':'Cragclaw',l+4,top+4,S-8,height-10)
-  }else if(d.page==='brake'){
-   const u=(S-14)/3;
-   for(let j=0;j<3;j++){
-    const a=l+7+u*(j+.5),z=[1,0,2].indexOf(j)<d.locks,h=Math.min(72,height*.41);
-    box(a-u*.42,mid-h*.58,u*.84,h,8,z?'#1b7474':'#382a46',z?aqua:'#f6bc65',2);
-    for(const side of [-1,1])disk(a+side*u*.24,mid+h*.48,h*.15,ink,cream,2);
-    text(z?'✓':[4,2,6][j]+' t',a,mid-3,Math.min(h*.56,29),z?aqua:cream,'center',850,u*.75)
-   }
   }else if(springCard){
    const scale=Math.min(S/235,height/145);
    for(let i=0;i<4;i++){
@@ -272,17 +262,7 @@ const fall=(()=>{
   if(boss){
    head(progress.fire.crown?'EMBER CROWN   /   REMATCH':'CRATER HEART   /   GUARDIAN','Infernodrake');
    foot('Guard against Magma Surge to cool its armour.','Hit back hard. Below half HP it erupts faster.',progress.fire.crown?'Rematch':'Battle Infernodrake',()=>lineup('tyrant'),true)
-  }else if(d.page==='brake'){
-   head('RAIL YARD   /   '+d.locks+' OF 3 LOCKED','Runaway ore cart');
-   text(d.slip?'Brake slipped! Start with 2 tonnes.':'Brake the lightest wagon first.',cx,base+(small?15:24),15,d.slip?gold:aqua,'center',800,S);
-   text('Work up to the heaviest wagon.',cx,base+(small?38:50),14,cream,'center',650,S);
-   const u=(S+7)/3;
-   for(let j=0;j<3;j++){
-    const done=[1,0,2].indexOf(j)<d.locks;
-    button(l+j*u,b-(small?55:63),u-7,small?40:46,done?'Locked':'Brake '+(j+1),()=>pull(j),done?'off':'gold');
-    if(!done)hit(l+7+j*(S-14)/3,top,(S-14)/3,height,'Wagon '+(j+1),()=>pull(j))
-   }
-  }else if(d.page==='stop'){
+  }else if(cart){
    head('EMBERFALL   /   BRAKES LOCKED','The cart has stopped!');
    foot('Cragclaw is caught in the coupling.','Battle to free it before the pins give way.','Reach Cragclaw',()=>go('escapee'))
   }else if(springCard){
@@ -359,7 +339,7 @@ const fall=(()=>{
   }else{
    if(!tab){
     line(.21,s.rivals.length+' / 5 rivals   ·   '+s.found.length+' / 10 shards   ·   '+kits()+' kits');
-    line(.61,scene==='ember'&&loose()?'Runaway cart in the rail yard!':scene==='mine'&&!progress.fire.bridge?'Valves open  ·  '+progress.fire.vents.length+' / 2':progress.fire.crown?'Ember Crown earned':'Tap a path to walk there.',gold)
+    line(.61,scene==='ember'&&loose()?(s.brake?'Cart stopped  ·  Free Cragclaw!':'Runaway cart in the rail yard!'):scene==='mine'&&!progress.fire.bridge?'Valves open  ·  '+progress.fire.vents.length+' / 2':progress.fire.crown?'Ember Crown earned':'Tap a path to walk there.',gold)
    }else button(left,start,width,dy-8,'Heal · Kit ×'+kits(),()=>heal(),kits()&&!previewMode?'sea':'off');
    for(const [i,[key,label]] of list.entries()){
     const obj=objectFor(key),done=progress.fire.vents.includes(key)||key==='cooler'&&progress.fire.bridge||key==='tyrant'&&progress.fire.won;
@@ -368,5 +348,5 @@ const fall=(()=>{
   }
   button(left,b-8-dy,width,dy-8,q.title,()=>go(q.target))
  }
- return {init,portraits,people,items,loose,emergency,rescueGoal,warn,meet,pull,rescued,challenge,guardian,heal,paint,beast,label,card,map}
+ return {init,portraits,people,items,loose,emergency,rescueGoal,warn,meet,rescued,challenge,guardian,heal,paint,beast,label,card,map}
 })();

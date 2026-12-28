@@ -1826,10 +1826,10 @@ function harbourRecords(data={}){
 }
 // Keep puzzle flags separate from rewards. Existing milestones on an
 // older journey count as clears, never as perfect solves.
-function reefRecords(data={},cleared=[]){
- const h=data.reef,won=[],perfect=[],boards={};
+function puzzleRecords(h,cleared=[],recorded=h?.won){
+ const won=[],perfect=[],boards={};
  for(let i=0;i<7;i++){
-  if(cleared[i]||Array.isArray(h?.won)&&h.won.includes(i)){
+  if(cleared[i]||Array.isArray(recorded)&&recorded.includes(i)){
    won.push(i);
    if(Array.isArray(h?.perfect)&&h.perfect.includes(i))perfect.push(i)
   }else{
@@ -1840,7 +1840,7 @@ function reefRecords(data={},cleared=[]){
  return {won,perfect,boards,targets:h?.targets!==false}
 }
 function fresh(){
- return {moon:moonRecords(),reef:reefRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1915,11 +1915,18 @@ function readProgress(){
   // The old town was moved forty tiles east to make room for the boatyard.
   if(safeTile?.scene==='dusk'&&data.dusk?.gears==null)safeTile.x+=40;
   const field=fieldRecords(data);
-  const reef=reefRecords(data,[
+  const reef=puzzleRecords(data.reef,[
    roads.steps.bells.includes(0),roads.steps.bells.includes(1),roads.steps.clear,
    moon.trace===2||visited&&field.cleared.includes(2),unlocked,advice||area==='shrine',moon.chest
   ]);
-  return {moon,reef,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  // Each Ember Line solve has a permanent quest milestone. Rebuild clears
+  // from validated story progress, even for journeys predating the puzzles.
+  const cutState=roads.cut;
+  const ember=puzzleRecords(data.ember,[
+   cutState.levers.includes(0),cutState.trace===2,cutState.levers.includes(1),cutState.vault,
+   fire.fall.brake,fire.fall.lens,fire.bridge
+  ],[]);
+  return {moon,reef,ember,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
