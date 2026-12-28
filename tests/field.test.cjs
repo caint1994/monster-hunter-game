@@ -23,7 +23,7 @@ function game(){
   vm.runInNewContext(rules,c);
   return {b,c,player,enemy};
 }
-test("all species pairs have bounded factors and 28 duals are searchable by both types",()=>{
+test("all species pairs have bounded factors and 31 duals are searchable by both types",()=>{
   const {c}=game();
   assert.equal(c.roster.length,57);
   let count=0;
@@ -34,7 +34,7 @@ test("all species pairs have bounded factors and 28 duals are searchable by both
     for(const target of c.roster)for(const energy of [false,true])
       assert.ok([.5,1,2].includes(c.elementMultiplier(m,target,energy)));
   }
-  assert.equal(count,28);
+  assert.equal(count,31);
   assert.equal(count,Object.keys(c.secondaryTypes).length);
 });
 test("opposing strengths cancel and same-direction bonuses do not stack",()=>{
@@ -59,7 +59,7 @@ test("physical and energy use separate elements, actual damage includes weather 
   b.turn=5;assert.equal(damage(false),75);
   b.turn=6;assert.equal(damage(false),60);
 });
-test("all eight weather choices strengthen and weaken the declared types, and all 13 types have a choice",()=>{
+test("all eight weather choices strengthen and weaken the declared types, and all 15 types have a choice",()=>{
   const {b,c}=game();
   const covered=new Set();
   for(const [key,[,up,down]] of Object.entries(c.weatherRules)){
@@ -68,7 +68,7 @@ test("all eight weather choices strengthen and weaken the declared types, and al
     down.forEach(t=>assert.equal(c.weatherFactor(t,b),.75));
   }
   assert.equal(Object.keys(c.weatherRules).length,8);
-  assert.equal(covered.size,13);
+  assert.equal(covered.size,15);
 });
 for(const key of ["shards","mist","gravity","mine"])test(key+" triggers once and only on the targeted side",()=>{
   const {b,c}=game();
@@ -107,4 +107,24 @@ test("rival lays a trap, clearing removes weather and friendly-side danger only"
   assert.ok(!b.hazards.player&&!c.activeWeather(b));
   assert.equal(b.hazards.enemy,"mine");
   assert.equal(b.playerSignal,55);
+});
+
+test("Standard and Radiant use the same permanent second element for attacks, weather and collection",()=>{
+  const {c,b}=game();
+  for(const [name,familyId,primary,secondary,boost,penalty] of [
+    ["Prismwing","light","light","insect","growth","snow"],
+    ["Gearmantis","metal","metal","insect","growth","snow"],
+    ["Knockturn","knockturn","shadow","warrior","heat","eclipse"]
+  ])for(const radiant of [false,true]){
+    const m={name,familyId,radiant};
+    assert.equal(c.moveElement(m,false),primary);
+    assert.equal(c.moveElement(m,true),secondary);
+    b.player=m;b.weather=null;b.playerSignal=20;
+    assert.equal(c.canPlayField(b,"player","weather",boost),true);
+    assert.equal(c.filterVisibleCollection([m],{type:secondary})[0],m);
+    for(const [key,multiplier] of [[boost,1.25],[penalty,.75]]){
+      b.weather={key,until:1};
+      assert.equal(c.weatherFactor(secondary,b),multiplier);
+    }
+  }
 });

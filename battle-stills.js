@@ -190,6 +190,7 @@ function paint(p,clock){
  stamp(0,1);g.restore();
  // Hit and defeat previews include a demonstration attacker. Live battles already have one.
  if(rig.reactionFX||(p.index!==17&&p.index!==20))for(const f of fx)f();
+ w.ScanbornNormalFX?.energyAccent?.(rig,p.index,clock-p.at,g,p.draw);
  p.host.style.zIndex=attacking(p.index)?'4':p.baseZ;
  layer.dataset.pose=rig.names[k];layer.dataset.move=rig.moves[p.index].name;
  layer.style.visibility='visible';p.img.style.visibility='hidden';art.dataset.battleStills='true';

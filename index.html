@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261228-visuals1">
+  <link rel="stylesheet" href="style.css?v=20261228-types15">
   <link rel="stylesheet" href="chart/launcher.css?v=20261228-curve1">
   <link rel="stylesheet" href="battle-focus.css?v=20261228-poses3">
   <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
@@ -737,7 +737,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <select id="collectionRoleFilter"><option value="all">All roles</option><option value="tank">Tank</option><option value="attacker">Attacker</option><option value="support">Support</option><option value="disruptor">Disruptor</option></select>
       </label>
       <label>Element
-        <select id="collectionTypeFilter"><option value="all">All elements</option><option value="fire">Pyro</option><option value="water">Aqua</option><option value="earth">Earth</option><option value="electric">Thunder</option><option value="frost">Frost</option><option value="leaf">Leaf</option><option value="shadow">Shadow</option><option value="light">Light</option><option value="wind">Wind</option><option value="toxic">Toxic</option><option value="metal">Metal</option><option value="psychic">Psychic</option><option value="undead">Undead</option></select>
+        <select id="collectionTypeFilter"><option value="all">All elements</option><option value="fire">Pyro</option><option value="water">Aqua</option><option value="earth">Earth</option><option value="electric">Thunder</option><option value="frost">Frost</option><option value="leaf">Leaf</option><option value="shadow">Shadow</option><option value="light">Light</option><option value="wind">Wind</option><option value="toxic">Toxic</option><option value="metal">Metal</option><option value="psychic">Psychic</option><option value="undead">Undead</option><option value="insect">Insect</option><option value="warrior">Warrior</option></select>
       </label>
       <label>Rarity
         <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Radiant">Radiant</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option><option value="Mythical">Mythical</option></select>
@@ -770,7 +770,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="bestiarySection" class="bestiary-panel" style="display: none;" aria-labelledby="bestiaryHeading">
   <h2 id="bestiaryHeading">BornDex</h2>
-  <p class="bestiary-intro">Discover all 57 Scanborn across 13 types. Your discoveries stay recorded.</p>
+  <p class="bestiary-intro">Discover all 57 Scanborn across 15 types. Your discoveries stay recorded.</p>
   <div class="bestiary-overview">
     <strong id="bestiaryCount">0 / 57 discovered</strong>
     <span id="bestiaryPercent">0% complete</span>
@@ -1447,7 +1447,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p>Your Scanborn keeps its original family and signature abilities.</p>
     <p>Rivals build Signal too, use charged elemental attacks, and can pierce repeated Guards with Rift Breaker. At level 50, your Scanborn also unlocks a unique special ability usable once per battle.</p>
   <div id="battleTypeLegend" class="battle-type-legend">
-    <label for="typeGuidePicker">13 ELEMENTS · MATCHUPS</label>
+    <label for="typeGuidePicker">15 ELEMENTS · MATCHUPS</label>
     <select id="typeGuidePicker"></select>
     <p id="typeGuideResult" aria-live="polite"></p>
     <small>You deal half damage to types you’re weak to. Other matchups are neutral. Energy moves gain 25% affinity.</small>
@@ -1496,13 +1496,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 </dialog>
 <script src="normal-surges.js?v=20261227-1"></script>
 <script src="normal-arcana.js?v=20261227-1"></script>
-<script src="normal-move-effects.js?v=20261227-1"></script>
-<script src="battle-moves.js?v=20261227-moves1"></script>
-<script src="battle-audio.js?v=20261228-sfx2"></script>
+<script src="normal-move-effects.js?v=20261228-types15"></script>
+<script src="battle-moves.js?v=20261228-types15"></script>
+<script src="battle-audio.js?v=20261228-types15"></script>
 <script src="signatures.js?v=20261228-sfx2"></script>
 <script src="reactions.js?v=20261221-poses2"></script>
 <script src="radiant-stills.js?v=20261227-radiant1"></script>
-<script src="battle-stills.js?v=20261228-sfx2"></script>
+<script src="battle-stills.js?v=20261228-types15"></script>
 <script src="roster-still-frames.js?v=20261223-roster52"></script>
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
 <script src="artwork-loading.js?v=20261228-sfx2"></script>
@@ -1510,21 +1510,21 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="seeker-avatar.js?v=20261228-finale1"></script>
 <script src="seeker-endings.js?v=20261228-finale1"></script>
 <script src="weather-effects.js?v=20261228-visuals1"></script>
-<script src="battle-effects.js?v=20261228-sfx2"></script>
+<script src="battle-effects.js?v=20261228-types15"></script>
 <script src="discovery-effects.js?v=1"></script>
-<script src="progression-effects.js?v=1"></script>
-<script src="battle-transitions.js?v=20261228-sfx2"></script>
-<script src="world-effects.js?v=20261228-visuals1"></script>
+<script src="progression-effects.js?v=20261228-types15"></script>
+<script src="battle-transitions.js?v=20261228-types15"></script>
+<script src="world-effects.js?v=20261228-types15"></script>
 <script src="interface-effects.js?v=2"></script>
-<script src="polish-effects.js?v=20261228-visuals1"></script>
+<script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261228-ember1"></script>
+<script src="chart/launcher.js?v=20261228-types15"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
 <script src="ascension-session.js?v=20261227-asc1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
 <script src="seeker-tokens.js?v=20261228-curve1"></script>
 <script src="scanner-encounter.js?v=20261228-scanner1"></script>
-<script src="script.js?v=20261228-sfx2"></script>
+<script src="script.js?v=20261228-types15"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>

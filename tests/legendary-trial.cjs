@@ -30,9 +30,10 @@ function game(roster=[starter],random=()=>.55){
 // Returning to Collection remembers its scroll position. No progression is written.
 const progression=app=>[...app.storage.entries()].filter(([key])=>key!=="scanbornCollectionViewV1");
 const action=(app,text)=>app.el("battleNextStepsActions").children.find(b=>b.textContent===text);
-async function battle(app,guard=false,heavy=false){
+async function battle(app,guard=false,heavy=false,counter=false){
   for(let i=0;i<100&&app.el("battleResult").style.display!=="block";i++){
-    const key=guard?"defendButton":!app.el("breakerButton").disabled?"breakerButton":
+    const key=guard?"defendButton":counter?(app.el("elementalButton").disabled?"defendButton":"elementalButton"):
+      !app.el("breakerButton").disabled?"breakerButton":
       heavy?"surgeButton":!app.el("elementalButton").disabled?"elementalButton":"attackButton";
     await app.el(key).click();
   }
@@ -160,11 +161,11 @@ test("all 53 eligible species can clear the mirror solo, both ordinary and Radia
     assert.equal(b.enemy.rarity,"Legendary");
     assert.equal(b.enemy.radiant,m.radiant);
     await battle(app);
-    // Certain species resist the elemental strategy. Use a heavy physical
-    // strategy on the free retry, working around the mirror's strengths.
+    // The Warrior mirror resists Shadow jabs. Guard for Signal and counter
+    // with Warrior energy. Other mirrors retain the heavy physical retry.
     if(action(app,"Retry for free")){
       await action(app,"Retry for free").click();
-      await battle(app,false,true);
+      await battle(app,false,true,m.name==="Knockturn");
     }
     const ascend=action(app,"Ascend to Legendary");
     assert.ok(ascend,m.name+" · "+app.el("battleLog").textContent);

@@ -4,6 +4,32 @@ const {stages,panel,measure,styles}=require("../balance/campaign.cjs");
 const {csv,drops}=require("../balance/campaign-report.cjs");
 const out=path.join(__dirname,"../balance/phase9f1");
 const team=level=>[1,5,15].map(i=>engine.build(i,level,21));
+test("both 15-type ladders field all 53 ordinary species and no repeated squad members",()=>{
+  const live=require("../balance/engine.cjs")(null,{fullRoster:true});
+  const labels={fire:"Pyro",water:"Aqua",electric:"Thunder"};
+  const ordinary=live.roster.filter(m=>!m.familyId.startsWith("myth")).map(m=>m.name).sort();
+  assert.equal(ordinary.length,53);
+  for(const mode of ["standard","rival"]){
+    const seen=new Set(),leads=new Set();
+    for(let number=1;number<=400;number++){
+      const level=Math.ceil(number/4),players=[1,5,15].map(i=>live.build(i,level,21));
+      const battle=live.campaignSetup(players,{mode,number},902);
+      const squad=mode==="rival"?battle.rivalSquad.map(r=>r.monster):[battle.enemy];
+      const types=mode==="rival"?live.rivalStage(number).types:[live.standardStage(number).type];
+      leads.add(types[0]);
+      assert.equal(squad.length,mode==="rival"?3:1);
+      assert.equal(new Set(squad.map(m=>m.name)).size,squad.length,mode+" repeats a species at "+number);
+      for(const [i,m] of squad.entries()){
+        const key=types[i],label=labels[key]||key[0].toUpperCase()+key.slice(1);
+        assert.equal(m.level,level);
+        assert.ok(live.profile(m).types.includes(label),m.name+" must match "+label+" at "+mode+" "+number);
+        seen.add(m.name);
+      }
+    }
+    assert.equal(leads.size,15);
+    assert.deepEqual([...seen].sort(),ordinary);
+  }
+});
 test("the ladders preserve all 400 levels, enemy types and squad sizes",()=>{
   for(let number=1;number<=400;number++){
     const level=Math.ceil(number/4);

@@ -708,12 +708,12 @@ test("BornDex counts unique discoveries and groups cards by battle type", () => 
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent,"1 / 57 discovered");
   assert.equal(app.el("bestiaryPercent").textContent,"2% complete");
-  assert.equal(app.el("bestiaryList").children.length,13);
+  assert.equal(app.el("bestiaryList").children.length,15);
   const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
-  assert.equal(cards.length,85);
+  assert.equal(cards.length,88);
   const revealed=cards.filter(card=>card.className==="dex-card discovered");
   assert.equal(new Set(revealed.map(card=>card.children[1].textContent)).size,1);
-  assert.equal(cards.filter(card=>card.className==="dex-card locked").length,85-revealed.length);
+  assert.equal(cards.filter(card=>card.className==="dex-card locked").length,88-revealed.length);
   assert.equal(app.storage.get("monsterBestiary"),undefined);
 });
 
@@ -826,7 +826,7 @@ test("undiscovered filter shows only locked species and an empty state at 100%",
   assert.equal(app.el("bestiaryList").children[1].textContent,"Clear filters");
   app.el("bestiaryList").children[1].onclick();
   assert.equal(app.el("bestiaryFilter").value,"all");
-  assert.equal(app.el("bestiaryList").children.length, 13);
+  assert.equal(app.el("bestiaryList").children.length, 15);
 });
 
 test("a corrupt Bestiary history does not overwrite the saved collection or history", () => {
@@ -849,12 +849,12 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
 });
 
 
-test("a completely new player sees 57 hidden identities across 13 types without creating a collection", () => {
+test("a completely new player sees 57 hidden identities across 15 types without creating a collection", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "0 / 57 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "0%");
-  assert.equal(app.el("bestiaryList").children.length, 13);
+  assert.equal(app.el("bestiaryList").children.length, 15);
   assert.ok(bestiaryCards(app).every(card =>
     card.className === "dex-card locked"));
   assert.equal(app.storage.get("monsterBestiary"), undefined);
@@ -1847,7 +1847,7 @@ test("Psychic BornDex lists independent monsters without evolution stages", () =
   const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
   const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
-  assert.equal(cards.length,85);
+  assert.equal(cards.length,88);
   assert.equal(app.el("bestiaryCount").textContent,"1 / 57 discovered");
 });
 
@@ -1912,7 +1912,7 @@ test("all 57 standalone species can fill the complete Bestiary", () => {
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent,"57 / 57 discovered");
   assert.equal(app.el("bestiaryPercent").textContent,"100% complete");
-  assert.equal(app.el("bestiaryList").children.length,13);
+  assert.equal(app.el("bestiaryList").children.length,15);
 });
 
 test("items, artwork and saves are compatible with the expanded family list", () => {
@@ -1932,9 +1932,9 @@ function chartContext(){
     script.slice(script.indexOf("function elementMultiplier("),script.indexOf("function getMoveDamage("))+
     "({standardTypes,weakTo,battleTypeBeats,elementMultiplier})");
 }
-test("thirteen elements each have two strengths and two weaknesses",()=>{
+test("fifteen elements each have two strengths and two weaknesses",()=>{
   const {standardTypes,weakTo,battleTypeBeats}=chartContext();
-  assert.equal(standardTypes.length,13);
+  assert.equal(standardTypes.length,15);
   for(const t of standardTypes){
     assert.equal(weakTo[t].length,2);
     assert.equal(new Set(battleTypeBeats[t]).size,2);
@@ -1999,7 +1999,7 @@ test("element guide supports selecting a type and announces the matchup",()=>{
   const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
   assert.ok(html.includes('for="typeGuidePicker"'));
   assert.ok(html.includes('id="typeGuideResult" aria-live="polite"'));
-  assert.ok(html.includes('13 ELEMENTS'));
+  assert.ok(html.includes('15 ELEMENTS'));
 });
 
 
@@ -2022,7 +2022,7 @@ test("battle and collection screens show distinct battle type and family labels"
   assert.equal(battleIdentity.children[1].textContent, "LIGHT FAMILY");
 });
 
-test("thirteen elemental identities retain their original family labels", () => {
+test("primary elemental identities retain their original family labels", () => {
   const mapping=[
     ["fire","PYRO"],["light","LIGHT"],["water","AQUA"],["ice","FROST"],
     ["electric","THUNDER"],["wind","WIND"],["metal","METAL"],
@@ -2043,7 +2043,7 @@ test("thirteen elemental identities retain their original family labels", () => 
 test("BornDex labels use battle types without revealing undiscovered monster names", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryList").children.length, 13);
+  assert.equal(app.el("bestiaryList").children.length, 15);
   const light = app.el("bestiaryList").children.find(group=>group.dataset.dexType==="light");
   assert.equal(light.children[0].children[0].textContent, "☀️ Light");
   assert.equal(light.children[0].children[1].textContent, "0 / 7 discovered");
@@ -2063,7 +2063,7 @@ test("battle arena shows both combat type and original family", async () => {
   assert.match(app.el("battleMatchup").textContent,/You · Metal ×[0-9.]+/);
 });
 
-test("13 type badges and the battle legend are accessible and mobile-friendly", () => {
+test("15 type badges and the battle legend are accessible and mobile-friendly", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
   for (const type of chartContext().standardTypes) {
@@ -2971,8 +2971,10 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("elemental damage uses family identity, double damage, half resistance and neutral matchups",()=>{
   const {elementMultiplier:damage}=chartContext();
-  assert.equal(damage("ice","nature"),2);
-  assert.equal(damage("nature","ice"),0.5);
+  assert.equal(damage("ice","nature"),1);
+  assert.equal(damage("ice","wind"),2);
+  assert.equal(damage("nature","ice"),1);
+  assert.equal(damage("wind","ice"),0.5);
   assert.equal(damage("light","fire"),1);
   assert.equal(damage("light","smoke"),2);
   assert.equal(damage("water","fire"),2);
@@ -3532,7 +3534,7 @@ test("Phase 10D team strategy integrates recommendations, formation, opening Sig
   assert.equal(entry.Lead,20);assert.equal(entry.Medic,20);
   const coverage=flatten(app.el("squadComparisonList")).find(node=>node.id==="details"&&node.children.some(child=>child.textContent==="Equipped move coverage & switch options"));
   assert.ok(coverage);
-  assert.equal(coverage.children.filter(child=>child.textContent.includes("Attack counter —")).length,13);
+  assert.equal(coverage.children.filter(child=>child.textContent.includes("Attack counter —")).length,15);
   await app.el("quickSquadClear").click();assert.equal(guide(),undefined);
   await app.el("quickSquadBalanced").click();assert.ok(guide());
   const lead=guide().children.find(node=>node.textContent.startsWith("Slot 1 · ")).textContent.split(" · ")[1];
