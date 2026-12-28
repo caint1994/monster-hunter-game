@@ -1960,8 +1960,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Counter changes affect both the three new dual types and their opponents.
   // These are additive basic-move power points, scaled by 1/300 below. Mirror in wild combat.
   const typeBalancePower=Object.freeze({
-    Rimebell:24,Frosttitan:14,Solmystra:13,Wreckhelm:10,Psionyx:10,Nebuloom:4,Astralume:4,
-    Knockturn:-12,Hypnook:-14,Abyssalord:-19,Reefrazor:-20,Gearmantis:-12,Monolithorn:-9,Ferravex:-6
+    Rimebell:24,Frosttitan:14,Solmystra:13,Wreckhelm:10,Psionyx:10,Nebuloom:4,Astralume:9,
+    Knockturn:-17,Hypnook:-14,Abyssalord:-19,Reefrazor:-20,Gearmantis:-18,Monolithorn:-17,Ferravex:-16
   });
   function offlineBalancedPower(monster,special=false){
     const level=Math.min(100,Math.max(1,Number(monster.level)||1));

@@ -69,11 +69,11 @@ declare
     "Rimebell":15,"Frillure":6,"Wreckhelm":6,"Hypnook":-9,"Terravex":-18,
     "Cindercub":18,"Briarhorn":12,"Tremormaw":-9,"Gearmantis":-9,"Ferravex":-9}';
   balance constant jsonb:='{
-    "Riptalon":-8,"Thundermaw":15,"Tremormaw":-17,"Monolithorn":-32,
-    "Luminox":18,"Prismwing":15,"Ferravex":-16,"Gearmantis":-21,"Scorpionyx":9,
+    "Riptalon":-8,"Thundermaw":15,"Tremormaw":-17,"Monolithorn":-40,
+    "Luminox":18,"Prismwing":15,"Ferravex":-26,"Gearmantis":-27,"Scorpionyx":9,
     "Razorfinn":-4,"Coralith":-3,"Tideclaw":-5,"Cragclaw":3,"Virofang":6,
-    "Astralume":12,"Cindergeist":8,"Mourveil":8,"Rimebell":24,"Frosttitan":14,
-    "Solmystra":13,"Wreckhelm":10,"Knockturn":-12,"Hypnook":-14,
+    "Astralume":17,"Cindergeist":8,"Mourveil":8,"Rimebell":24,"Frosttitan":14,
+    "Solmystra":13,"Wreckhelm":10,"Knockturn":-17,"Hypnook":-14,
     "Abyssalord":-19,"Reefrazor":-20,"Psionyx":10,"Nebuloom":4}';
   early constant jsonb:='{
     "Luminox":12,"Aquavelle":-11,"Oaklord":-9,"Briarhorn":-6,
