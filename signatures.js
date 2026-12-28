@@ -397,6 +397,10 @@ function play(id,title,actor,rival,audio,resolve){
  document.addEventListener('visibilitychange',end);
  timer=setTimeout(end,3200);
  frame=requestAnimationFrame(tick);
+ try{
+   const sound=window.ScanbornBattleAudio?.play({kind:'surge',monster:id,side:actor.id==='enemyBattleMonster'?'player':'enemy',type:actor.dataset?.element,delay:1918});
+   if(sound){sounds.push(sound);return true;}
+ }catch{ /* Keep the original oscillator fallback if the sample is unavailable. */ }
  if(audio?.state==='running')try{
    const output=window.ScanbornSound?window.ScanbornSound.output(audio):audio.destination;
    if(!output)return true;

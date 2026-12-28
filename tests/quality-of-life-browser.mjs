@@ -2753,3 +2753,43 @@ test("Item Balance Update spends HC only on confirmation and retains recycled an
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("battle effects decode on mobile, stay independent of music and follow real Guard feedback",async()=>{
+ const {context,page,errors}=await fixture({reducedMotion:"no-preference"});
+ try{
+  const savedBefore=await saved(page);
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/assets/sfx/"))),false);
+  await page.locator("#soundToggle").tap();
+  await page.waitForFunction(()=>window.ScanbornSound.context()?.state==="running");
+  await page.evaluate(async()=>{
+   await window.ScanbornBattleAudio.prepare();
+   const ctx=window.ScanbornSound.context(),create=ctx.createBufferSource.bind(ctx);
+   window.battleSamples=[];
+   ctx.createBufferSource=()=>{
+    const src=create(),start=src.start.bind(src);
+    src.start=(at,offset,length)=>{
+     window.battleSamples.push({delay:at-ctx.currentTime,length,duration:src.buffer.duration});
+     return start(at,offset,length);
+    };
+    return src;
+   };
+  });
+  assert.deepEqual(await saved(page),savedBefore);
+  await openBattle(page);
+  await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().tap();
+  await page.locator("#startBattleButton").tap();
+  await page.locator("#battleArena").waitFor({state:"visible"});
+  const turn=await page.locator("#battleTurnText").textContent();
+  await page.evaluate(()=>{window.battleSamples.length=0;});
+  await page.locator("#defendButton").tap();
+  await page.waitForFunction(t=>document.getElementById("battleTurnText").textContent!==t,turn);
+  const samples=await page.evaluate(()=>window.battleSamples);
+  assert.ok(samples.some(s=>s.length===.58&&s.duration>24&&s.delay>0&&s.delay<=.341));
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  await page.locator("#soundVolume").fill("0");
+  assert.equal(await page.evaluate(()=>window.ScanbornBattleAudio.play({kind:"guard"})),null);
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().enabled),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

@@ -137,9 +137,17 @@ hook(w.scanbornSurges,'play',(original,self,args)=>{
  const [id,title,source,target,,resolve]=args,p=mount(source);
  if(id!=='Emberfang'||!p)return original.apply(self,args);
  if(!ready||reduced()||d.hidden||!visible(p))return false;
- start(p,'cinematic',0,aim(p,target));p.signatureAt=now();
- let done=false,timers=[];
- function end(){if(done)return;done=true;for(const tm of timers)clearTimeout(tm);d.removeEventListener('visibilitychange',end);resolve?.();}
+ if(!start(p,'cinematic',0,aim(p,target)))return false;
+ p.signatureAt=now();
+ let done=false,timers=[],sound;
+ try{sound=w.ScanbornBattleAudio?.play({kind:'surge',monster:id,side:p.side===1?'enemy':'player',type:source.dataset?.element||'fire',delay:2100});}catch{}
+ function end(){
+  if(done)return;
+  done=true;for(const tm of timers)clearTimeout(tm);
+  d.removeEventListener('visibilitychange',end);
+  try{sound?.stop();}catch{}
+  resolve?.();
+ }
  // Direct the effects independently from the fixed monster sprites.
  timers.push(setTimeout(()=>{if(p.art.isConnected)playMove?.(target,source,'Ember Pursuit',source.dataset.element);},620));
  timers.push(setTimeout(()=>{if(p.art.isConnected)playMove?.(target,source,title,source.dataset.element);},1750));

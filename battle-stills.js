@@ -252,10 +252,13 @@ function surge(name,source,done){
  const p=mount(source);
  if(!p||p.rig.name!==name||!p.sheet?.naturalWidth||p.failed||!start(p,15,0,0,true))return false;
  p.signatureUntil=now()+3600;
- let ended=false;
+ let ended=false,sound;
+ try{sound=w.ScanbornBattleAudio?.play({kind:'surge',monster:name,side:p.side===1?'enemy':'player',type:source.dataset?.element,delay:2050});}catch{}
  function end(){
   if(ended)return;
-  ended=true;clearTimeout(timer);d.removeEventListener('visibilitychange',end);done?.();
+  ended=true;clearTimeout(timer);d.removeEventListener('visibilitychange',end);
+  try{sound?.stop();}catch{}
+  done?.();
  }
  const timer=setTimeout(end,2700);
  d.addEventListener('visibilitychange',end);

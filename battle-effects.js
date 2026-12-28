@@ -563,6 +563,13 @@ function event(side,key,old){let i=ids.indexOf(side);if(i<0)return;
  const duration=key.startsWith("passive-")&&Object.hasOwn(passiveData,key.slice(8))?(["phoenix","sturdy","chill","hunt"].includes(key.slice(8))?1.5:1.05):({drain:1.35,up:.8,down:.8,intro:.65,switch:.65,miss:.55,cleanse:.85,release:.35,level:1.5,boss:1.5,'hazard-trigger':.9,'hazard-clear':.65,'amplify-hit':.85,'firewall-block':.9,reconstruct:1.45,reboot:1.1,'surge-charge':1.35,'disrupt-pulse':.85})[key];if(!duration)return;
  events=events.filter(e=>e.i!==i||e.key!==key);const start=now();events.push({i,key,old,start,duration,age:key==='release'&&active[i]?(start-active[i].start)/1000:0});if(events.length>12)events.shift();
  if(key.startsWith('passive-')&&passiveData[key.slice(8)])window.scanbornReactions?.notice?.(nodes[i],passiveData[key.slice(8)][0]);
+ if(!(battle?.easySpeed>1)){
+   if(key==='intro'&&i===0)window.ScanbornBattleAudio?.play({kind:'intro'});
+   if(key.startsWith('passive-'))window.ScanbornBattleAudio?.play({kind:'passive',key:key.slice(8),side});
+   if(['switch','miss','reboot','disrupt-pulse','up','down','level','hazard-trigger','hazard-clear',
+       'drain','cleanse','release','amplify-hit'].includes(key))
+     window.ScanbornBattleAudio?.play({kind:key==='disrupt-pulse'?'disrupt':key,key:old,side});
+ }
  if(['intro','switch','miss'].includes(key))motion(i,key);refresh();
 }
 function sync(id,states){
@@ -573,12 +580,15 @@ function sync(id,states){
   if(prev&&prev.identity!==s.identity){events=events.filter(e=>(e.i!==i&&e.key!=='drain')||(e.i===i&&e.key==='hazard-trigger'));event(ids[i],'switch');}
   else if(prev?.kind&&prev.kind!==kind&&s.alive)event(ids[i],'release',prev.kind);
   const next=s.alive&&valid.has(kind)?kind:null;
+  // Only newly applied conditions sound. Repainting or resuming an existing battle is silent.
+  if(next&&prev&&prev.identity===s.identity&&prev.kind!==next&&!(battle?.easySpeed>1))
+    window.ScanbornBattleAudio?.play({kind:'status',key:next,side:ids[i],delay:360});
   active[i]={identity:s.identity,kind:next,start:prev?.identity===s.identity&&prev.kind===next?prev.start:now()};
  }
  if(!hasPersistent()&&!events.length)stop();else refresh();
 }
 function finish(){fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};active=[null,null];battle=null;events=events.filter(e=>e.key==='level'||e.key==='amplify-hit'||e.key.startsWith('passive-'));if(events.length)refresh();else stop();}
-function reset(){fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};clearTimeout(reducedTimer);reducedTimer=null;battle=null;active=[null,null];events=[];stop();}
+function reset(){window.ScanbornBattleAudio?.stop();fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};clearTimeout(reducedTimer);reducedTimer=null;battle=null;active=[null,null];events=[];stop();}
 document.addEventListener('visibilitychange',refresh);window.addEventListener('resize',refresh);
 let wasReduced=reduced();
 function preferenceChanged(){

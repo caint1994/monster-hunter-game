@@ -314,6 +314,7 @@ export function createRaidStage(host){
   const media=window.matchMedia("(prefers-reduced-motion: reduce)");
   const reduced=()=>media.matches||document.documentElement.classList.contains("scanborn-reduced-motion");
   let closed=false,visible=true,frame=0,timeout=0,next=0,state,player,land,clip;
+  let cues=[];
   const images=new Map();
   function artwork(name){
     if(images.has(name))return images.get(name);
@@ -351,6 +352,8 @@ export function createRaidStage(host){
   }
   function finish(){
     clearTimeout(timeout);
+    for(const sound of cues)sound?.stop();
+    cues=[];
     if(!clip)return;
     const {resolve}=clip;
     clip=null;resolve();wake();
@@ -365,9 +368,21 @@ export function createRaidStage(host){
   }
   async function play(data){
     finish();show(data);
-    if(closed||document.hidden||!visible||reduced()||!g)return;
-    const duration=data.move==="rally"||data.move==="ward"?845:
-      (!data.move?0:data.move==="surge"?565:360)+(data.won?1185:data.lost?1790:1110);
+    if(closed||document.hidden||!visible)return;
+    const still=reduced()||!g;
+    const support=data.move==="rally"||data.move==="ward";
+    const impact=!data.move?0:data.move==="surge"?565:360;
+    const duration=support?845:impact+(data.won?1185:data.lost?1790:1110);
+    const cue=event=>cues.push(window.ScanbornBattleAudio?.play(event));
+    if(support)cue({kind:data.move==="ward"?"guard":"amplify",side:"player",delay:90});
+    else{
+      if(data.move==="surge")cue({kind:"surge",monster:allies[data.element]||"Riptalon",compact:true,side:"enemy",delay:impact});
+      else if(data.move)cue({kind:"hit",side:"enemy",delay:impact,type:data.element==="aqua"?"water":data.element});
+      if(!data.won)cue({kind:data.taken?"hit":"guard",side:"player",delay:impact+603,type:"fire",strong:data.taken>=32});
+      if(data.won||data.lost)cue({kind:"ko",side:data.won?"enemy":"player",delay:impact+(data.won?430:1120)});
+    }
+    // No turn delay or extra animation for reduced motion. Keep audible feedback.
+    if(still)return;
     return new Promise(resolve=>{
       clip={resolve,start:performance.now(),time:0};
       timeout=setTimeout(finish,duration);
