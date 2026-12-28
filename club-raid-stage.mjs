@@ -123,13 +123,13 @@ function caldera(phase){
 // [source width, source height, displayed width], keyed by the same held
 // frames as riptalon.js, tremormaw.js and frosthorn.js. No sprite warping.
 const frames={
-  Riptalon:{0:[442,410,109],1:[442,209,121],2:[442,239,135],3:[442,322,129],4:[442,322,128],6:[442,363,114],7:[442,357,115],8:[442,432,108],9:[442,425,107],10:[442,419,110],12:[439,442,104],13:[442,322,123],14:[426,442,90],17:[442,407,109],18:[442,442,105]},
-  Tremormaw:{6:[442,351,108],7:[434,442,97],8:[415,442,100],9:[381,442,98],10:[380,442,99],12:[361,442,94],13:[442,321,125],14:[424,442,103],17:[442,332,115],19:[407,442,102],20:[437,442,104],21:[442,398,111],22:[442,402,111],23:[442,387,113],24:[442,389,112]},
-  Frosthorn:{0:[378,442,94],1:[442,412,104],2:[442,316,124],3:[413,442,99],4:[442,328,113],6:[442,364,108],7:[442,339,109],8:[418,442,99],9:[388,442,91],10:[361,442,96],12:[397,442,95],13:[442,435,101],14:[395,442,95],17:[442,320,114],18:[442,442,101]}
+  Riptalon:{0:[442,410,109],1:[442,209,121],2:[442,239,135],3:[442,322,129],4:[442,322,128],6:[442,363,114],7:[442,357,115],8:[442,432,108],9:[442,425,107],10:[442,419,110],11:[442,162,126],12:[439,442,104],13:[442,322,123],14:[426,442,90],17:[442,407,109],18:[442,442,105]},
+  Tremormaw:{6:[442,351,108],7:[434,442,97],8:[415,442,100],9:[381,442,98],10:[380,442,99],11:[442,188,122],12:[361,442,94],13:[442,321,125],14:[424,442,103],17:[442,332,115],19:[407,442,102],20:[437,442,104],21:[442,398,111],22:[442,402,111],23:[442,387,113],24:[442,389,112]},
+  Frosthorn:{0:[378,442,94],1:[442,412,104],2:[442,316,124],3:[413,442,99],4:[442,328,113],6:[442,364,108],7:[442,339,109],8:[418,442,99],9:[388,442,91],10:[361,442,96],11:[442,221,111],12:[397,442,95],13:[442,435,101],14:[395,442,95],17:[442,320,114],18:[442,442,101]}
 };
 // Radiant Lavathan uses seven 300px columns. Preserve the authored
 // relative scale and floor pivot of each pose from radiant-stills.js.
-const bossFrames={0:[327,111],1:[309,109],4:[385,100],8:[304,115],9:[328,111],11:[326,107],12:[326,110],13:[338,110],18:[324,111],19:[324,111],20:[326,111],25:[319,110],26:[335,113],27:[347,110],28:[307,109],29:[319,107],34:[350,100]};
+const bossFrames={0:[327,111],1:[309,109],4:[385,100],8:[304,115],9:[328,111],10:[322,113],11:[326,107],12:[326,110],13:[338,110],14:[326,122],18:[324,111],19:[324,111],20:[326,111],25:[319,110],26:[335,113],27:[347,110],28:[307,109],29:[319,107],34:[350,100]};
 function actor(g,art,k,x,y,air){
   const {sheet,portrait,name}=art,boss=name==="Lavathan";
   g.save();g.translate(x,y);
@@ -236,11 +236,11 @@ function draw(g,land,player,boss,state,time,clip){
     g.fillStyle=i%3?"#ffbd65bb":"#fff4a9";
     g.fillRect(Math.round(noise(73+i)*W+6*Math.sin(u*5+i)),Math.round(160-u*84),1,i%3?1:2);
   }
-  const {move,won,taken,hit}=state,cycle=time%2300,earth=player.name==="Tremormaw";
+  const {move,won,lost,taken,hit}=state,cycle=time%2300,earth=player.name==="Tremormaw";
   let a=earth?(cycle<620?19:20):(cycle<720?0:18);
   let b=cycle<800?18:cycle<1400?19:cycle<2000?0:cycle<2130?20:18;
   let x=73,y=0,z=265,fade=1;
-  const t=clip?.time??0,h=move==="surge"?565:360,after=t-h,counter=after-603;
+  const t=clip?.time??0,h=!move?0:move==="surge"?565:360,after=t-h,counter=after-603;
   const casting=move==="ward"||move==="rally";
   if(clip&&casting){
     if(move==="ward")a=t<100||t>684?6:7;
@@ -249,10 +249,10 @@ function draw(g,land,player,boss,state,time,clip){
     if(move==="surge"){
       a=t<200?12:t<330?14:t<680?13:17;
       y=25*Math.sin(Math.PI*clamp((t-110)/600));
-    }else if(earth){
+    }else if(move&&earth){
       a=t<80?19:t<150?20:t<250?21:t<425?22:t<507?23:t<579?24:20;
       x+=41*(ease((t-121)/218)-ease((t-458)/248));
-    }else if(after<420){
+    }else if(move&&after<420){
       a=t<90?1:t<152?3:t<295?2:t<445?4:t<594?2:t<706?17:18;
       x+=87*(ease((t-102)/245)-ease((t-443)/244));
       y=29*Math.sin(Math.PI*clamp((t-120)/265))+24*Math.sin(Math.PI*clamp((t-437)/230));
@@ -270,10 +270,15 @@ function draw(g,land,player,boss,state,time,clip){
         if(taken&&counter>=0){
           x-=11*Math.sin(Math.PI*clamp(counter/244));
           a=counter<198?8:counter<316?6:earth?20:18;
+          if(lost){
+            a=counter<248?8:counter<606?(earth?6:1):11;
+            b=counter<320?9:counter<570?14:10;
+          }
         }
       }
     }
   }else if(won){a=10;b=11;fade=.58}
+  else if(lost){a=11;b=10}
   g.save();g.globalAlpha=fade;actor(g,boss,b,z,124,0);g.restore();
   actor(g,player,a,x,139,y);
   if(!clip)return;
@@ -282,8 +287,10 @@ function draw(g,land,player,boss,state,time,clip){
     label(g,74,move==="ward"?"Ward":"Rally",(t-150)/670,palette[move]);
     return;
   }
-  strike(g,move,t,h);
-  label(g,268,"−"+hit.toLocaleString(),after/589,"#ffed9b");
+  if(move){
+    strike(g,move,t,h);
+    label(g,268,"−"+hit.toLocaleString(),after/589,"#ffed9b");
+  }
   if(won){
     sparks(g,262,101,(after-441)/538,"#ffdf5d",73);
     label(g,74,"Victory",(after-540)/631,"#fff3a9");
@@ -293,6 +300,7 @@ function draw(g,land,player,boss,state,time,clip){
     if(!taken)shield(g,(counter+153)/508,true);
     sparks(g,100,83,counter/275,color,47);
     label(g,74,taken?"−"+taken:"Blocked",counter/498,taken?"#ffd2cb":"#9dffe9");
+    if(lost)label(g,74,"Knockout",(counter-570)/596,"#ffd2cb");
   }
 }
 
@@ -352,14 +360,14 @@ export function createRaidStage(host){
     if(state?.phase!==data.phase||!land)land=caldera(data.phase);
     state=data;
     player=artwork(allies[data.element]||"Riptalon");
-    canvas.setAttribute("aria-label",player.name+(data.won?" defeated Radiant Lavathan":" faces Radiant Lavathan"));
+    canvas.setAttribute("aria-label",player.name+(data.won?" defeated Radiant Lavathan":data.lost?" fell to Radiant Lavathan":" faces Radiant Lavathan"));
     wake();
   }
   async function play(data){
     finish();show(data);
     if(closed||document.hidden||!visible||reduced()||!g)return;
     const duration=data.move==="rally"||data.move==="ward"?845:
-      (data.move==="surge"?565:360)+(data.won?1185:1110);
+      (!data.move?0:data.move==="surge"?565:360)+(data.won?1185:data.lost?1790:1110);
     return new Promise(resolve=>{
       clip={resolve,start:performance.now(),time:0};
       timeout=setTimeout(finish,duration);

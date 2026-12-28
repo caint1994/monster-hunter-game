@@ -309,7 +309,20 @@ test("Rival XP remains variable with a 20 percent per-opponent bonus and three o
   assert.notEqual(c.battleExperience({level: 2, rarity: "Common"}, player, rival), trainerXP);
 });
 
-test("the result identity observes newly saved Rival title progress and duplicate finish calls pay once", () => {
+test("local battle endings only include a second Seeker for trainer encounters",()=>{
+  const c=vm.createContext({});
+  vm.runInContext(section("function localSeekerOpponent(", "function finishBattle("),c);
+  const story=id=>c.localSeekerOpponent({arenaEncounter:{id}});
+  for(const id of ["riven","duel:rivenReef","duel:windSpar"])assert.equal(story(id).name,"Riven");
+  assert.equal(story("duel:nella").name,"Nella");
+  for(const id of ["wild:Gustrel","duel:sovereign","legendary","finale"])assert.equal(story(id),null);
+  assert.equal(c.localSeekerOpponent({tutorial:true}),null);
+  assert.equal(c.localSeekerOpponent({rivalName:"Corrupted Signal"}),null);
+  const profile={hair:2,jacket:3};
+  assert.equal(c.localSeekerOpponent({rivalName:"Riven",opponentLook:profile}).profile,profile);
+});
+
+test("the result identity observes newly saved Rival title progress and duplicate finish calls pay once", async () => {
   for (const n of [350, 400]) {
     const h = rewardsHarness({cleared: n - 1}), seen = [], presentation = [];
     let seekerXP=0;
@@ -317,7 +330,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
       window: {}, regions: [], battleFinished: false, pendingClubCode: null, battleBoostTimer:null,
       currentSection: "battleSection", reducedMotionRequested:()=>false,
       battleActionWait:()=>1800,setTimeout:(fn,delay)=>presentation.push({fn,delay}),
-      currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
+      currentBattle: {rivalName:"Riven", rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
       playCreatureState() {}, playGameSound() {}, gameVibrate() {}, hunterPoints:()=>seekerXP, missionEvent(key,award){seekerXP+=award;return true;}, awardMastery: () => "",
       createArtwork: () => h.node("art"), celebrationArt: () => h.node("celebration"),
       renderHunterIdentity: () => seen.push(h.c.rivalCleared())
@@ -337,6 +350,13 @@ test("the result identity observes newly saved Rival title progress and duplicat
     h.node("battleControls").style.display="grid";
     const utility=h.node("battleUtility");
     const details=h.node("openDetails"); details.tagName="DETAILS"; details.open=true; utility.append(details);
+    let finishPoses;
+    const poses=[];
+    // Run once with the Seeker animation and once with no renderer.
+    if(n===350)h.c.playSeekerEnding=(won,opponent,isCurrent)=>{
+      poses.push([won,opponent.name,isCurrent()]);
+      return new Promise(resolve=>{finishPoses=resolve;});
+    };
     h.c.finishBattle(true, "Won.");
     assert.equal(h.node("stBattleBoost").hidden,true);
     assert.deepEqual(seen, [n]);
@@ -354,7 +374,17 @@ test("the result identity observes newly saved Rival title progress and duplicat
     presentation[0].fn();
     assert.equal(h.node("battleResult").style.display,"none","Final poses precede the reward panel");
     assert.equal(presentation.length,2);assert.equal(presentation[1].delay,3600);
-    presentation[1].fn();assert.equal(h.node("battleResult").style.display,"block");
+    assert.deepEqual(poses,[],"Both Scanborn finish before the Seekers enter");
+    presentation[1].fn();
+    if(n===350){
+      assert.deepEqual(poses,[[true,"Riven",true]]);
+      assert.equal(h.node("battleResult").style.display,"none");
+      assert.equal(h.node("battleControls").inert,true);
+      h.c.finishBattle(true,"Repeated finish during Seeker poses.");
+      finishPoses();
+      await Promise.resolve();
+    }
+    assert.equal(h.node("battleResult").style.display,"block");
     assert.equal(h.c.battleAgainButton.hidden,false,"A Rival rematch stays available");
     assert.equal(h.node("battleConditionGuide").hidden,true,"Completed results hide active conditions");
     assert.equal(h.node("battleControls").style.display,"none");

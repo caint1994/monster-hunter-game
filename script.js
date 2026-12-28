@@ -252,7 +252,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
           import("./wild-battle-panel.mjs?v=20261227-items1"),
-          import("./wild-battle-visuals.mjs?v=20261228-command1")
+          import("./wild-battle-visuals.mjs?v=20261228-ending1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -523,31 +523,49 @@ document.addEventListener("DOMContentLoaded", async () => {
   let hunterClubs;
   let bossHunt;
   let bossClubMember = false;
+  const soloSeekerEnding = {
+    prepare: won => prepareSeekerEnding(null,won),
+    play: (won,isCurrent) => playSeekerEnding(won,null,isCurrent),
+    cancel: () => cancelSeekerEnding()
+  };
   async function updateBossHunt(member) {
     bossClubMember = member;
     if (!member && !bossHunt) return;
     try {
-      bossHunt ??= import("./club-boss-hunt.mjs?v=20261217-worldfx").then(({createClubBossHunt}) => {
+      bossHunt ??= import("./club-boss-hunt.mjs?v=20261228-ending1").then(({createClubBossHunt}) => {
         const boss = {...getFamily({familyId: "water"}).forms[2], familyId: "water"};
         const hunter = {...getFamily({familyId: "fire"}).forms[1], familyId: "fire"};
         document.getElementById("clubBossArtwork").replaceChildren(createBattleArtwork(boss, "enemy", false));
         document.getElementById("clubBossHunterArtwork").replaceChildren(createBattleArtwork(hunter, "player", false));
         return createClubBossHunt({
-          request: async (action,move,attempt)=>{
-            const result=await accountBossRequest(action,move,attempt);
-            if(action==="move" && result?.attempt?.turns>attempt?.turns && bossClubMember){
-              // Refresh the shared mission totals after an attempt, without
-              // making extra club reads between consecutive battle turns.
-              if(result.bossHealth===0||result.attempt.health===0||result.attempt.turns>=6){
-                if(document.getElementById("hunterClubsSection")?.style.display==="block")
-                  void hunterClubs?.then(clubs=>clubs.refresh()).catch(()=>{});
-              }
-              const own=document.getElementById("clubBossHunterArtwork"),foe=document.getElementById("clubBossArtwork");
-              window.scanbornMoves?.play(move==="guard"?own:foe,own,move,"fire");
-              if(result.attempt.health<attempt.health)
-                setTimeout(()=>window.scanbornMoves?.play(own,foe,result.attempt.turns%3?"Attack":"Heavy Attack","water"),790);
+          request: (action,move,attempt)=>accountBossRequest(action,move,attempt),
+          onTurn: async (move,attempt,result,isCurrent)=>{
+            const won=result.bossHealth===0,knockout=result.attempt.health===0;
+            // Refresh the shared mission totals after an attempt, without
+            // making extra club reads between consecutive battle turns.
+            if(won||knockout||result.attempt.turns>=6){
+              if(document.getElementById("hunterClubsSection")?.style.display==="block")
+                void hunterClubs?.then(clubs=>clubs.refresh()).catch(()=>{});
             }
-            return result;
+            const own=document.getElementById("clubBossHunterArtwork"),foe=document.getElementById("clubBossArtwork");
+            const visible=()=>isCurrent()&&!!accountBossRequest&&!document.hidden&&own.getClientRects().length>0&&
+              !document.querySelector("dialog[open]")&&!reducedMotionRequested();
+            if(!visible())return;
+            window.scanbornMoves?.play(move==="guard"?own:foe,own,move,"fire");
+            const counter=result.attempt.health<attempt.health;
+            if(counter)setTimeout(()=>{
+              if(visible())window.scanbornMoves?.play(own,foe,result.attempt.turns%3?"Attack":"Heavy Attack","water");
+            },790);
+            if(!won&&!knockout)return;
+            soloSeekerEnding.prepare(won);
+            // These smaller portraits use the shared reaction effects. Let
+            // the last strike and both reactions finish before the Seeker.
+            await new Promise(resolve=>setTimeout(resolve,counter?1580:790));
+            if(!visible())return;
+            const winner=(won?own:foe).querySelector(".battle-artwork"),loser=(won?foe:own).querySelector(".battle-artwork");
+            window.scanbornReactions?.finish(winner,loser);
+            await new Promise(resolve=>setTimeout(resolve,1800));
+            if(visible())await soloSeekerEnding.play(won,visible);
           },
           find: id => document.getElementById(id),
           onVisual: state=>globalThis.window?.ScanbornWorldFX?.clubBoss(state)
@@ -565,12 +583,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-war1").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-ending1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,
         requestHQ: accountClubHQ,
         requestRaid: accountClubRaid,
+        seekerEnding: soloSeekerEnding,
         requestCup: accountClubCup,
         requestWar: accountClubWar, typeFactor,
         find: id => document.getElementById(id),
@@ -1039,6 +1058,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(onlineNativeActive)return; // Online screen owns its controls until the server match is left.
     // The confirmed discovery owns the screen until Next.
     if(scannerRevealActive)return;
+    if(currentSection==="battleSection"&&battleArena.dataset.finalPresentation)clearBattleEnding();
     // Leaving a live story fight through the normal game menu abandons it.
     // Invalidate queued turns so a parked world cannot receive a late win.
     if(currentSection==="battleSection"&&currentBattle?.arenaEncounter){
@@ -12567,10 +12587,15 @@ function renderBattleNextSteps(won){
   addAction("Edit team / choose battle",()=>battleAgainButton.click());
 }
 
+function clearBattleEnding(){
+  document.body?.classList?.remove("end-focus");
+  delete battleArena.dataset.finalPresentation;
+  if(typeof cancelSeekerEnding==="function")cancelSeekerEnding();
+}
 function resetBattleEndPresentation(){
+  clearBattleEnding();
   battleArena.querySelector?.(".seeker-command")?.remove();
   delete battleArena.dataset.legendaryTrial;
-  delete battleArena.dataset.finalPresentation;
   if(battleArena.dataset.moonPhase)clearMoonArena();
   if(battleArena.dataset.craterPhase)clearCraterArena();
   if(battleArena.dataset.rootPhase)clearRootheartArena();
@@ -12586,6 +12611,32 @@ function resetBattleEndPresentation(){
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
+}
+function localSeekerOpponent(battle){
+  // Single-partner duels have no trainer squad. Keep their combat scaling
+  // intact while showing the Seeker who actually issued the challenge.
+  const id=battle.arenaEncounter?.id;
+  const riven=["riven","duel:rivenReef","duel:ranger","duel:sparSky","duel:snowSpar",
+    "duel:windSpar","duel:ironSpar","duel:fenSpar"].includes(id);
+  const name=riven?"Riven":id==="duel:nella"?"Nella":battle.rivalName;
+  if(!name||name==="Corrupted Signal")return null;
+  if(battle.opponentLook)return {name,profile:battle.opponentLook};
+  // Local trainers do not have account profiles. Use the closest editor
+  // choices to the story portraits, keeping recurring rivals recognisable.
+  const looks={
+    Riven:[0,3,4,2],Nella:[1,1,3,4],
+    "Keeper Marina":[1,3,5,3],"Warden Cinder":[0,0,3,4],
+    "Guardian Terra":[1,4,2,1],"Master Volt":[0,0,2,5],
+    "Champion Astra":[1,0,4,5],"Director Veyr":[0,4,4,5],
+    "Scout Rowan":[0,3,2,1],"Captain Mira":[1,2,1,0],
+    "Challenger Flint":[0,2,3,2],"Tactician Nova":[1,3,4,3]
+  };
+  const [sex,hair,hairColor,jacket]=looks[name]||[1,2,0,3];
+  const choices={sex,hair,hairColor,jacket};
+  if(name==="Tactician Nova")Object.assign(choices,{
+    skinColor:3,eyeColor:5,headgear:"goggles",gloves:"fingerless",waist:"pouch",neck:"scarf"
+  });
+  return {name,profile:{avatarV4:{version:1,choices}}};
 }
 function finishBattle(won, message) {
   if (battleFinished) return;
@@ -12812,8 +12863,11 @@ function finishBattle(won, message) {
   if (won) battleResultArtwork.appendChild(celebrationArt());
   document.getElementById("continueClubInvite").hidden = !currentBattle.tutorial || !pendingClubCode;
   const finalTurnStatus=document.getElementById("battleTurnStatus");
+  const visible=()=>currentBattle===completedBattle&&battleFinished&&currentSection==="battleSection"&&
+    battleArena.style.display!=="none"&&battleArena.dataset.finalPresentation==="true";
+  const canAnimate=()=>visible()&&!document.hidden&&!reducedMotionRequested();
   const presentResult=()=>{
-    if(currentBattle!==completedBattle||!battleFinished)return;
+    if(!visible())return;
     if(completedBattle.prism){
       const strip=document.getElementById("prismBattlePulse");
       if(strip)strip.textContent=won?"Prismwing reveals the echo":"The dials fade · Try again";
@@ -12847,20 +12901,34 @@ function finishBattle(won, message) {
       scheduleNextEasyBattle(completedBattle,chainSpeed);
   };
   // Progress is already saved; the final hit gets its own presentation window.
-  const visible=()=>currentBattle===completedBattle&&battleFinished&&currentSection==="battleSection"&&battleArena.style.display!=="none";
   if(completedSpeed>1||document.hidden){
     if(visible())presentMotion();
     presentResult();
   }else{
     if(finalTurnStatus)finalTurnStatus.textContent="Final action — showing battle result shortly";
+    const opponent=localSeekerOpponent(completedBattle);
+    if(canAnimate()&&typeof prepareSeekerEnding==="function"){
+      try{prepareSeekerEnding(opponent,won);}catch{ /* Optional artwork. */ }
+    }
     setTimeout(()=>{
-      if(!visible()){presentResult();return;}
+      if(!visible())return;
       presentMotion();
       // Reduced motion retains the final-action message pacing, not the long pose wait.
-      if(reducedMotionRequested()){presentResult();return;}
+      if(!canAnimate()){presentResult();return;}
       // The longest creature-specific result animations take about 2.7 s.
       // Keep the original battlefield mounted until they have settled.
-      setTimeout(presentResult,3600);
+      document.body?.classList?.add("end-focus");
+      setTimeout(()=>{
+        if(!visible())return;
+        document.body?.classList?.remove("end-focus");
+        if(canAnimate()&&typeof playSeekerEnding==="function"){
+          try{
+            const ending=playSeekerEnding(won,opponent,canAnimate);
+            if(ending){ending.then(presentResult,presentResult);return;}
+          }catch{ /* A missing animation must never block the result. */ }
+        }
+        presentResult();
+      },3600);
     },battleActionWait(completedBattle));
   }
 }
@@ -15782,6 +15850,16 @@ function renderOverload(b,active){
     button.disabled=!active||!overloadAvailable(b,button.dataset.overload);
   }
 }
+// Battles retain control of their own outcomes, rewards and navigation.
+function prepareSeekerEnding(opponent,won){
+  window.ScanbornSeekerEndings?.prepare(won,expansion.profile||{},opponent);
+}
+function playSeekerEnding(won,opponent,isCurrent){
+  return window.ScanbornSeekerEndings?.play(won,expansion.profile||{},opponent,isCurrent)??null;
+}
+function cancelSeekerEnding(){
+  globalThis.window?.ScanbornSeekerEndings?.cancel();
+}
 // Presentation only. The monster's signature starts after the command exits.
 function commandAppearance(api,rival,opponentLook){
   const look=rival
@@ -16645,6 +16723,7 @@ function renderSecureWild({deferFinish=false}={}){
   const moveLabel=(combat,key)=>moveTitle(normalize(combat),key);
   secureWildVisuals ||= secureWildVisualFactory?.({
     document,win:window,command:seekerCommand,prepareSeekerCommand,
+    seekerEnding:soloSeekerEnding,
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
@@ -16857,9 +16936,11 @@ window.ScanbornNativePvP={
     if(currentSection==='battleSection'&&battleArena.style.display==='block'&&!battleFinished)return false;
     stopEasyBattle(currentBattle,'');window.showSection('battleSection');
     currentBattle=null; // abandoned/finished local encounters never become online state
-    // Warm only the battle artwork. The profile editor sheets are much larger.
-    prepareSeekerCommand();
-    prepareSeekerCommand(true,match.opponentLook);
+    // A recovered result does not need the command animation sheets.
+    if(match.phase==='active'){
+      prepareSeekerCommand();
+      prepareSeekerCommand(true,match.opponentLook);
+    }
     onlineNativeActive=true;onlineVisualSeat=match.seat;onlineVisualBattle=null;onlineResultShown=false;onlineVisualMembers.clear();
     battleFinished=false;resetBattleEndPresentation();playerIsDefending=false;shieldCapsuleActive=false;
     battleSetup.style.display='none';battleArena.style.display='block';battleArena.dataset.onlinePvp='true';
@@ -16872,28 +16953,39 @@ window.ScanbornNativePvP={
     battleItemsPanel.hidden=true;squadSwitchPanel.hidden=true;squadRoster.replaceChildren();
     document.getElementById('battleRewardSummary').hidden=true;document.getElementById('battleNextSteps').hidden=true;
     globalThis.window?.ScanbornBattleFX?.reset();globalThis.window?.ScanbornWeather?.sync(null);
-    globalThis.window?.ScanbornMusic?.scene('arena',true);window.scrollTo?.(0,0);return true;
+    if(match.phase==='active')globalThis.window?.ScanbornMusic?.scene('arena',true);
+    window.scrollTo?.(0,0);return true;
   },
   frame:onlineNativeFrame,
   animate:onlineNativeAnimate,
   defeat(side,name){if(onlineNativeActive)window.ScanbornTransitions?.defeat(side,name);},
-  result(match){
+  result(match,{recovered=false}={}){
     if(!onlineNativeActive||onlineResultShown)return;onlineResultShown=true;
     const won=match.result==='Victory',draw=match.result==='Draw';
+    const finishedBattle=onlineVisualBattle;
+    const isCurrent=()=>onlineNativeActive&&onlineResultShown&&onlineVisualBattle===finishedBattle;
+    const canPlay=()=>isCurrent()&&currentSection==='battleSection'&&!reducedMotionRequested()&&!document.hidden;
+    const animate=!recovered&&!draw&&finishedBattle&&canPlay();
+    const opponent={name:match.ai?.name||match.opponent||'Opponent',profile:match.opponentLook};
     document.getElementById('battleUtility').inert=true;
     battleControls.inert=true;
     window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
-    if(!draw&&onlineVisualBattle){
+    if(animate){
+      document.body.classList.add('end-focus');
+      try{prepareSeekerEnding(opponent,won);}catch{/* Optional artwork. */}
       const winner=(won?playerBattleMonster:enemyBattleMonster).querySelector('.creature-artwork'),loser=(won?enemyBattleMonster:playerBattleMonster).querySelector('.creature-artwork');
       let finished=false;try{if(!window.EmberfangRig?.active(winner)&&!window.EmberfangRig?.active(loser))finished=window.ScanbornMotion?.finish(winner,loser)===true;}catch{}
       if(!finished)try{finished=finishNativeBattleMotion(winner,loser);}catch{}
-      if(!finished)window.scanbornReactions?.finish(winner,loser);
-      battleResultArtwork.replaceChildren(createArtwork(won?onlineVisualBattle.player:onlineVisualBattle.enemy,true,(won?onlineVisualBattle.player:onlineVisualBattle.enemy).name==="Nebuloom"));
-      if(won)battleResultArtwork.appendChild(celebrationArt());
+      if(!finished)try{window.scanbornReactions?.finish(winner,loser);}catch{}
     }
-    const finishedBattle=onlineVisualBattle;
+    if(!draw&&finishedBattle){
+      const winner=won?finishedBattle.player:finishedBattle.enemy;
+      battleResultArtwork.replaceChildren(createArtwork(winner,true,winner.name==="Nebuloom"));
+      if(won&&animate)battleResultArtwork.appendChild(celebrationArt());
+    }
     const reveal=()=>{
-      if(!onlineNativeActive||!onlineResultShown||onlineVisualBattle!==finishedBattle)return;
+      if(!isCurrent())return;
+      document.body.classList.remove('end-focus');
       document.getElementById('battleResultTitle').textContent=match.result;
       document.getElementById('battleResultContext').textContent=match.ai
         ? 'AI Seeker · '+match.ai.name+' · Skill '+match.ai.skill+'/5'
@@ -16906,16 +16998,18 @@ window.ScanbornNativePvP={
       // On small screens the record sits below the arena. Only move the
       // view when the final poses have finished and the result is visible.
       if(match.ai||match.ranked)battleResult.scrollIntoView?.({block:'center',behavior:reducedMotionRequested()?'instant':'smooth'});
-      if(!draw&&finishedBattle){
+      if(!recovered&&!draw&&finishedBattle){
         playGameSound(won?'victory':'defeat');
         window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
         window.ScanbornTransitions?.result(finishedBattle,won,0);
       }
     };
-    if(draw||reducedMotionRequested()||document.hidden){reveal();return;}
-    // The controller awaits the existing final pose window before updating
-    // the header, enabling dismissal or announcing the result.
-    return new Promise(resolve=>setTimeout(resolve,3600)).then(reveal);
+    if(!animate){reveal();return;}
+    // Keep the same controller lock through the Scanborn poses and both
+    // Seekers. A missing or interrupted visual must still release the record.
+    return new Promise(resolve=>setTimeout(resolve,3600))
+      .then(()=>canPlay()&&playSeekerEnding(won,opponent,canPlay))
+      .then(reveal,reveal);
   },
   unmount(){
     if(!onlineNativeActive)return;

@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -85,16 +85,26 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     actionHost=actions;
     stage.append(actions);
   }
-  let encounterId=null,finished=null,attached=false;
+  let encounterId=null,finished=null,attached=false,ending=null;
   const actionWindow=1800;
   let timers=[],completeSequence=null;
   const cosmetic=(fn)=>{try{return fn();}catch{return undefined;}};
   const clear=()=>{if(attached)stage.querySelector?.(".seeker-command")?.remove();for(const timer of timers)win.clearTimeout(timer);timers=[];const done=completeSequence;completeSequence=null;done?.();};
   const reduced=()=>doc.hidden||doc.documentElement?.classList?.contains("scanborn-reduced-motion")||win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  function endPresentation(){
+    if(!ending)return;
+    const current=ending;
+    ending=null;
+    win.clearTimeout(current.timer);
+    doc.removeEventListener("visibilitychange",current.visibility);
+    if(current.playing)cosmetic(()=>seekerEnding?.cancel());
+    delete stage.dataset.wildFinalMotion;
+    removeActions();
+  }
   function restore(){
     clear();
+    endPresentation();
     removeActions();
-    delete stage.dataset.wildFinalMotion;
     if(!attached)return;
     for(const [node,hidden,display,inert] of original){node.hidden=hidden;node.style.display=display;node.inert=inert;}
     stage.classList.remove("secure-wild-stage");
@@ -106,9 +116,10 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
   function render(root,view){
     const state=view.battle?.state;
     if(!state||!state.playerCombat||!state.enemyCombat){restore();return false;}
-    if(encounterId!==view.encounter?.id){clear();encounterId=view.encounter?.id;finished=null;cosmetic(()=>win.ScanbornTransitions?.message("Wild encounter"));for(const side of sides)delete current[side];}
+    const changed=encounterId!==view.encounter?.id;
+    if(changed){clear();endPresentation();encounterId=view.encounter?.id;finished=null;cosmetic(()=>win.ScanbornTransitions?.message("Wild encounter"));for(const side of sides)delete current[side];}
     const historicalOutcome=view.receipt?.outcome||view.battle.status;
-    const historicalResult=!attached&&["won","lost"].includes(historicalOutcome);
+    const historicalResult=(changed||!attached)&&["won","lost"].includes(historicalOutcome);
     // Opening a completed encounter for settlement should not replay effects or
     // load two motion engines. A victory reached in this session still animates.
     if(historicalResult)finished=historicalOutcome;
@@ -173,11 +184,22 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     const winner=outcome==="won"?"player":"enemy";
     if(!reduced()){
       stage.dataset.wildFinalMotion="true";
-      const id=encounterId;
-      win.setTimeout(()=>{
-        if(attached&&encounterId===id&&finished===outcome){
-          delete stage.dataset.wildFinalMotion;
-          removeActions();
+      // Settlement can redraw this encounter while its last poses play.
+      // Hold the result through both sequences without delaying settlement.
+      const sequence=ending={visibility:()=>{if(doc.hidden)endPresentation();}};
+      const valid=()=>ending===sequence&&attached&&stage.isConnected&&!reduced();
+      doc.addEventListener("visibilitychange",sequence.visibility);
+      cosmetic(()=>seekerEnding?.prepare(outcome==="won"));
+      sequence.timer=win.setTimeout(async()=>{
+        try{
+          if(valid()&&seekerEnding){
+            sequence.playing=true;
+            await seekerEnding.play(outcome==="won",valid);
+          }
+        }catch{/* Always release the confirmed result if the artwork fails. */}
+        finally{
+          sequence.playing=false;
+          if(ending===sequence)endPresentation();
         }
       },3600);
       const winnerArt=current[winner]?.art,loserArt=current[other(winner)]?.art;

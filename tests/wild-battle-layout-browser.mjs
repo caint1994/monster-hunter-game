@@ -17,7 +17,17 @@ try {
    const {renderWildBattlePanel}=await import(panel);
    const root=document.getElementById('secureWildBattlePanel'), stage=document.querySelector('.battle-stage-3d');
    const calls=[], motions=[];
-   const presentation=createWildBattleVisuals({document,win:window,artwork(m,side){const a=document.createElement('div');a.className='creature-artwork battle-artwork';a.dataset.battleSide=side;const img=document.createElement('img');img.alt=m.name;img.width=130;img.height=130;img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="130" height="130"><circle cx="65" cy="65" r="45" fill="teal"/></svg>');a.append(img);return a;},moveLabel:(m,k)=>k,types:()=>['water'],loadMotion:name=>motions.push(name)});
+   const endings=[], prepared=[];
+   let release,current;
+   const seekerEnding={
+     prepare(won){prepared.push(won)},
+     play(won,isCurrent){
+       endings.push(won);current=isCurrent;
+       return new Promise(resolve=>{release=resolve});
+     },
+     cancel(){release();endings.push('cancel')}
+   };
+   const presentation=createWildBattleVisuals({document,win:window,seekerEnding,artwork(m,side){const a=document.createElement('div');a.className='creature-artwork battle-artwork';a.dataset.battleSide=side;const img=document.createElement('img');img.alt=m.name;img.width=130;img.height=130;img.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="130" height="130"><circle cx="65" cy="65" r="45" fill="teal"/></svg>');a.append(img);return a;},moveLabel:(m,k)=>k,types:()=>['water'],loadMotion:name=>motions.push(name)});
    const combat={level:50,role:'support',elements:['water'],moves:['physical','slam','energy','breaker']};
    const state={phase:'player_action',playerCombat:combat,enemyCombat:combat,playerSpecies:'Smokewraith',enemySpecies:'Aquavelle',playerHP:100,playerMaxHP:100,enemyHP:100,enemyMaxHP:100,playerSignal:30,enemySignal:20};
    const view={capabilities:['field','tactic','special'],encounter:{id:'test'},battle:{state,status:'active',turn_number:1},busy:false};
@@ -59,15 +69,38 @@ try {
      enemyRig===stage.querySelector('#enemyBattleMonster .battle-artwork')&&
      stage.querySelector('.secure-wild-actions').inert&&
      getComputedStyle(root.querySelector('.secure-wild-result')).visibility==='hidden';
-   draw();
+   draw();presentation.finish(view);
    const repeatStable=stage.getBoundingClientRect().top===stageTop&&
      enemyRig===stage.querySelector('#enemyBattleMonster .battle-artwork')&&
      getComputedStyle(root.querySelector('.secure-wild-result')).visibility==='hidden';
+   if(endings.length||prepared.length!==1)throw Error('Seeker must wait for both Scanborn');
    await new Promise(resolve=>setTimeout(resolve,3700));
+   draw();presentation.finish(view);
+   if(endings.length!==1||!endings[0]||!current()||getComputedStyle(root.querySelector('.secure-wild-result')).visibility!=='hidden')
+     throw Error('Settlement redraw must keep the live victory and the result lock');
+   release();await Promise.resolve();
    const resultVisible=getComputedStyle(root.querySelector('.secure-wild-result')).visibility==='visible'&&
      stage.getBoundingClientRect().top===stageTop&&!stage.querySelector('.secure-wild-actions');
    presentation.restore();
-   return {...before,terminalStable,repeatStable,resultVisible,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
+   draw();presentation.finish(view);
+   if(current()||prepared.length!==1||motions.length!==2||stage.dataset.wildFinalMotion)
+     throw Error('Restored receipt must not reload artwork or replay the ending');
+   const firstMotions=motions.slice();
+   // Exercise the opposite result with an interrupted presentation.
+   view.encounter.id='loss';view.battle.status='active';view.receipt=null;
+   state.enemyHP=100;draw();
+   state.playerHP=0;view.battle.status='lost';draw();
+   const schedule=window.setTimeout;
+   let afterPoses;
+   window.setTimeout=(fn,ms)=>ms===3600?(afterPoses=fn,0):schedule(fn,ms);
+   presentation.finish(view);
+   window.setTimeout=schedule;
+   const ending=afterPoses();
+   if(endings.length!==2||endings[1]!==false||!current())throw Error('Missing wild defeat');
+   presentation.restore();
+   await ending;
+   if(current()||endings[2]!=='cancel'||stage.dataset.wildFinalMotion)throw Error('Stale defeat on a restored stage');
+   return {...before,motions:firstMotions,terminalStable,repeatStable,resultVisible,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
  },{visuals:asModule('wild-battle-visuals.mjs'),panel:asModule('wild-battle-panel.mjs')});
  assert.ok(result.menuOpen&&result.menuClosed&&result.stableStage&&result.nativeLook&&result.nativeInArena&&result.actionInStage&&result.oneActionGroup&&result.offlineHidden&&result.terminalStable&&result.repeatStable&&result.resultVisible&&result.restored&&result.removedActions,JSON.stringify(result));
  assert.deepEqual(result.calls,[['core','physical']]);

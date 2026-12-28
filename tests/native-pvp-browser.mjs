@@ -33,9 +33,9 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  return {data:{mode:fakePvP.m?.mode||'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[],...fakePvP.season}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
-const scripts=['seeker-poses.js','seeker-avatar.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','roster-still-frames.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
+const scripts=['seeker-poses.js','seeker-avatar.js','seeker-endings.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','roster-still-frames.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
 const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.fakePvP.ready=true;</script></body>');
-const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
+const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf'};
 test('online warmup reuses exact original portraits, deduplicates requests and never awaits asset loading',async()=>{
  const images=[],rigs=[];
  class FakeImage{constructor(){images.push(this);}}
@@ -72,6 +72,8 @@ async function withNativeArena(check){
  await page.addInitScript(()=>{
   localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'fixture1',name:'Cindergeist',familyId:'smoke',level:100,rarity:'Epic',xp:0}]));
   localStorage.setItem('monsterInventory',JSON.stringify({potion:8,battery:5,shield:2}));
+  localStorage.setItem('monsterDiscoveryExpansion',JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},
+   profile:{name:'John',avatarV4:{version:1,choices:{sex:0,hair:3,hairColor:2,jacket:1}}}}));
  });
  await page.goto(origin+'/?guest=1');
  await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP,{timeout:15000});
@@ -79,6 +81,9 @@ async function withNativeArena(check){
  await page.evaluate(()=>{
   const stage=document.querySelector('#battleArena .battle-stage-3d');
   fakePvP.commands=[];
+  fakePvP.defeats=[];
+  const defeat=ScanbornNativePvP.defeat;
+  ScanbornNativePvP.defeat=(side,name)=>{fakePvP.defeats.push(side);defeat(side,name)};
   new MutationObserver(records=>{
    for(const record of records)for(const el of record.addedNodes){
     if(el.nodeType!==1)continue;
@@ -97,6 +102,19 @@ async function assertMonsterField(page){
  const field=page.locator('#battleArena .battle-stage-3d');
  assert.equal(await field.locator('.field-seeker,.seeker-avatar,.seeker-command').count(),0,'Only Scanborn stay on the field');
  for(const side of ['player','enemy'])assert.equal(await field.locator('#'+side+'BattleMonster > .battle-artwork').count(),1);
+}
+
+async function assertSeekerEnding(page,outcome){
+ const pair=page.locator('#pair-end[data-rival="true"][data-outcome="'+outcome+'"]');
+ await pair.waitFor({timeout:15000});
+ assert.equal(await page.locator('#battleResult').isVisible(),false);
+ assert.equal(await page.locator('#pvpExitBattle').isDisabled(),true);
+ assert.equal(await page.locator('#pvpActionStatus').innerText(),'Resolving turn');
+ assert.ok(await page.evaluate(()=>document.getElementById('battleControls').inert&&document.getElementById('battleUtility').inert));
+ await page.waitForFunction(()=>Number(document.getElementById('pair-end')?.dataset.frame)>=4);
+ assert.equal(await page.locator('#battleResult').isVisible(),false);
+ await page.locator('#battleResult').waitFor();
+ assert.equal(await page.locator('body.end-focus,#pair-end').count(),0);
 }
 
 test('real native game and combat screen route every online control, replay attacks, switch and Surge with no local rewards', {timeout:120000},()=>withNativeArena(async(page,errors)=>{
@@ -299,7 +317,10 @@ test('real native game and combat screen route every online control, replay atta
  await page.waitForFunction(()=>document.getElementById('battleControls').inert,null,{timeout:10000});
  await assertMonsterField(page);
  assert.ok(await resultHidden(),'Wait for the Scanborn result poses');
- await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block');
+ assert.equal(await page.locator('body.end-focus').count(),1);
+ assert.equal(await page.locator('#pair-end').count(),0);
+ assert.deepEqual(await page.evaluate(()=>fakePvP.defeats),['player'],'Only the mid-battle KO plays a solo defeat');
+ await assertSeekerEnding(page,'won');
  await assertMonsterField(page);
  assert.deepEqual(await page.evaluate(()=>fakePvP.commands),['rival','rival','player']);
  assert.deepEqual(await page.evaluate(()=>['pvpTimer','pvpActionStatus','battleResultTitle'].map(id=>document.getElementById(id).textContent)),['Victory','Victory','Victory']);
@@ -400,7 +421,7 @@ test('AI Seeker offer enters the native arena, replays boosts and replacement, t
   assert.equal(await page.locator('#pvpActionStatus').innerText(),'Resolving turn');
   assert.equal(await page.locator('#battleResult').isVisible(),false);
   assert.equal(await page.locator('#pvpExitBattle').isDisabled(),true);
-  await page.locator('#battleResult').waitFor();
+  await assertSeekerEnding(page,win?'won':'lost');
   await assertMonsterField(page);
   assert.deepEqual(await page.evaluate(()=>fakePvP.commands.splice(0)),win?['player','rival']:['rival']);
   assert.equal(await page.locator('#battleResultTitle').textContent(),win?'Victory':'Defeat');
@@ -449,6 +470,7 @@ test('Founders matches display server ratings for AI, human and recovered result
  });
  await page.waitForFunction(()=>document.querySelector('#pvpActionStatus').textContent==='Resolving turn');
  assert.equal(await page.locator('.pvp-founders-result').count(),0);
+ await assertSeekerEnding(page,'won');
  await page.waitForFunction(()=>{
   const card=document.querySelector('.pvp-founders-result')?.getBoundingClientRect();
   return card&&card.top>=0&&card.bottom<=innerHeight;
@@ -460,7 +482,6 @@ test('Founders matches display server ratings for AI, human and recovered result
  assert.match(await page.locator('.pvp-rating-note').textContent(),/repeat opponent/);
  assert.match(await page.locator('#battleResultOverview').textContent(),/no EXP, coins or items/);
  assert.equal(await page.locator('.pvp-ai-record,.battle-result-metric').count(),0);
- await page.emulateMedia({reducedMotion:'reduce'});
  for(const [outcome,delta] of [['Defeat',-15],['Draw',0]]){
   await page.locator('#battleAgainButton').click();
   await page.locator('#liveSeekerLobby').waitFor();
@@ -469,12 +490,49 @@ test('Founders matches display server ratings for AI, human and recovered result
     result,ratingDelta,ranked:true,rating:0,tier:'Bronze',rank:null,opponent:'<img src=x>',opponentRating:1001,actions:[]};
   },[outcome,delta]);
   await page.locator('#arenaLoad').click();
-  await page.locator('#battleResult').waitFor();
+  await page.locator('#battleResult').waitFor({timeout:3000});
+  assert.equal(await page.locator('body.end-focus,#pair-end').count(),0,'A recovered result opens immediately');
   assert.deepEqual(await scores(),['0',String(delta),'Unplaced','Bronze']);
   assert.equal(await page.locator('#pvpLiveInfo').textContent(),'Ranked <img src=x> · 1,001');
   assert.equal(await page.locator('#pvpLiveInfo img,#battleResultContext img,.pvp-ai-badge,.pvp-rating-note').count(),0);
  }
  assert.deepEqual(await saved(),before);
+}));
+
+test('club results respect ties, reduced motion and cancellation on a new battle', {timeout:45000},()=>withNativeArena(async page=>{
+ const immediate=await page.evaluate(()=>{
+  window.showSection('battleSection');
+  const view=ScanbornOnlineBattleView.create(ScanbornNativePvP,()=>{throw Error('Early dismissal')});
+  fakePvP.club=(id,result)=>{
+   const m={...structuredClone(fakePvP.original),id,mode:'casual',channel:'club',clubCup:true,clubWar:true,opponent:'Luma'};
+   m.opponentLook.avatarV4.choices={sex:1,hair:3,hairColor:4,jacket:3,skinColor:3,eyeColor:5,
+     headgear:'goggles',gloves:'fingerless',waist:'pouch',neck:'scarf'};
+   if(!view.present(m))throw Error('Club battle did not mount');
+   if(!result)return;
+   const done={...m,result,phase:'done',actions:[]};
+   view.present(done);view.present(done);
+   return !document.querySelector('body.end-focus,#pair-end')&&document.getElementById('battleResult').style.display==='block'
+     &&!document.getElementById('pvpExitBattle').disabled&&document.getElementById('battleResultTitle').textContent===result;
+  };
+  const tie=fakePvP.club('tie','Draw');
+  document.documentElement.classList.add('scanborn-reduced-motion');
+  const reduced=fakePvP.club('reduced','Victory');
+  document.documentElement.classList.remove('scanborn-reduced-motion');
+  return [tie,reduced];
+ });
+ assert.deepEqual(immediate,[true,true]);
+ await page.evaluate(()=>fakePvP.club('leaving','Defeat'));
+ await page.locator('#pair-end[data-outcome="lost"][data-rival="true"]').waitFor();
+ assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType('resource')
+  .map(e=>new URL(e.name).pathname).filter(p=>p.startsWith('/assets/seeker/end/')&&p.endsWith('.webp')).sort()),
+  ['/assets/seeker/end/jl.webp','/assets/seeker/end/nw.webp'],'The player loses and the saved rival wins');
+ await page.evaluate(()=>{
+  document.getElementById('battleAgainButton').click();
+  fakePvP.club('next');
+ });
+ await page.waitForFunction(()=>!document.querySelector('body.end-focus,#pair-end')&&!document.getElementById('attackButton').disabled);
+ assert.equal(await page.locator('#battleResult').isVisible(),false);
+ assert.equal(await page.locator('#pvpActionStatus').innerText(),'Your turn — choose a move');
 }));
 
 // Mount the original 52 creature renderers in the actual online arena, using
@@ -534,3 +592,44 @@ test('all 52 original creature artworks and motion renderers load on both sides 
   assert.deepEqual(errors,[]);assert.deepEqual(assetProblems,[]);
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 });
+
+test('Seeker endings draw six distinct cels for both outcomes across every hairstyle and jacket', {timeout:120000},()=>withNativeArena(async page=>{
+ const count=await page.evaluate(async()=>{
+  const canvas=document.createElement('canvas');
+  canvas.width=144;canvas.height=160;
+  const g=canvas.getContext('2d',{willReadFrequently:true});
+  const api=ScanbornSeekerAvatar;
+  const hats=['none','goggles','cap','headband','headset'];
+  let count=0;
+  // Cross the full garment and hair matrix, rotating all six palettes,
+  // accessory slots and off-camera choices through both body types.
+  for(const sex of [0,1])for(const won of [true,false])for(let jacket=0;jacket<6;jacket++){
+   for(let hair=0;hair<6;hair++){
+    const look=api.normalize({sex,hair,jacket,skinColor:hair,hairColor:jacket,eyeColor:(hair+jacket)%6,
+      headgear:hats[(hair+jacket)%5],gloves:hair%2?'fingerless':'none',neck:jacket%2?'scarf':'none',
+      waist:(hair+jacket)%2?'pouch':'none',wrist:hair%2?'scanner':'none',trousers:jacket,boots:hair});
+    const before=JSON.stringify(look);
+    const {draw}=await ScanbornSeekerPoses.loadEnding(look,won);
+    const stamps=new Set();
+    for(let frame=0;frame<6;frame++){
+     g.clearRect(0,0,144,160);
+     g.save();g.translate(72,160);draw(g,frame,142);g.restore();
+     const pixels=g.getImageData(0,0,144,160).data;
+     let head=0,torso=0,stamp=0;
+     for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i+3]<100)continue;
+      if(i<144*46*4)head++;
+      if(i>144*83*4)torso++;
+      stamp=(Math.imul(stamp,31)+i+pixels[i])|0;
+     }
+     if(head<125||torso<600)throw Error('Incomplete Seeker '+[sex,jacket,hair,won,frame]);
+     stamps.add(stamp);
+     count++;
+    }
+    if(stamps.size!==6||before!==JSON.stringify(look))throw Error('Duplicated frame or mutated profile '+before);
+   }
+  }
+  return count;
+ });
+ assert.equal(count,864);
+}));

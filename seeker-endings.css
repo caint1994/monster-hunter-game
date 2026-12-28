@@ -1,0 +1,17 @@
+@font-face{font-family:SeekerScore;src:url("assets/seeker/end/BarlowCondensed_700Bold_Italic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:SeekerTitle;src:url("assets/seeker/end/BarlowCondensed_700Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+body.end-focus #battleArena .battle-stage-3d{
+  animation:seeker-focus 650ms 180ms ease both;
+  position:relative;z-index:15;
+}
+@keyframes seeker-focus{
+  from{box-shadow:0 0 0 150vmax #050d1b00}
+  to{box-shadow:0 0 0 150vmax #050d1bc9}
+}
+#pair-end{
+  display:block;position:fixed;inset:0;z-index:2147483647;pointer-events:auto;
+  width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;
+  padding:0;margin:0;touch-action:none;
+}
+body.end-focus #compactBattleControls{animation:seeker-dim 410ms 220ms ease both}
+@keyframes seeker-dim{to{opacity:.26}}
