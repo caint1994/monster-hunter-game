@@ -279,7 +279,8 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
   const {context,page,errors}=await fixture();
   try{
     await page.evaluate(()=>window.showSection("scannerSection"));
-    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+    // 0299770000352 rolls a Common Infernodrake in roster v3, matching Fixture-0.
+    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[35,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
     async function scan(){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
@@ -1606,7 +1607,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
 test("full-screen discovery holds monster, item, equipment and encounter reveals until Next without granting twice",async()=>{
   const {context,page,errors}=await fixture({width:320,reducedMotion:"no-preference"});
   try{
-    await page.evaluate(()=>{window.__qolRewardSeeds=[62,37,2,14];showSection("scannerSection");});
+    await page.evaluate(()=>{window.__qolRewardSeeds=[35,37,2,14];showSection("scannerSection");});
     async function camera(code){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
@@ -1714,7 +1715,7 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   assert.equal(await page.evaluate(()=>window.ScanbornSound.context()),null);
   assert.deepEqual(await saved(page),before);
   await page.evaluate(()=>window.showSection("scannerSection"));await waitTrack("scanner");
-  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[35,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
   await page.locator("#startButton").click();
   await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
   await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
