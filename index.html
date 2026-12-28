@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="battle-focus.css?v=20261228-poses3">
   <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
-  <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
+  <link rel="stylesheet" href="battle-squad.css?v=20261228-wild2">
   <link rel="stylesheet" href="collection-ui.css?v=20261228-visuals1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
@@ -574,7 +574,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
     <details class="inventory-card" data-keywords="barcode camera permission energy recharge photo upload iphone duplicate">
       <summary>Scanning &amp; energy</summary>
-      <p>Scan a product barcode with your camera or upload a clear photo. Rewards are added before the reveal; a wild encounter must be resolved. Each barcode can be scanned once per day (reset at 00:00 UTC). Scanner energy regenerates over time.</p>
+      <p>Scan a product barcode with your camera or upload a clear photo. If a wild enemy appears, choose Battle or Run on the squad screen. Running gives no rewards and still counts as a scan. Each barcode can be scanned once per day (reset at 00:00 UTC). Scanner energy regenerates over time.</p>
       <p>If the camera fails, allow camera access in browser settings, use brighter lighting and avoid glare. Try taking or uploading a photo instead.</p>
       <button type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
     </details>
@@ -1248,7 +1248,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </section>
       <details class="squad-seeker-details"><summary>Seeker details</summary><div id="battleSetupIdentity"></div></details>
       <div id="squadBattleActions" class="battle-squad-actions squad-battle-actions">
+        <p id="wildSetupStatus" role="status" hidden></p>
         <button id="startBattleButton" type="button" aria-describedby="startBattleRequirement" disabled>START BATTLE</button>
+        <button id="runWildButton" type="button" class="secondary" hidden>Run</button>
+        <button id="refreshWildButton" type="button" class="secondary" hidden>Refresh encounter</button>
         <p id="startBattleRequirement" class="unlock-requirement" role="status">Select at least one Scanborn to begin.</p>
       </div>
     </section>
@@ -1520,7 +1523,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="ascension.js?v=20261227-asc1"></script>
 <script src="seeker-tokens.js?v=20261228-curve1"></script>
 <script src="scanner-encounter.js?v=20261228-scanner1"></script>
-<script src="script.js?v=20261228-knockturn1"></script>
+<script src="script.js?v=20261228-wild2"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>

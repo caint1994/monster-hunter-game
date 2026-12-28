@@ -29,7 +29,7 @@ Deno.serve(async (req:Request)=>{
     let body;try{body=JSON.parse(raw);}catch{return reply(400,{allowed:false,reason:"invalid_json"});}
     if(!body||typeof body!=="object"||Array.isArray(body))return reply(400,{allowed:false,reason:"invalid_request"});
     const op=body.operation;
-    const permitted:Record<string,string[]>={status:["operation","encounterId"],start:["operation","encounterId","squad","revision"],action:["operation","encounterId","turn","action","key","target"],settle:["operation","encounterId"]};
+    const permitted:Record<string,string[]>={status:["operation","encounterId"],start:["operation","encounterId","squad","revision"],action:["operation","encounterId","turn","action","key","target"],settle:["operation","encounterId"],flee:["operation","encounterId"]};
     if(typeof op!=="string"||!Object.hasOwn(permitted,op)||Object.keys(body).some(k=>!permitted[op].includes(k)))return reply(400,{allowed:false,reason:"invalid_request"});
     if((op!=="status"||body.encounterId!==undefined)&&!uuid(body.encounterId))return reply(400,{allowed:false,reason:"invalid_encounter"});
     if(op==="start"&&(!Array.isArray(body.squad)||body.squad.length<1||body.squad.length>3||body.squad.some((x:unknown)=>!str(x,256))||new Set(body.squad).size!==body.squad.length||!int(body.revision,1,Number.MAX_SAFE_INTEGER)))return reply(400,{allowed:false,reason:"invalid_squad_or_revision"});
@@ -39,8 +39,10 @@ Deno.serve(async (req:Request)=>{
       if(["core","item","support","field","tactic"].includes(a)?!str(body.key,40):body.key!==undefined)return reply(400,{allowed:false,reason:"invalid_key"});
       if(a==="switch"?!int(body.target,0,2):body.target!==undefined)return reply(400,{allowed:false,reason:"invalid_target"});
     }
-    const args={p_user:user.id,p_operation:op,p_encounter:body.encounterId??null,p_squad:body.squad??null,p_revision:body.revision??null,p_turn:body.turn??null,p_action:body.action??null,p_key:body.key??null,p_target:body.target??null};
-    const rpc=await fetch(url+"/rest/v1/rpc/scanborn_wild_gateway",{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify(args)});
+    const endpoint=op==="flee"?"scanborn_flee_wild":"scanborn_wild_gateway";
+    const args=op==="flee"?{p_user:user.id,p_encounter:body.encounterId}:
+      {p_user:user.id,p_operation:op,p_encounter:body.encounterId??null,p_squad:body.squad??null,p_revision:body.revision??null,p_turn:body.turn??null,p_action:body.action??null,p_key:body.key??null,p_target:body.target??null};
+    const rpc=await fetch(url+"/rest/v1/rpc/"+endpoint,{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify(args)});
     if(!rpc.ok){console.error("Wild gateway request failed",rpc.status);return reply(503,{allowed:false,reason:"service_unavailable"});}
     return reply(200,await rpc.json());
   }catch{ return reply(503,{allowed:false,reason:"service_unavailable"}); }

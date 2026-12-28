@@ -2213,6 +2213,34 @@ test("wild enemy scans persist before reveal with no skip button", async () => {
   assert.ok(!findText(panel,"LEAVE ENCOUNTER"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
+test("guest Run requires confirmation, preserves the daily scan and unlocks the scanner without XP",async()=>{
+  let allow=false;
+  const app=createGame(undefined,"",null,null,null,null,null,null,null,{confirm:()=>allow});
+  await scanFixture(app,"9900000000004");
+  await findText(app.el("monsterPanel"),"⚔️ BATTLE WILD SCANBORN").click();
+  const run=app.el("runWildButton"),daily=app.storage.get(dailyScanKey);
+  assert.equal(run.hidden,false);
+  assert.equal(app.el("startBattleButton").disabled,true);
+  await run.click();
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
+  allow=true;
+  app.localStorage.failWrites=true;
+  await run.click();
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
+  assert.match(app.el("wildSetupStatus").textContent,/storage/);
+  app.localStorage.failWrites=false;
+  await run.click();
+  assert.equal(savedEncounter(app).pendingWildBarcode,null);
+  assert.deepEqual(savedEncounter(app).resolvedWildEncounters,["0299770000338"]);
+  assert.equal(app.storage.get(dailyScanKey),daily);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+  app.browserWindow.showSection("scannerSection");
+  assert.equal(app.el("scannerSection").style.display,"block");
+  await scanFixture(app,"9900000000004");
+  assert.match(app.el("status").textContent,/Already scanned today/);
+  app.browserWindow.showSection("battleSection");
+  assert.equal(run.hidden,true);
+});
 test("starting a wild battle preserves the pending barcode and opponent", async () => {
   // The generated enemy is Coralith, which shares a family with the revealed Reefrazor.
   const app=createGame(undefined,"",againstSlot(30,0.5));

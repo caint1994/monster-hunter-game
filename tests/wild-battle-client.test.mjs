@@ -16,6 +16,26 @@ test("disabled rollout leaves the existing game untouched",async()=>{
   assert.equal((await client.start(["one"],1)).reason,"no_encounter");
   assert.equal(calls.length,1);
 });
+test("Run requires a pending encounter, never sends a squad and cannot be repeated",async()=>{
+  const {client,calls}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle:null}:{allowed:true,fled:true,revision:8});
+  assert.equal((await client.flee()).allowed,false);
+  await client.refresh();
+  assert.equal((await client.flee()).revision,8);
+  assert.deepEqual(calls[1],{operation:"flee",encounterId:encounter.id});
+  assert.equal(client.view().encounter.status,"fled");
+  assert.equal((await client.flee()).allowed,false);
+  assert.equal((await client.start(["one"],8)).allowed,false);
+  assert.equal(calls.length,2);
+});
+test("Run fails closed on an incomplete reply and cannot forfeit an active battle",async()=>{
+  const {client,calls}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle:calls.length>1?battle:null}:{allowed:true});
+  await client.refresh();
+  await assert.rejects(client.flee(),/confirmation/);
+  assert.equal((await client.flee()).reason,"refresh_required");
+  await client.refresh();
+  assert.equal((await client.flee()).reason,"battle_already_started");
+  assert.deepEqual(calls.map(c=>c.operation),["status","flee","status"]);
+});
 test("start, advance and settle from server responses",async()=>{
   const {client,calls}=setup(body=>{
     if(body.operation==="status")return {allowed:true,encounter,battle:null};

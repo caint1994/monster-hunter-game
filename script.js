@@ -112,6 +112,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
   let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildPresentation = null, secureWildMode = "unknown", secureWildError = "";
+  let wildSetupTask = "";
+  async function wildSetupRequest(request){
+    let timer;
+    try{
+      return await Promise.race([request,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error("Encounter request timed out")),15000);
+      })]);
+    }finally{clearTimeout(timer);}
+  }
   const secureWildPending = () => !!secureWild?.view().encounter;
 
   let accountHuntRequest = null;
@@ -250,7 +259,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       rememberAccount(localStorage, userId);
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
-          import("./wild-battle-client.mjs?v=20261222-scanner1"),
+          import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261227-items1"),
           import("./wild-battle-visuals.mjs?v=20261228-ending1")
         ]);
@@ -260,7 +269,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         secureWild = createWildBattleClient({
           request: body => {
             if (accountEnded) throw Error("Account changed");
-            return transport.wildBattle(userId, body);
+            const request=transport.wildBattle(userId, body);
+            return ["start","flee","status"].includes(body.operation)?wildSetupRequest(request):request;
           }
         });
         secureWildRead = () => transport.read(userId);
@@ -270,10 +280,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           return accountEnded?{status:"stopped"}:result;
         };
         secureWildReload = async receipt => {
-          const remote = await secureWildRead();
-          if (accountEnded || !remote || remote.revision < receipt.revision) throw Error("Settled save unavailable");
+          const remote = await wildSetupRequest(secureWildRead());
+          // A status read after a lost Run reply has no revision. In either
+          // case require the exact encounter barcode in the cloud save.
+          const encounter=secureWild.view().encounter;
+          if (accountEnded || !remote || !encounter || (receipt ? remote.revision < receipt.revision : encounter.status!=="fled"))
+            throw Error("Settled save unavailable");
           const ex = JSON.parse(remote.payload.data.monsterDiscoveryExpansion || "{}");
-          if (!(ex.resolvedWildEncounters || []).includes(secureWild.view().encounter.barcode)) throw Error("Encounter receipt missing");
+          if (!Array.isArray(ex.resolvedWildEncounters) || !ex.resolvedWildEncounters.includes(encounter.barcode) ||
+              ex.pendingWildBarcode===encounter.barcode) throw Error("Encounter receipt missing");
           accountAutosave?.stop();
           replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
           location.reload();
@@ -1253,6 +1268,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const battleItemsPanel = document.getElementById("battleItemsPanel");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
+  const runWildButton = document.getElementById("runWildButton");
+  const refreshWildButton = document.getElementById("refreshWildButton");
+  const wildSetupStatus = document.getElementById("wildSetupStatus");
   const battleSetup = document.getElementById("battleSetup");
   const battleArena = document.getElementById("battleArena");
   const playerBattleMonster = document.getElementById("playerBattleMonster");
@@ -7022,7 +7040,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const side=document.createElement("details");side.className="inventory-card";
     const sideTitle=document.createElement("summary");sideTitle.textContent="Seeker fieldwork • optional side activities";side.append(sideTitle);
     const activities=[
-      ["Scanner and wild encounters","Investigate rift signals and secure discoveries. Resolve any mandatory wild encounter.","scannerSection"],
+      ["Scanner and wild encounters","Investigate rift signals and secure discoveries. Choose Battle or Run when a wild enemy appears.","scannerSection"],
       ["Standard Arena","Earn squad EXP and prepare for the regional trials.","battleSection"],
       ["Rival Trainers","Practice team tactics against stronger opponents.","rival"],
       ["Training and equipment","Improve your squad with training, gear and supplies.","trainingSection"],
@@ -7796,6 +7814,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     startBattleButton.textContent = selectedBattleMonster
       ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
       : "START BATTLE";
+    updateWildSetupControls();
     globalThis.window?.ScanbornSquadUI?.selection?.(selectedSquad, removeSquadMember, createArtwork);
   }
 
@@ -9924,7 +9943,7 @@ function selectBattleMode(mode) {
       discoveryReveal("rare",{theme:"wild"});
       statusText.textContent = "A wild enemy appeared!";
       scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Resolve the encounter before scanning again.");
-      recordDiscovery("encounter","Wild encounter discovered","Encounter must be resolved in Battle.");
+      recordDiscovery("encounter","Wild encounter discovered","Choose Battle or Run on the squad screen.");
       return true;
     }
     if (reward.kind === "skin") return showExpansionReward(barcode,reward);
@@ -10636,10 +10655,10 @@ function selectBattleMode(mode) {
         await refreshSecureWild();
         if(secureWildPending()){
           pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
-          recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");
+          recordDiscovery("encounter","Wild encounter discovered","Choose Battle or Run on the squad screen.");
           accountCheckpoint();
-          // The server encounter is already pending and cannot be discarded.
-          // First present the actual opponent; Next enters mandatory battle.
+          // The server encounter is already pending.
+          // Show the actual opponent before offering Battle or Run.
           showScannerResult(true);barcodeNumber.textContent=barcode;
           statusText.textContent="A wild enemy appeared!";
           const revealed=showWildEncounter(secureWild.view().encounter.barcode,true);
@@ -13942,6 +13961,8 @@ function enemyAttack(previousAction = "") {
   });
 
 startBattleButton.addEventListener("click", () => startArenaBattle());
+runWildButton.addEventListener("click", () => handleWildSetup("flee"));
+refreshWildButton.addEventListener("click", () => handleWildSetup("refresh"));
 
 // The map passes an encounter ID only. All combatants, levels, item use,
 // knockouts and rewards belong to the existing account's Arena.
@@ -14819,9 +14840,9 @@ function settleArenaEncounter(battle,won){
 }
 
 function startArenaBattle(tutorial = false, arenaEncounter = null) {
-  if(!tutorial&&secureWildPending()){void startSecureWild();return;}
-  if(!tutorial&&secureWild&&pendingWildEncounter&&!pendingWildEncounter.secret&&secureWildMode!=="disabled"){
-    void refreshSecureWild().then(()=>{if(secureWildPending())window.showSection("battleSection");else if(secureWildMode==="disabled")startArenaBattle(false);else battleLog.textContent="Legacy encounter needs reconciliation before battle.";}).catch(()=>{battleLog.textContent="Reconnect to verify the wild encounter.";});
+  if(!tutorial&&secureWild&&(secureWildPending()||
+    (pendingWildEncounter&&!pendingWildEncounter.secret&&secureWildMode!=="disabled"))){
+    void handleWildSetup("start");
     return;
   }
   const wildEncounter = tutorial ? null : pendingWildEncounter;
@@ -16854,7 +16875,8 @@ function renderSecureWild({deferFinish=false}={}){
     surge:(name,title,source,target,done)=>window.scanbornSurges?.play(name,title,source,target,soundEnabled?audioContext:null,done)
   });
   const execute=async (fn,visual)=>{
-    if(secureWildPresentation||secureWild.view().busy)return;
+    if(secureWildPresentation||secureWild.view().busy||wildSetupTask)return;
+    if(!view.battle&&!view.receipt)return handleWildSetup("refresh");
     secureWildError="";
     const before=secureWild.view();
     const presentation=visual?{view:before}:null;
@@ -16924,21 +16946,94 @@ function renderSecureWild({deferFinish=false}={}){
   if(enteringCombat)globalThis.window?.scrollTo?.(0,0);
   if(!deferFinish&&!secureWildPresentation)secureWildVisuals?.finish(view);
   if(!view.battle&&!view.receipt&&view.encounter&&pendingWildEncounter?.enemy)globalThis.window?.ScanbornWorldFX?.encounter(panel,{name:pendingWildEncounter.enemy.name,type:getBattleType(pendingWildEncounter.enemy)},view.encounter.barcode,false,()=>createArtwork(pendingWildEncounter.enemy,true));
-  if(secureWildError){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
+  if(secureWildError&&(view.battle||view.receipt)){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
 }
-async function startSecureWild(){
-  if(!secureWildPending()||secureWild.view().busy)return;
-  if(secureWild.view().battle){renderSecureWild();return;}
-  if(!selectedSquad.length)return;
+function updateWildSetupControls(){
+  const view=secureWild?.view();
+  const pending=pendingWildEncounter&&!pendingWildEncounter.secret&&!view?.battle&&!view?.receipt;
+  const fled=view?.encounter?.status==="fled";
+  const busy=!!wildSetupTask||!!view?.busy;
+  const canRun=pending&&!fled&&currentBattle?.mandatoryWildBarcode!==pendingWildEncounter.barcode;
+  runWildButton.hidden=!canRun;
+  runWildButton.disabled=busy;
+  refreshWildButton.hidden=!(pending&&secureWild&&(secureWildError||view?.uncertain||fled));
+  refreshWildButton.disabled=busy;
+  wildSetupStatus.textContent=pending?(wildSetupTask||secureWildError):"";
+  wildSetupStatus.hidden=!wildSetupStatus.textContent;
+  if(pending)startBattleButton.disabled=busy||fled||!selectedSquad.length;
+}
+
+// A dropped reply is ambiguous. Only a read is safe until the server tells
+// us whether to resume turn one, load a completed escape, or offer a retry.
+async function checkWildSetup(){
+  wildSetupTask="Checking encounter…";
+  updateWildSetupControls();
+  await refreshSecureWild();
+  if(secureWild.view().encounter?.status==="fled")await secureWildReload();
+}
+
+async function handleWildSetup(operation){
+  if(wildSetupTask||secureWild?.view().busy||!pendingWildEncounter||pendingWildEncounter.secret)return;
+  const {barcode,enemy}=pendingWildEncounter;
+  if(secureWild?.view().battle){renderSecureWild();return;}
   const squad=selectedSquad.map(m=>m.barcode);
-  startBattleButton.disabled=true;
+  if(operation==="start"&&!squad.length)return;
+  if(operation==="flee"&&(currentBattle?.mandatoryWildBarcode===barcode||
+    !confirm("Run from "+enemy.name+"? You’ll get no rewards and this scan will still count for today.")))return;
+  wildSetupTask=operation==="flee"?"Leaving encounter…":operation==="refresh"?"Checking encounter…":"Starting battle…";
+  secureWildError="";
+  updateWildSetupControls();
   try{
-    const remote=await secureWildRead();
-    if(!remote)throw Error("Save unavailable");
-    const result=await secureWild.start(squad,remote.revision);
-    if(!result.allowed)secureWildError=result.reason.replaceAll("_"," ");
-  }catch{secureWildError="Could not start battle. Refresh encounter before retrying.";}
-  finally{startBattleButton.disabled=false;renderSecureWild();}
+    // Older account saves can carry a local pending barcode. Never release a
+    // server-owned encounter locally, even if the first status read failed.
+    const previous=secureWild?.view();
+    if(previous&&(operation==="refresh"||previous.uncertain||previous.encounter?.status==="fled"||
+        (!previous.encounter&&secureWildMode!=="disabled"))){
+      await checkWildSetup();
+      const view=secureWild.view();
+      if(operation==="refresh"||view.battle||view.encounter?.status==="fled"||pendingWildEncounter?.barcode!==barcode)return;
+    }
+    if(!secureWildPending()){
+      if(operation==="flee"){
+        if(settleWildEncounter({mandatoryWildBarcode:barcode}))openGameStart();
+        else secureWildError="Couldn’t save your escape. Check device storage and try again.";
+      }else if(secureWildMode==="disabled")startArenaBattle(false);
+      else secureWildError="Couldn’t verify this encounter. Refresh or choose Run.";
+      return;
+    }
+    let result;
+    if(operation==="flee"){
+      result=await secureWild.flee();
+      if(result.allowed){await secureWildReload(result);return;}
+    }else{
+      const remote=await wildSetupRequest(secureWildRead());
+      if(!remote)throw Error("Save unavailable");
+      result=await secureWild.start(squad,remote.revision);
+      if(result.allowed&&secureWild.view().battle)return;
+    }
+    const reasons={
+      invalid_squad:"Choose one to three available Scanborn.",
+      monster_unavailable:"A squad member is unavailable. Try a different squad or Run.",
+      monster_not_owned:"Your squad has changed. Choose another Scanborn or Run.",
+      save_conflict:"Your save changed. Try again or Run.",
+      rank_claim_pending:"Run to claim your Seeker rank before battling."
+    };
+    secureWildError=reasons[result.reason]||"Couldn’t confirm the encounter. Try again or Run.";
+    if(!reasons[result.reason])await checkWildSetup();
+  }catch{
+    secureWildError=operation==="flee"?"Couldn’t confirm your escape. Reconnect and refresh.":
+      operation==="refresh"?"Couldn’t check the encounter. Reconnect and refresh.":"Couldn’t start the battle. Try again or Run.";
+    if(secureWild?.view().uncertain&&operation!=="refresh"){
+      try{await checkWildSetup();}
+      catch{secureWildError="Connection lost. Reconnect and refresh the encounter.";}
+    }
+  }finally{
+    wildSetupTask="";
+    if(secureWild?.view().battle)secureWildError="";
+    if(secureWild?.view().encounter?.status==="fled")secureWildError="You got away. Refresh to load your saved progress.";
+    if(secureWildPending())renderSecureWild();
+    updateWildSetupControls();
+  }
 }
 // The online arena uses the actual solo battle nodes and the same artwork/FX
 // functions. Only presentation is shared; the server owns all combat state.

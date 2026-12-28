@@ -4,23 +4,36 @@ import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import vm from 'node:vm';
 
-let handler;
+let handler, lastRpc;
 const source = readFileSync(new URL('../supabase/functions/scanborn-wild-battle/index.ts', import.meta.url),'utf8');
 vm.runInNewContext(stripTypeScriptTypes(source), {
   Deno: {serve(fn){handler = fn}, env:{get:()=> 'mock'}},
   Response, TextDecoder, console,
-  fetch:async url => url.endsWith('/auth/v1/user')
-    ? Response.json({id:'aaaaaaaa-1111-4111-8111-111111111111', email_confirmed_at:'2026-12-01'})
-    : Response.json({allowed:true})
+  fetch:async (url,options) => {
+    if(url.endsWith('/auth/v1/user'))return Response.json({id:'aaaaaaaa-1111-4111-8111-111111111111', email_confirmed_at:'2026-12-01'});
+    lastRpc={url,body:JSON.parse(options.body)};
+    return Response.json({allowed:true});
+  }
 });
-function request(origin,method='OPTIONS',auth=false) {
+function request(origin,method='OPTIONS',auth=false,body={operation:'status'}) {
   const headers = new Headers();
   if (origin !== undefined) headers.set('Origin',origin);
   if (auth) headers.set('Authorization','Bearer mock');
   if (method === 'OPTIONS') headers.set('Access-Control-Request-Method','POST');
   return handler(new Request('https://example.invalid/',{method,headers,
-    body:method==='POST'?JSON.stringify({operation:'status'}):undefined}));
+    body:method==='POST'?JSON.stringify(body):undefined}));
 }
+test('Run sends only a verified account and an encounter ID to its own server function',async()=>{
+  const origin='https://scanbornmonsters.com',encounterId='bbbbbbbb-1111-4111-8111-111111111111';
+  const body={operation:'flee',encounterId};
+  assert.equal((await request(origin,'POST',false,body)).status,401);
+  for(const invalid of [{operation:'flee'},{...body,encounterId:'bad'},{...body,userId:encounterId},{...body,revision:2}])
+    assert.equal((await request(origin,'POST',true,invalid)).status,400);
+  assert.equal((await request(origin,'POST',true,body)).status,200);
+  assert.deepEqual(lastRpc,{url:'mock/rest/v1/rpc/scanborn_flee_wild',body:{p_user:'aaaaaaaa-1111-4111-8111-111111111111',p_encounter:encounterId}});
+  await request(origin,'POST',true);
+  assert.match(lastRpc.url,/scanborn_wild_gateway$/);
+});
 for(const origin of ['https://scanbornmonsters.com','https://caint1994.github.io']){
   test('First Hunt status and authentication on '+origin,async()=>{
     const preflight=await request(origin);

@@ -113,6 +113,7 @@ export function createClient(url,key,options){
    if(name==='scanborn-wild-battle'&&body?.operation==='status'){
     if(config.wildScan&&!localStorage.getItem('__fixture_scan_accepted'))return{data:{allowed:true,encounter:null,battle:null},error:null};
     if(config.wildEncounter){
+     if(localStorage.getItem('__fixture_wild_fled'))return{data:{allowed:true,encounter:body.encounterId?{...config.wildEncounter,status:'fled'}:null,battle:null},error:null};
      const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle||null;
      const receipt=JSON.parse(localStorage.getItem('__fixture_wild_receipt')||'null');
      if(receipt&&!body.encounterId)return{data:{allowed:true,encounter:null,battle:null},error:null};
@@ -123,17 +124,23 @@ export function createClient(url,key,options){
    if(name==='scanborn-wild-battle'&&body?.operation==='start'&&config.wildStart){
     const row=JSON.parse(localStorage.getItem('__fixture_remote'));
     if(body.encounterId!==config.wildEncounter.id||body.revision!==row.revision||JSON.stringify(body.squad)!==JSON.stringify(config.wildStart.squad))return{data:{allowed:false,reason:'invalid_squad'},error:null};
-    if(localStorage.getItem('__fixture_wild_battle'))return{data:{allowed:false,reason:'battle_unavailable'},error:null};
+    if(localStorage.getItem('__fixture_wild_battle')||localStorage.getItem('__fixture_wild_fled'))return{data:{allowed:false,reason:'battle_unavailable'},error:null};
+    const drop=!localStorage.getItem('__fixture_wild_dropped')&&config.wildStart.dropOnce;
+    if(drop)localStorage.setItem('__fixture_wild_dropped','1');
+    if(drop==='before')return{data:null,error:unavailable()};
     localStorage.setItem('__fixture_wild_battle',JSON.stringify(config.wildStart.battle));
+    if(drop==='after')return{data:null,error:unavailable()};
     return{data:{allowed:true,battle:config.wildStart.battle},error:null};
    }
-   if(name==='scanborn-wild-battle'&&body?.operation==='settle'&&config.wildSettlement){
+   const fleeing=body?.operation==='flee'&&config.wildEncounter;
+   if(name==='scanborn-wild-battle'&&(fleeing||body?.operation==='settle'&&config.wildSettlement)){
     if(body.encounterId!==config.wildEncounter.id)return{data:{allowed:false,reason:'battle_unavailable'},error:null};
+    if(fleeing&&(Object.keys(body).length!==2||config.wildBattle||localStorage.getItem('__fixture_wild_battle')))return{data:{allowed:false,reason:'invalid_request'},error:null};
     const existing=JSON.parse(localStorage.getItem('__fixture_wild_receipt')||'null');
     if(existing)return{data:{allowed:true,receipt:existing},error:null};
     const row=JSON.parse(localStorage.getItem('__fixture_remote'));
     const monsters=JSON.parse(row.payload.data.monsterCollection);
-    monsters[0].xp+=config.wildSettlement.xp;
+    if(!fleeing)monsters[0].xp+=config.wildSettlement.xp;
     row.payload.data.monsterCollection=JSON.stringify(monsters);
     const expansion={claims:{},equipped:{},eggs:{},skins:{},...JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}')};
     expansion.resolvedWildEncounters=[...new Set([...(expansion.resolvedWildEncounters||[]),config.wildEncounter.barcode])];
@@ -141,8 +148,13 @@ export function createClient(url,key,options){
     expansion.pendingWildBarcode=null;
     row.payload.data.monsterDiscoveryExpansion=JSON.stringify(expansion);
     row.revision++;
-    const receipt={outcome:'won',revision:row.revision,coins:20,seekerXP:15,monsterXP:[{xp:config.wildSettlement.xp,levels:0}]};
     localStorage.setItem('__fixture_remote',JSON.stringify(row));
+    if(fleeing){
+     localStorage.setItem('__fixture_wild_fled','1');
+     if(config.dropFleeReply)return{data:null,error:unavailable()};
+     return{data:{allowed:true,fled:true,revision:row.revision},error:null};
+    }
+    const receipt={outcome:'won',revision:row.revision,coins:20,seekerXP:15,monsterXP:[{xp:config.wildSettlement.xp,levels:0}]};
     localStorage.setItem('__fixture_wild_receipt',JSON.stringify(receipt));
     if(config.wildSettlement.loseResponse)return{data:null,error:unavailable()};
     return{data:{allowed:true,receipt},error:null};
@@ -341,6 +353,7 @@ async function fixtureContext(options = {}) {
   const session = {access_token:'test-token',refresh_token:'test-refresh-token',user,
     expires_at:options.expired?1:Math.floor(Date.now()/1000)+3600};
   const payload=structuredClone(remotePayload);
+  if(options.roster)payload.data.monsterCollection=JSON.stringify(options.roster);
   if(options.seekerTokens)payload.data.monsterHunterEconomy='73';
   if(options.ascension)payload.data.monsterCollection=JSON.stringify([{...monster,name:'Emberfang',nickname:'Spark',level:20,masteryWins:10}]);
   if(options.seekerProfile)payload.data.monsterDiscoveryExpansion=JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:options.seekerProfile});
@@ -357,7 +370,7 @@ async function fixtureContext(options = {}) {
   }
   if (options.noSession) delete initial[authKey];
   if (options.noPreference) delete initial[resumeKey];
-  const context = await browser.newContext({viewport:{width:390,height:844},...(options.seekerProfile?{isMobile:true,hasTouch:true,deviceScaleFactor:3}:{})});
+  const context = await browser.newContext({viewport:{width:390,height:844},...(options.seekerProfile||options.mobile?{isMobile:true,hasTouch:true,deviceScaleFactor:3}:{})});
   context.setDefaultTimeout(5000);
   context.setDefaultNavigationTimeout(10000);
   await context.addInitScript(({initial, config, remote}) => {
@@ -1008,6 +1021,106 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
   } finally {await context.close();}
 });
 
+
+// This synthetic scanner receipt draws Psionyx. Reproduce the three slots
+// from the mobile squad screen with the real account and encounter clients.
+const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299770004275',status:'pending'};
+const wildRoster=[
+  {...monster,name:'Smokewraith',familyId:'smoke',level:63},
+  {...monster,barcode:'MYTHICAL-mythfire',name:'Lavathan',familyId:'mythfire',rarity:'Mythical',level:67},
+  {...monster,barcode:'5901234123464',name:'Thundermaw',familyId:'electric',level:60}
+];
+async function openPsionyx(newPage){
+  const page=await newPage();
+  page.setDefaultTimeout(15000);
+  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await waitForAccountGame(page);
+  await page.locator('#secureWildBattlePanel').waitFor();
+  assert.match(await page.locator('#squadBonus').innerText(),/Psionyx/);
+  return page;
+}
+const wildRequests=async page=>(await calls(page)).filter(c=>c.name==='invoke'&&c.functionName==='scanborn-wild-battle');
+async function inViewport(locator){
+  await locator.waitFor({state:'visible'});
+  // The section transition temporarily makes the fixed footer relative to
+  // the animated container. Wait for it to settle without scrolling to it.
+  await locator.page().waitForFunction(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.height>0&&rect.top>=0&&rect.bottom<=innerHeight&&rect.left>=0&&rect.right<=innerWidth;
+  },await locator.elementHandle(),{timeout:3000});
+}
+
+for(const dropFleeReply of [false,true])test('mobile wild Psionyx can run without a squad and stays resolved after reload'+(dropFleeReply?' with a lost reply':''), async () => {
+  const {context,newPage}=await fixtureContext({mobile:true,roster:wildRoster,wildEncounter:psionyx,dropFleeReply});
+  try {
+    const page=await openPsionyx(newPage);
+    const run=page.locator('#runWildButton');
+    assert.equal(await page.locator('#startBattleButton').isDisabled(),true);
+    await inViewport(run);
+    await run.tap(); // Default fixture handler dismisses confirmation.
+    assert.deepEqual((await wildRequests(page)).filter(c=>c.operation!=='status'),[]);
+    page.removeAllListeners('dialog');
+    let confirmation;
+    page.once('dialog',async dialog=>{confirmation=dialog.type();await dialog.accept();});
+    await run.tap();
+    assert.equal(confirmation,'confirm');
+    await page.waitForFunction(({prefix,barcode})=>{
+      const expansion=JSON.parse(localStorage.getItem(prefix+'monsterDiscoveryExpansion')||'{}');
+      return expansion.resolvedWildEncounters?.includes(barcode)&&typeof window.showSection==='function'&&!document.querySelector('#secureWildBattlePanel');
+    },{prefix,barcode:psionyx.barcode});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.locator('#homeSection').waitFor({state:'visible'});
+    await page.evaluate(()=>window.showSection('scannerSection'));
+    await page.locator('#scannerSection').waitFor({state:'visible'});
+    const requests=await wildRequests(page);
+    assert.deepEqual(requests.filter(c=>c.operation!=='status').map(c=>[c.operation,c.encounterId]),[['flee',psionyx.id]]);
+    if(dropFleeReply)assert.ok(requests.some(c=>c.operation==='status'&&c.encounterId===psionyx.id));
+    const storage=await saved(page,['__fixture_remote','__fixture_wild_battle',prefix+'monsterCollection']);
+    const cloud=JSON.parse(storage.__fixture_remote).payload.data;
+    assert.equal(storage.__fixture_wild_battle,null);
+    assert.deepEqual(JSON.parse(cloud.monsterDiscoveryExpansion).resolvedWildEncounters,[psionyx.barcode]);
+    for(const roster of [cloud.monsterCollection,storage[prefix+'monsterCollection']])
+      assert.deepEqual(JSON.parse(roster).map(m=>m.xp),wildRoster.map(m=>m.xp));
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+for(const dropOnce of ['before','after'])test('mobile wild Psionyx recovers a lost Start response '+dropOnce+' server commit', async () => {
+  const battle={status:'active',turn_number:1,state:{
+    phase:'player_action',playerSpecies:'Smokewraith',enemySpecies:'Psionyx',
+    playerCombat:{...wildRoster[0],species:'Smokewraith',moves:[],role:'disruptor'},
+    enemyCombat:{species:'Psionyx',familyId:'cosmic',level:63,rarity:'Common'},
+    playerHP:100,playerMaxHP:100,enemyHP:100,enemyMaxHP:100,playerSignal:0,enemySignal:0,
+    activeSquadIndex:0,squad:wildRoster.map(m=>({species:m.name,hp:100,maxHP:100})),battleItemStock:{},overload:{charge:0,used:false}
+  }};
+  const squad=wildRoster.map(m=>m.barcode);
+  const {context,newPage}=await fixtureContext({mobile:true,roster:wildRoster,wildEncounter:psionyx,wildStart:{squad,battle,dropOnce}});
+  try {
+    const page=await openPsionyx(newPage);
+    for(const member of wildRoster)await page.locator('#battleMonsterSelect .battle-select-card').filter({hasText:member.name}).getByRole('button',{name:'SELECT SCANBORN'}).tap();
+    const start=page.locator('#startBattleButton'),run=page.locator('#runWildButton');
+    assert.match(await start.innerText(),/SMOKEWRAITH/);
+    await inViewport(start);
+    await inViewport(run);
+    await start.tap();
+    if(dropOnce==='before'){
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')).some(c=>c.operation==='status'&&c.encounterId)&&!document.querySelector('#startBattleButton').disabled);
+      const message=page.locator('#wildSetupStatus');
+      await inViewport(message);
+      assert.ok((await message.innerText()).trim());
+      assert.equal(await run.isEnabled(),true);
+      assert.equal((await wildRequests(page)).filter(c=>c.operation==='start').length,1);
+      await start.tap();
+    }
+    await page.locator('#secureWildBattlePanel').getByText('Turn 1',{exact:true}).waitFor();
+    assert.equal(await run.isVisible(),false);
+    const requests=(await wildRequests(page)).filter(c=>c.encounterId===psionyx.id);
+    assert.deepEqual(requests.map(c=>c.operation),dropOnce==='before'?['start','status','start']:['start','status']);
+    assert.deepEqual(requests[0].squad,squad);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
 
 test('an accepted camera barcode opens the mandatory server encounter and starts a secure battle', async () => {
   const physicalBarcode='5901234123464';
