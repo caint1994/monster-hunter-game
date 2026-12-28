@@ -320,6 +320,44 @@ var drawActor = (() => {
     [..."HhlLAabB"].forEach((key,j)=>colors[key]="#"+ramp[j]);
   }
 
+  // Match the creator's swatch order. Use separate inks for each garment so
+  // changing boots, for example, can't recolour the trousers or scanner.
+  const swatches = {
+    hairColor:["492635 87402f bf7046 ffb879","131324 252439 42435b 767b92",
+      "a45523 e59831 ffce49 fff6a2","712433 af3828 ee6030 ffaf5a",
+      "596381 96a3bf d1dcec ffffff","182443 2b3d6f 4064a2 86b0e9"],
+    skinColor:["ffdab1 f3ac7b bd6955","ffd3bf f4a78a c86d60","ffc78b e89762 b85c42",
+      "efa374 ca704e 934338","ce855b a4553b 733336","ad694c 834131 572739"],
+    eyeColor:["814634","d4831e","398552","3073c5","854cbf","72839c"],
+    jacket:["182947 264772 487eb0 90c7dd ffc45b","453828 716337 9d8b4d c6b478 e8bd85",
+      "251e32 43394b 64596a 918290 ff4940","466282 97b5c3 ece5d8 fffcf3 20708a",
+      "742e2d c24824 f27332 ffaf5b ffd397","2b1e41 47305e 6c4988 9370af e995ff"],
+    trousers:["413950 70647a","514932 857b4f","372e46 645569",
+      "42435b 696f90","946344 e5ab6c","3a2c4e 705883"],
+    boots:["253453 456690 efb552","533527 926043 f1c07b","352c41 554c61 ff5846",
+      "397594 9ccbd7 fff3d9","693d2f b56738 ffc884","3d2e55 6e508c df8bff"]
+  };
+  let heroLook,heroColors;
+  const heroCache=new Map();
+  function refreshHero(){
+    // Read once on entry and when returning from other screens, never per frame.
+    heroLook=typeof chartHost!=="undefined" && chartHost?.appearance?.();
+    heroCache.clear();
+    if(!heroLook)return;
+    heroColors={...base,S:"#ca3850",R:"#752438",D:"#20416e",T:"#457cb2"};
+    function tint(field,inks){
+      const choices=swatches[field];
+      const ramp=(choices[heroLook[field]]||choices[0]).split(" ");
+      [...inks].forEach((ink,i)=>heroColors[ink]="#"+ramp[i]);
+    }
+    tint("hairColor","HhlL");
+    tint("skinColor","sdr");
+    tint("eyeColor","i");
+    tint("jacket","AabBj");
+    tint("trousers","pP");
+    tint("boots","qQt");
+  }
+
   // Draw direction-specific bases and costume details onto a little opaque pixel ledger.
   function compose(kind,dir,step,blink,wing){
     const dots = new Map();
@@ -491,7 +529,15 @@ var drawActor = (() => {
       if(blink)stamp(side?-5:-4,y+6,side?["###"]:["##....##"]);
     }else{
       const y=-25+lift;
-      const pony=kind==="mira"||kind==="nova"||kind==="marina"||kind==="lyra"||kind==="neighbour";
+      const look=kind==="hero" && heroLook;
+      const cut=look && (look.sex?["layers","bob","long","pony","braid","pixie"]:
+        ["spikes","sweep","crop","curtains","slick","tied"])[look.hair];
+      const pony=cut==="pony"||kind==="mira"||kind==="nova"||kind==="marina"||kind==="lyra"||kind==="neighbour";
+      const loose=cut==="long"||cut==="layers"||cut==="bob";
+      if(side&&(cut==="tied"||cut==="braid")){
+        stamp(3,y+7,[".####","#hhlH#","#hlhH#",".#goH#",".#lLlH#",".#llhh#","..#lhH#","...#H#","....#"]);
+        if(cut==="braid")stamp(4+(step===1?1:0),y+12,["#hlhH#",".#lhH#",".#hlH#",".#go#",".#lh#","..##"]);
+      }
       // Tied hair sits behind the jacket in profile. It swings opposite the lead foot.
       if(pony && !back){
         const x=side ? 3 : -10;
@@ -515,14 +561,21 @@ var drawActor = (() => {
         if(kind==="marina")stamp(x+(step===1?1:0),y+12,[
           "..#blh#","..#ahh#",".#bLhH#","#buahH#","##cbh#","..##L#","...##"
         ]);
+        if(look&&!side)stamp(-9,y+4,["#llhH#","#hhHH#",".#lhH#",".#hlh#","#llhH#","#lhH#",".#hH#","..##"]);
       }
       if(side){
-        stamp(step?0:-1,step===1?-7:-6,["#N##","#nn#","#nn##","#nNn#","#bnn#","####"]);
-        stamp(step?-6:-4,step===2?-7:-6,["..#N##","..#Nn#","..#nn#",".#obn#","#Nnnn#","######"]);
+        stamp(step?0:-1,step===1?-7:-6,look?
+          ["#P##","#pp#","#Pp##","#tqq#","#Qqq#","####"]:
+          ["#N##","#nn#","#nn##","#nNn#","#bnn#","####"]);
+        stamp(step?-6:-4,step===2?-7:-6,look?
+          ["..#P##","..#Pp#","..#Pp#",".#Qtq#","#QQqq#","######"]:
+          ["..#N##","..#Nn#","..#nn#",".#obn#","#Nnnn#","######"]);
       }else{
-        for(const l of [true,false]){
-          const raised=step===(l?1:2);
-          stamp(l?-5:0,-6-(raised?2:0),[".#Nn#",".#Nn#",".#vn#","#oNn#","#Nnn#","#####"]);
+        for(const left of [true,false]){
+          const raised=step===(left?1:2);
+          stamp(left?-5:0,-6-(raised?2:0),look?
+            [".#Pp#",".#Pp#",".#Pp#","#Qtq#","#QQq#","#####"]:
+            [".#Nn#",".#Nn#",".#vn#","#oNn#","#Nnn#","#####"]);
         }
       }
       if(side){
@@ -547,7 +600,12 @@ var drawActor = (() => {
             ".####"
           ]);
         }
-        stamp(step===2?-4:step===1?-1:-3,y+14,[
+        if(look){
+          stamp(-4,y+14,["jb","j","j","j","j"]);
+          if(look.waist==="pouch"&&dir==="right")stamp(-5,y+17,["#og#","#nn#","####"]);
+        }
+        const arm=step===2?-4:step===1?-1:-3;
+        stamp(arm,y+14,[
           ".###",
           "#Bbb#",
           "#bba#",
@@ -556,6 +614,11 @@ var drawActor = (() => {
           "#sd#",
           ".##"
         ]);
+        if(look){
+          put(arm+1,y+18,"j");
+          if(look.gloves==="fingerless")stamp(arm+1,y+19,["ns"]);
+          if(look.wrist==="scanner"&&dir==="left")stamp(arm+1,y+18,["Ucu"]);
+        }
       }else{
         stamp(-5,y+12,back?[
           ".########.",
@@ -601,9 +664,17 @@ var drawActor = (() => {
             "#sd#",
             ".##."
           ]);
+          if(look){
+            const hand=left?-6:4,cuff=y+18-(raised?1:0);
+            stamp(hand,cuff,[look.wrist==="scanner"&&left===back?"uc":"jA"]);
+            if(look.gloves==="fingerless")stamp(hand,cuff+1,[left?"ns":"sn"]);
+          }
         }
         if(!back){
-          if(kind==="hero")stamp(-4,y+14,["BbcUubba","bbAomaba","aba#naaa","boo#nabA","abbgbaaA","AAAgAAA#"]);
+          if(look){
+            stamp(-4,y+14,["BjbnnjbB","bbj#jaba","aba#naaa","bja#nabj","abbjbaaA","AAAjAAA#"]);
+            if(look.waist==="pouch")stamp(-4,y+17,["gooA","nogn","nnnn"]);
+          }else if(kind==="hero")stamp(-4,y+14,["BbcUubba","bbAomaba","aba#naaa","boo#nabA","abbgbaaA","AAAgAAA#"]);
           if(kind==="lyra")stamp(1,y+15,[".####","#Uucu#","#UcUU#","#uuU#",".###"]);
           if(kind==="marina")stamp(-4,y+13,["wmbOubmw","wmnunnmw","mvnnnnvm","mvnnnnvm","mvnognvm"]);
           if(kind==="sailor")stamp(-4,y+14,["wmwaawmw","bbaAabbb","wwwawwmm","bbbAbbbb","mmmmmmmm"]);
@@ -612,7 +683,12 @@ var drawActor = (() => {
           if(kind==="neighbour")stamp(-3,y+14,["wOOOOw","mwwwwm","bwmmwb",".mmmm."]);
         }
       }
-      const spiky=kind==="rowan"||kind==="flint"||kind==="hero"||kind==="riven";
+      if(look?.neck==="scarf"){
+        stamp(-5,y+13,side?["SSSRRR","SRRR","RR"]:["SSSSSSSSSR","RRSSSSSRRR","..RRRRR"]);
+        if(!back)stamp(side?-5:2,y+15,["SR","SR","oR"]);
+      }
+      const spiky=kind==="rowan"||kind==="flint"||kind==="riven"||
+        (kind==="hero"&&(!look||cut==="spikes"&&look.headgear!=="cap"));
       const head = side?[
         ".....######",
         "...##llllhh##",
@@ -681,6 +757,55 @@ var drawActor = (() => {
           if(kind==="riven")stamp(4,y+9,["r.",".r",".r"]);
         }
       }
+      if(look){
+        if(loose){
+          // Let the ends taper around the chin, shoulders or waist.
+          const length=cut==="long"?9:cut==="layers"?6:3;
+          if(back){
+            stamp(-7,y+8,["#hlhhlhhhhhhH#","#hlhllhhhlhhH#","#llhhlhhhlhhH#",
+              "#lhHhlhhhhlhH#","#lhHhlhhHhlhH#","#lhHhlhhHhlhH#","#lhHhlhhHhlhH#",
+              "#hlHhlhhHhlhH#","#hlHhhhhHhlhH#"].slice(0,length));
+            stamp(-7,y+8+length,cut==="bob"?[".#hhHhhhhhhH#","..##########"]:
+              ["#hhHhhHhhHhhH#",".#H#HHhHH#HH#","..#.#####.##"]);
+          }else if(side){
+            stamp(2,y+7,["hhhlH#","hhlhH#","HhlhH#","#hlhh#","#lhhh#","#lhhH#",
+              "#llhH#","#lhhH#","#lhhH#"].slice(0,length));
+            stamp(2,y+7+length,["#hhH#",".#H#","..#"]);
+          }else{
+            stamp(-8,y+7,["#lh..........hh#","#lh..........hh#","#lh..........hH#",
+              "#hlH........Hlh#","#hlH........Hlh#","#hlhH......Hhlh#",
+              "#lhhH......Hhlh#","#lhH........Hlh#","#lhH........Hlh#"].slice(0,length));
+            stamp(-8,y+7+length,cut==="bob"?["#hhH........Hhh#",".#H#........#H#","..#..........#"]:
+              ["#lhH........Hhh#",".#hh#......#hH#","..#H#......#H#","...#........#"]);
+          }
+        }
+        if(cut==="tied"&&back)stamp(-3,y+8,["#hlhh#",".#go#","#lLhh#","#llhH#","#hhHH#",".###"]);
+        if(cut==="braid"&&!side){
+          stamp(back?-7:3,y+8,["#lhH#","#llh#","#hlH#","#lhH#","#hlH#","#lhH#","#hlH#","#lhH#",".#o#",".#h#","..#"]);
+        }
+        // Keep the brow and eyes visible beneath each fringe.
+        if(cut==="crop")stamp(-7,y+1,["..##l##h##",".#lLllhlllh#","#lhlhlhhlhhH#"]);
+        if(cut==="slick"){
+          stamp(-7,y,["...#######","..#lllhlhh#",".#lLlhllhlh#","#lLlhllhlhhH#"]);
+          if(!back)stamp(side?-6:-5,y+4,["hhHddddHh","hddssssdh","dsssssssd"]);
+        }
+        if(cut==="pixie"){
+          stamp(-7,y+2,["..lLlhlllLhh#",".lLlllhlllhhH#","#llhlhlhhlhhH#"]);
+          if(!back)stamp(side?-7:-5,y+4,["llhhllhH","hhHlhHds","HdhHssd"]);
+        }
+        if(cut==="curtains"||cut==="tied"){
+          stamp(-6,y+1,["..llhHhlll","llLlhHhlllh","lLlhhHhhlllh"]);
+          if(!back)stamp(side?-7:-6,y+4,["llhhddhhllhh","lhHdsddHhlhh","hHdssssdhHhh","H..........H"]);
+        }
+        if(cut==="sweep"||cut==="layers"||cut==="long"||cut==="pony"||cut==="braid"){
+          stamp(-6,y+1,["..llllllHh","llLLlllhHhh","lLlllhhlhlhh"]);
+          if(!back)stamp(side?-7:-6,y+4,["lllhhlhH","lhhlhhHd","HhhHHdss","hH","H"]);
+        }
+        if(cut==="pony"&&!back&&look.headgear!=="cap"){
+          stamp(side?3:-6,y-1,[".####","#lLlh#","#lhhhH#","#hHgo#",".#H#"]);
+        }
+        if(cut==="bob"&&!back)stamp(side?-7:-6,y+4,["lllhllllhhh","hhhhhhhhhhh","HHdddddddHH"]);
+      }
       if(kind==="lyra"){
         if(side)stamp(-9,y+1,[".######","#oOmwg#","#gUucg#","#gUUn#",".#gg#"]);
         else if(!back)stamp(-7,y,[
@@ -748,8 +873,34 @@ var drawActor = (() => {
         ]);
         if(kind==="marina")stamp(-2,y+12,["lhLlh#","hhlhH#","hLlH#","lLhH#","uLlH#","cuLh#",".cuH#","..##"]);
       }
+      if(look){
+        switch(look.headgear){
+          case "headband":
+            stamp(-7,y+3,["#TTTTDDDDDDDD#","#oDDDDDDDDDDg#","#DooggggggooD#"]);
+            if(back||side)stamp(4,y+5,["#ToD#",".#TD#",".#D#","..#"]);
+            break;
+          case "goggles":
+            stamp(-7,y+3,["#nnnnnnnnnnnn#","##############"]);
+            if(side)stamp(-8,y+2,[".####","#oUug#","#gucg#","#gUUg#",".####"]);
+            else if(!back)stamp(-7,y+2,[".####....####","#oOogg##goOog#","#gcuUgnggcuUg#","#gUUNg##gUUNg#",".####....####"]);
+            break;
+          case "cap":
+            stamp(-8,y-1,[".....######","...##vNNNNn##","..#NgNNNNnngn#",".#NNgNNNNnngnn#",
+              ".#Ngnnnnnnnngn#","#nnnnnnnnnnnnnn#"]);
+            if(side)stamp(-10,y+4,[".##########","#vNNNNNNng#","#oooooggg#",".########"]);
+            else if(back)stamp(-3,y+3,["#hhhh#","#Nggn#"]);
+            else stamp(-7,y+4,[".############","#vNNNNNNNNnnn#","#oooooooogggg#",".############"]);
+            break;
+          case "headset":
+            if(side)stamp(0,y,["##","n#","n#","n#","n#","n##","#Tg#","#Dg#","#Dg#","###","n#"]);
+            else stamp(-8,y-1,[".....######","...##vNNNnn##","..#n########n#",".#n#........#n#",
+              ".#n..........n#",".#n..........n#","##n..........n##","#Tg#........#gT#","#Dg#........#gD#","#Dg#........#gD#",".##..........##"]);
+            if(!back)stamp(side?-5:1,y+10,[".nnnn#","##"]);
+            break;
+        }
+      }
     }
-    const colors=palettes[kind];
+    const colors=kind==="hero"&&heroLook?heroColors:palettes[kind];
     const runs=[];
     let prev=null;
     for(const key of Array.from(dots.keys()).sort((a,b)=>a-b)){
@@ -759,14 +910,17 @@ var drawActor = (() => {
     }
     return runs;
   }
-  const cache=new Map();
-  return function drawActor(ctx,kind,x,y,dir="down",step=0,t=0){
+  const castCache=new Map();
+  function drawActor(ctx,kind,x,y,dir="down",step=0,t=0){
     if(!Object.hasOwn(palettes,kind))kind="neighbour";
     const flying=kind==="emberfang";
     const wing=flying&&Math.floor(t/210)%2===1;
     const blink=t>0&&(t+kind.charCodeAt(0)*37)%3470<115;
     const pose=(step|0)%3;
-    const key=kind+"-"+(dir==="right"?"left":dir)+"-"+pose+Number(wing)+Number(blink);
+    // The scanner and belt pouch are worn on opposite sides.
+    const cache=kind==="hero"?heroCache:castCache;
+    const facing=dir==="right"&&kind!=="hero"?"left":dir;
+    const key=kind+"-"+facing+"-"+pose+Number(wing)+Number(blink);
     if(!cache.has(key))cache.set(key,compose(kind,dir,pose,blink,wing));
     const left=Math.round(x),ground=Math.round(y),flip=dir==="right";
     const old=ctx.fillStyle;
@@ -779,7 +933,10 @@ var drawActor = (() => {
       ctx.fillRect(left+(flip?-dx-w:dx),ground+dy,w,1);
     }
     ctx.fillStyle=old;
-  };
+  }
+  drawActor.refreshHero=refreshHero;
+  refreshHero();
+  return drawActor;
 })();
 ;
 

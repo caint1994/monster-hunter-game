@@ -136,12 +136,15 @@ const fieldMenu=(()=>{
     if(!profileButton){
       profileButton=document.createElement('button');
       profileButton.id='fieldSeeker';
-      const sprite=document.createElement('canvas');sprite.width=20;sprite.height=26;
-      drawActor(sprite.getContext('2d'),'hero',10,24,'down');
+      const sprite=document.createElement('canvas');sprite.width=22;sprite.height=29;
       profileButton.append(sprite,document.createElement('span'));
       root.querySelector('.field-info').append(profileButton);
       wire(profileButton,-1,'seeker');
     }
+    const sprite=profileButton.firstElementChild;
+    const portrait=sprite.getContext('2d');
+    portrait.clearRect(0,0,sprite.width,sprite.height);
+    drawActor(portrait,'hero',11,27,'down');
     currentDetails=chartHost.details();
     profileButton.lastElementChild.textContent=currentDetails.name;
     const {area,chapter}=location();
@@ -198,6 +201,7 @@ const fieldMenu=(()=>{
   }
   root.addEventListener('click',e=>{if(e.target===root)close()});
   chartHost.onResume(()=>{
+    drawActor.refreshHero();
     reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
     lastTime=0;release();resumeLyraStarter();resumeArenaScene();towns.refreshAfterBattle();resize();draw();if(modal?.type!=='town')screenEl.focus({preventScroll:true});
   });

@@ -1,6 +1,6 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound,moonReward,pearlReward,stoneStatus}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,appearance,battle,party,plan,coveSound,moonReward,pearlReward,stoneStatus}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -562,6 +562,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       get sessionOnly(){return sessionOnly},
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(){return active===frame?details?.():null},
+      appearance(){return active===frame?appearance?.():null},
       plan(id){return active===frame?plan?.(id):null},
       pearlReward(count,choice){
         if(active!==frame||!ready||parked||beta||sessionOnly||!pearlReward||!canPlay()||
@@ -643,7 +644,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-items1';
+    frame.src='chart/index.html?v=20261227-sprite1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

@@ -2479,6 +2479,10 @@ test('War Room at HQ supports defence, scouting, native combat, recovery and cha
       await panel.getByText('Season 1 champion',{exact:true}).waitFor();
       await click('Leave War Room');
       await btn('Open War Room').click();
+      // Revoke access on a refresh of a loaded room. The initial request
+      // may still be in flight when the navigation click resolves.
+      await btn('Choose defence squad',panel).waitFor();
+      assert.equal(await panel.getAttribute('aria-busy'),'false');
       denied=true;
       await click('Refresh championship');
       await panel.waitFor({state:'detached'});
