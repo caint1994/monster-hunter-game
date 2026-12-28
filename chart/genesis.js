@@ -1814,8 +1814,18 @@ function moonRecords(input,unlocked=false){
   seals:unlocked?keep(m.seals,[0,1,2]):[],rescued:unlocked&&m.rescued===true,
   chest:unlocked&&m.chest===true&&keep(m.seals,[0,1,2]).length===3}
 }
+// Keep a bounded history of mutable puzzle positions only. The puzzle
+// frame reconstructs and validates them against this journey’s field seed.
+function harbourRecords(data={}){
+ const won=[],boards={},h=data.harbour;
+ for(let i=0;i<7;i++){
+  if(Array.isArray(h?.won)&&h.won.includes(i))won.push(i);
+  else if(typeof h?.boards?.[i]==='string'&&h.boards[i].length<=512)boards[i]=h.boards[i]
+ }
+ return {won,boards}
+}
 function fresh(){
- return {moon:moonRecords(),field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1889,7 +1899,7 @@ function readProgress(){
   if(safeTile?.scene==='starfall'&&data.star?.skyVersion==null)safeTile.x+=34;
   // The old town was moved forty tiles east to make room for the boatyard.
   if(safeTile?.scene==='dusk'&&data.dusk?.gears==null)safeTile.x+=40;
-  return {moon,field:fieldRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  return {moon,field:fieldRecords(data),harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}

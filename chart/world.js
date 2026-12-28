@@ -407,14 +407,19 @@ function scanNow(){
 }
 function settleScan(i){
  closePanel();
- if(Number.isInteger(i)&&towers[i]){
-  if(progress.stage!==2||progress.lit.includes(i))return;
-  progress.lit.push(i);
-  if(progress.lit.length===3)progress.stage=3;
-  remember();
-  if(progress.stage===3&&quay.burning())return talk('marina',['The last relay picked up a distress call! Cindercub is loose on Sunwake Quay. The ropes are on fire and the museum is cut off.'],'Cross to the quay',()=>{closePanel();walkTo(loc(56,21))});
-  toast(progress.stage===3?(progress.field?.cleared.includes(0)?'All three signals found! Visit Keeper Marina.':'Stop the escape before the ferry leaves.'):'Relay restored · '+progress.lit.length+' of 3')
- }
+ if(!Number.isInteger(i)||!towers[i]||progress.stage!==2||progress.lit.includes(i))return;
+ // The player can visit the three relays in any order, including on an old save.
+ const puzzle=progress.lit.length===0?0:progress.lit.length===2?1:null;
+ if(!previewMode&&puzzle!==null&&!harbourPuzzles.done(puzzle))return harbourPuzzles.open(puzzle,()=>restoreRelay(i));
+ restoreRelay(i)
+}
+function restoreRelay(i){
+ if(progress.stage!==2||progress.lit.includes(i))return;
+ progress.lit.push(i);
+ if(progress.lit.length===3)progress.stage=3;
+ remember();
+ if(progress.stage===3&&quay.burning())return talk('marina',['The last relay picked up a distress call! Cindercub is loose on Sunwake Quay. The ropes are on fire and the museum is cut off.'],'Cross to the quay',()=>{closePanel();walkTo(loc(56,21))});
+ toast(progress.stage===3?(progress.field?.cleared.includes(0)?'All three signals found! Visit Keeper Marina.':'Stop the escape before the ferry leaves.'):'Relay restored · '+progress.lit.length+' of 3')
 }
 // Previews only request isolated practice. Never fall through to a rewarded
 // battle if a previous version of the host does not provide practice.
