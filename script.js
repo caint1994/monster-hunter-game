@@ -12417,6 +12417,7 @@ function battleEXPReason(battle){
   return "Standard battle EXP";
 }
 function battleCoinReward(battle){
+  if(battle.arenaEncounter?.training)return 0;
   if(battle.towerFloor)return 50+Math.min(battle.towerFloor,100)*5;
   if(battle.championship)return 150;
   if(battle.regionIndex!=null)return 80;
@@ -12430,7 +12431,7 @@ function battleCoinReward(battle){
   return 20;
 }
 function battleSeekerXP(battle){
-  if(battle.developerPractice)return 0;
+  if(battle.developerPractice||battle.arenaEncounter?.training)return 0;
   if(battle.towerFloor)return 35;
   if(battle.championship)return 75;
   if(battle.regionIndex!=null)return 50;
@@ -12795,7 +12796,7 @@ function finishBattle(won, message) {
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const trainingOnly=!!currentBattle.arenaEncounter?.training;
-  const coins = trainingOnly?0:battleCoinReward(currentBattle);
+  const coins = battleCoinReward(currentBattle);
   if(won&&currentBattle.storyTrial!=null){const i=currentBattle.storyTrial,trial=storyTrials[i],code=storyTrialCode(i);if(storyTrialUnlocked(i)&&!barcodeClaimed(code)&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:trial.gear,tier:trial.tier}}}))message+=" Story trial complete! Exclusive equipment unlocked.";else message+=" Story reward not saved; return to the story journal to check.";selectedStoryTrial=null;}
   if(won&&currentBattle.secretCode&&!currentBattle.developerPractice){
     const code=currentBattle.secretCode,r=expansion.claims[code];
@@ -12816,7 +12817,7 @@ function finishBattle(won, message) {
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n<=campaignLadderLimit&&n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/"+campaignLadderLimit+" cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?" Beta Standard campaign complete!":" Ladder complete!"):"");else message+=" Standard progress could not be saved.";}
   let seekerEarned=null;
   if(trainingOnly)seekerEarned=0;
-  if (won && !currentBattle.developerPractice && !trainingOnly) {
+  else if (won && !currentBattle.developerPractice) {
     const seekerAward=battleSeekerXP(currentBattle);
     const beforeSeeker=hunterPoints();
     if(missionEvent("wins",seekerAward)){
