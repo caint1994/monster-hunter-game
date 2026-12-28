@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import avatar from '../seeker-avatar.js';
+import './harbour-logic.test.cjs';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);

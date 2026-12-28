@@ -19,17 +19,22 @@ const pier=(()=>{
  const items=relics.map(([x,y,name],n)=>({x,y,name,n,type:'treasure',kind:'pierChest'+n,pier:true,action:'Open'}));
  const state=()=>progress.roads.pier;
  const outage=()=>roadWins(0)===1&&!state()?.power;
+ const hidden=()=>outage()&&!previewMode&&!harbourPuzzles.done(2);
+ const jammed=()=>roadWins(0)===1&&state()?.power&&!previewMode&&!harbourPuzzles.done(3);
  const kits=()=>state().found.length-state().used;
  const here=()=>onRoad()&&progress.roads.active===0;
- const crew=locals.concat(volt);
+ const crew=locals.concat(volt),cargo=locals.concat({...volt,name:'Sparking crates',action:'Search'});
  function setNames(){for(const o of crew)names[o.kind]=o.name}
- function people(){return outage()?crew:locals}
+ function people(){return outage()?(hidden()?cargo:crew):locals}
  function objects(){return [...people(),...items.filter(o=>!state().found.includes(o.n))]}
  function meet(o){
   if(!here()||o.x>=nextGate())return;
   const p=state();
   switch(o.kind){
-   case 'pierVolt':if(outage())openPanel('pierAlert');return;
+   case 'pierVolt':
+    if(!outage())return;
+    if(hidden())return harbourPuzzles.open(2,()=>openPanel('pierAlert'));
+    return openPanel('pierAlert');
    case 'pierAngler':openPanel('pierDuel');return;
    case 'pierFlo':
     if(p.found.length===4)return talk(o.kind,['All four treasures! That shell was my first find, too. Hold it to your ear. Hear the ferry coming home?']);
@@ -37,7 +42,7 @@ const pier=(()=>{
      p.found.includes(0)?'Visit the lighthouse':'Walk to the pools',()=>p.found.includes(0)?go('roadNote'):walkTo(loc(8,35)));
    case 'pierJoss':
     return p.power?talk(o.kind,['Hear that hum? The turbine’s turning again. If you fancy a challenge, Nori’s down on the fishing deck.'],'Visit Nori',()=>go('pierAngler')):
-     talk(o.kind,['I scanned a crate of spare parts and Voltrix burst out of the barcode! It’s feeding on the turbine. The east bridge is live!'],'Find Voltrix',()=>go('pierVolt'));
+     talk(o.kind,['Voltrix escaped from a barcode and dived into the cargo by the turbine. Sparks are jumping between the crates!'],'Find Voltrix',()=>go('pierVolt'));
    case 'pierRen':
     return talk(o.kind,['The old cliff path loops up to the lookout. Follow the steps north, or take the sandy path down to Pearl Cove.']);
   }
@@ -46,7 +51,7 @@ const pier=(()=>{
  }
  function engage(){
   const incident=modal?.type==='pierAlert';
-  if(!here()||!roadWins(0)||(incident?!outage():modal?.type!=='pierDuel'))return;
+  if(!here()||!roadWins(0)||(incident?!outage()||hidden():modal?.type!=='pierDuel'))return;
   storyEncounter(incident?'pier:voltrix':'pier:angler',won=>{
    closePanel();
    if(!won)return toast(incident?'Voltrix is still here. Heal before trying again.':'Nori will wait for a rematch.');
@@ -103,6 +108,21 @@ const pier=(()=>{
   }
  }
  function voltrix(c,a,t){
+  if(hidden()){
+   const r=pencil(c);
+   r(a.x-20,a.y-3,40,5,'#29254066');
+   for(const [dx,dy] of [[-9,-17],[9,-17],[0,-34]]){
+    const x=a.x+dx-9,y=a.y+dy;
+    r(x,y,18,18,'#40243e');r(x+1,y+1,16,16,'#eda450');
+    r(x+1,y+1,16,2,'#ffe17a');r(x+3,y+4,12,11,'#a55237');
+    for(let j=0;j<10;j++){
+     r(x+3+j,y+4+j,2,2,'#fecc64');r(x+12-j,y+4+j,2,2,'#fecc64')
+    }
+    r(x+5,y+6,8,6,'#fffcd1');
+    for(const k of [6,8,9,11])r(x+k,y+7,1,4,'#39213e')
+   }
+   return
+  }
   // Enlarge the same animated sprite the field guide uses.
   c.save();c.translate(a.x,a.y-3);c.scale(2,2);
   drawThunder(c,'Voltrix',0,0,'left',0,t);c.restore()
@@ -111,10 +131,10 @@ const pier=(()=>{
   if(o.kind!=='pierVolt'&&o.kind!=='pierAngler')return false;
   const y=at.y-(active?62:32)*Z;
   if(y>88&&y<H-135&&at.x>29&&at.x<W-29){
-   sign(at.x,y,active?'!  Voltrix':state().angler?'Nori  ✓':'Angler Nori',1);
+   sign(at.x,y,active?'!  '+o.name:state().angler?'Nori  ✓':'Angler Nori',1);
    hit(at.x-45,y-15,90,34,o.name,()=>walkTo(o,o))
   }
-  if(active)hit(at.x-22*Z,at.y-46*Z,44*Z,48*Z,'Voltrix',()=>walkTo(o,o));
+  if(active)hit(at.x-22*Z,at.y-46*Z,44*Z,48*Z,o.name,()=>walkTo(o,o));
   return true
  }
  function clearScene(d){
@@ -128,7 +148,7 @@ const pier=(()=>{
   const u=W/2,by=H*.69;
   box(u-130,by,260,56,12,ink,aqua,2);
   text('Power restored',u,by+18,19,aqua,'center',900);
-  text('The east bridge is clear',u,by+39,14,cream,'center');
+  text(jammed()?'Next, lower the ferry ramp':'The east bridge is clear',u,by+39,14,cream,'center');
   if(age>(reduced?1150:2600))closePanel()
  }
 
@@ -176,7 +196,7 @@ const pier=(()=>{
    })
   }
   text(n+' / 2 rivals    ·    '+s.found.length+' / 4 treasures',r+right/2,by-44,15,cream,'center',800,right);
-  text(outage()?'Power out  ·  Stop Voltrix':s.power?'Power restored  ·  East bridge open':'Tap the map to walk',r+right/2,by-22,13,aqua,'center',700,right);
+  text(outage()?'Power out  ·  '+q.title:jammed()?'Power restored  ·  Ramp jammed':s.power?'Power restored  ·  East bridge open':'Tap the map to walk',r+right/2,by-22,13,aqua,'center',700,right);
   const half=(right-9)/2;
   button(r,by,half,bh,'Lighthouse',()=>go('roadNote'),'subtle');
   button(r+half+9,by,half,bh,'Angler Nori'+(s.angler?' ✓':''),()=>go('pierAngler'),n?'subtle':'off');
@@ -250,5 +270,5 @@ const pier=(()=>{
    button(l+S*.3+4,by,S*.7-4,bh,alert?'Battle Voltrix':state().angler?'Rematch Nori':'Challenge Nori',engage)
   }
  }
- return {setNames,people,objects,meet,engage,outage,useKit,paint,label,voltrix,clearScene,map,card}
+ return {setNames,people,objects,meet,engage,outage,hidden,jammed,useKit,paint,label,voltrix,clearScene,map,card}
 })();

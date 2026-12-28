@@ -18,6 +18,28 @@ const plan=vm.runInNewContext(
 
 function world(){
   const requests=[],writes=[];
+  // The canvas harness has no iframe. Leave the puzzle pending until the
+  // test explicitly finishes it, just like returning to the chart in play.
+  const completed=new Set();
+  let pending;
+  const harbourPuzzles={
+    done:index=>completed.has(index),
+    open(index,onSolved){
+      assert.equal(pending,undefined);
+      run("openPanel('harbour')");
+      pending={index,onSolved};
+    }
+  };
+  function solve(index){
+    assert.equal(requests.length,0,'Battle started before solving puzzle '+index);
+    assert.equal(pending?.index,index);
+    assert.equal(run('modal?.type'),'harbour');
+    const {onSolved}=pending;
+    pending=undefined;
+    completed.add(index);
+    run('closePanel()');
+    onSolved();
+  }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
     chartHost.paused=true;
@@ -26,7 +48,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -48,11 +70,11 @@ function world(){
     run('resumeArenaScene()');
     return writes.at(-1);
   }
-  return {run,chartHost,settle,requests,writes};
+  return {run,chartHost,settle,requests,writes,solve};
 }
 
 test('all 90 rival battles use the advertised squads and open each road only on the final win',()=>{
-  const {run,settle}=world();
+  const {run,settle,solve}=world();
   run("scene='trail';world={post:{x:12,y:24}};progress.roads=newRoads()");
   let fights=0;
   for(let i=0;i<15;i++){
@@ -64,7 +86,9 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const names=new Set();
     for(let n=0;n<count;n++){
       if(i===0&&n===1){
-        run("meetRoad(pier.people().find(o=>o.kind==='pierVolt'));pier.engage()");
+        run("meetRoad(pier.people().find(o=>o.kind==='pierVolt'))");
+        solve(2);
+        run('pier.engage()');
         assert.equal(settle('pier:voltrix').roads.pier.power,true);
       }
       if(i===1&&n===2){
@@ -98,7 +122,9 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       assert.equal(plan(id).trainer,trainer.name);
       assert.deepEqual([...plan(id).names],[...trainer.team]);
       names.add(trainer.name);
-      run('meetRoad(roadRivals()['+n+']);challengeRoad('+i+')');
+      run('meetRoad(roadRivals()['+n+'])');
+      if(i===0&&n===1)solve(3);
+      run('challengeRoad('+i+')');
       assert.equal(run('modal.type'),'roadBattle');
       const save=settle(id);
       assert.equal(save.roads.won.length,i+Number(n===count-1));
@@ -216,7 +242,7 @@ test('chapter previews request practice only, even when the host lacks practice 
 });
 
 test('the blackout persists on loss, clears once on victory and stays independent of Nori',()=>{
-  const {run,requests,settle}=world();
+  const {run,requests,settle,solve}=world();
   run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{active:0,beaten:[1]}})");
   assert.equal(run('roadGoal().target'),'pierVolt');
   assert.equal(run('nextGate()'),34);
@@ -230,7 +256,11 @@ test('the blackout persists on loss, clears once on victory and stays independen
   assert.equal(settle('pier:angler').roads.pier.angler,true);
   assert.equal(run('roadWins(0)'),1);
   assert.equal(run('roadGoal().target'),'pierVolt');
-  fight('pierVolt');
+  run("openPanel('pierAlert');pier.engage()");
+  assert.equal(requests.length,0,'Cannot skip the crate puzzle');
+  run("meetRoad(pier.people().find(o=>o.kind==='pierVolt'))");
+  solve(2);
+  run('pier.engage()');
   settle('pier:voltrix',{won:false});
   assert.equal(run('progress.roads.pier.power'),false);
   assert.equal(run('nextGate()'),34);
@@ -242,6 +272,8 @@ test('the blackout persists on loss, clears once on victory and stays independen
   assert.equal(run('pier.people().some(o=>o.kind==="pierVolt")'),false);
   assert.equal(run('roadGoal().target'),'roadRival1');
   assert.equal(run('nextGate()'),49);
+  run("openPanel('rivalIntro',{i:0,n:1});challengeRoad(0)");
+  assert.equal(requests.length,0,'Cannot skip the dock puzzle');
   run("openPanel('pierAlert');pier.engage()");
   assert.equal(requests.length,0);
   fight('pierAngler');

@@ -94,7 +94,7 @@ const brine=(()=>{
   }
   if(coastalBonds()<3)return send(who,'You have '+coastalBonds()+' of the three marks. Find the others on Tidal Coast. Its map shows where the wild Scanborn roam.','Find the marks','west');
   if(!progress.forged)return send(who,'Take those three marks across the east bridge. Bram is waiting under the red roof.','Bell Workshop','forge');
-  if(post)return send(who,'The Great Bell needs all three chimes in tune. Follow the path to the '+post.name+' and line up its rings.','Find '+post.name,post.kind);
+  if(post)return send(who,p.lit.length===2&&!previewMode?'The last chime links all three rings. Follow the path to the '+post.name+' and turn them in pairs.':'The Great Bell needs all three chimes in tune. Follow the path to the '+post.name+' and line up its marks.','Find '+post.name,post.kind);
   send(who,'All three voices are clear! Set the seals on the striker, then send three knocks out to sea.','Great Bell','bell')
  }
  function chat(o){
@@ -109,10 +109,10 @@ const brine=(()=>{
    case 'brineLeo':return say('Bram can tell a bell’s age from the way it rings. I still have to turn it over and check the date.','Bell Workshop','forge');
    case 'brineNel':return say('We chart the tides by the sound of the bells. Ida has a record of every crossing, even the night the sea rang back.','Tide Archive','brineArchive');
    case 'coveNix':
-    if(previewMode||p.keel===3)return talk(a.kind,['There she goes! A tiny boat with a red sail. I named her Minnow.']);
+    if(previewMode||p.keel===3)return talk(a.kind,['There she goes! A tiny ferry with a red flag. I named her Minnow.']);
     if(p.keel===2)return talk(a.kind,['Minnow floats! I’ll let her sail beside the big boats. Here, take my field kit for your next crossing.'],'Launch Minnow',()=>reward('keel',3));
-    if(p.keel===1)return say('Ree has all three pieces in the Boathouse. The red sail goes on top.','Find Ree','boatYard');
-    return talk(a.kind,['I dropped my model boat from the bridge. Ree fished out the pieces. Will you help put her back together?'],'Visit the Boathouse',()=>{p.keel=1;remember(true);go('boatYard')})
+    if(p.keel===1)return say('Ree has all nine pieces in the Boathouse. Look for the red flag at the top.','Find Ree','boatYard');
+    return talk(a.kind,['I dropped my model ferry from the bridge. Ree fished out the pieces. Will you help put her back together?'],'Visit the Boathouse',()=>{p.keel=1;remember(true);go('boatYard')})
   }
  }
  function counter(kind){
@@ -132,11 +132,11 @@ const brine=(()=>{
     if(p.lights.length===3)return talk(who,['From the west quay to the far cliff, the whole path is glowing again. Take this field kit for your team.'],'Take field kit',()=>reward('lantern',2));
     if(p.lantern===1)return say('I can see '+p.lights.length+' of the three. Follow the path to the next lamp.','Next lantern',nextLamp(p));
     return talk(who,['The rain snuffed out three harbour lanterns. Could you carry this little flame to each one? There’s a field kit in it for you.'],'Light the lanterns',()=>{p.lantern=1;remember(true);go(nextLamp(p))});
-   case 'brineArchive':return say(progress.rang?'Listen to this entry from a hundred years ago. “Three knocks from the tower. One from deep below.” You heard it too, didn’t you?':'The last time this fog came, a keeper wrote down five seals. Star, Sun, Wave, Star, Wave. It’s the way to set the striker.','Great Bell','bell');
+   case 'brineArchive':return say(progress.rang?'Listen to this entry from a hundred years ago. “Three knocks from the tower. One from deep below.” You heard it too, didn’t you?':'The last keeper hid a note in the chimes. Tune all three to find the clues for setting the five seals on the striker.','Great Bell','bell');
    case 'boatYard':
-    if(!previewMode&&p.keel===1)return openPanel('brineHull',{turns:[3,2,1]});
+    if(!previewMode&&p.keel===1)return harbourPuzzles.done(6)?repair():harbourPuzzles.open(6,repair);
     if(p.keel===3)return talk(who,['Nix’s boat is out there keeping pace with the fleet. We’ll have to give that little skipper a job.']);
-    return say(p.keel===2?'That red sail looks good as new. Take her back to Nix.':'A little red sail washed up on my slipway. Ask Nix down on the waterfront if it belongs to a model boat.','Find Nix','coveNix')
+    return say(p.keel===2?'That red flag looks good as new. Take her back to Nix.':'A little red flag washed up on my slipway. Ask Nix down on the waterfront if it belongs to a model ferry.','Find Nix','coveNix')
   }
  }
  function meet(o){
@@ -153,13 +153,17 @@ const brine=(()=>{
   if(o.kind==='bell'){
    if(progress.rang)return playBellScene();
    if(!progress.forged||p.lit.length<3)return guide('warden');
-   return puzzle('bell')
+   if(previewMode)return puzzle('bell');
+   return harbourPuzzles.done(5)?ring():harbourPuzzles.open(5,ring)
   }
   if(distance(player,o)>1||!items().some(k=>k.kind===o.kind))return;
   if(o.kind.startsWith('echo')){
    if(!progress.forged)return guide('warden');
    if(p.lit.includes(o.n)){chime('small');return guide('warden')}
-   return openPanel('brineTune',{n:o.n,turns:[[5],[5,4],[4,5,3]][o.n]})
+   if(!previewMode&&p.lit.length===2)return harbourPuzzles.done(4)?tune(o.n):harbourPuzzles.open(4,()=>tune(o.n));
+   // Learn single-ring turns before the final chime links all three.
+   const turns=previewMode?[[5],[5,4],[4,5,3]][o.n]:Array.from({length:p.lit.length+1},(_,i)=>5-(Math.floor(progress.field.seed/3**(2*o.n+i))%3));
+   return openPanel('brineTune',{n:o.n,turns,notes:previewMode?[0,1,2]:[...p.lit,o.n]})
   }
   if(o.kind.startsWith('lamp')){
    p.lights.push(o.n);remember(true);chime('glass');
@@ -175,6 +179,7 @@ const brine=(()=>{
  const elapsed=()=>modal?.type==='brineFilm'?now-modal.started:-1;
  function ring(){
   if(scene!=='cove'||!progress.forged||progress.rang||state().lit.length!==3)return;
+  if(!previewMode&&!harbourPuzzles.done(5))return;
   progress.rang=true;remember(true);playBellScene()
  }
  function playBellScene(){
@@ -296,17 +301,23 @@ const brine=(()=>{
  }
 
  function turn(i){
-  const d=modal,p=state(),boat=d.type==='brineHull';
+  const d=modal;
   if(!d.turns[i])return;
-  d.turns[i]=(d.turns[i]+1)%(boat?4:6);
+  d.turns[i]=(d.turns[i]+1)%6;
   if(d.turns.some(Boolean)){if(!d.turns[i])chime('glass');return}
-  if(boat){
-   if(p.keel!==1||scene!=='boatYard')return closePanel();
-   p.keel=2;remember(true);chime('forge');
-   return send('brineKit','That’s a good tight fit. I’ve stitched up the sail. Nix is waiting on the waterfront.','Return Minnow','coveNix')
-  }
-  if(!progress.forged||scene!=='cove'||p.lit.includes(d.n))return closePanel();
-  p.lit.push(d.n);remember(true);chime('small');
+  tune(d.n)
+ }
+ function repair(){
+  const p=state();
+  if(p.keel!==1||scene!=='boatYard'||previewMode)return;
+  p.keel=2;remember(true);chime('forge');
+  send('brineKit','That’s a good tight fit. The flag’s flying again! Nix is waiting on the waterfront.','Return Minnow','coveNix')
+ }
+ function tune(n){
+  const p=state();
+  if(!progress.forged||scene!=='cove'||p.lit.includes(n))return closePanel();
+  if(!previewMode&&p.lit.length===2&&!harbourPuzzles.done(4))return;
+  p.lit.push(n);remember(true);chime('small');
   const next=remaining(p);
   const line=next?['A clear note drifts down from the falls. One light wakes on the Great Bell.','A second voice carries across the harbour. Even the gulls go quiet.'][p.lit.length-1]:
    'Three chimes, perfectly in tune. The mist is thinning. Quick, set the seals and call the fleet home!';
@@ -331,47 +342,16 @@ const brine=(()=>{
    disk(cx,cy,R,'#0c2943',d.turns[i]?'#486482':'#61b7ad',Math.max(2,inc*.14));
    for(let j=0;j<6;j++)disk(cx+R*Math.sin(j*Math.PI/3),cy-R*Math.cos(j*Math.PI/3),2.6,border);
    const u=cx+R*Math.sin(a),v=cy-R*Math.cos(a),rad=Math.min(inc*.45,18);
-   disk(u,v,rad,d.turns[i]?navy:'#15504d',cols[i],1.7);coastMarks(i,u,v,rad*.72);
-   if(d.turns[i])hit(u-18,v-18,36,36,marks[i]+' ring',()=>turn(i))
+   const note=d.notes[i];
+   disk(u,v,rad,d.turns[i]?navy:'#15504d',cols[note],1.7);coastMarks(note,u,v,rad*.72);
+   if(d.turns[i])hit(u-18,v-18,36,36,marks[note]+' ring',()=>turn(i))
   }
   disk(cx,cy,Math.min(12,inc*.6),gold,'#af7437',2);
   shape([[cx-7,cy-r-8],[cx+7,cy-r-8],[cx,cy-r+5]],gold,ink,1.5);
   if(!small)text('Tap a mark to turn its ring. Aligned rings lock.',cx,b-88,13,dim,'center',650,w-24);
   const bw=(w-30-7*(n-1))/n;
   d.turns.forEach((v,i)=>{
-   button(x+15+i*(bw+7),b-61,bw,45,v?'Turn '+marks[i]:'✓ '+marks[i],()=>turn(i),v?'sea':'off')
-  })
- }
- function model(c,x,y,s){
-  c.save();c.translate(x,y);c.scale(s,s);
-  const r=pencil(c);
-  r(0,0,108,36,'#4aa8cc');r(0,23,108,13,'#116c94');
-  for(let j=0;j<4;j++)for(let u=0;u<8;u++)r(u*14+j%2*5,j*3+23,7,1,'#94eddd');
-  r(53,2,2,24,'#412e44');r(55,1,9,3,'#ffec6b');
-  for(let j=0;j<17;j++){
-   r(52-j*1.52,5+j,1+Math.floor(j*1.52),1,'#fff1c6');r(55,5+j,2+Math.floor(j*1.94),1,j>11?'#be3633':'#ff5947')
-  }
-  for(let j=0;j<8;j++){
-   r(12+2*j,22+j,84-j*4,1,'#372540');
-   if(j>0&&j<7)r(14+2*j,22+j,80-j*4,1,j<3?'#efb554':'#993e35')
-  }
-  for(let j=25;j<85;j+=9)r(j,25,3,2,'#fff497');
-  r(16,16,13,6,'#813349');r(14,15,17,2,'#ffe092');r(19,18,7,3,'#fff5c4');
-  c.restore()
- }
- function hullPanel(d){
-  const {x,y,w,h,cx,b}=centered(422,378);
-  closeButton(x+w-29,y+26);text('Mend Minnow',x+18,y+27,21,cream);
-  text('Join the hull and turn the sails upright.',cx,y+66,15,aqua,'center',750,w-34);
-  const s=Math.min((w-44)/3,h-186),top=y+78+(h-165-s)/2;
-  d.turns.forEach((v,i)=>{
-   const u=cx+(i-1)*(s+6),cy=top+s/2;
-   box(u-s/2-2,top-2,s+4,s+4,7,v?gold:aqua);
-   g.save();g.translate(u,cy);g.rotate(v*Math.PI/2);
-   g.beginPath();g.roundRect(-s/2,-s/2,s,s,5);g.clip();
-   model(g,-s*(i+.5),-s/2,s/36);g.restore();
-   hit(u-s/2,top,s,s,'Piece '+(i+1),()=>turn(i));
-   button(u-s/2,b-60,s,44,v?'Turn '+(i+1):'Fitted',()=>turn(i),v?'sea':'off')
+   button(x+15+i*(bw+7),b-61,bw,45,(v?'Turn ':'✓ ')+marks[d.notes[i]],()=>turn(i),v?'sea':'off')
   })
  }
  function pattern(d){
@@ -424,7 +404,6 @@ const brine=(()=>{
  }
  function panel(d){
   if(d.type==='brineTune')return tunePanel(d);
-  if(d.type==='brineHull')return hullPanel(d);
   const p=state(),f=floats[d.n],{x,y,w,h,b,cx}=centered(362,377);
   text('GLASS FLOAT    '+p.found.length+' / 5',cx,y+30,14,gold,'center',850);
   const s=(h-184)/134,cy=y+50+(h-184)*.51;

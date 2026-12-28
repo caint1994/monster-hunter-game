@@ -490,7 +490,7 @@ function overlay(d){
  g.fillStyle=d.type==='dialogue'?'#07152f5c':'#07152fa8';g.fillRect(0,0,W,H);
  buttons=[];
  switch(d.type){
-  case 'brineFind':case 'brineTune':case 'brineHull':brine.panel(d);break;
+  case 'brineFind':case 'brineTune':brine.panel(d);break;
   case 'tideFind':tidal.card(d);break;
   case 'stamp':quay.stampCard(d);break;
   case 'mirrors':mirrorScreen(d);break;
@@ -632,7 +632,7 @@ function draw(){
 }
 function frame(ms){
  let dt=lastTime?Math.min(ms-lastTime,56):16;lastTime=ms;now=ms;
- if(!document.hidden&&!chartHost.paused&&!inRivalBattle()&&modal?.type!=='fieldMenu'){
+ if(!document.hidden&&!chartHost.paused&&!inRivalBattle()&&modal?.type!=='fieldMenu'&&modal?.type!=='harbour'){
   if(modal?.type==='battle')battleTick(modal);
   if(modal?.type==='flightCard'&&modal.page==='board')cloudwalk.tick(modal);
   if(modal?.type==='scan'&&modal.started!==null&&now-modal.started>(reduced?180:850))settleScan(modal.index);
@@ -672,7 +672,7 @@ function padTo(a,b){
  padDir=Math.hypot(dx,dy)<9?'':Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down';
 }
 function clickAt(x,y,id){
- if(holding!==null)return;
+ if(holding!==null||modal?.type==='harbour')return;
  if(!modal){
   const p=padInfo(),a=actionInfo();
   if(Math.hypot(x-p.x,y-p.y)<p.r+9){
@@ -686,7 +686,7 @@ function clickAt(x,y,id){
  selectAt(x,y)
 }
 screenEl.addEventListener('pointerdown',e=>{
- if(inRivalBattle())return;
+ if(inRivalBattle()||modal?.type==='harbour')return;
  e.preventDefault();screenEl.focus({preventScroll:true});
  if(e.button!==0)return;
  try{screenEl.setPointerCapture(e.pointerId)}catch{}
@@ -695,7 +695,7 @@ screenEl.addEventListener('pointerdown',e=>{
 // A canvas tap can open the menu or park the frame for a battle on pointerdown.
 // Stop its synthetic click from activating a newly exposed button in either view.
 screenEl.addEventListener('touchend',e=>{
- if(e.cancelable&&(modal?.type==='fieldMenu'||chartHost.paused))e.preventDefault()
+ if(e.cancelable&&(modal?.type==='fieldMenu'||modal?.type==='harbour'||chartHost.paused))e.preventDefault()
 },{passive:false});
 screenEl.addEventListener('pointermove',e=>{
  const p=point(e);
@@ -708,7 +708,7 @@ screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
- if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
+ if(modal?.type==='harbour'||modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
  if(modal?.type==='moonFilm'){if(['Enter','Escape',' '].includes(e.key))moonScenes.finish(modal);return}
  if(modal?.type==='spireClear'){if(['Enter','Escape',' '].includes(e.key))spire.finish();return}
  if(modal?.type==='hollowClear'){if(['Enter','Escape',' '].includes(e.key))hollow.finish();return}
@@ -801,7 +801,7 @@ function keyHandle(e){
  if(modal?.type==='fernAltar'&&/^[1-3]$/.test(k)){fern.turn(Number(k)-1);draw();return}
  if(modal?.type==='copperRelay'&&/^[0-9]$/.test(k)){copper.turn((Number(k)+9)%10);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
- if(['brineTune','brineHull'].includes(modal?.type)&&k!=='escape'){brine.key(k);draw();return}
+ if(modal?.type==='brineTune'&&k!=='escape'){brine.key(k);draw();return}
  if(modal?.type==='circuits'&&k!=='escape'){
   if(k==='h')switchLamp('hint');else if(k==='0')switchLamp('undo');
   else if(/^[1-9]$/.test(k))switchLamp(Number(k)-1);

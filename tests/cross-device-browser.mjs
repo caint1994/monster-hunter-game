@@ -420,6 +420,40 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
  }finally{await context.close()}
 });
 
+// Exercise the real board and hint solver inside the nested frame. Never
+// set puzzle flags directly or skip from an objective to its success callback.
+function installHarbourSolver(){
+ window.solveHarbour=async index=>{
+  if(modal?.type!=='harbour')throw Error('Missing puzzle '+index+' in '+scene);
+  const game=()=>document.querySelector('#harbourGame:not([hidden])')?.contentWindow;
+  async function waitFor(ready){
+   const start=performance.now();
+   while(!ready()){
+    if(performance.now()-start>12000)throw Error('Puzzle '+index+' did not become playable');
+    await new Promise(resolve=>setTimeout(resolve,25))
+   }
+  }
+  await waitFor(()=>game()?.document.body?.dataset.game===String(index)&&game().document.querySelector('#board button'));
+  const board=game(),doc=board.document;
+  if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle '+index+' does not fit');
+  if(index===1){
+   doc.querySelector('[data-k="play"]').click();
+   await waitFor(()=>doc.querySelector('.symbols button:enabled'))
+  }
+  if(index===5){
+   // A valid combination always includes all three seals.
+   for(let i=0;i<5;i++)doc.querySelector('[data-k="0"]').click();
+   doc.querySelector('[data-k="check"]').click();
+   if(!doc.querySelector('#feedback.oops')||progress.rang)throw Error('Bad seal accepted')
+  }
+  for(let n=0;n<40&&!doc.querySelector('#feedback.won');n++)board.advanceOne();
+  const finish=doc.querySelector('dialog[open] [data-k="return"]');
+  if(!finish||!doc.querySelector('#feedback.won'))throw Error('Unsolved puzzle '+index);
+  finish.click();
+  if(modal?.type==='harbour')throw Error('Could not leave puzzle '+index)
+ }
+}
+
 test(engineName+' / Genesis City doors, harbour stamps and the Cindercub incident',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
@@ -428,7 +462,7 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   await context.addInitScript(()=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
    localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19}]));
-   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:2,area:'city',lead:'Tideclaw',lit:[0,1]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:2,area:'city',lead:'Tideclaw',lit:[]}));
   });
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -438,7 +472,36 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   };
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
-  const tour=await frame.evaluate(()=>{
+  // A real cable turn must survive leaving the board and reloading the game.
+  // Neither a partial attempt nor undoing it counts as activating a relay.
+  async function startRelay(){
+   await frame.evaluate(()=>{
+    go(1);
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(modal?.type!=='scan'||modal.index!==1)throw Error('Missing first relay');
+    settleScan(1)
+   });
+   const game=frame.frameLocator('#harbourGame');
+   await game.locator('.relay .rotate').first().waitFor({state:'visible'});
+   return game
+  }
+  const layout=game=>game.locator('.relay [aria-label]').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label')));
+  const first=await startRelay(),before=await layout(first);
+  await first.locator('.relay .rotate').first().click();
+  const changed=await layout(first);
+  assert.notDeepEqual(changed,before);
+  await first.locator('#log').click();
+  assert.deepEqual(await frame.evaluate(()=>progress.lit),[]);
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  const resumed=await startRelay();
+  assert.deepEqual(await layout(resumed),changed);
+  await resumed.locator('#undo').click();
+  assert.deepEqual(await layout(resumed),before);
+  await resumed.locator('#log').click();
+  assert.deepEqual(await frame.evaluate(()=>progress.lit),[]);
+  await frame.evaluate(installHarbourSolver);
+  const tour=await frame.evaluate(async()=>{
    // Advance the real movement loop without waiting for animations on every tile.
    function finish(){
     for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
@@ -462,9 +525,17 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
     if(modal?.type!=='stamp'||modal.item.id!==item.id)throw Error('Cannot collect '+item.id);
     closePanel()
    }
-   visit(2);
-   if(modal?.type!=='scan')throw Error('Missing final relay');
-   settleScan(2);
+   // Relay order is up to the player. Only the first and last have puzzles.
+   for(const [n,id] of [1,0,2].entries()){
+    visit(id);
+    if(modal?.type!=='scan'||modal.index!==id)throw Error('Missing relay '+id);
+    settleScan(id);
+    if(n!==1){
+     if(progress.lit.includes(id))throw Error('Relay lit before puzzle '+id);
+     await solveHarbour(n===0?0:1)
+    }
+    if(!progress.lit.includes(id)||progress.lit.length!==n+1)throw Error('Relay did not light '+id)
+   }
    const alert=modal?.action;
    advance();finish();
    if(distance(player,objectFor('escapee'))>2)throw Error('Missing Cindercub');
@@ -488,6 +559,25 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   await page.reload({waitUntil:'domcontentloaded'});
   frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[quay.burning(),!!objectFor('escapee'),quay.treasures().length,progress.field.stamps.length]),[false,false,0,4]);
+  assert.deepEqual(await frame.evaluate(()=>progress.harbour),{won:[0,1],boards:{}});
+  // Replay a later puzzle from the menu without granting any story credit.
+  const checkpoint=await page.evaluate(()=>localStorage.getItem('scanbornLostChartV1'));
+  await frame.locator('#world').press('Escape');
+  await frame.locator('[data-field=extra]').click();
+  await frame.locator('[data-field=puzzles]').click();
+  const practice=frame.frameLocator('#harbourGame');
+  await practice.locator('[data-k=go6]').waitFor({state:'visible'});
+  assert.equal(await practice.locator('.list [data-k^="go"]').count(),7);
+  await practice.locator('[data-k=go6]').click();
+  const hull=practice.locator('.boat');
+  const initial=await hull.innerHTML();
+  await practice.locator('#reset').click();
+  await practice.locator('[data-k=shuffle]').click();
+  assert.notEqual(await hull.innerHTML(),initial);
+  await frame.evaluate(installHarbourSolver);
+  await frame.evaluate(()=>solveHarbour(6));
+  assert.deepEqual(await frame.evaluate(()=>progress.harbour),{won:[0,1],boards:{}});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('scanbornLostChartV1')),checkpoint);
   await frame.locator('#world').press('Escape');
   await frame.locator('[data-field=town]').click();
   await frame.getByRole('button',{name:'Explore Genesis City'}).click();
@@ -525,12 +615,13 @@ test(engineName+' / Sunwake Pier gates, side paths and manual field kits',{timeo
   const world=frame.locator('#world'),position=await icon.jsonValue();
   if(options.hasTouch)await world.tap({position});else await world.click({position});
   assert.equal(await frame.evaluate(()=>modal?.type),'map');
-  const tour=await frame.evaluate(()=>{
+  await frame.evaluate(installHarbourSolver);
+  const tour=await frame.evaluate(async()=>{
    function visit(dest,type,rival){
     go(dest);
     for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
     if(modal?.type!==type||rival!=null&&modal.n!==rival)throw Error(dest+' opened '+modal?.type+' at '+player.x+','+player.y);
-    draw();closePanel()
+    draw();if(type!=='harbour')closePanel()
    }
    function useKit(){
     openPanel('map');draw();
@@ -555,11 +646,19 @@ test(engineName+' / Sunwake Pier gates, side paths and manual field kits',{timeo
    visit('pierChest1','pierFind');
    useKit(); // Full HP must not spend a kit.
    visit('pierAngler','pierDuel');
-   visit('roadRival1','pierAlert');
+   visit('roadRival1','harbour');
+   await solveHarbour(2);
+   if(modal?.type!=='pierAlert'||s.pier.power)throw Error('Expected Voltrix at the blackout');
+   draw();closePanel();
+   visit('pierVolt','pierAlert');
    s.pier.power=true;
    checkGate(49);
    visit('pierChest2','pierFind');
    visit('pierChest3','pierFind');
+   visit('roadRival1','harbour');
+   await solveHarbour(3);
+   if(modal?.type!=='rivalIntro'||modal.n!==1||s.won.includes(0))throw Error('Expected the second rival');
+   draw();closePanel();
    visit('roadRival1','rivalIntro',1);
    s.won.push(0);
    remember(true);
@@ -570,6 +669,7 @@ test(engineName+' / Sunwake Pier gates, side paths and manual field kits',{timeo
   frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.pier.found.length,progress.roads.pier.used,
    objects().filter(o=>o.type==='treasure').length,chartHost.party().roster.every(m=>m.hp===m.max)]),['trail',4,1,0,true]);
+  assert.deepEqual(await frame.evaluate(()=>progress.harbour),{won:[2,3],boards:{}});
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
@@ -751,7 +851,8 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
   const world=frame.locator('#world'),position=await icon.jsonValue();
   if(options.hasTouch)await world.tap({position});else await world.click({position});
   assert.equal(await frame.evaluate(()=>modal?.type),'map');
-  const tour=await frame.evaluate(()=>{
+  await frame.evaluate(installHarbourSolver);
+  const tour=await frame.evaluate(async()=>{
    const visit=(dest,type)=>{
     go(dest);
     for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
@@ -784,17 +885,20 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
    visit('forge');visit('forge','dialogue');advance();
    if(!progress.forged)throw Error('Missing striker');
    visit('bell');
-   if(modal?.type==='pattern'||progress.rang)throw Error('Untuned bell is playable');
+   if(['harbour','pattern'].includes(modal?.type)||progress.rang)throw Error('Untuned bell is playable');
    for(let i=0;i<3;i++){
-    visit('echo'+i,'brineTune');solve();
+    if(i===2){
+     visit('echo'+i,'harbour');
+     if(p.lit.includes(i))throw Error('Chime lit before solving the rings');
+     await solveHarbour(4)
+    }else{
+     visit('echo'+i,'brineTune');solve()
+    }
     if(!p.lit.includes(i)||modal?.type!=='dialogue')throw Error('Missing echo '+i);
     advance()
    }
-   visit('bell','pattern');
-   const seq=modal.seq.slice();
-   markChoice((seq[0]+1)%3);
-   if(!modal.issue||modal.index!==0||progress.rang)throw Error('Bad seal accepted');
-   for(const mark of seq)markChoice(mark);
+   visit('bell','harbour');
+   await solveHarbour(5);
    if(!progress.rang||modal?.type!=='brineFilm')throw Error('Missing bell sequence');
    reduced=false;modal.started=now-900;draw();reduced=true;
    brine.finishFilm();
@@ -816,7 +920,9 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
    if(p.lantern!==2)throw Error('Lantern errand not complete');
    visit('coveNix','dialogue');advance();
    if(p.keel!==1)throw Error('Nix errand did not start');
-   visit('boatYard');visit('boatYard','brineHull');solve();
+   visit('boatYard');visit('boatYard','harbour');
+   if(p.keel!==1)throw Error('Boat repaired before solving the hull');
+   await solveHarbour(6);
    if(p.keel!==2)throw Error('Boat not repaired');
    visit('coveNix','dialogue');advance();
    if(p.keel!==3)throw Error('Nix errand not complete');
@@ -828,6 +934,7 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.forged,progress.rang,progress.shell,progress.field.brine,
    objects().some(o=>o.kind?.startsWith('brineFind')),chartHost.party().roster[0].hp]),
    ['cove',true,true,true,{welcomed:true,lit:[0,1,2],found:[0,1,2,3,4],lights:[0,1,2],lantern:2,keel:3,used:0},false,12]);
+  assert.deepEqual(await frame.evaluate(()=>progress.harbour),{won:[4,5,6],boards:{}});
   // A discovered float stays usable after reload. A full party never consumes a kit.
   assert.deepEqual(await frame.evaluate(()=>{
    const press=label=>{

@@ -467,7 +467,7 @@ function roadRivals(){
 function roadObjects(){
  const {active:i,notes}=progress.roads,east=roadWidth(i)-5;
  const sign=(kind,name,x,y,action,w=50,h=33)=>({type:'site',x,y,w,h,kind,name,action});
- return [...roadRivals().map(o=>({...o,type:'person',name:names[o.kind],action:o.n<roadWins(i)?'Rematch':'Battle'})),
+ return [...roadRivals().map(o=>({...o,type:'person',name:names[o.kind],action:o.n<roadWins(i)?'Rematch':i===0&&o.n===1&&pier.jammed()?'Ramp':'Battle'})),
   sign('westRoad',i===1?'Brinebell Cove':i===3?'Emberfall':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
@@ -491,7 +491,8 @@ function roadGoal(){
  if(i===2&&cut.fire())return cut.goal();
  if(i===1&&steps.surge())return {target:'stepsBeast',title:'Stop Coralith'};
  if(i===1&&won.includes(i)&&back)return {target:'westRoad',title:'To Brinebell Cove'};
- if(i===0&&pier.outage())return {target:'pierVolt',title:'Stop Voltrix'};
+ if(i===0&&pier.outage())return {target:'pierVolt',title:pier.hidden()?'Find Voltrix':'Stop Voltrix'};
+ if(i===0&&pier.jammed())return {target:'roadRival1',title:'Lower the ferry ramp'};
  if(!won.includes(i))return {target:n?'roadRival'+n:'roadRival',title:(n+1)+'/'+rivalCount(i)+' · '+routeTrainer(i,n).name};
  return {target:back?'westRoad':'eastRoad',title:'To '+districts[back?i:i+1].name}
 }
@@ -526,7 +527,11 @@ function meetRoad(o){
  if(i===1&&o.steps)return steps.meet(o);
  if(i===1&&o.kind==='roadRival2'&&steps.surge())return go('stepsBeast');
  if(i===0&&o.pier)return pier.meet(o);
- if(i===0&&o.kind==='roadRival1'&&pier.outage())return go('pierVolt');
+ if(i===0&&o.kind==='roadRival1'){
+  if(pier.outage())return go('pierVolt');
+  // Winning this battle unlocks travel, so clear the ramp before the challenge.
+  if(pier.jammed())return harbourPuzzles.open(3,()=>openPanel('rivalIntro',{i,n:1}))
+ }
  if(o.kind.startsWith('roadRival')){openPanel('rivalIntro',{i,n:o.n||0});return}
  if(o.kind==='roadNote'){
   if(!s.notes.includes(i)){s.notes.push(i);remember()}
@@ -547,7 +552,7 @@ function challengeRoad(i){
  if(i===7&&foundryRun.locked(n))return;
  if(i===6&&cloudwalk.locked(n))return;
  if(i===5&&aurora.locked(n))return;
- if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage()||i===1&&n===2&&steps.surge()||i===2&&n===2&&cut.fire()||i===3&&n===3&&fern.tangled()||i===4&&n===3&&copper.fault())return;
+ if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&(pier.outage()||pier.jammed())||i===1&&n===2&&steps.surge()||i===2&&n===2&&cut.fire()||i===3&&n===3&&fern.tangled()||i===4&&n===3&&copper.fault())return;
  openPanel('roadBattle',{i,n});
  if(useHostArena())return storyEncounter(rivalId(i,n),won=>endRouteBattle(i,won));
  beginRouteBattle(i)
@@ -568,6 +573,7 @@ function endRouteBattle(i,won){
   if(i===6&&(n>roadWins(6)||cloudwalk.locked(n)))return;
   if(i===5&&(n!==roadWins(5)&&!again||aurora.locked(n)))return;
   if(i===4&&n===3&&copper.fault())return;
+  if(i===0&&n===1&&(n>roadWins(i)||pier.outage()||pier.jammed()))return;
   if(!again){
    (s.beaten??=[])[i]=n+1;
    if(n+1===rivalCount(i))s.won.push(i);

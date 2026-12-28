@@ -12,6 +12,11 @@ body{display:flex;align-items:center;justify-content:center}
 #frame{width:100%;height:100%;height:100dvh;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #world{display:block;width:100%;height:100%;outline:0;user-select:none;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#harbourPanel{padding:0;margin:0;border:0;background:#13253a;color:#fff;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}
+#harbourGame{display:block;border:0;height:100%;width:100%}
+#harbourGame[hidden],#harbourLoading[hidden]{display:none}
+#harbourLoading{display:grid;height:100%;place-content:center;gap:16px;text-align:center}
+#harbourLoading button{min-height:46px;font:inherit;border:0;border-radius:12px;background:#ffcf64;color:#14253d}
 </style>
 <link rel="stylesheet" href="seeker-menu.css?v=20261227-stmenu1">
 <link rel="stylesheet" href="rival.css?v=20261225-story2">
@@ -31,7 +36,10 @@ body{display:flex;align-items:center;justify-content:center}
   </div>
 </div>
 <dialog id="townPanel" aria-label="Team and town"></dialog>
+<dialog id="harbourPanel" aria-label="Harbour puzzles">
+ <div id="harbourLoading"><span>Opening puzzle…</span><button type="button">Return to story</button></div>
+</dialog>
 <div id="live" aria-live="polite"></div>
-<script src="host.js?v=20261228-curve1"></script>
+<script src="host.js?v=20261228-puzzles1"></script>
 </body>
 </html>
