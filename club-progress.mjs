@@ -117,11 +117,11 @@ function records(p){
 }
 async function preview(canvas,upgrade,club){
   try{
-    const {drawGround}=await import("./club-hq-land.mjs?v=20261227-growth1");
+    const {drawGround}=await import("./club-hq-land.mjs?v=20261228-war1");
     if(!canvas.isConnected)return;
     const island=document.createElement("canvas");
     island.width=island.height=840;
-    drawGround(island.getContext("2d"),{emblem:club.emblem,banner:document.documentElement.dataset.stBanner,level:upgrade.level});
+    drawGround(island.getContext("2d"),{emblem:club.emblem,banner:document.documentElement.dataset.stBanner,level:upgrade.level,warChampion:club.warChampion===true});
     // The harbour spans both sides of the pier.
     const width=upgrade.site==="post"?510:canvas.width,height=width/2;
     const x=Math.min(840-width,Math.max(0,upgrade.x-width/2));

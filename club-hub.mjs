@@ -1,6 +1,6 @@
 // Membership, club goals, scanning and invitations still belong to hunter-clubs.
 // Render only verified club responses. No club data is stored in a game save.
-import {improvements,levelCard,progressPage,validProgress} from "./club-progress.mjs?v=20261227-growth1";
+import {improvements,levelCard,progressPage,validProgress} from "./club-progress.mjs?v=20261228-war1";
 import {banner,crest} from "./club-art.mjs?v=20261227-club2";
 import {languages,phrases} from "./club-talk.mjs?v=20261227-club2";
 
@@ -73,10 +73,10 @@ function link(text,url){
   const a=el("a","",text);a.href=url;return a;
 }
 
-export function createHub({find,request,requestHQ,requestRaid,requestCup,validName,onJoined,hideShared,syncing}){
+export function createHub({find,request,requestHQ,requestRaid,requestCup,requestWar,typeFactor,validName,onJoined,hideShared,syncing}){
   const shell=find("hunterClubsSection"),hub=find("clubHub"),tabs=find("clubTabs");
   const body=find("clubContent"),dialog=find("clubDialog"),feedback=find("clubFeedback");
-  let visit=null,raid=null,cup=null,opening=false;
+  let visit=null,raid=null,competition=null,opening=false;
   let progressView="Missions",previewIndex=0;
   function showProgress(page="Missions"){
     if(!data?.club||!validProgress(data.progress))return;
@@ -130,7 +130,7 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
     if(message&&dialog.open)slot.scrollIntoView({block:"nearest"});
   }
   function clear(){
-    version++;cup?.close();cup=null;raid?.close();raid=null;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
+    version++;competition?.close();competition=null;raid?.close();raid=null;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
     hub.hidden=true;hub.removeAttribute("aria-busy");delete shell.dataset.clubTab;
     tabs.replaceChildren();body.replaceChildren();feedback.textContent="";
     hero(null);
@@ -336,7 +336,7 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
   function fromHQ(action,arg){
     if(!data?.club)return;
     const show=key=>{select(key);tabs.scrollIntoView({block:"start"})};
-    if(action==="cup")void enterCup(arg);
+    if(action==="cup"||action==="war")void enterCompetition(action,arg);
     else if(action==="raid")void enterRaid();
     else if(action==="progress")showProgress(arg);
     else if(action==="profile"){
@@ -367,23 +367,26 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
     else if(action==="settings"&&me().leader){show("manage");settings()}
     else if(["board","manage","members"].includes(action))show(action);
   }
-  async function enterCup(page){
-    if(visit||raid||cup||opening||!requestCup||!data?.club||busy)return;
+  async function enterCompetition(mode,page){
+    const war=mode==="war",send=war?requestWar:requestCup;
+    const label=war?"War Room":"Club Cup";
+    if(visit||raid||competition||opening||!send||!data?.club||busy)return;
     const before=version,club=data.club.id;
     opening=true;
     try{
-      notify("Opening the Club Cup…");
-      const {openCup}=await import("./club-cup.mjs?v=20261227-cup1");
+      notify("Opening the "+label+"…");
+      const open=war?(await import("./club-war.mjs?v=20261228-war1")).openWar:
+        (await import("./club-cup.mjs?v=20261228-war1")).openCup;
       if(before!==version||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
-      cup=openCup({shell,page,request:(event,signal)=>requestCup(club,event,signal),onClose(reason){
-        cup=null;
+      competition=open({shell,page,typeFactor,emblem:data.club.emblem,request:(event,signal)=>send(club,event,signal),onClose(reason){
+        competition=null;
         if(before!==version||data?.club?.id!==club)return;
         if(reason==="restricted")hideShared();
         else if(reason)notify(reason);
       }});
     }catch{
-      if(before===version)notify("The Club Cup couldn’t open. Check your connection and try again.");
+      if(before===version)notify("The "+label+" couldn’t open. Check your connection and try again.");
     }finally{if(before===version)opening=false}
   }
   function raidGate(){
@@ -394,7 +397,7 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
     return gate;
   }
   async function enterRaid(){
-    if(visit||raid||opening||!requestRaid||!data?.club||busy)return;
+    if(visit||competition||raid||opening||!requestRaid||!data?.club||busy)return;
     const before=version,club=data.club.id;
     opening=true;
     try{
@@ -413,12 +416,12 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
     }finally{if(before===version)opening=false}
   }
   async function enterHQ(destination){
-    if(visit||opening||!requestHQ||!data?.club||busy)return;
+    if(visit||competition||raid||opening||!requestHQ||!data?.club||busy)return;
     const before=version,club=data.club.id;
     opening=true;
     try{
       notify("Opening headquarters…");
-      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-cup1");
+      const {openHeadquarters}=await import("./club-hq.mjs?v=20261228-war1");
       if(version!==before||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
       visit=openHeadquarters({
@@ -443,9 +446,15 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
       body.append(gate);
     }
     if(validProgress(data.progress))body.append(levelCard(data.progress,()=>showProgress()));
+    if(requestWar){
+      const gate=button(row(el("span","cw-flag"),stack(tag("Club vs Club"),title("War Room"),
+        note("Seasonal championship · Battle board")),el("span","ch-arrow","›")),()=>enterCompetition("war"),"cc-gate cw-gate");
+      gate.setAttribute("aria-label","Open War Room");
+      body.append(gate);
+    }
     if(requestCup){
       const gate=button(row(el("span","cc-medal"),stack(tag("Weekly tournament"),title("Club Cup"),
-        note("Offline challenges · Standings · Trophies")),el("span","ch-arrow","›")),()=>enterCup(),"cc-gate");
+        note("Offline challenges · Standings · Trophies")),el("span","ch-arrow","›")),()=>enterCompetition("cup"),"cc-gate");
       gate.setAttribute("aria-label","Open Club Cup");
       body.append(gate);
     }
@@ -564,7 +573,7 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,validNa
   function show(fresh,next){
     const member=!!fresh.club;
     const changed=data?.club?.id!==fresh.club?.id || !data;
-    if(changed){cup?.close();cup=null;raid?.close();raid=null;visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
+    if(changed){competition?.close();competition=null;raid?.close();raid=null;visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
     const same=!changed&&JSON.stringify(data)===JSON.stringify(fresh);
     const levelUp=!changed&&validProgress(data?.progress)&&validProgress(fresh.progress)&&
       fresh.progress.level>data.progress.level;

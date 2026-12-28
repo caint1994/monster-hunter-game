@@ -7,7 +7,7 @@ const sides = [-1, 1];
 const buildings = [
   ['arena', 7, 10], ['hall', 17, 8], ['gate', 27, 10],
   ['dojo', 5, 19], ['lodge', 29, 19],
-  ['forge', 9, 28], ['market', 25, 28]
+  ['forge', 9, 28], ['market', 25, 28], ['war', 17, 28]
 ];
 const terrain = Array.from({length:N}, () => Array(N).fill('sea'));
 const blocked = new Set();
@@ -31,9 +31,11 @@ for(const [x,y,w,h] of [
   [9,13,17,8],[4,19,27,2],[11,21,13,2],[16,23,3,7],
   [12,23,2,7],[21,23,2,7],[7,28,21,2]
 ]) area(x,y,w,h,'stone');
-for(const x of [12,16,21]) area(x,24,x===16?3:2,2,'bridge');
+// The War Room spans the central channel. Both side bridges stay open.
+for(const x of [12,21]) area(x,24,2,2,'bridge');
+area(15,24,5,2,'fort');
 for(const [kind,x,y] of buildings) {
-  const w = kind==='hall'?4:kind==='market'||kind==='forge'?2:3;
+  const w = kind==='hall'?4:['market','forge','war'].includes(kind)?2:3;
   const h = kind==='hall'||kind==='arena'||kind==='gate'?6:5;
   area(x-w,y-h,2*w+1,h);
 }
@@ -92,8 +94,8 @@ const roofs = {
 
 // Bake tiny details directly into the same buffer. This avoids thousands
 // of canvas state changes on phones. Native byte order is used throughout.
-function mosaic(ctx) {
-  const image=ctx.createImageData(size,size),bytes=image.data;
+function mosaic(ctx,width=size,height=size) {
+  const image=ctx.createImageData(width,height),bytes=image.data;
   const pixels=new Uint32Array(bytes.buffer);
   const rgba=new Uint8Array(4),word=new Uint32Array(rgba.buffer);
   const palette=Object.create(null);
@@ -107,20 +109,20 @@ function mosaic(ctx) {
     const t=parseInt(k.slice(7),16)/255,base=1-t;
     const rgb=parseInt(k.slice(1,7),16);
     const a=(rgb>>>16)*t,b=((rgb>>>8)&255)*t,c=(rgb&255)*t;
-    for(let j=y;j<bottom;j++) for(let i=4*(j*size+x);i<4*(j*size+end);i+=4) {
+    for(let j=y;j<bottom;j++) for(let i=4*(j*width+x);i<4*(j*width+end);i+=4) {
       bytes[i]=bytes[i]*base+a;bytes[i+1]=bytes[i+1]*base+b;bytes[i+2]=bytes[i+2]*base+c;
     }
   }
   function r(x,y,w,h,k){
     const left=max(0,dx+round(x)),top=max(0,dy+round(y));
-    const end=min(size,dx+round(x+w)),bottom=min(size,dy+round(y+h));
+    const end=min(width,dx+round(x+w)),bottom=min(height,dy+round(y+h));
     if(end<=left||bottom<=top)return;
     if(k.length===9)return blend(k,left,top,end,bottom);
     const fill=palette[k]??color(k);
     for(let j=top;j<bottom;j++){
-      const last=j*size+end;
-      if(end-left>16)pixels.fill(fill,j*size+left,last);
-      else for(let i=j*size+left;i<last;i++)pixels[i]=fill;
+      const last=j*width+end;
+      if(end-left>16)pixels.fill(fill,j*width+left,last);
+      else for(let i=j*width+left;i<last;i++)pixels[i]=fill;
     }
   }
   return {r,origin(x,y){dx=x;dy=y},paint(){ctx.putImageData(image,0,0)}};
@@ -155,7 +157,88 @@ function brush(r) {
   return {line,oval,box,jewel,spark};
 }
 
-export function drawGround(ctx,{emblem='sun',banner,level=1}={}) {
+// A cutaway of the War Room while the Seeker is at the door. The actual
+// draw, standings and targets are loaded only after opening the board.
+export function drawWarTable(canvas) {
+  canvas.width=336;canvas.height=108;
+  const {r,paint}=mosaic(canvas.getContext('2d'),canvas.width,canvas.height);
+  const {line,oval,box,jewel,spark}=brush(r);
+  r(0,0,336,108,'#10213c');
+  for(let j=0;j<9;j++)for(let i=-1;i<16;i++){
+    r(i*22+(j%2)*11,j*8,21,7,j<6?'#213454':'#385071');
+  }
+  for(let j=0;j<7;j++){
+    r(0,66+j*7,336,1,ink);
+    line(168+(j-3)*46,65,168+(j-3)*64,108,ink);
+  }
+  for(const s of sides){
+    const x=168+s*124;
+    const colors=s<0?roofs.sky:roofs.ruby;
+    for(const dx of [-28,28]){
+      box(x+dx-7,-2,15,66,slate);r(x+dx-5,0,4,61,mist);
+      for(const y of [6,56]){box(x+dx-9,y,19,6,amber);r(x+dx-8,y+1,17,1,sun)}
+    }
+    for(let j=-17;j<=17;j++){
+      const h=55-floor(abs(j)*.75);
+      r(x+j,0,1,h,ink);r(x+j,0,1,h-2,gold);
+      if(abs(j)<16)r(x+j,0,1,h-4,colors[abs(j)%12<3?1:2]);
+    }
+    jewel(x,25,11,16,gold);jewel(x,25,9,14,colors[0]);
+    jewel(x,25,5,9,sun);jewel(x,25,3,6,white);
+    for(const dx of [-12,12])r(x+dx,0,1,40,colors[3]);
+    const torch=x+28*s;
+    oval(torch,36,25,25,'#ff97532a');oval(torch,36,17,18,'#ff975333');
+    box(torch-3,42,7,18,brass);box(torch-8,41,17,6,gold);
+    for(const j of [-4,0,4])jewel(torch+j,35,4,j?7:13,red);
+    jewel(torch,36,5,10,sun);jewel(torch,37,3,6,white);
+  }
+  oval(168,99,136,16,ink);
+  for(const [w,h,y,k] of [[129,40,80,ink],[127,39,78,brass],[126,38,76,tan],[126,38,74,brown],
+    [129,40,65,ink],[127,39,65,gold],[125,38,65,cream],[120,36,65,deep],[118,35,65,teal],
+    [116,34,65,aqua],[114,33,65,'#1367a0']])oval(168,y,w,h,k);
+  for(let j=0;j<32;j++){
+    const a=j*PI/16,x=168+123*cos(a),y=65+37*sin(a);
+    jewel(x,y,3,2,amber);jewel(x,y,2,1,sun);
+  }
+  for(let j=-3;j<=3;j++){
+    const w=round(109*sqrt(1-(j/3.5)**2));
+    r(168-w,65+9*j,w*2,1,'#62edfd5e');
+  }
+  for(let j=-6;j<=6;j++){
+    const h=round(31*sqrt(1-(j/6.5)**2));
+    r(168+j*17,65-h,1,2*h+1,'#62edfd5e');
+  }
+  for(const s of sides){
+    const x=168+62*s,y=65-5*s;
+    const colors=s<0?roofs.sky:roofs.ruby;
+    for(const [dx,dy,w,h] of [[0,0,29,12],[-21,4,10,6],[14,-6,17,7],[-6,13,6,3],[33,7,5,2]]){
+      oval(x+dx,y+dy+2,w+2,h+2,mint);oval(x+dx,y+dy+1,w+1,h+1,tan);
+      oval(x+dx,y+dy,w,h,cream);oval(x+dx,y+dy,w-2,h-1,'#8ccc65');
+    }
+    oval(x,y+2,20,4,teal);
+    box(x-13,y-15,27,18,mist);r(x-12,y-14,21,15,cream);box(x-4,y-8,9,11,deep);
+    for(const d of sides){
+      const tx=x+d*13;
+      box(tx-5,y-19,11,23,ice);r(tx+2,y-18,3,21,mist);box(tx-2,y-12,5,9,deep);
+      for(let j=0;j<11;j++){
+        const w=round(j*.7);
+        r(tx-w-1,y-29+j,2*w+3,1,ink);r(tx-w,y-29+j,2*w+1,1,colors[1]);
+        r(tx-w,y-29+j,w+1,1,colors[2]);
+      }
+      r(tx-7,y-19,15,2,gold);
+    }
+    box(x-1,y-42,3,28,sun);jewel(x,y-43,3,4,gold);
+    for(let j=0;j<20;j++){
+      const h=13-floor(j*.5),top=y-40+round(sin(j*.3));
+      r(x+j+1,top,1,h,ink);r(x+j+1,top+1,1,h-2,colors[2]);r(x+j+1,top+1,1,1,colors[3]);
+    }
+    for(let i=1;i<6;i++)oval(168+s*i*6,64-round(i*s*.8),1,1,sun);
+  }
+  jewel(168,64,10,14,blue);jewel(168,64,8,12,gold);jewel(168,64,5,9,sun);
+  spark(168,64,6);spark(151,78,3);spark(185,49,2);paint();
+}
+
+export function drawGround(ctx,{emblem='sun',banner,level=1,warChampion=false}={}) {
   const {r,origin,paint:finish}=mosaic(ctx);
   const {line,oval,box,jewel,spark}=brush(r);
   const key=Object.hasOwn(devices,emblem)?emblem:'sun';
@@ -242,7 +325,7 @@ export function drawGround(ctx,{emblem='sun',banner,level=1}={}) {
     r(x-3,y-6,2,12,tan);r(x+2,y-6,2,12,brown);
     oval(x,y-6,4,3,ink);oval(x,y-6,3,2,cream);r(x-2,y-7,3,2,tan);
   }
-  for(const [x,w] of [[288,48],[384,72],[504,48]]){
+  for(const [x,w] of [[288,48],[504,48]]){
     planks(x,568,w,66);
     for(const X of [x,x+w-4]){
       box(X-1,562,7,68,brown);r(X,563,4,63,oak);r(X,563,2,63,gold);
@@ -874,10 +957,55 @@ export function drawGround(ctx,{emblem='sun',banner,level=1}={}) {
     }
     spark(-16,-84,4);
   }
-  const paint={hall,arena,gate:portal,dojo,lodge,forge,market};
+  function war() {
+    // Two watchtowers keep the war table lit above the tidal channel.
+    wall(-50,-82,101,77,ice);
+    roof(0,-92,27,24,21,'ruby');
+    gable(-2,-69,32,'ruby');
+    for(const s of sides){
+      const x=s*45;
+      wall(x-13,-78,27,73,ice);
+      window(x,-24);
+      spire(x,-109,14,35,'ruby');
+      beam(x-15,-56,31);
+      box(x-15,-17,31,12,mist);
+      beam(x-16,-17,33);
+      jewel(x,-65,6,9,ink);jewel(x,-65,5,8,gold);
+      jewel(x,-65,3,6,s<0?aqua:'#ff7964');
+      spark(x-1,-67,2);
+      if(warChampion){
+        // Championship colours hang below the two signal crystals.
+        for(let j=-10;j<=10;j++){
+          const h=31-floor(abs(j)*.7);
+          r(x+j,-49,1,h,ink);r(x+j,-49,1,h-2,gold);
+          if(abs(j)<9)r(x+j,-49,1,h-4,j<0?'#37248a':'#5232a7');
+        }
+        for(let j=-6;j<=6;j++){
+          const top=-39+round(4*sin(abs(j)*PI/6));
+          r(x+j,top,1,-29-top,gold);r(x+j,top,1,2,sun);
+        }
+        r(x-5,-31,11,1,sun);jewel(x,-33,1,2,red);spark(x-5,-39,2);
+      }
+      pier(s*27,-63,54,9);
+    }
+    // A low arch lets you see the two camps marked on the chart.
+    arch(0,-8,43,54,brass);arch(0,-9,39,51,gold);arch(0,-9,35,48,ink);
+    oval(0,-32,15,8,teal);oval(0,-32,13,6,aqua);
+    oval(0,-32,11,5,'#106294');oval(-7,-31,3,2,sun);oval(6,-33,4,2,sun);
+    for(const x of [-7,6]){
+      r(x,-45,1,14,cream);
+      box(x-1,-45,7,6,x<0?aqua:red);
+      line(x,-44,x+3,-44,white);
+    }
+    r(-13,-29,27,3,teal);beam(-15,-27,31);
+    stairs();badge(0,-85);
+    jewel(0,-107,6,10,ink);jewel(0,-107,5,9,gold);jewel(0,-109,3,5,sun);
+    spark(-1,-112,3);
+  }
+  const paint={hall,arena,gate:portal,dojo,lodge,forge,market,war};
   for(const [kind,x,y] of buildings){
     origin(at(x),y*T);
-    const w=kind==='hall'?104:kind==='market'||kind==='forge'?62:83;
+    const w=kind==='hall'?104:['market','forge','war'].includes(kind)?62:83;
     oval(4,-6,w,12,shadow);paint[kind]();
   }
 
@@ -974,6 +1102,8 @@ export function drawAmbient(ctx,seconds=0) {
   const {spark}=brush(r),t=Number.isFinite(seconds)?seconds:0;
   ctx.save();
   for(const s of sides) {
+    const pulse=(t*.65+(s+1)*.25)%1;
+    spark(420+s*45,607,1+round(2*sin(pulse*PI)),s<0?mint:sun);
     for(let i=0;i<4;i++){
       const j=(i*10.5+t*22)%42;
       const X=420+s*(6+j*.8),Y=352-1.75*j+.065*j*j;

@@ -1,5 +1,5 @@
 // Club HQ uses its own grid and never mutates the story map or the player's save.
-import {drawGround,drawAmbient,walkable} from "./club-hq-land.mjs?v=20261227-growth1";
+import {drawGround,drawAmbient,walkable} from "./club-hq-land.mjs?v=20261228-war1";
 import {drawSeeker} from "./club-hq-walkers.mjs?v=20261227-hq1";
 
 export const sites=[
@@ -10,7 +10,8 @@ export const sites=[
   ["training","Training Grounds",5,19,"Training"],
   ["expedition","Expedition Centre",29,19,"Expeditions"],
   ["workshop","Club Workshop",9,28,"Workshop"],
-  ["post","Trading Post",25,28,"Trading Post"]
+  ["post","Trading Post",25,28,"Trading Post"],
+  ["war","War Room",17,28,"War Room"]
 ].map(([id,name,x,y,label],i)=>({id,name,x,y,label,index:i+1}));
 // Space visitors around the fountain instead of dropping every new
 // arrival on top of the first Seeker. No map position goes in the save.
@@ -79,7 +80,8 @@ export function createWorld({canvas,club,spawn,onPlace,onPerson,onLocation,onMov
   let shown=0;
   function updateLevel(value){
     if(shown===value)return;
-    drawGround(ground.getContext("2d"),{emblem:club.emblem,banner:document.documentElement.dataset.stBanner,level:value});
+    drawGround(ground.getContext("2d"),{emblem:club.emblem,banner:document.documentElement.dataset.stBanner,
+      level:value,warChampion:club.warChampion===true});
     shown=value;
   }
   updateLevel(level);
@@ -241,8 +243,11 @@ export function createWorld({canvas,club,spawn,onPlace,onPerson,onLocation,onMov
     if(item?.person)return onPerson(item.person.id);
     if(item?.site)return go(item.site,item.site);
     const p={x:clamp(Math.floor((x-ox)/scale/tile),0,34),y:clamp(Math.floor((y-oy)/scale/tile),0,34)};
-    const s=nearest(p);
-    if(distance(s,p)<=.65||Math.abs(p.x-s.x)<=2&&p.y<s.y&&s.y-p.y<=4)go(s,s);
+    // A tap on the upper turrets belongs to the War Room, even where
+    // the north end of the roof is just as close to the central plaza.
+    const s=sites.find(s=>distance(s,p)<=.65||
+      Math.abs(p.x-s.x)<=2&&p.y<s.y&&s.y-p.y<=(s.id==="war"?5:4));
+    if(s)go(s,s);
     else go(p);
   }
   canvas.onpointerdown=e=>{

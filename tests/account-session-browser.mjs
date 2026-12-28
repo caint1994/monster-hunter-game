@@ -266,6 +266,10 @@ export function createClient(url,key,options){
     if(name==='scanborn_pending_gifts')return{data:[],error:null};
     if(name==='seeker_arena')return{data:{match:null},error:null};
     if(config.clubVisit){
+      if(name==='scanborn_club_war'){
+        if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
+        return window.warFixture(args);
+      }
       if(name==='scanborn_club_cup'){
         if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
         return window.cupFixture(args);
@@ -301,7 +305,7 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
-    'club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
+    'club-war.css','club-war.mjs','club-competition.mjs','club-war.svg','club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
     'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
     'assets/radiant/lavathan.webp','assets/radiant/portraits/lavathan.webp',
     'assets/stills/riptalon.webp','assets/stills/tremormaw.webp','assets/stills/frosthorn.webp',
@@ -2120,7 +2124,7 @@ test('Club HQ is opt-in, shows verified visitors and exits cleanly on revoked ac
     await button('Close panel').click();
     await page.setViewportSize({width:320,height:568});
     await button('HQ map').click();
-    assert.equal(await hq.locator('.hq-locations button').count(),8);
+    assert.equal(await hq.locator('.hq-locations button').count(),9);
     assert.ok(await hq.evaluate(d=>d.clientWidth>=d.scrollWidth&&d.clientHeight>=d.scrollHeight));
     await button('Walk to Raid Portal').click();
     await hq.getByRole('heading',{name:'Raid Portal'}).waitFor({timeout:14000});
@@ -2389,6 +2393,94 @@ test('Club Cup uses saved squads, resumes a lost turn and returns from the Arena
       assert.match(await panel.innerText(),/1 trophy/);
       denied=true;
       await btn('Refresh tournament').click();
+      await panel.waitFor({state:'detached'});
+      await assertNoGuestWrites(page);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close()}
+  });
+});
+
+test('War Room at HQ supports defence, scouting, native combat, recovery and championship honours', {timeout:180000},async()=>{
+  const {withCup}=await import('./cup-fixture.mjs');
+  await withCup(async({a,b,room,at,as,hub,club,accounts,sql,save})=>{
+    await sql(await readFile(new URL('../supabase/migrations/20261228003000_club_championships.sql',import.meta.url),'utf8'));
+    const [c,d]=await accounts(2);
+    const {inviteCode}=await club(c,'create','Moon Hall','Rowan');
+    await club(d,'join',inviteCode,'Mira');
+    for(const u of [c,d])await save(u);
+    const rivals=(await hub(c)).club.id;
+    const war=(u,action='read',arg={})=>as(u,'select public.scanborn_club_war($1,$2,$3,$4) result',
+      [u,u===c||u===d?rivals:room,action,arg]);
+    const week='2026-12-28';
+    for(const [u,ids] of [[b,['prism']],[c,['moss']],[d,['tide']]])await war(u,'enter',{week,ids});
+    const {context,newPage}=await fixtureContext({clubVisit:{state:await hub(a),legacy:await club(a,'read')}});
+    const page=await newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const btn=(label,root=page)=>root.getByRole('button',{name:label,exact:true});
+    const panel=page.locator('#clubWar'),hq=page.locator('#clubHQ');
+    const click=(label,root=panel)=>btn(label,root).click();
+    let drop=true,denied=false;
+    await page.exposeFunction('visitFixture',async p=>({data:await as(a,'select public.scanborn_club_hq($1,$2,$3,$4,$5,$6,$7,$8,$9) result',
+      [a,room,p.p_session,p.p_action,p.p_seq,p.p_x,p.p_y,p.p_facing,p.p_emote])}));
+    await page.exposeFunction('warFixture',async p=>{
+      if(denied)return {error:{code:'42501'}};
+      const data=await war(a,p.p_action,p.p_arg);
+      if(drop&&p.p_action==='attack'){drop=false;return {error:{code:'network'}}}
+      return {data};
+    });
+    try{
+      await page.goto(origin+'/?account=1&clubs=1',{waitUntil:'domcontentloaded'});
+      await waitForAccountGame(page);
+      await btn('Enter Club HQ').click();
+      await click('HQ map',hq);
+      await click('Walk to War Room',hq);
+      await btn('Open War Room',hq).click({timeout:18000});
+      await click('Choose defence squad');
+      for(const n of ['Lavathan','Prismwing','Frosthorn'])await panel.getByRole('button',{name:new RegExp(n)}).click();
+      await click('Review squad');
+      await click('Register defence');
+      await panel.getByText('Your squad',{exact:true}).waitFor();
+      at('2026-12-30T10:15:00Z');
+      await click('Refresh championship');
+      const target=(await war(a)).targets.find(p=>p.team[0].name==='Mossback');
+      await click('Inspect '+target.name);
+      assert.ok(!(await panel.innerText()).includes('Moon Hall'));
+      await click('Attack '+target.name+' · 1/3');
+      await click('Reconnect');
+      await click('Resume attack');
+      assert.equal((await war(a)).used,1);
+      assert.equal(await page.locator('#battleItemsButton').isVisible(),false);
+      await btn('Pause').click();
+      await click('Resume attack');
+      const attack=page.locator('#attackButton');
+      for(let turn=0;turn<35;turn++){
+        const state=await war(a);
+        const swap=state.match?.actions.find(x=>x.available&&x.replacement);
+        if(swap)await page.locator('#squadSwitchPanel [data-pvp-action="'+swap.id+'"]').click({timeout:18000});
+        else await attack.click({timeout:18000});
+        await page.waitForFunction(()=>document.getElementById('pvpExitBattle').disabled===false&&document.getElementById('battleArena').getAttribute('aria-busy')!=='true',null,{timeout:25000});
+        if(!(await war(a)).match)break;
+      }
+      await btn('Return to War Room').click({timeout:20000});
+      await panel.getByText('2 attacks left',{exact:true}).waitFor();
+      await panel.getByText('+3 stars',{exact:true}).waitFor();
+      assert.equal((await war(a)).home.stars,3);
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:width===320?568:844});
+        for(const tab of ['Battle','Club','League','Honours']){
+          await click(tab);
+          assert.ok(await panel.locator('.cc-body').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        }
+      }
+      at('2027-01-25T10:00:00Z');
+      await click('Refresh championship');
+      await click('Honours');
+      await panel.getByText('Season 1 champion',{exact:true}).waitFor();
+      await click('Leave War Room');
+      await btn('Open War Room').click();
+      denied=true;
+      await click('Refresh championship');
       await panel.waitFor({state:'detached'});
       await assertNoGuestWrites(page);
       assert.deepEqual(errors,[]);

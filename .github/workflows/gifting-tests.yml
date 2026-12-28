@@ -16,7 +16,7 @@ jobs:
       - name: Install pinned isolated test dependencies
         run: npm ci --prefix tests/gifting
       - name: Check Club HQ routes, member visibility and shared progression
-        run: node --test tests/club-hq-map.test.mjs tests/club-hq-db.mjs tests/club-progress-db.mjs tests/club-progress.test.mjs tests/club-raids-db.mjs tests/club-raid.test.mjs tests/club-tournaments-db.mjs tests/club-cup.test.mjs
+        run: node --test tests/club-hq-map.test.mjs tests/club-hq-db.mjs tests/club-progress-db.mjs tests/club-progress.test.mjs tests/club-raids-db.mjs tests/club-raid.test.mjs tests/club-tournaments-db.mjs tests/club-cup.test.mjs tests/club-championships-db.mjs tests/club-war.test.mjs
       - name: Run verified transport and save synchronization checks
         run: node --test tests/gifting-client.test.mjs tests/gifting-transport.test.mjs tests/game-music.test.cjs
       - name: Run database permission, transaction and concurrency checks
