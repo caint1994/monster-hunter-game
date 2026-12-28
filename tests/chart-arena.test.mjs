@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember');
   function solve(index,section='harbour'){
     assert.equal(requests.length,0,'Battle started before solving puzzle '+index);
     assert.equal(pending?.index,index);
@@ -44,6 +44,7 @@ function world(){
     completed.add(index);
     run('closePanel()');
     onSolved();
+    if(section==='ember')run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -53,7 +54,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -103,7 +104,9 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('steps:coralith').roads.steps.clear,true);
       }
       if(i===2&&n===2){
-        run("meetRoad(objectFor('cutMina'));meetRoad(objectFor('cutTag'));meetRoad(objectFor('cutBeast'));cut.engage()");
+        run("meetRoad(objectFor('cutMina'));meetRoad(objectFor('cutTag'))");
+        solve(1,'ember');
+        run("meetRoad(objectFor('cutBeast'));cut.engage()");
         assert.equal(settle('cut:blazetail').roads.cut.clear,true);
       }
       if(i===3&&n===3){
@@ -485,7 +488,7 @@ test('Moonwake four extra rivals settle once and the wardens guard their tablets
 });
 
 test('Cinder Cut investigations, rematches and escape victories respect the three crossing gates',()=>{
- const {run,settle,requests}=world();
+ const {run,settle,requests,solve}=world();
  run("scene='trail';world={post:{x:12,y:24}};progress.roads=restoreRoads({stage:4,roads:{active:2,won:[0,1],beaten:[2,3,1]}})");
  const meet=kind=>run("meetRoad(objectFor('"+kind+"'))");
  const fight=kind=>{meet(kind);run("cut.engage()")};
@@ -503,7 +506,10 @@ test('Cinder Cut investigations, rematches and escape victories respect the thre
  assert.equal(run("!!objectFor('cutBeast')"),false);
  meet('cutTag');check(68,'cutMina');
  meet('cutMina');run('progress.roads=restoreRoads(progress)');check(68,'cutTag');
- meet('cutTag');run('progress.roads=restoreRoads(progress)');check(68,'cutBeast');
+ meet('cutTag');
+ assert.equal(run("progress.roads.cut.trace===1&&!objectFor('cutBeast')"),true);
+ solve(1,'ember');run('progress.roads=restoreRoads(progress)');check(68,'cutBeast');
+ meet('cutTag');assert.equal(run('modal.page'),'tag');
  fight('cutStoker');settle('cut:stoker');check(68,'cutBeast');
  fight('cutBeast');settle('cut:blazetail',{won:false});check(68,'cutBeast');
  fight('cutBeast');const save=settle('cut:blazetail');
@@ -518,7 +524,7 @@ test('Cinder Cut investigations, rematches and escape victories respect the thre
 });
 
 test('Cut mineral kits and rail pass survive reload, reject repeats and respect accessible stops',()=>{
- const {run,writes,chartHost}=world();
+ const {run,writes,chartHost,solve}=world();
  run("scene='trail';world={post:{x:12,y:24}};progress.roads=restoreRoads({stage:4,roads:{active:2,won:[0,1,2],back:true}})");
  assert.equal(run('roadGoal().target'),'westRoad');
  assert.equal(run('progress.roads.cut.clear'),true);
@@ -531,9 +537,18 @@ test('Cut mineral kits and rail pass survive reload, reject repeats and respect 
  chartHost.party=action=>action==='centre'?++healed:{order:['A'],roster:[{code:'A',hp:2,max:50}]};
  run('const towns={refreshAfterBattle(){}};cut.heal();cut.heal()');
  assert.equal(healed,1);
- run("meetRoad(objectFor('cutWest'));cut.flip(0);cut.flip(1);cut.flip(2);cut.flip(2);meetRoad(objectFor('cutEast'));cut.flip(0);cut.flip(2)");
+ run("meetRoad(objectFor('cutWest'))");
+ assert.equal(run('progress.roads.cut.levers.length'),0);
+ solve(0,'ember');
+ run("meetRoad(objectFor('cutWest'));meetRoad(objectFor('cutVault'))");
+ assert.equal(run('progress.roads.cut.vault'),false);
+ run("meetRoad(objectFor('cutEast'))");
+ solve(2,'ember');
  assert.deepEqual([...run('progress.roads.cut.levers')],[0,1]);
- run("meetRoad(objectFor('cutVault'));meetRoad(objectFor('cutVault'));progress.roads=restoreRoads(progress)");
+ run("meetRoad(objectFor('cutVault'))");
+ assert.equal(run('progress.roads.cut.vault'),false);
+ solve(3,'ember');
+ run("meetRoad(objectFor('cutVault'));progress.roads=restoreRoads(progress)");
  assert.equal(run('progress.roads.cut.vault'),true);
  assert.equal(run('cut.kits()'),0);
  assert.equal(writes.length,5);
@@ -570,14 +585,15 @@ test('crater rematches, losses and duplicate results cannot add rival records or
   }
 });
 
-test('the emergency brake resets on a wrong choice, persists on success and cannot clear Cragclaw itself',()=>{
-  const {run}=world();
+test('the cart puzzle holds back Cragclaw until all brakes are set and cannot win the battle',()=>{
+  const {run,solve}=world();
   run("scene='ember';progress.fire={...newExpedition(),arrived:true,gloves:true};progress.field=fieldRecords();fall.init()");
   assert.equal(run('objective().target'),'fallRook');
-  run("fall.meet(objectFor('fallRook'));fall.meet(objectFor('fallBrake'));fall.pull(1);fall.pull(2)");
-  assert.equal(run('modal.locks'),0);
+  run("fall.meet(objectFor('fallRook'));fall.meet(objectFor('fallBrake'))");
   assert.equal(run('progress.fire.fall.brake'),false);
-  run('fall.pull(1);fall.pull(0);fall.pull(2)');
+  solve(4,'ember');
+  assert.equal(run('modal.page'),'stop');
+  assert.equal(run('progress.fire.fall.brake'),true);
   assert.equal(run('objective().target'),'escapee');
   assert.equal(run('fall.loose()'),true);
   run('progress.field.cleared.push(3)');
@@ -586,9 +602,14 @@ test('the emergency brake resets on a wrong choice, persists on success and cann
 });
 
 test('fireglass caches stay unique and healing spends a kit only when the party is restored',()=>{
-  const {run,chartHost}=world();
+  const {run,chartHost,solve}=world();
   run("scene='ember';progress.fire=newExpedition();progress.field=fieldRecords();fall.init()");
+  run("fall.meet(objectFor('fallLumi'))");
+  assert.equal(run('modal.type'),'dialogue');
   run("for(const o of fall.items().filter(a=>a.n<3)){fall.meet(o);fall.meet(o)}fall.meet(objectFor('fallLumi'))");
+  assert.equal(run('progress.fire.fall.lens'),false);
+  solve(5,'ember');
+  assert.equal(run('modal.page'),'lens');
   assert.equal(run('progress.fire.fall.lens'),true);
   assert.equal(run('progress.fire.fall.found.length'),3);
   const team={order:['A'],roster:[{code:'A',hp:50,max:50}]};
@@ -2736,4 +2757,49 @@ test('Vault previews and stale encounters cannot change a saved journey',()=>{
  chartHost.stoneStatus=()=>{throw Error('preview read a real reward')};
  run('modal.fn()');assert.match(run('renderCard()'),/Practice only/);
  assert.equal(writes.length,before);assert.equal(requests.length,0)
+});
+
+test('both cave valves are required before the tank. Cooling opens the crossing once without defeating Infernodrake',()=>{
+ const {run,solve,writes}=world();
+ run("scene='mine'; progress.fire={...newExpedition(),arrived:true,gloves:true,briefed:true};progress.field=fieldRecords({field:{cleared:[3]}});fall.init();chart=()=>({});world={}");
+ run("fireMeet({kind:'westVent'});fireMeet({kind:'cooler'})");
+ assert.equal(run('modal.type'),'dialogue');
+ run("fireMeet({kind:'eastVent'});fireMeet({kind:'cooler'})");
+ assert.equal(run('progress.fire.bridge'),false);
+ solve(6,'ember');
+ assert.equal(run('modal.type'),'bridge');
+ assert.equal(writes.at(-1).fire.bridge,true);
+ assert.equal(writes.at(-1).fire.won,false);
+ assert.equal(writes.at(-1).fire.crown,false);
+ const count=writes.length;
+ run("closePanel();fireMeet({kind:'cooler'})");
+ assert.equal(writes.length,count);
+ assert.equal(run('modal'),null)
+});
+
+test('Ember Line restores earlier milestones, requires both signals for the pass and isolates quest and practice saves',()=>{
+ const {run,chartHost}=world();
+ const base={stage:4,area:'heart',sailed:true,forged:true,rang:true,shell:true,visited:true,
+  sightings:['Gustrel','Coralith','Razorfinn','Emberfang'],field:{seed:1122,cleared:[0,1,2,3]},
+  roads:{active:-1,won:[0,1,2],cut:{levers:[0,1],vault:true}},
+  wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,
+  fire:{arrived:true,briefed:true,gloves:true,vents:['westVent','eastVent'],bridge:true,won:true,crown:true,fall:{found:[1,2,3],lens:true}}};
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(JSON.stringify(run('progress=readProgress()')))
+ }
+ const old=load(base);
+ assert.deepEqual(old.ember,{won:[0,1,2,3,4,5,6],perfect:[],boards:{},targets:true});
+ assert.equal(old.area,'heart');assert.equal(old.fire.crown,true);
+ const partial=load({...base,area:'trail',roads:{active:2,won:[0,1],beaten:[2,3,2],cut:{trace:2,levers:[1],vault:true}},
+  field:{seed:111,cleared:[0,1,2]},fire:{},reef:{perfect:[2],boards:{1:'reef'}},
+  ember:{won:[0,3,4,6],perfect:[-1,2,2,3,4,6,99],boards:{0:'pending',1:'old',3:'x'.repeat(4097),4:{}},targets:false}});
+ assert.deepEqual(partial.ember,{won:[1,2],perfect:[2],boards:{0:'pending'},targets:false});
+ assert.equal(partial.roads.cut.vault,false);
+ assert.equal(partial.fire.fall.brake,false);
+ assert.equal(partial.reef.boards[1],'reef');assert.deepEqual(partial.reef.perfect,[2]);
+ assert.equal(partial.field.seed,111);
+ const legacy=load({...base,roads:{active:-1,won:[0,1,2]},fire:{arrived:true,fall:{warned:true,brake:true}},field:{cleared:[0,1,2]}});
+ assert.deepEqual(legacy.ember.won,[1,4]);
+ assert.deepEqual(load({stage:0}).ember,{won:[],perfect:[],boards:{},targets:true})
 });

@@ -1657,6 +1657,12 @@ const fireNPC=[{x:20,y:20,kind:'cinder',skin:'cinder'}];
 const emberStops={ember:[8,24],mine:[19,28],heart:[10,17]};
 const liftStop={type:'site',kind:'upLift',name:'Crater lift',x:72,y:22,action:'Ride',w:56,h:42};
 function flameMap(id=region()){return Object.hasOwn(emberStops,id)}
+// The puzzle host saves the completed board and its quest effect together.
+// Existing clears can restore the effect without replaying the puzzle.
+function emberChallenge(index,complete){
+ if(!previewMode&&!emberPuzzles.done(index))return emberPuzzles.open(index,complete);
+ complete();remember(true)
+}
 // The Skyreach flock is a story interaction even after a wild Gustrel was beaten on the coast.
 function visibleHerd(){return roamingHerd().filter(o=>o.flock||!progress.field?.wild.includes(o.kind))}
 function wanderers(){return visibleHerd().filter(o=>!o.flock)}
@@ -1780,7 +1786,9 @@ function fireMeet(o){
   case 'cooler':
    if(f.bridge){toast('The basalt crossing is solid.');break}
    if(f.vents.length<2){const g=craterGoal();talk('cinder',['No water yet. Follow the pipes and turn both valves.'],g.title,()=>go(g.target));break}
-   openPanel('coolant',{v:[0,0],history:[],note:'Fill, empty or pour between tanks.',hint:-1});break;
+   if(previewMode)openPanel('coolant',{v:[0,0],history:[],note:'Fill, empty or pour between tanks.',hint:-1});
+   else emberChallenge(6,coolCrossing);
+   break;
   case 'sanctum':
    if(!f.bridge){toast('Lava blocks the way. Cool the crossing.');break}
    enterRegion('heart',10,17,'up');toast('Heart of the Crater');break;
@@ -1799,7 +1807,13 @@ function rewardCrown(){
 function terraCall(){
  talk('lyra',['The heat has dropped. I traced the power drain to an old research file signed by Director Veyr.'],'Listen to Terra',()=>talk('terra',['Seeker, I’m Guardian Terra. The ground beneath Verdant Hollow is shifting.','The roots show the anchors linked together. Ask Cinder in Emberfall to show you the forest trail.'],'Keep exploring',closePanel))
 }
-// Two unmarked tanks, 5 and 3 units. The hint searches from the actual board.
+function coolCrossing(){
+ const f=progress.fire;
+ if(scene!=='mine'||f.bridge||f.vents.length!==2)return;
+ f.bridge=true;
+ const old=world;world=chart('mine');openPanel('bridge',{started:now,old})
+}
+// The standalone map preview retains its two fixed cooling tanks.
 const jugMoves=['Fill A','Fill B','Empty A','Empty B','A to B','B to A'];
 function pour([a,b],i){
  const ab=Math.min(a,3-b),ba=Math.min(b,5-a);
@@ -1818,17 +1832,14 @@ function nextPour(v){
 }
 function coolant(i){
  const d=modal;
- if(d?.type!=='coolant')return;
+ if(!previewMode||d?.type!=='coolant')return;
  if(i===6){if(d.history.length)d.v=d.history.pop();d.hint=-1;d.note='Last move undone.';return}
  if(i===7){d.hint=nextPour(d.v);d.note='Try the gold button next.';return}
  const next=pour(d.v,i);
  if(!next||next.join()===d.v.join())return;
  d.history.push(d.v);d.v=next;d.hint=-1;
  d.note=next[0]===4?'Cooling the crossing…':'Tank A needs exactly 4 units.';
- if(next[0]===4){
-  progress.fire.bridge=true;remember();
-  const old=world;world=chart('mine');openPanel('bridge',{started:now,old})
- }
+ if(next[0]===4)coolCrossing()
 }
 ;
 

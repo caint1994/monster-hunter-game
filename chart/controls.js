@@ -796,7 +796,6 @@ function keyHandle(e){
  if(modal?.type==='ghostCard'&&/^[1-4]$/.test(k)){aurora.choose(Number(k)-1);draw();return}
  if(modal?.type==='spireCard'&&/^[1-3]$/.test(k)){spire.tap(Number(k)-1);draw();return}
  if(modal?.type==='hollowCard'&&/^[1-3]$/.test(k)){hollow.tap(Number(k)-1);draw();return}
- if(modal?.type==='fallCard'&&modal.page==='brake'&&/^[1-3]$/.test(k)){fall.pull(Number(k)-1);draw();return}
  if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
  if(modal?.type==='fernAltar'&&/^[1-3]$/.test(k)){fern.turn(Number(k)-1);draw();return}
  if(modal?.type==='copperRelay'&&/^[0-9]$/.test(k)){copper.turn((Number(k)+9)%10);draw();return}

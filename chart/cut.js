@@ -48,7 +48,10 @@ const cut=(()=>{
   const p=state(),direct=(line,label,target)=>talk(o.kind,[line],label,()=>go(target));
   if(o.kind==='cutPip'){
    if(!p.found.includes(0))return talk(o.kind,['See that spark below the lift? Miners leave field kits by the brightest stones. Follow the path south and look for a flash of gold.']);
-   return direct('Seven stones, seven places to hop off the ore train. If you get both signals working, the rail pass in the vault is yours.','Find the west signal','cutWest')
+   if(p.vault)return talk(o.kind,['Seven stones, seven places to hop off the ore train. Open Minerals on the Cut map to ride to any stone you’ve found.']);
+   if(p.levers.length===2)return direct('Both signals are green! Look for the gold trolley in the south rail vault. It carries your pass.','Visit the vault','cutVault');
+   const next=p.levers.includes(0)?1:0;
+   return direct('Repair both signals to open the rail vault. The pass inside lets you ride to any mineral you’ve found.',next?'Find the east signal':'Find the west signal',levers[next].kind)
   }
   if(o.kind==='cutTarn')return direct('I was meant to deliver a letter to the crater. The seal melted before I got here. Can you tell Warden Cinder the lift is running again?','Ride to Emberfall','eastRoad');
   if(o.kind==='cutMina'){
@@ -60,8 +63,11 @@ const cut=(()=>{
   if(o===tag){
    if(!fire())return;
    if(!p.trace)return go('cutMina');
-   if(p.trace===1){p.trace=2;remember(true);sound('forge')}
-   openPanel('cutCard',{page:'tag'});return
+   if(p.trace===2)return openPanel('cutCard',{page:'tag'});
+   return emberChallenge(1,()=>{
+    p.trace=2;sound('forge');
+    openPanel('cutCard',{page:'tag'})
+   })
   }
   if(o===beast){
    if(!fire()||p.trace!==2)return;
@@ -70,10 +76,20 @@ const cut=(()=>{
   if(rivals.includes(o))return openPanel('cutCard',{page:'duel',rival:o});
   if(o===spring)return openPanel('cutCard',{page:'spring'});
   const n=levers.indexOf(o);
-  if(n>=0)return openPanel('cutSignal',{n,lights:n?[false,true,false]:[true,false,true]});
+  if(n>=0){
+   if(p.levers.includes(n))return openPanel('cutSignal',{n});
+   if(previewMode)return openPanel('cutSignal',{n,lights:n?[false,true,false]:[true,false,true]});
+   return emberChallenge(n===0?0:2,()=>{
+    p.levers.push(n);sound('small');sayLive(o.name+' restored.');
+    openPanel('cutSignal',{n})
+   })
+  }
   if(o===vault){
-   if(!p.vault&&p.levers.length===2){p.vault=true;remember(true);sound('glass')}
-   return openPanel('cutCard',{page:'vault'})
+   if(p.vault||p.levers.length!==2)return openPanel('cutCard',{page:'vault'});
+   return emberChallenge(3,()=>{
+    p.vault=true;sound('glass');
+    openPanel('cutCard',{page:'vault'})
+   })
   }
   if(ores[o.n]!==o||p.found.includes(o.n))return;
   p.found.push(o.n);remember(true);sound('glass');
@@ -107,10 +123,10 @@ const cut=(()=>{
   if(!here()||!state().vault||!ores.includes(o)||!state().found.includes(o.n)||!walkable(o.x,o.y))return;
   closePanel();place('trail',o.x,o.y,'up');remember(true);sound('small');toast('Ore train  ·  '+o.place)
  }
- // Each signal switch toggles its lamp and the adjacent lamps.
+ // The map preview has no puzzle frame and retains its three switches.
  function flip(i){
   const d=modal;
-  if(!here()||d?.type!=='cutSignal'||!Number.isInteger(i)||i<0||i>2||state().levers.includes(d.n))return;
+  if(!previewMode||!here()||d?.type!=='cutSignal'||!Number.isInteger(i)||i<0||i>2||state().levers.includes(d.n))return;
   d.lights=d.lights.map((on,j)=>Math.abs(i-j)<=1?!on:on);
   if(d.lights.every(Boolean)){
    state().levers.push(d.n);remember(true);sound('small');sayLive(levers[d.n].name+' restored.')
@@ -180,7 +196,7 @@ const cut=(()=>{
    g.save();g.translate(cx,v+15*scale);g.scale(scale,scale);
    paintCutLever(g,0,0,reduced?0:now,true);g.restore();
    line(0,both?'The ore line is running!':'The signal is green.');
-   line(1,state().vault?'Use your pass to ride to any find.':both?'Collect the rail pass south of Bram.':'Restore the other signal to open the vault.');
+   line(1,state().vault?'Use your pass to ride to any find.':both?'Find the gold trolley south of Bram.':'Restore the other signal to open the vault.');
    button(left,b-61,S,44,state().vault?'View minerals':both?'Go to rail vault':'Find other signal',
     ()=>state().vault?openPanel('map',{tab:2}):go(both?vault.kind:levers[1-d.n].kind));
    return
@@ -252,7 +268,7 @@ const cut=(()=>{
   }else if(d.page==='tag'){
    heading('FOUNDRY   /   INCIDENT 03','A scorched label');
    sprite(paintCutTag,34,9);
-   footer('The last stripes spell out a name.','Blazetail! Glowing pawprints lead east.','Follow the tracks',()=>go('cutBeast'))
+   footer('The last stripes spell out a name.','Blazetail! The trail ends at the bridge.','Follow the tracks',()=>go('cutBeast'))
   }else if(d.page==='spring'){
    heading('HOT SPRINGS   /   REST STOP','A pool in the basalt');
    for(let i=0;i<4;i++){
@@ -359,7 +375,7 @@ const cut=(()=>{
    pair(7,p.vault?'Rail pass ✓':'Get rail pass',()=>{d.tab=3},'gold')
   }else{
    line(.22,'Ore train   ·   '+p.levers.length+' / 2 signals');
-   line(.62,p.vault?'Select a mineral to ride there.':'Turn both signals green to unlock the vault.',cream);
+   line(.62,p.vault?'Select a mineral to ride there.':p.levers.length===2?'Free the gold trolley in the vault.':'Turn both signals green to unlock the vault.',cream);
    levers.forEach((o,i)=>entry(2+i,o,o.name,p.levers.includes(i)));
    button(left,start+2*dy,width,dy-8,p.vault?'Rail pass collected':'South rail vault',()=>go(vault.kind),wins<2?'off':'subtle');
    button(left,start+3*dy,width,dy-8,'View minerals',()=>{d.tab=2},'sea')

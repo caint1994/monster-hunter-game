@@ -1,9 +1,9 @@
 'use strict';
 
-// Both sets share the full-screen dialog and the chart's input lock. Only
+// All collections share the full-screen dialog and the chart's input lock. Only
 // the story board may write a checkpoint or continue its own quest.
-function puzzleCollection(section){
- const reef=section==='reef',name=reef?'Moonwake':'Harbour';
+function puzzleCollection(section,name,version,firstSeed=0){
+ const hasTargets=firstSeed>0;
  function done(i){return progress[section].won.includes(i)}
  function open(i,onSolved){
   const practice=i===null;
@@ -31,7 +31,7 @@ function puzzleCollection(section){
    lastTime=0;
    if(win&&!practice){
     record.won.push(i);
-    if(reef&&perfect===true)record.perfect.push(i);
+    if(hasTargets&&perfect===true)record.perfect.push(i);
     delete record.boards[i];
     onSolved();
     remember(true)
@@ -51,17 +51,17 @@ function puzzleCollection(section){
     frame.focus()
    },
    update(state){
-    if(practice||!active()||typeof state!=='string'||state.length>(reef?4096:512)||record.boards[i]===state)return;
+    if(practice||!active()||typeof state!=='string'||state.length>(hasTargets?4096:512)||record.boards[i]===state)return;
     record.boards[i]=state;
     remember(true)
    },
    finish:perfect=>leave(true,perfect),
    back:()=>leave(false)
   };
-  if(reef){
+  if(hasTargets){
    // Mix the saved field seed separately for each board. Retries, re-entry
    // and reloads keep the same combination without sharing a random stream.
-   if(!practice)session.seed=Math.imul(journey.field.seed^Math.imul(i+1,0x9e3779b1),0x85ebca6b)>>>0;
+   if(!practice)session.seed=Math.imul(journey.field.seed^Math.imul(i+firstSeed,0x9e3779b1),0x85ebca6b)>>>0;
    session.won=record?.won.slice()||[];
    session.perfect=record?.perfect.slice()||[];
    session.targets=record?.targets!==false;
@@ -77,11 +77,12 @@ function puzzleCollection(section){
    }
   }
   Object.defineProperty(frame,section+'Session',{value:Object.freeze(session)});
-  frame.src=reef?'reef/index.html?v=20261228-reef1':'harbour/index.html?v=20261228-puzzles1';
+  frame.src=section+'/index.html?v='+version;
   panel.showModal();
   panel.append(frame)
  }
  return {open,done,practice:()=>open(null)}
 }
-const harbourPuzzles=puzzleCollection('harbour');
-const reefPuzzles=puzzleCollection('reef');
+const harbourPuzzles=puzzleCollection('harbour','Harbour','20261228-puzzles1');
+const reefPuzzles=puzzleCollection('reef','Moonwake','20261228-reef1',1);
+const emberPuzzles=puzzleCollection('ember','Ember Line','20261228-ember1',8);
