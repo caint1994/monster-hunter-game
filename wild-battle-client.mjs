@@ -31,7 +31,11 @@ export function createWildBattleClient({request, onState = () => {}}) {
     try {
       const result = await request(body);
       if (epoch !== generation) return {allowed:false, reason:"account_changed"};
+      if(body.operation==="flee" && result?.allowed &&
+         (result.fled!==true || !Number.isSafeInteger(result.revision) || result.revision<1))
+        throw Error("Invalid escape confirmation");
       accept(result);
+      if(body.operation==="flee" && result.allowed) encounter={...encounter,status:"fled"};
       if (body.operation === "status" && result.allowed) uncertain = false;
       if (body.operation === "action" && result.reason === "battle_unavailable") uncertain = true;
       return result;
@@ -50,6 +54,11 @@ export function createWildBattleClient({request, onState = () => {}}) {
       if (!encounter || encounter.status !== "pending") return Promise.resolve({allowed:false,reason:"no_encounter"});
       if (battle) return Promise.resolve({allowed:false,reason:"battle_already_started"});
       return run({operation:"start",encounterId:encounter.id,squad,revision});
+    },
+    flee() {
+      if (battle) return Promise.resolve({allowed:false,reason:"battle_already_started"});
+      if (encounter?.status !== "pending") return Promise.resolve({allowed:false,reason:"no_encounter"});
+      return run({operation:"flee",encounterId:encounter.id});
     },
     action(action, key, target) {
       if (!encounter || !battle || battle.status !== "active") return Promise.resolve({allowed:false,reason:"no_active_battle"});

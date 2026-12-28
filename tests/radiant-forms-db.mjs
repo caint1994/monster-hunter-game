@@ -236,6 +236,39 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
     assert.equal(counter.kind,'blindness');
   });
 
+  await check('The wild battle service can build both sides of a Psionyx encounter after the recovery patch', async () => {
+    const combat = (monster, enemy = false) => first(
+      "select private.scanborn_wild_combat_snapshot($1,'{}','138.10.1',$2) as fighter", [monster, enemy]);
+    const lead = {name:'Smokewraith', familyId:'smoke', level:63, rarity:'Rare', barcode:'5901234123457'};
+    const wild = {name:'Psionyx', familyId:'cosmic', level:63, rarity:'Common', barcode:'WILD ENCOUNTER'};
+    await owner.query('begin');
+    try {
+      // Restore the pre-versioned catalogue grants and encounter schema that
+      // the gifting fixture omits. The new stats helper is still restricted.
+      await owner.query(`
+        grant usage on schema private to service_role;
+        grant select on private.wild_species_identity, private.wild_species_stats to service_role;
+        alter table private.wild_encounters add column resolved_at timestamptz, add column scan_request_id uuid,
+          add constraint wild_encounters_status_check check (status in ('pending','won','lost')),
+          add constraint wild_encounters_check check ((status='pending') = (resolved_at is null));
+        savepoint before_start;
+        set local role service_role;
+      `);
+      await assert.rejects(combat(lead), {code:'42501', message:/permission denied for function scanborn_form_stats/});
+      await owner.query('rollback to before_start');
+      await owner.query(await readFile(new URL('../supabase/patches/wild_encounter_recovery.sql', import.meta.url), 'utf8'));
+      await owner.query('set local role service_role');
+      for (const monster of [lead, {...lead, radiant:true}, wild]) {
+        const {fighter} = await combat(monster, monster === wild);
+        assert.equal(fighter.species, monster.name);
+        assert.equal(fighter.radiant, !!monster.radiant);
+        assert.ok(fighter.maxHP > 0);
+      }
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+
   await check('All 53 normal and Radiant combat snapshots match browser stats, including training and Mythical forms', async () => {
     const roster = (await owner.query(`select family, species from private.wild_species_identity
         where rules_version='138.10.1' order by family_index,form_index`)).rows;
