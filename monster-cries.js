@@ -152,6 +152,7 @@
         if(pan){pan.pan.value=side*.18;gain.connect(pan);pan.connect(output);}
         else gain.connect(output);
         source.start(at,offset,duration);
+        win.ScanbornMusic?.duck?.(at-ctx.currentTime+duration);
         return true;
       }catch{
         ticket.release?.();

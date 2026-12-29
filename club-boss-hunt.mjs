@@ -15,11 +15,36 @@ export function createClubBossHunt({request, find, onVisual, onTurn}) {
   let member = false;
   let busy = false;
   let membershipVersion = 0;
+  const shell = find("hunterClubsSection");
+  let score = "";
 
   function active() {
     const attempt = current?.attempt;
     return !!attempt && current.bossHealth > 0 && attempt.health > 0 && attempt.turns < 6;
   }
+
+  // A roster refresh can read the hunt from any tab, even behind a raid.
+  // Only the visible, playable hunt owns the music.
+  function syncMusic(confirmedTurn = false) {
+    try {
+      const visible = member && !shell.hasAttribute("data-club-raid") && arena.getClientRects().length > 0;
+      if (visible && confirmedTurn && !document.hidden && !document.querySelector("dialog[open]") &&
+          (current.bossHealth === 0 || current.attempt.health === 0)) {
+        score = "result";
+        window.ScanbornMusic?.cue?.(current.bossHealth === 0 ? "victory" : "defeat", "hunt-" + current.attempt.id, "home");
+        return;
+      }
+      if (visible && active()) {
+        if (score !== "boss") window.ScanbornMusic?.scene?.("boss", true);
+        score = "boss";
+      } else if (score && (!visible || score !== "result")) {
+        score = "";
+        // A section change already selected the destination's track.
+        if (shell.getClientRects().length) window.ScanbornMusic?.scene?.("home", true);
+      }
+    } catch { /* Audio is optional. */ }
+  }
+  const musicObserver = new MutationObserver(() => syncMusic());
 
   function controls() {
     const playable = active();
@@ -87,14 +112,16 @@ export function createClubBossHunt({request, find, onVisual, onTurn}) {
       const isCurrent = () => member && version === membershipVersion;
       // A read, a stale move or a new daily attempt must not replay the
       // previous battle's result. Only animate a newly confirmed turn.
-      if (action === "move" && isCurrent() && state?.attempt?.id === current.attempt?.id &&
-          state?.attempt?.turns === current.attempt.turns + 1) {
+      const confirmedTurn = action === "move" && isCurrent() && state?.attempt?.id === current.attempt?.id &&
+          state?.attempt?.turns === current.attempt.turns + 1;
+      if (confirmedTurn) {
         try { await onTurn?.(move, current.attempt, state, isCurrent); }
         catch { /* The server's committed turn is still authoritative. */ }
       }
       if (isCurrent()) {
         const entering = action === "start" && state?.attempt?.id !== current?.attempt?.id;
         render(state);
+        syncMusic(confirmedTurn);
         if (entering && active()) {
           try {
             if (!document.hidden && arena.getClientRects().length && !document.querySelector("dialog[open]")) {
@@ -120,10 +147,17 @@ export function createClubBossHunt({request, find, onVisual, onTurn}) {
 
   return {
     showForClub(inClub) {
-      if (member !== inClub) membershipVersion++;
+      if (member !== inClub) {
+        membershipVersion++;
+        if (inClub) musicObserver.observe(shell, {
+          attributes: true, attributeFilter: ["data-club-tab", "data-club-raid", "style", "hidden"]
+        });
+        else musicObserver.disconnect();
+      }
       member = inClub;
       if (!member) {
         render(null);
+        syncMusic();
         return;
       }
       arena.hidden = false;
