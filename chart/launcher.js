@@ -723,7 +723,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261228-forest1';
+    frame.src='chart/index.html?v=20261229-voltage1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

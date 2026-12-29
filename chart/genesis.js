@@ -1842,7 +1842,7 @@ function puzzleRecords(h,cleared=[],recorded=h?.won){
 // The quest is shared by both difficulties. Derive clears from the world
 // first, so a replay or a stale flag can never open a story gate. Old
 // journeys keep their cleared interactions without receiving free flags.
-function forestRecords(h,cleared=[]){
+function dualPuzzleRecords(h,cleared=[]){
  const {won,boards,targets}=puzzleRecords(h,cleared,[]);
  const has=(list,i)=>Array.isArray(list)&&list.includes(i);
  const expert=won.filter(i=>has(h?.expert?.won,i));
@@ -1851,7 +1851,7 @@ function forestRecords(h,cleared=[]){
  return {won,boards,targets,standard:results(standard,h?.standard),expert:results(expert,h?.expert)}
 }
 function fresh(){
- return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:forestRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1937,11 +1937,15 @@ function readProgress(){
    cutState.levers.includes(0),cutState.trace===2,cutState.levers.includes(1),cutState.vault,
    fire.fall.brake,fire.fall.lens,fire.bridge
   ],[]);
-  const forest=forestRecords(data.forest,[
+  const forest=dualPuzzleRecords(data.forest,[
    ...[0,1,2].map(i=>roads.fern.lit.includes(i)),roads.fern.trace===2,
    wood.hollow.water||wood.arrived&&field.cleared.includes(4),wood.hollow.chimes,wood.open
   ]);
-  return {moon,reef,ember,forest,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  const voltage=dualPuzzleRecords(data.voltage,[
+   ...[0,1,2].map(i=>roads.copper.lit.includes(i)),roads.copper.trace===2,
+   storm.array.isolated||storm.arrived&&field.cleared.includes(5),storm.power,storm.tuned
+  ]);
+  return {moon,reef,ember,forest,voltage,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}

@@ -65,8 +65,10 @@ const copper=(()=>{
   if(o===tag){
    if(!fault()||p.trace===2)return;
    if(!p.trace)return go(staff[2].kind);
-   p.trace=2;remember(true);sound('small');
-   return openPanel('copperCard',{page:'tag'})
+   return voltageChallenge(3,()=>{
+    p.trace=2;sound('small');
+    openPanel('copperCard',{page:'tag'})
+   })
   }
   if(o===beast){
    if(fault()&&p.trace===2)openPanel('copperCard',{page:'alert'});
@@ -75,7 +77,14 @@ const copper=(()=>{
   if(rivals.includes(o))return openPanel('copperCard',{page:'duel',rival:o});
   if(o===spring)return openPanel('copperCard',{page:'spring'});
   const n=relays.indexOf(o);
-  if(n>=0)return openPanel('copperRelay',{n,tiles:boards[n].slice(),hint:-1});
+  if(n>=0){
+   if(p.lit.includes(n))return openPanel('copperRelay',{n});
+   return voltageChallenge(n,()=>{
+    p.lit.push(n);sound('glass');
+    openPanel('copperRelay',{n});
+    sayLive(o.name+' online. Four tickets marked on your map.')
+   })
+  }
   if(tickets[o.n]!==o||found(o))return;
   p.found.push(o.n);remember(true);sound('glass');
   openPanel('copperCard',{page:'ticket',ticket:o});sayLive('Ticket found at '+o.name+'. One field kit earned.')
@@ -114,41 +123,6 @@ const copper=(()=>{
   closePanel();
   if(!express())return walkTo(loc(o.x,o.y));
   place('trail',o.x,o.y,'up');remember(true);sound('small');toast('Express  ·  '+o.name)
- }
- // Each track tile has two exits. Bits 1,2,4,8 point north, east,
- // south and west. Trace only connected rails from the left terminal.
- const rotate=m=>((m<<1)&15)|(m>>3);
- const boards=[[10,9,6,3,9,10],[3,9,5,9,12,6,10,6],[5,6,9,5,3,9,12,3,5,6]];
- function trace(tiles){
-  const cols=tiles.length/2,live=new Set();
-  let i=0,entry=8;
-  while(!live.has(i)&&(tiles[i]&entry)){
-   live.add(i);
-   const out=tiles[i]^entry;
-   if(out===2&&i===tiles.length-1)return {live,done:true};
-   if(out===8&&i%cols===0||out===2&&i%cols===cols-1)break;
-   i+=out===1?-cols:out===4?cols:out===2?1:-1;
-   entry=out===1?4:out===2?8:out===4?1:2
-  }
-  return {live,done:false}
- }
- // Hints highlight one misplaced piece. Players can complete the same
- // circuit in any order, without resetting a partially repaired line.
- const routes=[[10,12,0,0,3,10],[12,6,10,12,3,9,0,3],[10,12,6,10,12,0,3,9,0,3]];
- function hint(){
-  const d=modal;
-  if(d?.type!=='copperRelay')return;
-  d.hint=routes[d.n].findIndex((v,j)=>v&&d.tiles[j]!==v)
- }
- function turn(i){
-  const d=modal;
-  if(!here()||d?.type!=='copperRelay'||!Number.isInteger(i)||!d.tiles[i]||state().lit.includes(d.n))return;
-  if(!relays[d.n]||relays[d.n].x>=nextGate())return;
-  d.tiles[i]=rotate(d.tiles[i]);sound('small');
-  if(d.hint===i&&d.tiles[i]===routes[d.n][i])d.hint=-1;
-  if(trace(d.tiles).done){
-   state().lit.push(d.n);remember(true);sound('glass');sayLive(relays[d.n].name+' online. Four tickets marked on your map.')
-  }
  }
  function paint(c,t){
   drawCopperHeights(c,t);
@@ -209,56 +183,18 @@ const copper=(()=>{
  }
  function relay(d){
   const {x,y,w,h,b,cx}=centered(430,445),left=x+16,S=w-32;
-  const on=state().lit.includes(d.n),short=h<360;
+  const short=h<360;
   text('SKYRAIL   /   '+state().lit.length+' OF 3',left,y+23,12,gold);
   text(relays[d.n].name,cx,y+52,22,cream,'center',900,S);
   closeButton(x+w-28,y+25);
   const top=y+70,base=b-(short?113:128),v=(top+base)/2;
   const line=(i,s)=>text(s,cx,base+(short?15:21)+i*23,i?14:15,i?cream:aqua,'center',750,S);
-  if(on){
-   const scale=Math.min(3.5,(base-top)/55);
-   g.save();g.translate(cx,v+21*scale);g.scale(scale,scale);
-   paintCopperRelay(g,0,0,reduced?0:now,d.n,true);g.restore();
-   line(0,express()?'Express service restored!':'Signal online! Four tickets marked.');
-   line(1,express()?'Ride to any stop with a punched ticket.':'Fix all three signals to unlock the express.');
-   button(left,b-58,S,42,'View tickets',()=>openPanel('map',{tab:2,half:d.n===2?1:0}));
-   return
-  }
-  const cols=d.tiles.length/2,sz=Math.min((S-45)/cols,(base-top-3)/2,85);
-  const start=cx-sz*cols/2,{live}=trace(d.tiles);
-  box(start-13,v-sz-3,sz*cols+26,sz*2+6,12,'#0c1929');
-  for(const end of [0,1]){
-   const u=end?start+cols*sz:start,z=v+(end?1:-1)*sz*.5;
-   const dir=end?1:-1,col=end?gold:aqua;
-   box(u+(end?0:-17),z-4,18,8,3,col);
-   disk(u+dir*16,z,10,col,ink,2);
-   if(end)shape(Array.from({length:10},(_,k)=>{
-    const a=k*Math.PI/5,r=k%2?3.3:7.4;
-    return [u+16+r*Math.sin(a),z-r*Math.cos(a)]
-   }),ink);
-   else text('›',u-16,z,16,ink,'center',900)
-  }
-  d.tiles.forEach((tile,j)=>{
-   const a=start+(j%cols+.5)*sz,z=v+(Math.floor(j/cols)-.5)*sz,active=live.has(j),hinted=d.hint===j;
-   const color=active?aqua:hinted?gold:'#dc9460';
-   box(a-sz/2+2,z-sz/2+2,sz-4,sz-4,8,active?'#155359':'#30415a',hinted?gold:active?'#54b6b6':'#465a77',hinted?3:1);
-   g.save();g.translate(a,z);
-   for(let k=0;k<4;k++){
-    if(tile&(1<<k)){
-     g.fillStyle='#09162a';g.fillRect(-7,-sz/2,14,sz/2);
-     g.fillStyle=color;g.fillRect(-4,-sz/2,8,sz/2);
-     g.fillStyle=active?'#ebfff8':'#ffdb96';g.fillRect(-3,-sz/2,2,sz/2)
-    }
-    g.rotate(Math.PI/2)
-   }
-   g.restore();
-   disk(a,z,9,ink,color,2);text((j+1)%10,a,z,11,cream,'center',850);
-   hit(a-sz/2,z-sz/2,sz,sz,'Turn '+(j+1),()=>turn(j))
-  });
-  line(0,'Connect the arrow to the gold star.');
-  line(1,d.hint<0?'Tap any tile to rotate it.':'Rotate the gold tile until the outline fades.');
-  button(left,b-58,S*.36-4,42,'Reset',()=>{d.tiles=boards[d.n].slice();d.hint=-1},'subtle');
-  button(left+S*.36+4,b-58,S*.64-4,42,'Show hint',hint,'sea')
+  const scale=Math.min(3.5,(base-top)/55);
+  g.save();g.translate(cx,v+21*scale);g.scale(scale,scale);
+  paintCopperRelay(g,0,0,reduced?0:now,d.n,true);g.restore();
+  line(0,express()?'Express service restored!':'Signal online! Four tickets marked.');
+  line(1,express()?'Ride to any stop with a punched ticket.':'Fix all three signals to unlock the express.');
+  button(left,b-58,S,42,'View tickets',()=>openPanel('map',{tab:2,half:d.n===2?1:0}));
  }
  function card(d){
   if(d.type==='copperRelay')return relay(d);
@@ -435,5 +371,5 @@ const copper=(()=>{
   }
   button(left,b-8-dy,width,dy-8,q.title,()=>go(q.target))
  }
- return {people,objects,setNames,portraits,fault,goal,meet,engage,heal,kits,turn,hint,paint,label,card,map,camera,finish,clearScene}
+ return {people,objects,setNames,portraits,fault,goal,meet,engage,heal,kits,paint,label,card,map,camera,finish,clearScene}
 })();

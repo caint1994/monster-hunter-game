@@ -514,7 +514,6 @@ function overlay(d){
   case 'capsule':case 'prism':relicScreen(d);break;
   case 'platform':platformScreen();break;
   case 'rod':rodScreen(d);break;
-  case 'circuits':switchboardScreen(d);break;
   case 'reboot':case 'skyEnd':powerScene(d);break;
   case 'lens':lensScreen(d);break;
   case 'radio':radioScreen();break;
@@ -795,15 +794,8 @@ function keyHandle(e){
  if(modal?.type==='ghostCard'&&/^[1-4]$/.test(k)){aurora.choose(Number(k)-1);draw();return}
  if(modal?.type==='spireCard'&&/^[1-3]$/.test(k)){spire.tap(Number(k)-1);draw();return}
  if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
- if(modal?.type==='copperRelay'&&/^[0-9]$/.test(k)){copper.turn((Number(k)+9)%10);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
  if(modal?.type==='brineTune'&&k!=='escape'){brine.key(k);draw();return}
- if(modal?.type==='circuits'&&k!=='escape'){
-  if(k==='h')switchLamp('hint');else if(k==='0')switchLamp('undo');
-  else if(/^[1-9]$/.test(k))switchLamp(Number(k)-1);
-  else if(['enter',' ','e'].includes(k))switchLamp(modal.hint<0?'hint':modal.hint);
-  draw();return
- }
  if(modal?.type==='radio'&&k!=='escape'){
   if(k==='1'||k==='2')radioReply(k==='1'?'lyra':'terra');
   draw();return
