@@ -352,7 +352,7 @@ export function createClient(url,key,options){
 before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','battle-audio.js','assets/sfx/battle-v2.mp3','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
-    'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
+    'story-save.mjs','cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'club-war.css','club-war.mjs','club-competition.mjs','club-war.svg','club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
     'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
     'seeker-endings.js','seeker-endings.css','seeker-poses.js','assets/seeker/equipment.webp',
@@ -402,6 +402,12 @@ async function fixtureContext(options = {}) {
   if (options.fresh) {
     delete initial[resumeKey];
     for (const key of Object.keys(initial).filter(key => key.startsWith(prefix))) delete initial[key];
+  }
+  if (options.damagedGuest) initial.scanbornLostChartV1="{";
+  if (options.damagedAccount) {
+    initial[prefix+"scanbornLostChartV1"]="{";
+    initial[prefix+"scanbornStoryPartyV1"]='{"order":["a"],"hp":[["a",4]]}';
+    payload.data.monsterDiscoveryExpansion=JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},storySaveV1:{chart:{stage:3},party:null}});
   }
   if (options.noSession) delete initial[authKey];
   if (options.noPreference) delete initial[resumeKey];
@@ -2795,4 +2801,119 @@ test('War Room at HQ supports defence, scouting, native combat, recovery and cha
       assert.deepEqual(errors,[]);
     }finally{await context.close()}
   });
+});
+
+test("equal counts in Save & Recovery still show differing items, training and personal bests on mobile",async()=>{
+ const {context,newPage}=await fixtureContext({mobile:true});
+ try{
+  const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  const revision=await page.evaluate(key=>{
+   const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
+   const [first]=JSON.parse(remote.payload.data.monsterCollection);
+   function roster(attack,ms){return JSON.stringify([{...first,name:'Emberfang',nickname:'PrivatePartner',statTraining:{attack},trainingBests:{speed:{0:{score:5,ms}}}}])}
+   remote.payload.data.monsterCollection=roster(1,16500);
+   const story=(area,hp)=>({chart:{stage:4,area},party:{order:[first.barcode],hp:[[first.barcode,hp]]}});
+   const expansion=JSON.parse(remote.payload.data.monsterDiscoveryExpansion||'{}');
+   remote.payload.data.monsterDiscoveryExpansion=JSON.stringify({...expansion,storySaveV1:story('coast',4)});
+   const local=story('cove',9);
+   localStorage.setItem(key+'scanbornLostChartV1',JSON.stringify(local.chart));
+   localStorage.setItem(key+'scanbornStoryPartyV1',JSON.stringify(local.party));
+   remote.payload.data.monsterInventory='{"stat_attack":4,"stat_speed":1}';
+   remote.revision++;
+   localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+   localStorage.setItem(key+'monsterCollection',roster(2,15753));
+   localStorage.setItem(key+'monsterInventory','{"stat_attack":3,"stat_speed":2}');
+   window.showSection('settingsSection');
+   return remote.revision;
+  },prefix);
+  await page.locator('#retryCloudSave').tap();
+  const review=page.locator('#recoverySaveComparison');await review.waitFor({state:'visible'});
+  const device=await page.locator('#recoveryDeviceSummary').innerText();
+  const cloud=await page.locator('#recoveryRemoteSummary').innerText();
+  assert.match(device,/2 training points/);assert.match(device,/15\.753 s/);assert.match(device,/POWER CRYSTAL ×3/);
+  assert.match(cloud,/1 training point/);assert.match(cloud,/16\.500 s/);assert.match(cloud,/POWER CRYSTAL ×4/);
+  assert.doesNotMatch(await review.textContent(),/PrivatePartner|5901234123457/);
+  assert.match(device,/Attack \+2%/);assert.match(cloud,/Attack \+1%/);
+  assert.match(device,/Brinebell Cove/);assert.match(cloud,/Tidal Coast/);
+  assert.match(device,/Emberfang 9 HP/);assert.match(cloud,/Emberfang 4 HP/);
+  assert.equal(await review.evaluate(el=>document.documentElement.scrollWidth<=innerWidth+1&&
+   [...el.querySelectorAll(".recovery-status-grid, .recovery-status-grid p")].every(node=>node.scrollWidth<=node.clientWidth+1)),true);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.__fixture_remote).revision),revision);
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
+
+test("a damaged guest save does not prevent a verified account opening after confirmation",async()=>{
+ const {context}=await fixtureContext({fresh:true,mobile:true,damagedGuest:true});
+ try{
+   const page=await context.newPage(),messages=[],errors=[];
+   page.on('dialog',dialog=>{messages.push(dialog.message());dialog.accept()});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin+'/account.html',{waitUntil:'domcontentloaded'});
+   await page.locator('#playAccount:not([hidden])').waitFor();
+   await page.click('#playAccount a');
+   await waitForAccountGame(page);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('scanbornLostChartV1')),"{");
+   assert.match(messages.join(' '),/guest save could not be verified/);
+   await assertNoGuestWrites(page);
+   assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("repairing a damaged local Story map restores account entry after preserving existing files",async()=>{
+ const {context}=await fixtureContext({mobile:true,damagedAccount:true});
+ try{
+   const page=await context.newPage(),messages=[],errors=[];
+   page.on('dialog',dialog=>{messages.push(dialog.message());dialog.accept()});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+   await waitForAccountGame(page);
+   assert.equal(await page.evaluate(prefix=>localStorage.getItem(prefix+'scanbornLostChartV1'),prefix),'{"stage":3}');
+   assert.equal(await page.evaluate(prefix=>localStorage.getItem(prefix+'scanbornStoryPartyV1'),prefix),'{"order":["a"],"hp":[["a",4]]}');
+   assert.equal(await page.evaluate(prefix=>Object.keys(localStorage).some(k=>k.startsWith(prefix+'scanbornStoryRecoveryV1-')),prefix),true);
+   assert.match(messages.join(' '),/Restore Story map/);
+   await assertNoGuestWrites(page);
+   assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("a second mobile browser restores the account checkpoint, team order and exact HP from the synced row alone",async()=>{
+ const partner={...monster,barcode:"5901234123464",familyId:"water",name:"Tideclaw"};
+ const team={order:[partner.barcode,monster.barcode],hp:[[partner.barcode,7],[monster.barcode,0]]};
+ const chart={stage:2,area:"city",lit:[0,2]};
+ const sender=await fixtureContext({mobile:true,roster:[monster,partner]});
+ let row;
+ try{
+   const page=await sender.newPage();
+   await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+   await waitForAccountGame(page);
+   await page.waitForFunction(()=>document.getElementById("accountSyncStatus").textContent==="Cloud saved");
+   await page.evaluate(({prefix,chart,team})=>{
+     localStorage.setItem(prefix+"scanbornLostChartV1",JSON.stringify(chart));
+     localStorage.setItem(prefix+"scanbornStoryPartyV1",JSON.stringify(team));
+     window.showSection("settingsSection");
+   },{prefix,chart,team});
+   await page.locator("#retryCloudSave").tap();
+   await page.waitForFunction(()=>!!JSON.parse(JSON.parse(localStorage.__fixture_remote).payload.data.monsterDiscoveryExpansion)?.storySaveV1);
+   row=await page.evaluate(()=>JSON.parse(localStorage.__fixture_remote));
+   assert.deepEqual(JSON.parse(row.payload.data.monsterDiscoveryExpansion).storySaveV1,{chart,party:team});
+   await assertNoGuestWrites(page);
+ }finally{await sender.context.close();}
+ const receiver=await fixtureContext({mobile:true,fresh:true});
+ try{
+   const page=await receiver.newPage();
+   // Only the mock server row crosses browser contexts. No device keys are copied.
+   await page.goto(origin+"/style.css");
+   const keys=[prefix+"scanbornLostChartV1",prefix+"scanbornStoryPartyV1"];
+   assert.deepEqual(Object.values(await saved(page,keys)),[null,null]);
+   await page.evaluate(row=>localStorage.setItem("__fixture_remote",JSON.stringify(row)),row);
+   await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+   await waitForAccountGame(page);
+   await page.waitForFunction(()=>document.getElementById("accountSyncStatus").textContent==="Cloud saved");
+   assert.deepEqual(Object.values(await saved(page,keys)).map(value=>JSON.parse(value)),[chart,team]);
+   assert.equal(await page.locator("#useCloudSave").isVisible(),false);
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.__fixture_remote).revision),row.revision);
+   await assertNoGuestWrites(page);
+ }finally{await receiver.context.close();}
 });

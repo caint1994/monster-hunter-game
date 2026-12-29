@@ -4,8 +4,8 @@ import {snapshot,cloudTransport,connectCloud} from "./cloud-save.mjs";
 import {prepareMigration} from "./cloud-migration.mjs";
 import {offlineQueue} from "./cloud-queue.mjs";
 import {prepareConflict} from "./cloud-conflict.mjs";
-import {autosave, openAccountSave} from "./cloud-autosave.mjs";
-import {accountStorage, seedAccount, readCloudBase} from "./account-storage.mjs";
+import {autosave, openAccountSave, sameSnapshotContent} from "./cloud-autosave.mjs";
+import {accountStorage, seedAccount, readCloudBase, replaceAccountSave} from "./account-storage.mjs";
 const userId="12345678-1234-1234-1234-123456789012";
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
 test("browser accounts persist and refresh using the existing auth storage without authenticating guest clients", async () => {
@@ -704,4 +704,330 @@ test("wild-origin recovery does not erase competing progress or trust an unresol
   {...expansion,scanOrigins:{...expansion.scanOrigins,[code]:origin}},
   {...expansion,resolvedWildEncounters:[old,code]},
  ])assert.equal(reconcileSaveContents(base,local,{...cloud,data:{...cloud.data,monsterDiscoveryExpansion:JSON.stringify(remoteExpansion)}}),null);
+});
+
+test("conflict summaries distinguish training, records, inventory and story without sharing private identifiers",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();await open(raw);
+ let review,choices;
+ const sync=autosave({storage:state,transport,userId,online:()=>true,
+   status:(_,options,comparison)=>{choices=options;review=comparison;}});
+ const code="5901234123457",partner={barcode:code,nickname:"PrivatePartner",statTraining:{attack:3},statPractice:{speed:2},
+   trainingBests:{speed:{0:{score:5,ms:14400},2:{score:3}},defence:{1:{score:4}}}};
+ state.setItem("monsterHunterEconomy","40");
+ state.setItem("monsterCollection",JSON.stringify([partner,{...partner,donated:true}]));
+ state.setItem("monsterInventory",'{"stat_attack":4,"stat_speed":1}');
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({profile:{name:"PrivateSeeker"}}));
+ state.setItem("scanbornLostChartV1",JSON.stringify({stage:4,roads:{active:0}}));
+ state.setItem("scanbornStoryPartyV1",JSON.stringify({order:[code],hp:[[code,0]]}));
+ const local=snapshot(state),cloud=structuredClone(local);
+ cloud.data.monsterCollection=JSON.stringify([{...partner,statTraining:{attack:4},statPractice:{},
+   trainingBests:{speed:{0:{score:5,ms:14401}}}}]);
+ cloud.data.monsterInventory='{"stat_attack":3,"stat_speed":2}';
+ cloud.data.monsterDiscoveryExpansion="{}";
+ await transport.write(userId,cloud,0);
+ await sync.flush();
+ assert.deepEqual(choices,{cloud:true,local:true});
+ const {device:a,cloud:b}=review;
+ assert.equal(a.monsters,1);assert.equal(a.coins,b.coins);
+ assert.deepEqual([a.points,a.credits,a.medals,a.gold],[3,2,2,1]);
+ assert.deepEqual([b.points,b.credits,b.medals,b.gold],[4,0,1,1]);
+ assert.deepEqual(a.best,{stat:"speed",tier:0,score:5,ms:14400});
+ assert.equal(b.best.ms,14401);
+ assert.equal(a.items,b.items);assert.deepEqual(a.stock,{key:"stat_attack",count:4});assert.equal(b.stock.count,3);
+ assert.deepEqual([a.chapter,a.route,a.fainted],[2,1,1]);assert.equal(b.chapter,null);
+ assert.doesNotMatch(JSON.stringify(review),/5901234123457|PrivateSeeker|PrivatePartner/);
+ assert.deepEqual(snapshot(state),local);assert.deepEqual(remote().payload,cloud);assert.equal(remote().revision,1);
+});
+
+const chartSlot="scanbornLostChartV1",partySlot="scanbornStoryPartyV1",importedFlag="scanbornImportedFinaleV1";
+const teamOrder=["5901234123457","5901234123464"];
+const testParty=hp=>JSON.stringify({order:teamOrder,hp:[[teamOrder[0],hp],[teamOrder[1],0]]});
+const storyIn=payload=>JSON.parse(payload.data.monsterDiscoveryExpansion).storySaveV1;
+
+test("chart and HP alone sync on reconnect, survive a new device and stay separate from beta and guests",async()=>{
+ const {state,transport,open,raw,remote}=accountFixture();
+ raw.setItem(chartSlot,'{"stage":2}');
+ await open(raw);
+ const chart=JSON.stringify({stage:4,area:"coast",roads:{won:[0],active:-1}});
+ state.setItem("monsterCollection",JSON.stringify(teamOrder.map(barcode=>({barcode}))));
+ state.setItem("monsterDiscoveryExpansion",'{"claims":{},"profile":{"name":"Seeker"}}');
+ state.setItem("scanbornLostChartBetaV1","beta");
+ state.setItem(chartSlot,chart);
+ state.setItem(partySlot,testParty(11));
+ let online=true;
+ const sync=autosave({storage:state,userId,transport,online:()=>online});
+ await sync.flush();
+ assert.equal(remote().revision,1);
+ assert.equal(Object.keys(remote().payload.data).length,10);
+ assert.equal(remote().payload.version,45);
+ assert.doesNotMatch(JSON.stringify(remote().payload),/beta/);
+ online=false;
+ state.setItem(partySlot,testParty(9));
+ await sync.flush();
+ assert.equal(remote().revision,1);
+ online=true;
+ await sync.flush();
+ assert.equal(remote().revision,2);
+ assert.equal(storyIn(remote().payload).party.hp[0][1],9);
+ state.setItem(chartSlot,'{"stage":4,"area":"reef"}');
+ await sync.flush();
+ assert.equal(remote().revision,3);
+ const fresh=storage();
+ await open(fresh);
+ const target=accountStorage(fresh,userId);
+ assert.equal(target.getItem(partySlot),testParty(9));
+ assert.equal(target.getItem(chartSlot),state.getItem(chartSlot));
+ assert.equal(target.getItem("monsterDiscoveryExpansion"),state.getItem("monsterDiscoveryExpansion"));
+ assert.equal(target.getItem("scanbornLostChartBetaV1"),null);
+ assert.equal(raw.getItem(chartSlot),'{"stage":2}');
+ assert.equal(sameSnapshotContent(snapshot(target),remote().payload),true);
+ await autosave({storage:target,userId,transport,online:()=>true}).flush();
+ assert.equal(remote().revision,3);
+});
+
+test("a guest's completed story migrates without its ticket and needs a separate reward claim",async()=>{
+ const {transport,remote,open}=accountFixture(),guest=storage(),fresh=storage();
+ const complete=JSON.stringify({stage:4,finale:{won:true}});
+ guest.setItem(chartSlot,complete);
+ guest.setItem("scanbornKrakenorGuestTicketV1","private-ticket");
+ const plan=await prepareMigration(transport,guest,userId);
+ guest.setItem(partySlot,testParty(6));
+ await assert.rejects(plan.confirm(true),/progress changed/);
+ assert.equal(remote(),null);
+ const next=await prepareMigration(transport,guest,userId);
+ assert.equal((await next.confirm(true)).status,"copied");
+ assert.doesNotMatch(JSON.stringify(remote().payload),/private-ticket|guest_ticket/);
+ await open(fresh);
+ const restored=accountStorage(fresh,userId);
+ assert.equal(restored.getItem(chartSlot),complete);
+ assert.equal(restored.getItem(importedFlag),"1");
+ assert.equal(storyIn(snapshot(restored)).importedWin,true);
+ assert.equal(guest.getItem(importedFlag),null);
+ assert.equal(guest.getItem("scanbornKrakenorGuestTicketV1"),"private-ticket");
+ const {unpackStory}=await import("./story-save.mjs");
+ assert.equal(unpackStory(snapshot(guest).data,true)[importedFlag],"1");
+ assert.equal(unpackStory(snapshot(guest).data)[importedFlag],null);
+});
+
+test("a failed squad write restores the original inventory, chart, team and cloud baseline",()=>{
+ const original=storage(),incoming=storage();
+ original.setItem(chartSlot,'{"stage":1}');
+ original.setItem(partySlot,testParty(8));
+ original.setItem("monsterInventory",'{"potion":2}');
+ const state=seedAccount(storage(),userId,snapshot(original),2);
+ incoming.setItem(chartSlot,'{"stage":3}');
+ incoming.setItem(partySlot,testParty(1));
+ incoming.setItem("monsterInventory",'{"potion":1}');
+ const before=snapshot(state),base=readCloudBase(state);
+ let fail=true;
+ const limited={...state,setItem(k,v){
+   if(k===partySlot&&fail){fail=false;throw Error("quota");}
+   state.setItem(k,v);
+ }};
+ assert.throws(()=>replaceAccountSave(limited,snapshot(incoming),3,true),/quota/);
+ assert.deepEqual(snapshot(state),before);
+ assert.deepEqual(readCloudBase(state),base);
+ assert.deepEqual(JSON.parse(state.getItem("cloudConflictBackup")),before);
+ replaceAccountSave(state,snapshot(storage()),4);
+ assert.equal(state.getItem(chartSlot),original.getItem(chartSlot));
+ assert.equal(state.getItem(partySlot),original.getItem(partySlot));
+ incoming.removeItem(partySlot);
+ replaceAccountSave(state,snapshot(incoming),5);
+ assert.equal(state.getItem(partySlot),null);
+ assert.equal(state.getItem(chartSlot),incoming.getItem(chartSlot));
+});
+
+test("a malformed party or preview cannot replace a real story checkpoint",()=>{
+ const state=storage(),incoming=storage();
+ state.setItem(chartSlot,'{"stage":3}');
+ const initial=snapshot(state);
+ for(const storySaveV1 of [
+   {chart:{stage:5},party:null},{chart:{stage:4,preview:true},party:null},
+   {chart:{stage:4,guest_ticket:"private"},party:null},
+   {chart:null,party:{order:teamOrder,hp:[[teamOrder[1],-1]]}},
+   {chart:null,party:{order:teamOrder,hp:[[teamOrder[1],2],[teamOrder[1],0]]}},
+   {chart:null,party:null}
+ ]){
+   const payload=snapshot(incoming);
+   payload.data.monsterDiscoveryExpansion=JSON.stringify({storySaveV1});
+   assert.throws(()=>replaceAccountSave(state,payload,1),/Story Mode/);
+   assert.deepEqual(snapshot(state),initial);
+ }
+});
+
+test("divergent Story Mode progress prompts again if the displayed save changes without a revision bump",async()=>{
+ const {state,transport,open,raw,remote}=accountFixture();
+ await open(raw);
+ state.setItem(chartSlot,'{"stage":1}');
+ let choices,reloads=0;
+ const sync=autosave({storage:state,userId,transport,online:()=>true,status:(_,options)=>{choices=options;},reload:()=>reloads++});
+ await sync.flush();
+ state.setItem(chartSlot,'{"stage":2}');
+ const alternative=storage();
+ alternative.setItem(chartSlot,'{"stage":3}');
+ await transport.write(userId,snapshot(alternative),1);
+ await sync.flush();
+ assert.deepEqual(choices,{cloud:true,local:true});
+ const prior=snapshot(state);
+ alternative.setItem(chartSlot,'{"stage":4}');
+ remote().payload=snapshot(alternative);
+ await sync.resolve("cloud");
+ assert.equal(reloads,0);
+ assert.deepEqual(snapshot(state),prior);
+ assert.deepEqual(choices,{cloud:true,local:true});
+ await sync.resolve("cloud");
+ assert.equal(reloads,1);
+ assert.equal(state.getItem(chartSlot),'{"stage":4}');
+ assert.deepEqual(JSON.parse(state.getItem("cloudConflictBackup")),prior);
+});
+
+test("a shop receipt may reorder the chart without invalidating the parked Story Mode slot",()=>{
+ const state=storage();
+ const chart='{"roads":{"active":-1,"won":[]},"stage":2,"area":"city","lit":[]}';
+ const party='{"order":["M"],"hp":[["M",7]]}';
+ state.setItem(chartSlot,chart);
+ state.setItem(partySlot,party);
+ const payload=snapshot(state);
+ const ex=JSON.parse(payload.data.monsterDiscoveryExpansion);
+ ex.storySaveV1.chart={lit:[],area:"city",roads:{won:[],active:-1},stage:2};
+ ex.storySaveV1.party={hp:[["M",7]],order:["M"]};
+ ex.claims["ST-1"]={kind:"fragment",element:0};
+ payload.data.monsterDiscoveryExpansion=JSON.stringify(ex);
+ replaceAccountSave(state,payload,2,true);
+ assert.equal(state.getItem(chartSlot),chart);
+ assert.equal(state.getItem(partySlot),party);
+ assert.equal(JSON.parse(state.getItem("monsterDiscoveryExpansion")).claims["ST-1"].kind,"fragment");
+ assert.equal(sameSnapshotContent(snapshot(state),payload),true);
+});
+
+test("real quota pressure during a cloud restore rolls back the roster and story together",()=>{
+ const data=new Map();
+ let limit=Infinity;
+ const used=()=>[...data.values()].reduce((n,s)=>n+s.length,0);
+ const store={
+   getItem:k=>data.get(k)??null,
+   setItem(k,v){
+     if(used()-(data.get(k)?.length??0)+v.length>limit)throw Error("quota "+k);
+     data.set(k,v);
+   },
+   removeItem:k=>data.delete(k)
+ };
+ store.setItem("monsterCollection",JSON.stringify([{barcode:"A",name:"A".repeat(100)}]));
+ store.setItem(chartSlot,'{"stage":3}');
+ store.setItem("monsterDiscoveryExpansion",'{"claims":{},"equipped":{},"skins":{},"eggs":{}}');
+ const original=snapshot(store);
+ const incoming=storage();
+ incoming.setItem("monsterCollection",'[{"barcode":"B"}]');
+ incoming.setItem("monsterInventory",JSON.stringify({potion:5,kit:2,shield:2,crystal:7,xp_refined:6,xp_charged:2}));
+ incoming.setItem(chartSlot,'{"stage":4}');
+ // The backup fits. A smaller roster frees room for the inventory, but the
+ // new cloud base cannot fit. Restore the roster only after freeing that space.
+ limit=used()+JSON.stringify(original).length+20;
+ assert.throws(()=>replaceAccountSave(store,snapshot(incoming),3,true),/quota cloudBase/);
+ assert.deepEqual(snapshot(store),original);
+ assert.equal(store.getItem("cloudBase"),null);
+});
+
+test("account entry repairs only the unreadable Story slot after consent and preserves its original bytes", async () => {
+  const device=storage(), cloud=storage(), rawChart='{"stage":3}', rawParty='{"order":["a"],"hp":[["a",4]]}';
+  cloud.setItem("scanbornLostChartV1",rawChart);
+  cloud.setItem("scanbornStoryPartyV1",rawParty);
+  const payload=snapshot(cloud);
+  const local=seedAccount(device,userId,payload,4);
+  const changedParty='{"order":["a"],"hp":[["a",2]]}';
+  local.setItem("scanbornLostChartV1","{");
+  local.setItem("scanbornStoryPartyV1",changedParty);
+  local.setItem("monsterInventory",'{"potion":4}');
+  const writes=[], originalSet=local.setItem;
+  local.setItem=(k,v)=>{writes.push([k,v]);originalSet(k,v);};
+  const open=confirmRecovery=>openAccountSave({storage:local,transport:{read:async()=>({payload,revision:4})},userId,confirmRecovery});
+  await assert.rejects(open(()=>false),/cancelled/);
+  assert.deepEqual(writes,[]);
+  await open(message=>{assert.match(message,/Restore Story map from cloud save/);return true;});
+  assert.match(writes[0][0],/^scanbornStoryRecoveryV1-/);
+  assert.equal(JSON.parse(writes[0][1]).scanbornLostChartV1,"{");
+  assert.equal(local.getItem("scanbornLostChartV1"),rawChart);
+  assert.equal(local.getItem("scanbornStoryPartyV1"),changedParty);
+  assert.equal(local.getItem("monsterInventory"),'{"potion":4}');
+  assert.equal(device.getItem("scanbornLostChartV1"),null);
+});
+
+test("older clouds recover invalid squad data from the device, declining stale or failed writes",async()=>{
+  const device=storage(),payload=snapshot(storage()),local=seedAccount(device,userId,payload,3);
+  const chart='{"stage":1}',party='{"order":["a"],"hp":[["a",0]]}';
+  local.setItem("scanbornLostChartV1",chart);
+  local.setItem("scanbornStoryPartyV1",party);
+  local.setItem("monsterHunterRecovery",JSON.stringify(snapshot(local)));
+  const bad='{"order":[]}';
+  local.setItem("scanbornStoryPartyV1",bad);
+  const open=confirmRecovery=>openAccountSave({storage:local,transport:{read:async()=>({payload,revision:3})},userId,confirmRecovery});
+  await assert.rejects(open(()=>{local.setItem("monsterInventory","{}");return true;}),/changed/);
+  assert.equal(local.getItem("scanbornStoryPartyV1"),bad);
+  const set=local.setItem;
+  local.setItem=()=>{throw Error("quota");};
+  await assert.rejects(open(()=>true),/quota/);
+  assert.equal(local.getItem("scanbornStoryPartyV1"),bad);
+  local.setItem=set;
+  await open(message=>{assert.match(message,/team order and HP from device checkpoint/);return true;});
+  assert.equal(local.getItem("scanbornStoryPartyV1"),party);
+  assert.equal(local.getItem("scanbornLostChartV1"),chart);
+});
+
+test("a device without a usable copy requires explicit consent to reset damaged Story slots and rolls back partial repairs",async()=>{
+  const local=seedAccount(storage(),userId,snapshot(storage()),0);
+  local.setItem("scanbornLostChartV1","bad chart");
+  local.setItem("scanbornStoryPartyV1","bad party");
+  const open=()=>openAccountSave({storage:local,userId,transport:{read:async()=>null},confirmRecovery:message=>{
+    assert.match(message,/Reset Story map/);assert.match(message,/Reset team order and HP/);return true;
+  }});
+  const remove=local.removeItem;
+  local.removeItem=k=>{if(k==="scanbornStoryPartyV1")throw Error("unavailable");remove(k);};
+  await assert.rejects(open(),/unavailable/);
+  assert.equal(local.getItem("scanbornLostChartV1"),"bad chart");
+  assert.equal(local.getItem("scanbornStoryPartyV1"),"bad party");
+});
+
+test("save choices distinguish HP, team order and checkpoints within one chapter without private labels",async()=>{
+ const {raw,state,transport,open}=accountFixture();await open(raw);
+ let review;
+ const sync=autosave({storage:state,userId,transport,online:()=>true,status:(_,options,comparison)=>{review=comparison;}});
+ const source=storage();
+ for(const device of [state,source]){
+   device.setItem("monsterCollection",JSON.stringify(teamOrder.map(barcode=>({barcode,name:"PrivateName",nickname:"PrivatePartner"}))));
+   device.setItem(chartSlot,'{"stage":4,"area":"coast","roads":{"active":-1,"won":[0]}}');
+   device.setItem(partySlot,JSON.stringify({order:teamOrder,hp:[[teamOrder[0],12],["bench",0]]}));
+ }
+ await sync.flush();
+ let revision=1;
+ const compare=async()=>{
+   revision=await transport.write(userId,snapshot(source),revision);
+   await sync.flush();
+   assert.doesNotMatch(JSON.stringify(review),/59012341234|PrivateName|PrivatePartner|bench|PrivateArea/);
+   return [review.device,review.cloud];
+ };
+ const party=(order,hp)=>JSON.stringify({order,hp:[[teamOrder[0],hp],["bench",0]]});
+ state.setItem(partySlot,party(teamOrder,9));
+ source.setItem(partySlot,party(teamOrder,4));
+ const [a,b]=await compare();
+ assert.deepEqual(a.team.map(m=>m.hp),[9,null]);assert.deepEqual(b.team.map(m=>m.hp),[4,null]);
+ assert.equal(a.fainted,0);
+ source.setItem(partySlot,party([...teamOrder].reverse(),9));
+ const [c,d]=await compare();
+ assert.notEqual(c.team[0].label,c.team[1].label);
+ assert.deepEqual(c.team,[...d.team].reverse());
+ source.setItem(partySlot,state.getItem(partySlot));
+ source.setItem(chartSlot,'{"stage":4,"area":"cove","roads":{"active":-1,"won":[0]}}');
+ const [e,f]=await compare();
+ assert.match(e.checkpoint,/Tidal Coast/);assert.match(f.checkpoint,/Brinebell Cove/);
+ state.setItem(chartSlot,'{"stage":4,"area":"PrivateArea","roads":{"active":0,"beaten":[0]}}');
+ source.setItem(chartSlot,'{"stage":4,"area":"PrivateArea","roads":{"active":0,"beaten":[1]}}');
+ const [g,h]=await compare();
+ assert.notEqual(g.checkpoint,h.checkpoint);
+ source.setItem(chartSlot,'{"stage":4,"area":"PrivateArea","roads":{"active":0,"beaten":[0]},"forged":true}');
+ const [i,j]=await compare();
+ assert.equal(i.otherStoryChanges,true);assert.equal(j.otherStoryChanges,true);
+ source.setItem(chartSlot,state.getItem(chartSlot));
+ source.setItem(partySlot,JSON.stringify({order:teamOrder,hp:[[teamOrder[0],9],["bench",7]]}));
+ const [k,l]=await compare();
+ assert.equal(k.reserveHP,0);assert.equal(l.reserveHP,7);assert.equal(l.fainted,0);
 });

@@ -295,7 +295,7 @@ for(const beta of [true,false])test('route and checkpoint boundary with beta '+b
   assert.equal(roads.notes.includes(14),!beta);
 });
 
-test('the same device keeps guest, account and beta journeys out of cloud saves',async()=>{
+test('only the current account’s full journey travels with its cloud save',async()=>{
   const {accountStorage}=await import('../account-storage.mjs');
   const {snapshot}=await import('../cloud-save.mjs');
   const data=new Map();
@@ -314,14 +314,19 @@ test('the same device keeps guest, account and beta journeys out of cloud saves'
     vm.runInNewContext(game.slice(begin,end),context);
     return context.lostChart;
   }
-  open(guest,false).write('guest');
-  open(first,false).write('tester');
+  const guestJourney=JSON.stringify({stage:2}),journey=JSON.stringify({stage:4});
+  open(guest,false).write(guestJourney);
+  open(first,false).write(journey);
   open(first,true).write('beta');
   assert.equal(open(second,false).read(),null);
-  assert.equal(open(guest,false).read(),'guest');
+  assert.equal(open(guest,false).read(),guestJourney);
   assert.equal(open(first,true).read(),'beta');
-  assert.equal(open(first,false).read(),'tester');
-  assert.deepEqual(snapshot(first),before);
+  assert.equal(open(first,false).read(),journey);
+  const saved=snapshot(first);
+  assert.equal(saved.data.monsterCollection,before.data.monsterCollection);
+  assert.deepEqual(JSON.parse(saved.data.monsterDiscoveryExpansion).storySaveV1,{chart:{stage:4},party:null});
+  assert.equal(snapshot(second).data.monsterDiscoveryExpansion,null);
+  assert.equal(first.getItem('monsterDiscoveryExpansion'),null);
 });
 
 test('story first entry and host screens reuse the exact same frame without repeating a checkpoint',()=>{

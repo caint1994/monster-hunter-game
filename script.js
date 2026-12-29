@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // A normal visit should return to the previously entered account before any
   // guest save is loaded. The stored UUID is a preference, never authorization.
-  // Keep guest/test startup synchronous and independent of the account service.
+  // Keep guest startup independent of the account service.
   const authFragment = new URLSearchParams((location.hash || "").slice(1));
   const authCallback = ["code", "error", "error_code", "error_description", "token_hash"].some(key => launchParams.has(key)) ||
     launchParams.get("type") === "recovery" ||
@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261229-bundles1")
+          import("./cloud-save.mjs?v=20261229-save1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -141,15 +141,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       // Independent modules can download together. Identity and save checks still run in order.
       const [
-        {createClient}, {connectCloud, SAVE_KEYS},
+        {createClient}, {connectCloud},
         {readAccountSession, rememberAccount, forgetAccount},
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261229-bundles1"),
+        import("./cloud-save.mjs?v=20261229-save1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261229-bundles1"),
-        import("./cloud-autosave.mjs?v=20261229-bundles1")
+        import("./account-storage.mjs?v=20261229-save1"),
+        import("./cloud-autosave.mjs?v=20261229-save1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -302,7 +302,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           prepare:()=>secureWildSync(),readCloud:()=>secureWildRead(),
           install:remote=>{
             replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
-            scanProgressBaseline.set("monsterCollection",remote.payload.data.monsterCollection);
+            for(const key of recoveryProgressKeys) scanProgressBaseline.set(key,selectedStorage.getItem(key));
           }
         });
         // Retain the original save revision on retry, including when the
@@ -329,12 +329,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             // and ensuring no other tab or gameplay has moved on meanwhile.
             try {
               if(remote.revision!==receipt.revision || !scanProgressCurrent() ||
-                 !SAVE_KEYS.every(key=>local.get(key)===selectedStorage.getItem(key)) ||
+                 ![...local].every(([key,value])=>value===selectedStorage.getItem(key)) ||
                  !sameSnapshotContent(expectedBundleSave(before.payload,item,options,id),remote.payload))
                 return {...receipt,needsReload:true};
               replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
-              for(const key of SAVE_KEYS) scanProgressBaseline.set(key,remote.payload.data[key]);
-              if(item.startsWith("relic")) expansion=JSON.parse(remote.payload.data.monsterDiscoveryExpansion);
+              for(const key of recoveryProgressKeys) scanProgressBaseline.set(key,selectedStorage.getItem(key));
+              if(item.startsWith("relic")) expansion=JSON.parse(selectedStorage.getItem("monsterDiscoveryExpansion"));
               else Object.assign(inventory,JSON.parse(remote.payload.data.monsterInventory));
               if(currentSection==="inventorySection")renderInventory();
             } catch {
@@ -428,6 +428,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
       accountAutosave = autosave({
         storage: selectedStorage, transport, userId,
+        speciesLabel:name=>{
+          const species=typeof name==="string"&&canonicalForm(name);
+          return knownForms.has(species)?species:null;
+        },
         // Apply newer data in memory only on idle screens. A battle, active
         // camera, discovery reveal, hidden tab or modal must not be interrupted.
         canReload:()=>recoveryReady&&!document.hidden&&!secureWildPending()&&!currentBattle&&!scannerBusy&&!scannerStarting&&!scannerRevealActive&&
@@ -441,7 +445,28 @@ document.addEventListener("DOMContentLoaded", async () => {
           const review=document.getElementById("recoverySaveComparison");
           if(review){
             review.hidden=!comparison;
-            const describe=value=>value?[value.monsters+" Scanborn",value.coins===null?null:value.coins+" HC",value.wins===null?null:value.wins+" lifetime wins"].filter(Boolean).join(" • "):"Save unavailable";
+            const describe=value=>{
+              if(!value)return "Save unavailable";
+              const quantity=(n,unit)=>n+" "+unit+(n===1?"":"s");
+              const {stock,best,allocation}=value;
+              const rows=[value.monsters+" Scanborn",value.coins===null?null:value.coins+" HC",
+                value.wins===null?null:quantity(value.wins,"lifetime win"),
+                value.chapter===null?"No story checkpoint":value.chapter===0?"Story complete":"Chapter "+value.chapter,
+                value.route?"Route "+value.route:null,value.checkpoint,value.otherStoryChanges?"Other story progress differs":null,
+                value.team?(value.team.length?"Team in order · "+value.team.map(m=>m.label+" "+(m.hp===null?"full HP":m.hp+" HP")).join(" / "):"No saved team"):
+                  value.fainted===null?null:value.fainted+" fainted",
+                value.reserveHP===undefined?null:value.reserveHP===null?"No saved reserve HP":"Reserve HP "+value.reserveHP,
+                quantity(value.points,"training point"),quantity(value.credits,"practice credit"),
+                quantity(value.medals,"medal")+" ("+value.gold+" gold)",quantity(value.items,"item")];
+              if(allocation)rows.push(trainingStatNames[allocation.stat]+" +"+allocation.points+"% · "+quantity(allocation.credits,"credit"));
+              if(stock&&Object.hasOwn(itemCatalog,stock.key))rows.push(itemCatalog[stock.key].name+" ×"+stock.count);
+              if(best){
+                const tier=["Standard","Advanced","Expert","Master"][best.tier];
+                const time=best.ms?" in "+(best.ms/1000).toFixed(3)+" s":"";
+                rows.push(tier+" "+trainingStatNames[best.stat]+" · "+(best.score?best.score+"/5"+time:"No best"));
+              }
+              return rows.filter(Boolean).join(" • ");
+            };
             document.getElementById("recoveryDeviceSummary").textContent=describe(comparison?.device);
             document.getElementById("recoveryRemoteSummary").textContent=describe(comparison?.cloud);
             const updated=comparison?.cloudUpdatedAt?new Date(comparison.cloudUpdatedAt):null;
@@ -479,7 +504,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       let saveTimer;
       scheduleAccountSave = (key, previous, current) => {
-        if (previous === current || !SAVE_KEYS.includes(key) || secureWildPending()) return;
+        if (previous === current || !recoveryProgressKeys.has(key) || secureWildPending()) return;
         if (useCloud.hidden && useDevice.hidden) {
           const message=navigator.onLine===false?"Offline • cloud sync paused":"Progress waiting to sync";
           banner.textContent=message;
@@ -535,7 +560,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261229-bundles1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261229-save1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -758,11 +783,53 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
   }
+  // Never give two guest games independent, writable copies of the same save.
+  // The scanner's shorter lock only covers a receipt, not a whole play session.
+  const guestSave = !testMode && selectedStorage === window.localStorage;
+  let guestPaused = false, releaseGuestLock;
+  function pauseGuestSave(message = "Your guest save changed in another tab. Reload to use the latest progress.") {
+    if (guestPaused) return;
+    guestPaused = true;
+    const dialog = document.createElement("dialog");
+    dialog.id = "guestSaveGuard";
+    dialog.className = "item-sheet";
+    dialog.setAttribute("aria-labelledby","guestSaveHeading");
+    const heading = document.createElement("h2");
+    heading.id = "guestSaveHeading";
+    heading.textContent = "Guest game paused";
+    const note = document.createElement("p");
+    note.textContent = message;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Reload guest game";
+    retry.onclick = () => location.reload();
+    dialog.oncancel = event => event.preventDefault();
+    dialog.append(heading,note,retry);
+    document.body.append(dialog);
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open","");
+  }
+  if (guestSave && navigator.locks?.request) {
+    const available = await new Promise((resolve,reject) => {
+      navigator.locks.request("scanborn-guest-save", {ifAvailable:true}, lock => {
+        if (!lock) return resolve(false);
+        return new Promise(release => {
+          releaseGuestLock = release;
+          resolve(true);
+        });
+      }).catch(reject);
+    }).catch(() => null); // A disabled API still gets the write guard below.
+    if (available === false) {
+      pauseGuestSave("Your guest game is open in another tab. Keep playing there, or close that tab and reload here.");
+      return;
+    }
+  }
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
     : selectedStorage;
   const recoveryProgressKeys=new Set(["monsterCollection","monsterBestiary","monsterInventory","monsterRewardBarcodes",
-    "monsterRegionProgress","monsterRegionBossMedals","monsterChampionshipWins","monsterHunterEconomy","monsterHunterMissions","monsterDiscoveryExpansion"]);
+    "monsterRegionProgress","monsterRegionBossMedals","monsterChampionshipWins","monsterHunterEconomy","monsterHunterMissions","monsterDiscoveryExpansion",
+    "scanbornLostChartV1","scanbornStoryPartyV1","scanbornImportedFinaleV1"]);
   // Detect other-tab progress writes before settling a receipt. Never let a
   // stale in-memory collection overwrite a newer device save.
   const scanProgressBaseline=new Map();
@@ -804,15 +871,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       },1500);
     }
   }
+  // Also catch writes from a previous build or a browser without Web Locks.
+  // Check all progress before changing any part, even before a storage event arrives.
+  function checkGuestSave(key) {
+    if (!guestSave) return;
+    if (!guestPaused && (recoveryProgressKeys.has(key) || key === "monsterHunterDailyScans") && !scanProgressCurrent()) {
+      pauseGuestSave();
+    }
+    if (guestPaused) throw Error("Guest save changed. Reload to continue.");
+  }
+  if (guestSave) {
+    window.addEventListener("storage", event => {
+      if (event.storageArea !== baseStorage || guestPaused) return;
+      if ((event.key === null || recoveryProgressKeys.has(event.key)) && !scanProgressCurrent()) pauseGuestSave();
+    });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) location.reload();
+    });
+  }
   const gameStorage = !testMode ? {
     getItem: key => baseStorage.getItem(key),
     setItem(key, value) {
+      checkGuestSave(key);
       const previous = baseStorage.getItem(key);
       baseStorage.setItem(key, value);
       if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,String(value));
       progressChanged(key, previous, String(value));
     },
     removeItem(key) {
+      checkGuestSave(key);
       const previous = baseStorage.getItem(key);
       baseStorage.removeItem(key);
       if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,null);
@@ -7224,7 +7311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderAdventurePage(view,focus);
   }
   function prepareStory(visible=false) {
-    // Pass only this adventure’s local slot. Legacy chapter, economy and cloud keys stay untouched.
+    // Only the full release travels with the account. Keep the beta slot separate.
     if(!lostChart && window.ScanbornLostChart){
       const key=PUBLIC_BETA_CONTENT_LIMITS?"scanbornLostChartBetaV1":"scanbornLostChartV1";
       lostChart=window.ScanbornLostChart({
@@ -7236,7 +7323,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         read:()=>gameStorage.getItem(key),
         write(value){
           gameStorage.setItem(key,value);
-          if(!PUBLIC_BETA_CONTENT_LIMITS)radiantStones?.checkStory();
+          if(!PUBLIC_BETA_CONTENT_LIMITS){
+            if(gameStorage.getItem("scanbornImportedFinaleV1")==="1" && JSON.parse(value)?.finale?.won!==true)
+              gameStorage.removeItem("scanbornImportedFinaleV1");
+            radiantStones?.checkStory();
+          }
         },
         stoneStatus:()=>radiantStones?.status()||"guest",
         canPlay(){
@@ -9347,12 +9438,10 @@ function selectBattleMode(mode) {
     reserveTab.setAttribute("aria-pressed", String(showingReserve));
     reserveTab.textContent = "Sanctuary (" + reserved.length + ")";
 
-    // Saving progression and navigation notifications must never depend on
-    // opening BornDex. Defer only expensive, hidden visual work.
+    // Rendering and filtering must never write the in-memory roster to a save.
     if(forceVisible!==true && currentSection!=="collectionSection"){
       collectionViewDirty=true;
       collection.forEach(updateMonsterForm);
-      saveCollection();
       if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
       return;
     }
@@ -9551,7 +9640,6 @@ function selectBattleMode(mode) {
       persistCollectionPreferences();
     });
     collectionViewDirty=false;
-    saveCollection();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges(rewardNotificationCounts({quests:ready}));
   }
 
@@ -10496,7 +10584,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261229-bundles1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261229-save1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -14176,7 +14264,7 @@ refreshWildButton.addEventListener("click", () => handleWildSetup("refresh"));
 
 // The map passes an encounter ID only. All combatants, levels, item use,
 // knockouts and rewards belong to the existing account's Arena.
-// Story health is local to this account's journey. Store exact remaining HP by
+// Story health belongs to this journey. Store exact remaining HP by
 // owned monster, so levelling, swapping slots and leaving town never cure damage.
 function storyPartyKey(){
   return PUBLIC_BETA_CONTENT_LIMITS?"scanbornStoryPartyBetaV1":"scanbornStoryPartyV1";
@@ -16668,6 +16756,14 @@ battleAgainButton.addEventListener("click", () => {
 });
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
+function recoveryData(){
+  const data=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
+  if(globalThis.ScanbornStorySave)return globalThis.ScanbornStorySave.packStory(data,gameStorage);
+  // Never silently make a partial backup if the format module failed to load.
+  if(gameStorage.getItem("scanbornLostChartV1")!==null || gameStorage.getItem("scanbornStoryPartyV1")!==null)
+    throw Error("Story Mode backup unavailable. Reload the game.");
+  return data;
+}
 let lastCheckpoint=null,lastCheckpointRaw=null;
 function checkedRecovery(raw){
   if(!raw)return null;
@@ -16675,7 +16771,10 @@ function checkedRecovery(raw){
     const payload=JSON.parse(raw);
     if(payload?.format!=="monster-hunter"||payload.version!==45||!payload.data||
       !fullSaveKeys.every(k=>Object.hasOwn(payload.data,k)&&(payload.data[k]===null||typeof payload.data[k]==="string")))return null;
-    for(const k of fullSaveKeys)if(payload.data[k]!==null)JSON.parse(payload.data[k]);
+    for(const k of fullSaveKeys)if(payload.data[k]!==null){
+      const parsed=JSON.parse(payload.data[k]);
+      if(k===expansionKey&&parsed?.storySaveV1!==undefined)globalThis.ScanbornStorySave.validateStory(parsed);
+    }
     if(payload.data.monsterCollection!==null)readableCollection(payload.data.monsterCollection);
     return payload;
   }catch{return null;}
@@ -16684,7 +16783,7 @@ function checkpointSave(){
   if(testMode){saveNotice("");return false;}
   if(!collectionWritable||!bestiaryWritable||!inventoryWritable||!regionWritable||!bossMedalsWritable||!championshipWritable||!economyWritable||!missionsWritable||!expansionWritable){saveNotice("Save warning • check storage or restore backup");return false;}
   try{
-    const data=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
+    const data=recoveryData();
     const previous=gameStorage.getItem("monsterHunterRecovery");
     // Verify the cached generation still exists before skipping unchanged work.
     if(lastCheckpoint&&previous===lastCheckpointRaw&&fullSaveKeys.every(k=>data[k]===lastCheckpoint[k])){
@@ -16731,6 +16830,11 @@ window.setInterval?.(() => {
   }
 }, 30000);
 window.addEventListener("pagehide",checkpointSave);
+// Finish the story HP and checkpoint handlers before releasing ownership.
+if (guestSave) window.addEventListener("pagehide", event => {
+  if (releaseGuestLock || event?.persisted) guestPaused = true;
+  releaseGuestLock?.();
+});
 function renderConnectionNotice(){
  const banner=document.getElementById("connectionStatus");
  if(banner){
@@ -16799,7 +16903,9 @@ renderConnectionNotice();
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
     if(testMode)return;
-    const backupData = JSON.stringify({format:"monster-hunter",version:45,data:Object.fromEntries(fullSaveKeys.map(key=>[key,gameStorage.getItem(key)]))},null,2);
+    let backupData;
+    try{backupData=JSON.stringify({format:"monster-hunter",version:45,data:recoveryData()},null,2);}
+    catch{alert("Could not export the complete save. Keep this device’s data and reload before trying again.");return;}
 
     const file = new File(
       [backupData],
@@ -16921,7 +17027,10 @@ restoreInput.addEventListener("change", async () => {
     const strings=v=>Array.isArray(v)&&v.every(x=>typeof x==="string");
     const inv=read(inventoryKey,{}),ledger=read(rewardLedgerKey,[]),ex=read(expansionKey,{claims:{},equipped:{},eggs:{},skins:{}});
     const ms=read(missionKey,null);
-    if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
+    const validDay=value=>typeof value==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+    if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||
+       (ms.streakDay!==undefined&&!validDay(ms.streakDay))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(canonicalForm(n)))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(ms!==null&&!validSeekerProgress(ms))throw Error("Invalid Seeker rank progress");
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!standardTypes.includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
@@ -16947,19 +17056,26 @@ restoreInput.addEventListener("change", async () => {
       !owned.has(code)||owned.get(code).donated===true||!validMovePresets(owned.get(code),slots))))throw Error("Invalid move presets");
     const equipped=Object.values(ex.equipped);
     if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment"||ex.claims[c].used)||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
+    const includesStory=Object.hasOwn(ex,"storySaveV1");
+    const next=includesStory?globalThis.ScanbornStorySave.unpackStory(d,true):d;
+    const keys=includesStory?[...fullSaveKeys,"scanbornLostChartV1","scanbornStoryPartyV1","scanbornImportedFinaleV1"]:fullSaveKeys;
+    const storyNotice=includesStory?" This replaces your Story Mode checkpoint, team order and remaining HP.":
+      " This backup has no Story Mode data. Any story already on this device will be kept.";
     if (!confirm("Restore this backup? It will replace the collection, inventory and progress in " +
-      saveTarget + "." + syncNotice)) return;
-    const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
+      saveTarget + "." + storyNotice + syncNotice)) return;
+    const previous=Object.fromEntries(keys.map(k=>[k,gameStorage.getItem(k)]));
     try{
       gameStorage.setItem("monsterFullSavePrevious",JSON.stringify(previous));
-      for(const k of fullSaveKeys){if(d[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,d[k]);}
+      for(const k of keys){if(next[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,next[k]);}
     }catch(e){
       let rollbackFailed=false;
-      for(const k of fullSaveKeys){try{if(previous[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,previous[k]);}catch(err){rollbackFailed=true;}}
+      // Undo successful writes in reverse, freeing room before growing an old slot.
+      for(const k of [...keys].reverse()){try{if(previous[k]===gameStorage.getItem(k))continue;if(previous[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,previous[k]);}catch(err){rollbackFailed=true;}}
       if(rollbackFailed){alert("Restore interrupted and automatic recovery incomplete. Keep your backup file and do not continue playing until restored.");return;}
       throw Error("Storage write failed; previous save recovered.");
     }
-    alert("Full game restored. Reloading.");location.reload();return;
+    alert(includesStory?"Save restored, including Story Mode. Reloading.":"Save restored. Story Mode was not in this backup and is unchanged. Reloading.");
+    location.reload();return;
   }
   const confirmed = confirm(
   "Restore " + restoredCollection.filter(monster => monster.donated !== true).length +
@@ -16979,6 +17095,7 @@ for (const monster of restoredCollection) {
 }
 const nextCollection = restoredCollection.filter(monster => !donatedByCode.has(monster.barcode));
 const nextDonated = [...donatedByCode.values()];
+nextCollection.forEach(updateMonsterForm);
 gameStorage.setItem("monsterCollection", JSON.stringify([...nextCollection, ...nextDonated].map(savedMonster)));
 
 // Record the previously owned forms before replacing the collection.
@@ -17046,6 +17163,8 @@ globalThis.window?.ScanbornInterfaceFX?.inventorySnapshot(Object.fromEntries([..
 initializeSeekerProgress();
 loadPremiumSelections();
 renderCollection();
+// Persist legacy roster upgrades once, independently of opening Monsters.
+if (collectionWritable) saveCollection();
 
 if (pendingClubCode) {
   document.getElementById("seekerAccountLink").href = accountPage();

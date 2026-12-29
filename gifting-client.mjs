@@ -1,5 +1,6 @@
-import {connectCloud, SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261227-radiant1";
-import {accountStorage, seedAccount, readCloudBase, saveCloudBase, replaceAccountSave} from "./account-storage.mjs?v=20261227-radiant1";
+import {sameSnapshotContent} from "./cloud-autosave.mjs?v=20261229-save1";
+import {connectCloud, SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261229-save1";
+import {accountStorage, seedAccount, readCloudBase, saveCloudBase, replaceAccountSave} from "./account-storage.mjs?v=20261229-save1";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const conflictMessage = "Your cloud save and this device have different progress. Open Play with my account and resolve the save conflict before claiming this gift.";
@@ -103,7 +104,7 @@ export async function createGiftSessionFromConnection({connection, storage, lock
     try {
       // Account storage only. Always preserve the previous progress before any
       // multi-key replacement; the helper rolls back a failed replacement.
-      if (sameSnapshot(before.payload, row.payload)) saveCloudBase(ownedStorage, row.payload, row.revision);
+      if (sameSnapshotContent(before.payload, row.payload)) saveCloudBase(ownedStorage, row.payload, row.revision);
       else replaceAccountSave(ownedStorage, row.payload, row.revision, true);
     } catch (cause) {
       const message = claimed
@@ -141,17 +142,17 @@ export async function createGiftSessionFromConnection({connection, storage, lock
       return {row: remote, fence: capture()};
     }
     if (before.initialized !== "1") throw conflict();
-    if (sameSnapshot(before.payload, remote.payload)) {
+    if (sameSnapshotContent(before.payload, remote.payload)) {
       adopt(remote, before);
       return {row: remote, fence: capture()};
     }
     const base = readCloudBase(ownedStorage);
     if (base.payload) validateSnapshot(base.payload);
-    if (base.payload && sameSnapshot(before.payload, base.payload) && remote.revision > base.revision) {
+    if (base.payload && sameSnapshotContent(before.payload, base.payload) && remote.revision > base.revision) {
       adopt(remote, before);
       return {row: remote, fence: capture()};
     }
-    if (base.payload && base.revision === remote.revision && sameSnapshot(base.payload, remote.payload)) {
+    if (base.payload && base.revision === remote.revision && sameSnapshotContent(base.payload, remote.payload)) {
       // Finish this device's unsynced gameplay before asking the server to merge
       // the gift. Compare-and-swap rejects intervening writes on another device.
       const revision = await guarded(() => transport.write(user.id, before.payload, remote.revision, controller.signal));

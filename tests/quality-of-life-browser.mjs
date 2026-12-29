@@ -56,7 +56,8 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
     };
     window.Html5QrcodeSupportedFormats={EAN_13:0};
     window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}async scanFileV2(){return window.__qolPhoto();}};
-    if(sessionStorage.getItem("__qol_init"))return;
+    // A second tab has fresh session storage but shares the first tab's guest save.
+    if(sessionStorage.getItem("__qol_init")||localStorage.getItem("monsterCollection")!==null)return;
     sessionStorage.setItem("__qol_init","1");
     const owned=Array.from({length:count},(_,i)=>{
       const body="98"+String(i).padStart(10,"0");
@@ -82,6 +83,104 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
 const openCollection=page=>page.evaluate(()=>window.showSection("collectionSection"));
 const openBattle=async page=>{await page.evaluate(()=>window.showSection("battleSection"));await page.locator("#battleHubSoloTab").click();await page.locator("#arenaModeButton").click();};
 const saved=page=>page.evaluate(()=>({collection:localStorage.getItem("monsterCollection"),inventory:localStorage.getItem("monsterInventory")}));
+async function playSpeedSet(dialog,wins){
+  await dialog.evaluate((box,wins)=>{
+    for(let i=0;i<5;i++){
+      box.querySelector(".sbpad button").click();
+      for(let gate=0;gate<7;gate++){
+        const next=box.querySelector(".sbgates .next");
+        if(!next)break;
+        const lane=[...next.parentElement.children].indexOf(next)%3;
+        box.querySelectorAll(".sbpad button")[i<wins?lane:(lane+1)%3].click();
+        if(i>=wins)break;
+      }
+    }
+  },wins);
+  assert.equal(await dialog.locator(".sbtotal").textContent(),wins+" / 5");
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  await dialog.getByRole("button",{name:"Training Centre",exact:true}).click();
+}
+for(const webLocks of [true,false])test("Guest tabs preserve training and inventory "+(webLocks?"with Web Locks":"when storage events are delayed without Web Locks"),async()=>{
+ const {context,page,errors}=await fixture({width:320,height:568});
+ try{
+  await page.evaluate(()=>{
+    const owned=JSON.parse(localStorage.monsterCollection);
+    owned[0].level=35;
+    localStorage.monsterCollection=JSON.stringify(owned);
+    localStorage.monsterInventory=JSON.stringify({stat_attack:2});
+  });
+  if(!webLocks)await context.addInitScript(()=>Object.defineProperty(navigator,"locks",{value:undefined}));
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor();
+  const other=await context.newPage();
+  other.on("pageerror",e=>errors.push(e.message));
+  if(!webLocks)await other.addInitScript(()=>window.addEventListener("storage",e=>e.stopImmediatePropagation(),true));
+  await other.goto(origin+"/",{waitUntil:"domcontentloaded"});
+  const paused=other.locator("#guestSaveGuard");
+  if(webLocks){
+    await paused.waitFor();
+    assert.equal(await paused.evaluate(el=>el.matches(":modal")),true);
+    assert.equal(await other.evaluate(()=>typeof window.showSection),"undefined");
+  }else await other.locator("#homeHunterIdentity").waitFor();
+
+  async function useCrystal(tab){
+    await tab.evaluate(()=>showSection("trainingSection"));
+    await tab.locator(".training-roster").getByRole("button",{name:/Fixture-0/}).tap();
+    const row=tab.locator("#trainingCentreContent .stat-training-card").filter({hasText:"Strength"});
+    tab.once("dialog",d=>d.accept());
+    await row.getByRole("button",{name:/USE.*OWNED 2/}).tap();
+  }
+  await page.bringToFront();
+  await useCrystal(page);
+  await page.locator('[data-training-stat="speed"] button').first().click();
+  await playSpeedSet(page.locator("#trainingChallenge"),5);
+  const trained=await saved(page),monster=JSON.parse(trained.collection)[0];
+  assert.equal(monster.statTraining.attack,1);
+  assert.equal(monster.trainingBests.speed[0].score,5);
+  assert.equal(JSON.parse(trained.inventory).stat_attack,1);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor();
+  assert.deepEqual(await saved(page),trained);
+
+  await other.bringToFront();
+  if(!webLocks){
+    await openCollection(other);
+    assert.deepEqual(await saved(other),trained);
+    assert.equal(await paused.count(),0,"viewing the collection must not attempt a save");
+    await useCrystal(other);
+    await paused.waitFor();
+    assert.deepEqual(await saved(other),trained);
+  }
+  await page.close();
+  await paused.getByRole("button",{name:"Reload guest game"}).click();
+  await other.locator("#homeHunterIdentity").waitFor();
+  await openCollection(other);
+  assert.deepEqual(await saved(other),trained);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("Guest tabs release ownership before caching and recheck the save on return",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  const before=await saved(page);
+  const other=await context.newPage();
+  other.on("pageerror",e=>errors.push(e.message));
+  // Emulate Safari retaining the old document in its back-forward cache.
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true})));
+  await other.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
+  await other.locator("#homeHunterIdentity").waitFor();
+  await Promise.all([
+    page.waitForEvent("domcontentloaded"),
+    page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true})))
+  ]);
+  await page.locator("#guestSaveGuard").waitFor();
+  // A previous game build can still write without participating in Web Locks.
+  await page.evaluate(()=>localStorage.setItem("monsterRegionProgress","1"));
+  await other.locator("#guestSaveGuard").waitFor();
+  assert.deepEqual(await saved(other),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
 async function acknowledgeDiscovery(page){
   const reveal=page.locator("#scannerRevealDialog");
   await reveal.waitFor({state:"visible"});
@@ -1625,7 +1724,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   const reloaded=page.waitForEvent("domcontentloaded");
   await page.locator("#restoreCollectionInput").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer:raw});
   await reloaded;await page.locator("#homeSection").waitFor({state:"visible"});
-  assert.ok(dialogs.some(message=>message.includes("Full game restored")),JSON.stringify(dialogs));
+  assert.ok(dialogs.some(message=>message.includes("Save restored")),JSON.stringify(dialogs));
   assert.deepEqual(await missionBalances(page),claimed);
   assert.deepEqual(await saved(page),found);
   await more("missionsSection");
@@ -2871,23 +2970,7 @@ test("Training Centre sets preserve practice, save medals once and isolate repla
   assert.deepEqual(await saved(page),before);
   await page.evaluate(()=>showSection("trainingSection"));
 
-  async function playSet(wins){
-    await dialog.evaluate((box,wins)=>{
-      for(let i=0;i<5;i++){
-        box.querySelector(".sbpad button").click();
-        for(let gate=0;gate<7;gate++){
-          const next=box.querySelector(".sbgates .next");
-          if(!next)break;
-          const lane=[...next.parentElement.children].indexOf(next)%3;
-          box.querySelectorAll(".sbpad button")[i<wins?lane:(lane+1)%3].click();
-          if(i>=wins)break;
-        }
-      }
-    },wins);
-    assert.equal(await dialog.locator(".sbtotal").textContent(),wins+" / 5");
-    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
-    await dialog.getByRole("button",{name:"Training Centre",exact:true}).click();
-  }
+  const playSet=wins=>playSpeedSet(dialog,wins);
 
   await start.click();
   await playSet(3);
@@ -2944,4 +3027,113 @@ test("Training Centre sets preserve practice, save medals once and isolate repla
   assert.equal(after.inventory,capped.inventory);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+async function downloadGuestSave(page){
+  await page.evaluate(()=>showSection("settingsSection"));
+  const result=page.waitForEvent("download");
+  await page.locator("#backupCollectionButton").click();
+  return readFile(await (await result).path());
+}
+async function importGuestSave(page,buffer){
+  await page.evaluate(()=>showSection("settingsSection"));
+  const prompt=page.waitForEvent("dialog");
+  await page.locator("#restoreCollectionInput").setInputFiles({name:"scanborn-backup.json",mimeType:"application/json",buffer});
+  const confirm=await prompt;
+  if(confirm.type()!=="confirm"){await confirm.dismiss();assert.fail(confirm.message());}
+  const result=page.waitForEvent("dialog");
+  await confirm.accept();
+  const notice=await result;
+  assert.equal(notice.type(),"alert");
+  assert.match(notice.message(),/restored/i);
+  const reload=page.waitForEvent("domcontentloaded");
+  await notice.accept();
+  await reload;
+  await page.locator("#homeHunterIdentity").waitFor();
+}
+
+test("Backup restores the scan streak earned by three distinct camera scans",async()=>{
+  const {context,page,errors}=await fixture();
+  try{
+    await page.evaluate(()=>{window.__qolRewardSeeds=[62,37,2];showSection("scannerSection");});
+    for(const barcode of ["9900000000141","5901234123457","5901234123464"]){
+      await page.locator("#startButton").click();
+      await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+      await page.evaluate(async code=>{
+        await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});
+        window.__qolScan=null;
+      },barcode);
+      await acknowledgeDiscovery(page);
+    }
+    const exported=await downloadGuestSave(page);
+    const missions=JSON.parse(JSON.parse(exported).data.monsterHunterMissions);
+    assert.equal(missions.scans,3);
+    assert.equal(missions.scanStreak,1);
+    assert.match(missions.streakDay,/^\d{4}-\d{2}-\d{2}$/);
+    await importGuestSave(page,exported);
+    const restored=await page.evaluate(()=>JSON.parse(localStorage.monsterHunterMissions));
+    assert.equal(restored.streakDay,missions.streakDay);
+    assert.equal(restored.scanStreak,missions.scanStreak);
+    assert.equal(restored.bestScanStreak,missions.bestScanStreak);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+async function seedDeviceStory(page){
+  const story=await page.evaluate(()=>{
+    const [first,second]=JSON.parse(localStorage.monsterCollection);
+    const chart={stage:4,area:"coast",lead:"Tideclaw",sailed:true,field:{cleared:[0]},roads:{won:[0],active:-1}};
+    const party={order:[second.barcode,first.barcode],hp:[[second.barcode,9],[first.barcode,0]]};
+    localStorage.scanbornLostChartV1=JSON.stringify(chart);
+    localStorage.scanbornStoryPartyV1=JSON.stringify(party);
+    return {chart,party};
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor();
+  return story;
+}
+const deviceStory=page=>page.evaluate(()=>({
+  chart:JSON.parse(localStorage.getItem("scanbornLostChartV1")),
+  party:JSON.parse(localStorage.getItem("scanbornStoryPartyV1"))
+}));
+
+test("Backup restores Story Mode, squad order and exact HP in a fresh browser",async()=>{
+  const source=await fixture({count:2});
+  let exported,story;
+  try{
+    story=await seedDeviceStory(source.page);
+    exported=await downloadGuestSave(source.page);
+    const data=JSON.parse(exported).data;
+    const savedStory=JSON.parse(data.monsterDiscoveryExpansion).storySaveV1;
+    assert.deepEqual(savedStory?.chart,story.chart);
+    assert.deepEqual(savedStory.party,story.party);
+    await source.page.locator("#createRecoveryCheckpoint").click();
+    const checkpoint=await source.page.evaluate(()=>JSON.parse(localStorage.monsterHunterRecovery));
+    assert.deepEqual(JSON.parse(checkpoint.data.monsterDiscoveryExpansion).storySaveV1,savedStory);
+    assert.deepEqual(source.errors,[]);
+  }finally{await source.context.close();}
+  const {context,page,errors}=await fixture({count:1});
+  try{
+    assert.deepEqual(await deviceStory(page),{chart:null,party:null});
+    await importGuestSave(page,exported);
+    assert.deepEqual(await deviceStory(page),story);
+    assert.equal(JSON.parse((await saved(page)).collection).length,2);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Backup without Story Mode preserves the existing device checkpoint and party",async()=>{
+  const {context,page,errors}=await fixture({count:2});
+  try{
+    const story=await seedDeviceStory(page);
+    const legacy=JSON.parse(await downloadGuestSave(page));
+    const expansion=JSON.parse(legacy.data.monsterDiscoveryExpansion);
+    delete expansion.storySaveV1;
+    legacy.data.monsterDiscoveryExpansion=JSON.stringify(expansion);
+    legacy.data.monsterInventory=JSON.stringify({stat_attack:4});
+    await importGuestSave(page,Buffer.from(JSON.stringify(legacy)));
+    assert.equal(JSON.parse((await saved(page)).inventory).stat_attack,4);
+    assert.deepEqual(await deviceStory(page),story);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
 });

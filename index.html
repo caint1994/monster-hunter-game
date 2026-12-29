@@ -546,7 +546,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div><strong>Latest checkpoint</strong><p id="latestRecoveryInfo">Checking…</p><button id="exportLatestRecoveryButton" type="button" disabled>Export latest checkpoint</button></div>
       <div><strong>Previous checkpoint</strong><p id="previousRecoveryInfo">Checking…</p><button id="exportRecoveryButton" type="button" disabled>Export previous checkpoint</button></div>
     </div>
-    <p>Checkpoints are stored on this device. Export a copy before clearing browser data. Restoring a backup is always your choice.</p>
+    <p>Checkpoints stay on this device. New exports include Story Mode progress, team order and remaining HP. Keep a backup before clearing browser data.</p>
     <button id="backupCollectionButton" type="button">Export current save</button>
     <button id="restoreCollectionButton" type="button">Restore from backup</button>
     <input type="file" id="restoreCollectionInput" accept=".json" hidden>
@@ -1567,14 +1567,18 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
 <script src="chart/launcher.js?v=20261229-wings1"></script>
-<script src="radiant-stones.js?v=20261227-vault1"></script>
-<script src="ascension-session.js?v=20261227-asc1"></script>
+<script type="module">
+  import * as storySave from "./story-save.mjs?v=20261229-save1";
+  window.ScanbornStorySave = storySave;
+</script>
+<script src="radiant-stones.js?v=20261229-save1"></script>
+<script src="ascension-session.js?v=20261229-save1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
 <script src="seeker-tokens.js?v=20261229-bundles1"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261229-five1"></script>
+<script src="script.js?v=20261229-save1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2107,7 +2111,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261229-bundles1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261229-save1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

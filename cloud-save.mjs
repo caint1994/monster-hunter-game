@@ -1,3 +1,5 @@
+import {packStory, validateStory} from "./story-save.mjs?v=20261229-save1";
+
 export const SAVE_KEYS = Object.freeze([
   "monsterCollection", "monsterBestiary", "monsterInventory", "monsterRewardBarcodes",
   "monsterRegionProgress", "monsterRegionBossMedals", "monsterChampionshipWins",
@@ -13,14 +15,15 @@ export function validateSnapshot(payload) {
     if (value === null) continue;
     if (typeof value !== "string") throw Error("Invalid save value");
     const parsed = JSON.parse(value);
+    if (key === "monsterDiscoveryExpansion") validateStory(parsed);
     if (key === "monsterCollection" && !Array.isArray(parsed)) throw Error("Invalid collection");
   }
   return payload;
 }
 
-export function snapshot(storage) {
+export function snapshot(storage, {importingGuest=false}={}) {
   const data = Object.fromEntries(SAVE_KEYS.map(key => [key, storage.getItem(key)]));
-  return validateSnapshot({format: "monster-hunter", version: 45, data});
+  return validateSnapshot({format: "monster-hunter", version: 45, data:packStory(data,storage,importingGuest)});
 }
 
 export function sameSnapshot(left, right) {

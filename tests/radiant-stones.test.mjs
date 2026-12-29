@@ -63,12 +63,14 @@ function panel(opts={}) {
   const storage = device();
   storage.setItem('monsterCollection',JSON.stringify([monster]));
   if (opts.story) storage.setItem(slot,JSON.stringify(opts.story));
+  if (opts.imported) storage.setItem('scanbornImportedFinaleV1','1');
   const connection = window.ScanbornStones.connect({
     transport, userId:player, storage, guestStorage:opts.guest, isCurrent:()=>opts.current !== false,
     prepare:async()=>({status:opts.sync ?? 'ready',remote:{revision:7,payload:snapshot(storage)}}),
     read:async()=>{
       const payload = snapshot(storage);
       payload.data.monsterCollection = JSON.stringify([{...monster,radiant:opts.radiant ?? true}]);
+      if (opts.moved) storage.setItem(slot,'{"stage":2}');
       if (opts.edited) storage.setItem('monsterInventory','{"potion":1}');
       return {revision:opts.revision ?? 8,payload};
     },
@@ -220,7 +222,7 @@ test('only a confirmed request on a synced, verified account can convert one mon
 });
 
 test('failed or stale receipts and unsynced progress never replace local state',async()=>{
-  for(const option of [{edited:true},{revision:7},{radiant:false},{receipt:{status:'no_stones'}},
+  for(const option of [{edited:true},{moved:true},{revision:7},{radiant:false},{receipt:{status:'no_stones'}},
     {receipt:{status:'converted',revision:7}},{receipt:{status:'invalid',revision:8}}]) {
     const ui=panel(option);
     await ui.open();
@@ -228,4 +230,11 @@ test('failed or stale receipts and unsynced progress never replace local state',
     assert.equal(ui.calls.length,2);
     assert.deepEqual(ui.installs,[]);
   }
+});
+
+test('imported finale progress alone never claims a new account stone',async()=>{
+  const ui=panel({story:victory,imported:true});
+  await ui.connection.checkStory();
+  await ui.open();
+  assert.deepEqual(ui.awards(),[]);
 });
