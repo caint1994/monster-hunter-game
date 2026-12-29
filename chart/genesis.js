@@ -1851,7 +1851,7 @@ function dualPuzzleRecords(h,cleared=[]){
  return {won,boards,targets,standard:results(standard,h?.standard),expert:results(expert,h?.expert)}
 }
 function fresh(){
- return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),forge:dualPuzzleRecords(),lotus:dualPuzzleRecords(),beacon:dualPuzzleRecords(),starlight:dualPuzzleRecords(),pearl:dualPuzzleRecords(),chime:dualPuzzleRecords(),petal:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),forge:dualPuzzleRecords(),lotus:dualPuzzleRecords(),beacon:dualPuzzleRecords(),starlight:dualPuzzleRecords(),pearl:dualPuzzleRecords(),chime:dualPuzzleRecords(),petal:dualPuzzleRecords(),dawn:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -2006,7 +2006,14 @@ function readProgress(){
    petalStep>=3,petalStep>=4,petalStep>=9,
    origin.letters>=(homeCall?2:3),origin.letters>=(homeCall?3:2),origin.letters>=4,origin.letters>=5
   ]);
-  return {moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,chime,petal,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  // Only import cleared checkpoints. The original towers and echoes
+  // unlock replays without counting as Perfect Moves in either mode.
+  const dawnStep=roads.dawn.step;
+  const dawn=dualPuzzleRecords(data.dawn,[
+   dawnStep>=2,dawnStep>=5,dawnStep>=9,
+   finale.echoes>=2,finale.echoes>=3,finale.echoes>=4,finale.echoes>=5
+  ]);
+  return {moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,chime,petal,dawn,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}

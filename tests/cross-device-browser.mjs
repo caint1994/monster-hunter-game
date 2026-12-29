@@ -1323,21 +1323,21 @@ async function solveDualPuzzle(frame,index,mode,section='forest',replay=false){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section,replay})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles,pearl:pearlPuzzles,chime:chimePuzzles,petal:petalPuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles,pearl:pearlPuzzles,chime:chimePuzzles,petal:petalPuzzles,dawn:dawnPuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice!==replay||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   if(section==='beacon'&&session.beam!==progress.roads.strait.beam)throw Error('Wrong rescue light '+puzzle);
   if(section==='starlight'&&session.letter!==(progress.roads.shoals.letter||'sea'))throw Error('Wrong letter '+puzzle);
   if((section==='pearl'||section==='chime')&&session.reply!==progress.star.reply)throw Error('Wrong Starfall reply '+puzzle);
-  if(section==='petal'&&session.call!==progress.kiln.call)throw Error('Wrong First Bell call '+puzzle);
+  if((section==='petal'||section==='dawn')&&session.call!==progress.kiln.call)throw Error('Wrong First Bell call '+puzzle);
   if(replay&&(!session.direct||doc.querySelector('dialog[open]')))throw Error('Wrong replay '+puzzle);
-  const story=replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln,progress.origin]);
+  const story=replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln,progress.origin,progress.finale]);
   doc.getElementById(mode).click();
   if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+puzzle);
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal'].includes(section)){
+  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal','dawn'].includes(section)){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1358,7 +1358,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest',replay=false){
   if(!collection.done(index)||record.boards[index]||modal?.type==='harbour')throw Error('Result lost '+puzzle);
   if(!record[mode].won.includes(index)||!record[mode].perfect.includes(index)||
      record[other].won.includes(index)!==replay||record[other].perfect.includes(index)!==replay)throw Error('Wrong puzzle credit '+puzzle);
-  if(replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln,progress.origin])!==story)throw Error('Replay changed the story '+puzzle);
+  if(replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln,progress.origin,progress.finale])!==story)throw Error('Replay changed the story '+puzzle);
   return modal?.page||modal?.type
  },{index,mode,section,replay})
 }
@@ -1371,6 +1371,7 @@ const solveBeacon=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'beacon')
 const solveStarlight=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'starlight',replay);
 const solvePearl=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'pearl',replay);
 const solveChime=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'chime',replay);
+const solveDawn=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'dawn',replay);
 const solvePetal=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'petal',replay);
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
@@ -4597,7 +4598,7 @@ for(const call of ['home','below'])test(engineName+' / Dawn Ascent, The Fourth K
    bridge:true,won:true,knocks:3,answer:true,done:true};
   save.field.cleared.push(14);save.roads.active=14;
   save.bookmark={scene:'trail',road:14,x:6,y:18,dir:'right'};
-  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  const {page,errors,tap,visit,reload,run,frame}=await startBellStory(context,options,save);
   assert.deepEqual(await run(()=>[scene,world.W,world.H,walkable(player.x,player.y),objective().target]),
    ['trail',304,128,true,'dawnStop0']);
   await visit('dawn_riven','knock');
@@ -4609,21 +4610,41 @@ for(const call of ['home','below'])test(engineName+' / Dawn Ascent, The Fourth K
   await reload();assert.deepEqual(await run(()=>[progress.roads.dawn.step,progress.roads.dawn.used,progress.roads.dawn.halts]),[1,1,[0]]);
   // Traverse real collision paths. The arena suite separately checks the
   // turn-by-turn battles, while here we settle victories at the UI boundary.
-  const result=await run(home=>{
-   const a=home?0:2,b=2-a;
-   const answers=[[],[a,1],home?[2,2,1]:[2,2,2,1],[2,2,0,1],[0,0,2,1],[a,1,b,1],
-    [2,2,2,1],[1,a,1,b],[0,1,2],[0,1,2]];
-   function reach(id,type){
-    go(id);
-    for(let i=0;i<1100&&(step||route.length||arrive);i++)moveFrame(160);
-    const actual=modal?.page||modal?.type||scene;
-    if(type!==actual)throw Error(id+' reached '+actual+' instead of '+type);
-    draw()
+  const towers={1:0,4:1,8:2},modes=home?['standard','expert','standard']:['expert','standard','expert'];
+  for(let n=0;n<10;n++){
+   const index=towers[n];
+   if(index!==undefined){
+    await visit('dawnStop'+n,'harbour');
+    if(index===0&&home){
+     const tower=()=>frame().frameLocator('#harbourGame');
+     const press=el=>options.hasTouch?el.tap():el.click();
+     await press(tower().locator('#board [data-k="left"]'));
+     const attempt=await run(()=>progress.dawn.boards[0]);
+     assert.equal(JSON.parse(attempt).standard.run.moves.length,1);
+     await press(tower().locator('#list'));await reload();
+     assert.equal(await run(()=>roadGoal().target),'dawnStop1');
+     await visit('dawnStop1','harbour');
+     await tower().locator('#undo:enabled').waitFor({state:'visible'});
+     assert.equal(await run(()=>progress.dawn.boards[0]),attempt);
+     await press(tower().locator('#undo'))
+    }
+    assert.equal(await solveDawn(frame(),index,modes[index]),'entry')
    }
-   for(let n=0;n<10;n++){
-    if(n){
-     reach('dawnStop'+n,['','storm','focus','cable','water','fold','voice','glass','sun','bridge'][n]);
-     for(const k of answers[n])dawnAscent.key(String(k+1));
+   await run(([n,home])=>{
+    const a=home?0:2,b=2-a;
+    const clue={2:['focus',...(home?[2,2,1]:[2,2,2,1])],3:['cable',2,2,0,1],5:['fold',a,1,b,1],
+     6:['voice',2,2,2,1],7:['glass',1,a,1,b],9:['bridge',0,1,2]}[n];
+    function reach(id,type){
+     go(id);
+     for(let i=0;i<1100&&(step||route.length||arrive);i++)moveFrame(160);
+     const actual=modal?.page||modal?.type||scene;
+     if(type!==actual)throw Error(id+' reached '+actual+' instead of '+type);
+     draw()
+    }
+    if(clue){
+     const [page,...keys]=clue;
+     reach('dawnStop'+n,page);
+     for(const k of keys)dawnAscent.key(String(k+1));
      if(modal?.page!=='entry')throw Error('Missed memory '+n);
      draw()
     }
@@ -4633,10 +4654,10 @@ for(const call of ['home','below'])test(engineName+' / Dawn Ascent, The Fourth K
     reach('roadRival'+(n||''),'rivalIntro');
     openPanel('roadBattle',{i:14,n});endRouteBattle(14,true);
     if(roadWins(14)!==n+1)throw Error('Missed checkpoint '+n)
-   }
-   return [roadGoal().target,progress.roads.dawn.step,progress.roads.dawn.found.length,progress.roads.dawn.halts.length]
-  },home);
-  assert.deepEqual(result,['eastRoad',10,32,10]);
+   },[n,home])
+  }
+  assert.deepEqual(await run(()=>[roadGoal().target,progress.roads.dawn.step,progress.roads.dawn.found.length,progress.roads.dawn.halts.length]),
+   ['eastRoad',10,32,10]);
   if(home)assert.deepEqual(await run(async()=>{
    const ids=[...dawnAscent.people().map(o=>'dawn:'+o.key),...roadRivals().map(o=>rivalId(14,o.n))];
    const names=[...new Set(ids.flatMap(id=>chartHost.plan(id).names))];
@@ -4646,8 +4667,11 @@ for(const call of ['home','below'])test(engineName+' / Dawn Ascent, The Fourth K
   await tap('Meet Riven');
   assert.equal(await run(()=>{for(let i=0;i<1100&&(step||route.length||arrive);i++)moveFrame(160);return modal?.rival?.key}),'riven');
   await tap('Later');await tap('Dawn map');await tap('Finds');await tap('Last track');await tap('Back to Finds');
-  await tap('Rest');await tap('Ride 1 · Key cradle');await tap('Travel');await tap('Ride 10 · Sky span');
+  await tap('Log');await tap('▷  Sun tower');await tap('Replay puzzle');await solveDawn(frame(),2,modes[1],true);
+  await tap('Dawn map');await tap('Rest');await tap('Ride 1 · Key cradle');await tap('Travel');await tap('Ride 10 · Sky span');
   await visit('roadNote','chartNote');await reload();
+  assert.deepEqual(await run(()=>[progress.dawn.standard.perfect,progress.dawn.expert.perfect,dawnPuzzles.flags()]),
+   home?[[0,2],[1,2],4]:[[1,2],[0,2],4]);
   assert.deepEqual(await run(()=>[progress.roads.dawn.found.length,progress.roads.dawn.riven,progress.roads.notes.includes(14)]),[32,false,true]);
   await visit('eastRoad','ascentFilm');await tap('Enter the citadel');
   assert.deepEqual(await run(()=>[scene,objective().target,progress.kiln.call]),['awakening',home?'skyLyra':'skyRiven',call]);
@@ -4670,7 +4694,7 @@ for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault
    bridge:true,won:true,knocks:3,answer:true,done:true};
   save.field.cleared.push(14,15);save.roads.active=-1;
   save.finale={arrived:true};delete save.bookmark;
-  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  const {page,errors,tap,visit,reload,run,frame}=await startBellStory(context,options,save);
   const explore=()=>run(()=>{
    const all=[...lastKnock.people(),...lastKnock.items().filter(o=>o.guide)];
    for(const o of all){
@@ -4686,6 +4710,7 @@ for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault
   assert.equal(await goal(),home?'skyLyra':'skyRiven');
   await visit(await goal(),'dialogue');
   await run(()=>{while(modal?.type==='dialogue')advance()});
+  assert.deepEqual(await run(()=>[progress.dawn.won,dawnPuzzles.flags()]),[[0,1,2],0]);
   await visit('knockSite0','puzzle');
   for(const label of ['Ring','Ring','Ring',home?'Home':'Below'])await tap(label);
   await tap('Explore');await tap('Citadel map');await tap('Rivals');await tap('Finds');await tap('Signals');
@@ -4700,29 +4725,34 @@ for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault
     draw();return modal.solved
    }),true)
   };
-  await solve();
-  await visit('knockSite1','puzzle');
-  for(const k of ['+1 min','+1 min','Set'])await tap(k);
-  await solve();
-  await visit('knockSite2','puzzle');
-  for(const k of home?['Reef','Crater','Hollow']:['Hollow','Crater','Reef'])await tap(k);
+  const first=home?'standard':'expert',second=home?'expert':'standard';
+  const echo=async(n,mode)=>{
+   assert.equal(await goal(),'knockSite'+n);
+   await visit('knockSite'+n,'harbour');
+   assert.equal(await solveDawn(frame(),n+2,mode),'memory');
+   assert.equal(await run(()=>progress.finale.echoes),n+1)
+  };
+  await solve();await echo(1,first);
+  await solve();await echo(2,second);
   await solve();await visit('skyDoor','openingFilm');await tap('Enter the Sky Vault');
   await reload();assert.equal(await goal(),'knockSite3');
   assert.deepEqual(await explore(),[87,63,12,24]);
   await tap('Read the last name');await tap('Back to Finds');await tap('Places');
-  await visit('knockSite3','puzzle');
-  for(const k of home?['Right','Right','Focus']:['Left','Left','Focus'])await tap(k);
-  await visit('knockSite4','puzzle');
-  for(const k of ['Listen','Listen','Listen','Guard'])await tap(k);
-  await tap('Explore');await tap('Vault map');await tap('Rest');await tap('Heal · Kit ×24');
+  await echo(3,first);await echo(4,second);
+  await tap('Explore');await tap('Vault map');await tap('Signals');await tap('✓  Broken Chain');
+  await tap('Play again');await solveDawn(frame(),6,first,true);
+  await tap('Vault map');await tap('Rest');await tap('Heal · Kit ×24');
   await reload();assert.equal(await goal(),'skyKeeper');
   assert.deepEqual(await run(()=>[progress.finale.echoes,progress.finale.tokens.length,progress.finale.won]),[5,24,false]);
+  assert.deepEqual(await run(()=>[progress.dawn.standard.perfect,progress.dawn.expert.perfect,dawnPuzzles.flags()]),
+   home?[[3,5,6],[4,6],5]:[[4,6],[3,5,6],5]);
   // Battle mechanics and verification have separate host and database tests.
   await visit('skyKeeper','dialogue');
   await run(()=>{openPanel('trainingBattle',{finale:true});endFinaleBattle(true);while(modal?.type==='dialogue')advance();draw()});
   await tap('Choose a way home');await tap(home?'Fly with Krakenor':'Take the midnight ferry');
   await tap('Visit the lab');await tap('Knock back');await tap('Finish the story');
   await tap('Return to Genesis');await reload();
+  assert.equal(await run(()=>dawnPuzzles.flags()),5);
   assert.deepEqual(await run(()=>[scene,progress.finale.done,progress.finale.choice,progress.finale.tokens.length]),['city',true,home?'sky':'sea',24]);
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}

@@ -63,7 +63,11 @@ const lastKnock=(()=>{
  const goal=()=>{const o=sites[state().echoes];return {target:o.kind,title:o.title}};
  function puzzle(o,replay=false){
   if(!here(o)||!(replay?lit(o):current(o)))return;
-  show('puzzle',{o,replay,notes:[],value:o.n===1?57:0,miss:false})
+  if(o.n===0)return show('puzzle',{o,replay,notes:[],miss:false});
+  return dawnChallenge(o.n+2,replay,()=>{
+   if(!here(o)||!current(o))return;
+   state().echoes++;memory(o,false)
+  })
  }
  function meet(obj){
   if(!inFinale()||!here(obj))return;
@@ -105,29 +109,21 @@ const lastKnock=(()=>{
   closePanel();place(scene,o.x,o.y,'up');remember(true);sounds('glass');
   if(rest)heal(true);else show('memory',{o,replay:true})
  }
- function sequence(n){
-  const a=sentHome()?0:2,b=2-a;
-  if(n===0)return [1,1,1,a];
-  if(n===2)return [a,1,b];
-  return [0,0,0,2]
+ const sequence=()=>[1,1,1,sentHome()?0:2];
+ function memory(o,replay){
+  sounds('glass');show('memory',{o,replay});sayLive(o.name+' restored.')
  }
  function tap(i){
   const d=modal;
   if(d?.type!=='knockCard'||d.page!=='puzzle'||!Number.isInteger(i)||i<0||i>2)return;
   const {o,replay}=d;
-  if(!sites.includes(o)||!here(o)||!(replay?lit(o):current(o)))return;
+  if(o!==sites[0]||!here(o)||!(replay?lit(o):current(o)))return;
   d.miss=false;sounds('small');
-  if(o.n===1||o.n===3){
-   const clock=o.n===1,target=clock?59:sentHome()?2:-2;
-   if(i!==1){d.value=clamp(d.value+(i-1),clock?55:-3,clock?59:3);return}
-   if(d.value!==target){d.miss=true;return}
-  }else{
-   const seq=sequence(o.n);
-   if(i!==seq[d.notes.length]){d.notes=[];d.miss=true;return}
-   d.notes.push(i);if(d.notes.length<seq.length)return
-  }
+  const seq=sequence();
+  if(i!==seq[d.notes.length]){d.notes=[];d.miss=true;return}
+  d.notes.push(i);if(d.notes.length<seq.length)return;
   if(!replay){state().echoes++;remember(true)}
-  sounds('glass');show('memory',{o,replay});sayLive(o.name+' restored.')
+  memory(o,replay)
  }
  function paint(c,time){
   const t=reduced?0:time,r=pencil(c);
@@ -285,15 +281,9 @@ const lastKnock=(()=>{
   picture(d,left,top,width,high,t);
   if(d.page==='puzzle'||d.page==='memory')head(o.name,(d.replay?'MEMORY':'THE FOURTH KNOCK')+'   /   '+(n+1)+' OF 5');
   if(d.page==='puzzle'){
-   const [hint,guide,keys]=[
-    ['The bell remembers Pearl Trench.',home?'Ring three times, then call home.':'Ring three times, then call below.',['Home','Ring','Below']],
-    ['Old Genesis has stopped again.','Set the clock one minute to midnight.',['−1 min','Set','+1 min']],
-    ['Trace the three anchor stars.',home?'Reef  ›  Crater  ›  Hollow':'Hollow  ›  Crater  ›  Reef',['Reef','Crater','Hollow']],
-    ['Two shapes move under the glass.',home?'Slide two places right of centre.':'Slide two places left of centre.',['Left','Focus','Right']],
-    ['The chain starts to tighten.','Listen three times. Guard on four.',['Listen','Strike','Guard']]
-   ][n];
-   lines(hint,guide,d.miss?'Try again. Listen for the reply.':n===1?'11:'+d.value:n===3?'Lens  ·  '+(d.value||'Centre'):'Beat  '+(d.notes.length+1)+' of '+sequence(n).length,
-    n===1?'Touch Set to start the clock.':n===3?'Line up the two rings.':'Tap in order. Take your time.');
+   const keys=['Home','Ring','Below'];
+   lines('The bell remembers Pearl Trench.',home?'Ring three times, then call home.':'Ring three times, then call below.',
+    d.miss?'Try again. Listen for the reply.':'Beat  '+(d.notes.length+1)+' of '+sequence().length,'Tap in order. Take your time.');
    const span=(width-12)/3;
    keys.forEach((key,i)=>button(left+i*(span+6),by,span,bh,key,()=>tap(i),i===1?'gold':'sea'))
   }else if(d.page==='memory'){
