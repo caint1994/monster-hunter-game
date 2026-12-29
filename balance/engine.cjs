@@ -15,13 +15,13 @@ function opponentRules(){
   // Historical opponents drew one family and used the barcode for the species.
   // Preserve the single random draw and let updateMonsterForm choose that name.
   const live=part("function generateBattleOpponent(","function saveActiveRivalState(");
-  const draw=live.replace(/Math\.random\(\)\s*\*\s*58\b/,"Math.random()*(fullRoster?58:ordinaryFamilies.length)");
+  const draw=live.replace(/Math\.random\(\)\s*\*\s*58\b/,"Math.random()*(fullRoster?(priorChart?53:58):ordinaryFamilies.length)");
   const result=draw.replace(/name:\s*(family\.forms\[slot.*?\.name),/,"name: fullRoster ? $1 : undefined,");
   if(draw===live||result===draw)throw Error("Check historical opponent selection against generateBattleOpponent");
   return result;
 }
 // The Phase 9H ladder and matchup CSVs predate the two new types. Keep that
-// exact comparison, and permit paired 62-species trials with the same build,
+// exact comparison, and permit paired trials on the 57 species that existed with the same build,
 // passives and random streams on either side of the chart change.
 function typeRules(){
   const live=part("const familyBattleTypes","function setupTypeGuide");
@@ -47,7 +47,13 @@ const rules=[
   // Keep the Phase 9 baseline matrix, campaign opponent pools and random
   // streams fixed at the 52 species that generated the historical CSVs.
   // These lists exist only inside this isolated simulation instance.
-  `if(!fullRoster){
+  `if(fullRoster && priorChart){
+    // The original 13-type chart has no matchup for Insect or Warrior.
+    // Version 3 was the last roster before those types were introduced.
+    families.splice(25);
+    ordinaryFamilies.splice(21);
+    secondSignalFamilies.splice(5);
+  }else if(!fullRoster){
     for(const list of [families,ordinaryFamilies]){
       for(let i=list.length-1;i>=0;i--)if(secondSignalFamilies.includes(list[i]))list.splice(i,1);
     }
@@ -111,7 +117,7 @@ const rules=[
 function simulate(mode,{fullRoster=false,priorChart=!fullRoster}={}){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
-  if(roster.length!==(fullRoster?62:52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
+  if(roster.length!==(fullRoster?(priorChart?57:62):52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
   const noop=()=>{},gearFor=(monster,kind)=>monster.simGear?.kind===kind?gearBonus(kind,monster.simGear.tier)/100:0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
   const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};

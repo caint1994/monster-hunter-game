@@ -2799,10 +2799,17 @@ test("battle effects decode on mobile, stay independent of music and follow real
  const {context,page,errors}=await fixture({reducedMotion:"no-preference"});
  try{
   const savedBefore=await saved(page);
-  await page.evaluate(()=>window.showSection("settingsSection"));
+  // Use the real navigation gestures so the music status above Sound settles
+  // before a touch. The first tap also unlocks music, but must not load effects.
+  await page.locator("#mainGameNav").getByRole("button",{name:"MORE",exact:true}).tap();
+  await page.waitForFunction(()=>window.ScanbornMusic?.status()?.playing==="home");
+  await page.getByRole("button",{name:/Settings/}).tap();
+  const toggle=page.locator("#soundToggle");
+  assert.equal(await toggle.getAttribute("aria-pressed"),"false");
   assert.equal(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/assets/sfx/"))),false);
-  await page.locator("#soundToggle").tap();
+  await toggle.tap();
   await page.waitForFunction(()=>window.ScanbornSound.context()?.state==="running");
+  assert.equal(await toggle.getAttribute("aria-pressed"),"true");
   await page.evaluate(async()=>{
    await Promise.all([window.ScanbornBattleAudio.prepare(),window.ScanbornCries.prepare()]);
    const ctx=window.ScanbornSound.context(),create=ctx.createBufferSource.bind(ctx);
