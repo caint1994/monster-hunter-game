@@ -367,13 +367,22 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
         Role:role==='Fortify'?35:20,Signature:['Sicklecap','Phantarc','Maplance','Brontide'].includes(name)?80:60,
         Surge:['Frillure','Wickid','Galemur'].includes(name)?85:60};
       for(const key of [...moves,'Role','Signature','Surge']) {
+        // Warm Current grants Signal only on a hit. Check its base accuracy,
+        // then equip a +5% lens for this action to guarantee the hit.
+        const fighter={...m,hp,signal:60};
+        if (key==='wave') {
+          const {move}=await first("select seeker_arena.pvp_move($1,'wave') as move",[m]);
+          assert.equal(move.accuracy,95);
+          Object.assign(fighter,{gear:'lens',gearTier:1});
+        }
         const {result}=await first(
           "select seeker_arena.pvp_act(jsonb_build_array($1::jsonb),0,jsonb_build_array($2::jsonb),0,"+
           "'{}',$3,$3,'competitive',1,$4) as result",
-          [{...m,hp,signal:60},{...foe,signal:100,hp:9999,maxHp:9999},meter,key]);
+          [fighter,{...foe,signal:100,hp:9999,maxHp:9999},meter,key]);
         const actor=result.team[0],enemy=result.enemy[0],label=name+' '+key;
         assert.equal(result.event.performed,true,label);
         assert.equal(result.event.move,key,label);
+        if (key==='wave') assert.equal(result.event.hit,true,label);
         assert.equal(actor.signal,signal[key],label+' Signal');
         if (key==='Role') assert.equal(result.event.name,role,label);
         if (key==='Signature') {
