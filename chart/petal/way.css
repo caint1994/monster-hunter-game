@@ -1,0 +1,33 @@
+/* Moonpetal Way · plum lacquer, paper and pond light */
+.mw-panel{
+ display:grid;gap:9px;padding:8px 8px 12px;width:min(100%,383px);border:2px solid #bc9bd3;
+ background:radial-gradient(ellipse at 40% 90%,#25567d,#192e54 60%,#281e48);
+ border-radius:18px;box-shadow:inset 0 0 0 3px #10132f,0 3px #090d29
+}
+.mw-panel svg{display:block;width:100%}
+.mw-keys{display:flex;gap:7px;grid-column:1/-1}
+.mw-key{min-width:0;min-height:44px;flex:1;padding:4px 1px;font-size:clamp(14px,4.6cqw,18px);border-color:#aab7ee;color:#fff6ea;background:linear-gradient(#504d80,#263960)}
+.mw-key.fixed{background:linear-gradient(#9b4d7a,#602a57);border-color:#ffb6d0}
+.mw-key:disabled{opacity:.55;background:#1b1d3e}
+.mw-key:is([data-k=wind],[data-k=both]):enabled{color:#3b2742;background:linear-gradient(#ffedb0,#ffb95e);border-color:#fff3c1}
+.mw-lock{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 4px}
+.mw-lock svg{height:clamp(109px,39cqw,158px)}
+.mw-lock .mw-key{width:100%}
+.mw-garden{background:radial-gradient(ellipse at 50% 55%,#864e76,#422e5a 70%)}
+.mw-garden>div:first-child{display:grid;place-items:center;height:clamp(150px,49cqw,190px)}
+.mw-garden svg{width:100%;height:100%;max-height:clamp(150px,49cqw,190px);filter:drop-shadow(1px 3px #1c0d2c77)}
+.mw-garden .mw-keys{gap:4px}
+.mw-garden .mw-key{font-size:clamp(13px,4.2cqw,16px)}
+.mw-pier .mw-keys{gap:5px}
+.mw-pier .mw-key{font-size:clamp(12px,4cqw,16px);white-space:nowrap}
+.mw-pier .mw-key[data-k=back]{flex:.8}
+@media(max-height:735px){
+ .mw-lock svg{height:108px}
+ .mw-garden>div:first-child,.mw-garden svg{height:146px;max-height:146px}
+ .mw-pier svg{max-height:155px}
+}
+@media(max-height:595px){
+ .mw-lock svg{height:96px}
+ .mw-garden>div:first-child,.mw-garden svg{height:133px;max-height:133px}
+ .mw-pier svg{max-height:136px}
+}

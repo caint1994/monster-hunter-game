@@ -1323,20 +1323,21 @@ async function solveDualPuzzle(frame,index,mode,section='forest',replay=false){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section,replay})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles,pearl:pearlPuzzles,chime:chimePuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles,pearl:pearlPuzzles,chime:chimePuzzles,petal:petalPuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice!==replay||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   if(section==='beacon'&&session.beam!==progress.roads.strait.beam)throw Error('Wrong rescue light '+puzzle);
   if(section==='starlight'&&session.letter!==(progress.roads.shoals.letter||'sea'))throw Error('Wrong letter '+puzzle);
   if((section==='pearl'||section==='chime')&&session.reply!==progress.star.reply)throw Error('Wrong Starfall reply '+puzzle);
+  if(section==='petal'&&session.call!==progress.kiln.call)throw Error('Wrong First Bell call '+puzzle);
   if(replay&&(!session.direct||doc.querySelector('dialog[open]')))throw Error('Wrong replay '+puzzle);
-  const story=replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln]);
+  const story=replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln,progress.origin]);
   doc.getElementById(mode).click();
   if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+puzzle);
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon','starlight','pearl','chime'].includes(section)){
+  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal'].includes(section)){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1357,7 +1358,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest',replay=false){
   if(!collection.done(index)||record.boards[index]||modal?.type==='harbour')throw Error('Result lost '+puzzle);
   if(!record[mode].won.includes(index)||!record[mode].perfect.includes(index)||
      record[other].won.includes(index)!==replay||record[other].perfect.includes(index)!==replay)throw Error('Wrong puzzle credit '+puzzle);
-  if(replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln])!==story)throw Error('Replay changed the story '+puzzle);
+  if(replay&&JSON.stringify([progress.roads,progress.star,progress.deep,progress.kiln,progress.origin])!==story)throw Error('Replay changed the story '+puzzle);
   return modal?.page||modal?.type
  },{index,mode,section,replay})
 }
@@ -1370,6 +1371,7 @@ const solveBeacon=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'beacon')
 const solveStarlight=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'starlight',replay);
 const solvePearl=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'pearl',replay);
 const solveChime=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'chime',replay);
+const solvePetal=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'petal',replay);
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -4361,7 +4363,7 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
    save.roads.won.push(13);save.roads.active=13;
    save.bookmark={scene:'trail',road:13,x:137,y:19,dir:'right'}
   }
-  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  const {page,errors,tap,visit,reload,run,frame}=await startBellStory(context,options,save);
   if(home){
    await visit('firstBell','kilnEnd');await tap('Start Route 14');await tap('Answer the bell');
    await run(()=>{for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160)})
@@ -4380,25 +4382,46 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
   assert.deepEqual(await run(()=>[progress.roads.petal.used,progress.roads.petal.halts,progress.roads.petal.step]),[1,[0],1]);
   // Reach each landmark using the real terrain and challenge previews.
   // The arena tests cover combat, rewards and rematches.
-  const end=await run(home=>{
-   function reach(dest,expected){
-    go(dest);
-    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
-    const result=modal?.page||modal?.type||scene;
-    if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected);
-    draw();
-    if(expected==='find'&&modal.count&&modal.count<32){
-     const label={8:'Rare Crystal',16:'Refined Essence',24:'Field kit'}[modal.count];
-     const opt=buttons.find(o=>o.label.startsWith(label));
-     if(!opt)throw Error('Missing reward '+label);
-     clickAt(opt.x+opt.w/2,opt.y+opt.h/2,1);draw()
+  const puzzles={2:0,3:1,8:2},modes=home?['standard','expert','standard']:['expert','standard','expert'];
+  for(let n=0;n<10;n++){
+   const index=puzzles[n];
+   if(index!==undefined){
+    await visit('petalStop'+n,'harbour');
+    if(index===0&&home){
+     const koi=()=>frame().frameLocator('#harbourGame');
+     const press=el=>options.hasTouch?el.tap():el.click();
+     await press(koi().locator('#board [data-k="wind"]'));
+     const attempt=await run(()=>progress.petal.boards[0]);
+     assert.equal(JSON.parse(attempt).standard.run.moves.length,1);
+     await press(koi().locator('#list'));await reload();
+     assert.equal(await run(()=>roadGoal().target),'petalStop2');
+     await visit('petalStop2','harbour');
+     await koi().locator('#undo:enabled').waitFor({state:'visible'});
+     assert.equal(await run(()=>progress.petal.boards[0]),attempt);
+     await press(koi().locator('#undo'))
     }
+    assert.equal(await solvePetal(frame(),index,modes[index]),'entry')
    }
-   const keys=[[],[home?0:2,1,1,1],[0,2],[1,0,2],[home?2:0,1],[2,0,1],[0,1,0,1,2],[0,2],[1,1]];
-   for(let n=0;n<10;n++){
-    if(n>0&&n<9){
-     reach('petalStop'+n,['','tracks','sluice','fold','tune','plate','weave','lamps','span'][n]);
-     for(const k of keys[n])moonpetalWay.key(String(k+1));
+   await run(([n,home])=>{
+    function reach(dest,expected){
+     go(dest);
+     for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+     const result=modal?.page||modal?.type||scene;
+     if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected);
+     draw();
+     if(expected==='find'&&modal.count&&modal.count<32){
+      const label={8:'Rare Crystal',16:'Refined Essence',24:'Field kit'}[modal.count];
+      const opt=buttons.find(o=>o.label.startsWith(label));
+      if(!opt)throw Error('Missing reward '+label);
+      clickAt(opt.x+opt.w/2,opt.y+opt.h/2,1);draw()
+     }
+    }
+    const clue={1:['tracks',home?0:2,1,1,1],4:['tune',home?2:0,1],5:['plate',2,0,1],
+     6:['weave',0,1,0,1,2],7:['lamps',0,2]}[n];
+    if(clue){
+     const [page,...keys]=clue;
+     reach('petalStop'+n,page);
+     for(const k of keys)moonpetalWay.key(String(k+1));
      if(modal.page!=='entry')throw Error('Puzzle '+n);
      draw()
     }
@@ -4409,16 +4432,16 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
     for(let j=n*3;j<n*3+3;j++)if(j!==0)reach('petalPearl'+j,'find');
     if(n===2)reach('petalPearl30','find');
     if(n===6)reach('petalPearl31','find');
-    if(n===9)break;
-    reach('roadRival'+(n||''),'rivalIntro');
-    if(home){
-     openPanel('roadBattle',{i:13,n});endRouteBattle(13,true);
-     if(roadWins(13)!==n+1)throw Error('Checkpoint '+n)
+    if(n<9){
+     reach('roadRival'+(n||''),'rivalIntro');
+     if(home){
+      openPanel('roadBattle',{i:13,n});endRouteBattle(13,true);
+      if(roadWins(13)!==n+1)throw Error('Checkpoint '+n)
+     }
     }
-   }
-   return [roadGoal().target,progress.roads.petal.found.length,progress.roads.petal.halts.length]
-  },home);
-  assert.deepEqual(end,['petalStop9',32,10]);
+   },[n,home])
+  }
+  assert.deepEqual(await run(()=>[roadGoal().target,progress.roads.petal.found.length,progress.roads.petal.halts.length]),['petalStop9',32,10]);
   assert.deepEqual(await run(()=>progress.roads.petal.choices),['crystal','xp_refined','kit','pending']);
   await reload();await tap('Petal map');await tap('Choose reward');
   await tap('Rare Crystal  ·  Gear and habitats');
@@ -4431,7 +4454,9 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
    await Promise.all(names.map(n=>images[n]?.decode()));
    return names.filter(n=>!images[n]?.naturalWidth)
   }),[],'All 21 rival teams have working portraits');
-  await tap('See the ferry');await tap('Back to Finds');await tap('Rest');
+  await tap('See the ferry');await tap('Back to Finds');await tap('Log');
+  await tap('▷  Mirror pier');await tap('Replay puzzle');await solvePetal(frame(),2,modes[1],true);
+  await tap('Petal map');await tap('Rest');
   await tap('Ride 1 · Bell landing');await tap('Travel');await tap('Ride 10 · Waiting shore');
   assert.deepEqual(await run(()=>[player.x,player.y,modal.page]),[242,40,'halt']);
   await visit('roadNote','chartNote');
@@ -4447,6 +4472,8 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
   for(const key of home?['Left','Both','Right','Left']:['Right','Both','Left','Right'])await tap(key);
   assert.equal(await run(()=>progress.roads.petal.step),10);
   await reload();assert.match(await run(()=>atlasInfo({index:27}).top),/CLEARED$/);
+  assert.deepEqual(await run(()=>[progress.petal.standard.perfect,progress.petal.expert.perfect,petalPuzzles.flags()]),
+   home?[[0,2],[1,2],4]:[[1,2],[0,2],4]);
   await visit('eastRoad','moonWay');await tap('Step ashore');
   const guide=home?'springLyra':'springRiven';
   assert.deepEqual(await run(()=>[scene,objective().target,progress.kiln.call,progress.kiln.token,progress.roads.petal.found.length,progress.roads.notes.includes(13)]),
@@ -4465,22 +4492,32 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   const home=call==='home',save=emberdeepCheckpoint(home?'map':'warn');
   save.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call};
   save.roads.won.push(13);save.roads.petal={step:10};save.area='wellspring';save.origin={arrived:true};
+  // Cover both possible states of the district incident at departure.
+  if(home)save.field.cleared.push(14);
   delete save.bookmark;
-  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  const {page,errors,tap,visit,reload,run,frame}=await startBellStory(context,options,save);
   const goal=()=>run(()=>objective().target);
   assert.equal(await goal(),home?'springLyra':'springRiven');
   await visit(await goal(),'dialogue');
   await visit('stamp0','stamp');await tap('Keep exploring');await tap('Spring map');await tap('Heal · Kit ×1');
   await visit('letterStop4','dialogue');
-  const keys=[home?['Bow','Seal','Stern']:['Stern','Seal','Bow'],['Centre','Right'],
-   home?['Low','High','Mid','Low']:['High','Low','Mid','High'],['Drain −2','Drain −2','Fill +1','Moor'],['Centre','Port','Starboard']];
-  for(const n of home?[0,1,2,3,4]:[0,2,1,3,4]){
+  assert.deepEqual(await run(()=>[progress.petal.won,petalPuzzles.flags()]),[[0,1,2],0]);
+  const keys=home?['Bow','Seal','Stern']:['Stern','Seal','Bow'];
+  const glassMode=home?'expert':'standard',reedMode=home?'standard':'expert';
+  assert.equal(await goal(),'letterStop0');
+  await visit('letterStop0','puzzle');await tap('Seal');assert.equal(await run(()=>modal.miss),true);
+  for(const key of keys)await tap(key);
+  assert.equal(await run(()=>modal.page),'entry');
+  await reload();assert.equal(await run(()=>progress.origin.letters),1);
+  for(const n of home?[1,2,3,4]:[2,1,3,4]){
    assert.equal(await goal(),'letterStop'+n);
-   await visit('letterStop'+n,'puzzle');
-   if(n===3){await tap('Moor');assert.equal(await run(()=>modal.miss),true)}
-   for(const key of keys[n])await tap(key);
-   assert.equal(await run(()=>modal.page),'entry');
-   if(n===0){await reload();assert.equal(await run(()=>progress.origin.letters),1)}
+   await visit('letterStop'+n,'harbour');
+   assert.equal(await solvePetal(frame(),n+2,n%2?glassMode:reedMode),'entry');
+   if(n===(home?1:2)){
+    await reload();
+    assert.deepEqual(await run(()=>[progress.origin.letters,progress.origin.landings,progress.petal.won]),
+     [2,[0,1,n+1],[0,1,2,n+2]])
+   }
   }
   await tap('Sail to the shrines');
   assert.deepEqual(await run(()=>{
@@ -4506,9 +4543,12 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   assert.deepEqual(result,[16,32,[]]);
   await tap('See the photograph');await tap('Back to stamps');await tap('Travel');await tap('Ride · Moonbridge');
   await tap('Travel');await tap('Log');await tap('▷  Post Office');await tap('Replay puzzle');
-  for(const key of keys[0])await tap(key);
-  await tap('Log');await tap('Rivals');await tap('Places');await reload();
+  for(const key of keys)await tap(key);
+  await tap('Log');await tap('▷  Waiting Ferry');await tap('Replay puzzle');await solvePetal(frame(),6,glassMode,true);
+  await tap('Spring map');await tap('Rivals');await tap('Places');await reload();
   assert.deepEqual(await run(()=>[progress.origin.letters,progress.origin.stamps.length,progress.origin.used]),[5,32,1]);
+  assert.deepEqual(await run(()=>[progress.petal.standard.perfect,progress.petal.expert.perfect,petalPuzzles.flags()]),
+   home?[[4,6],[3,5,6],5]:[[3,5,6],[4,6],5]);
   for(const bank of home?['west','east','north']:['east','west','north']){
    assert.equal(await goal(),bank+'Mirror');
    await visit(bank+'Mirror','mirrorWalk');
@@ -4522,7 +4562,24 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   await visit('keeperLight','dialogue');
   assert.match(await run(()=>modal.lines.join(' ')),/Quick Jab.*Moonwake/);
   await reload();assert.equal(await goal(),'keeperLight');
+  // Combat, including a loss and retry, is covered by the arena suite.
+  await run(()=>{openPanel('trainingBattle',{origin:true});endOriginBattle(true);while(modal?.type==='dialogue')advance()});
+  for(let i=0;i<3;i++)await tap('Knock   ·   '+i+' / 3');
+  await tap('Listen to Dr. Lyra');await run(()=>{while(modal?.type==='dialogue')advance()});
+  await tap('Take the key');await run(()=>{while(modal?.type==='dialogue')advance()});
+  assert.equal(await run(()=>modal.type),'originEnd');
   await visit('sourceExit','wellspring');await visit('moonstone','trail');
+  await visit('eastRoad','moonWay');await tap('Step ashore');await visit('springLyra','originEnd');
+  await tap('Start Route 15');
+  if(home){
+   assert.deepEqual(await run(()=>[scene,progress.roads.active,progress.origin.done,progress.kiln.call]),['trail',14,true,call]);
+  }else{
+   assert.deepEqual(await run(()=>{
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    return [scene,progress.roads.active,progress.origin.done,progress.kiln.call,modal?.type,distance(player,objectFor('escapee'))<=1]
+   }),['wellspring',-1,true,call,'town',true]);
+   assert.equal(await frame().locator('#townPanel h2').textContent(),'Scorpionyx')
+  }
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });

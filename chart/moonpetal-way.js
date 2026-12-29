@@ -1,6 +1,13 @@
 'use strict';
 // Moonpetal Way · The Waiting Shore. The story follows the bell's destination.
 // Its two banks always tell the same story from opposite points of view.
+// Commit the clue and board result together. Preview runs follow the
+// story without starting a scored attempt.
+function petalChallenge(index,complete){
+ if(previewMode)return complete();
+ petalPuzzles.open(index,complete)
+}
+
 const moonpetalWay=(()=>{
  const here=()=>onRoad()&&progress.roads.active===13;
  const state=()=>progress.roads.petal,home=()=>progress.kiln.call==='home';
@@ -18,6 +25,7 @@ const moonpetalWay=(()=>{
   ['Mirror pier','span','Cross','Join the piers'],
   ['Waiting shore','send','Launch','Launch the paper ferry']
  ].map(([name,page,action,goal],n)=>({...site('petalStop'+n,name,11+26*n,n%2?89:25,action,99),n,page,goal}));
+ const boards={petalStop2:0,petalStop3:1,petalStop8:2};
  const halts=stops.map((o,n)=>({...site('petalHalt'+n,'Pavilion '+(n+1),o.x-3,n%2?40:75,'Rest',79),n}));
  const rivals=[
   ['Botanist Nellie','mira','Every flower faces the far bank.'],
@@ -78,9 +86,14 @@ const moonpetalWay=(()=>{
  const entry=(n,replay=false)=>show('entry',{n,replay,done:true,a:n===8?2:4,b:n===8?2:4,
   pitch:home()?4:2,lights:[true,true,true],notes:[],last:-1});
  function puzzle(o,replay=false){
-  const mirror=o.n===8;
-  show(o.page,{n:o.n,replay,notes:[],last:-1,wrong:false,pitch:3,
-   a:home()?0:mirror?4:1,b:home()?mirror?4:1:0,lights:[false,o.n===2,false]})
+  const index=boards[o.kind];
+  if(index===undefined)return show(o.page,{n:o.n,replay,notes:[],last:-1,wrong:false,pitch:3,
+   a:home()?0:1,b:home()?1:0,lights:[false,false,false]});
+  if(replay)return petalPuzzles.practice(index);
+  return petalChallenge(index,()=>{
+   if(!here()||o.n!==state().step||o.x>=nextGate())return;
+   state().step++;sound('glass');entry(o.n)
+  })
  }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
@@ -101,7 +114,7 @@ const moonpetalWay=(()=>{
   sayLive(o.name+(milestone?'. Dew Pearl collected. Choose a reward.':'. Dew Pearl and field kit collected.'))
  }
  const score=d=>({
-  chime:d.home?[0,0,0,2]:[2,2,2,0],fold:[1,0,2],plate:[2,0,1],weave:[0,1,0,1,2],
+  chime:d.home?[0,0,0,2]:[2,2,2,0],plate:[2,0,1],weave:[0,1,0,1,2],
   send:d.home?[0,1,2,0]:[2,1,0,2]
  })[d.page];
  function choose(i){
@@ -120,22 +133,8 @@ const moonpetalWay=(()=>{
     }
     if(d.a!==4||d.b!==4)return;
     break;
-   case 'span':{
-    // Each tap moves both halves in opposite directions. Holding one
-    // plank at a time teaches the stone mechanic at the Wellspring.
-    const dir=d.home?1:-1;
-    if(i!==2)d.a=clamp(d.a+dir,0,4);
-    if(i!==0)d.b=clamp(d.b-dir,0,4);
-    if(dir*(d.a-d.b)>0){d.wrong=true;d.a=d.home?0:4;d.b=4-d.a;return}
-    if(d.a!==2||d.b!==2)return;
-    break
-   }
-   case 'sluice':
    case 'lamps':
-    d.lights=d.lights.map((on,k)=>{
-     const coupled=d.page==='sluice'?Math.abs(i-k)<=1:k===i||k===i+(d.home?1:-1);
-     return coupled?!on:on
-    });
+    d.lights=d.lights.map((on,k)=>k===i||k===i+(d.home?1:-1)?!on:on);
     if(!d.lights.every(Boolean))return;
     break;
    case 'tune':
@@ -279,31 +278,28 @@ const moonpetalWay=(()=>{
    return
   }
   const home=d.home,log=()=>openPanel('map',{tab:3});
-  if(stops[d.n]?.page===d.page){
+  if(stops[d.n]?.page===d.page&&boards[stops[d.n].kind]===undefined){
    art(stops[d.n].name,(d.replay?'REPLAY':'THE WAITING SHORE')+'   /   '+(d.n+1)+' OF 10');
    const order=score(d),switches=d.lights.map(on=>on?'On':'Off').join('   ·   ');
-   const [lead,clue,hint,labels]=[
-    [home?'Three knocks on Lyra’s window.':'Three knocks beneath the causeway.',
+   const [lead,clue,hint,labels]={
+    chime:[home?'Three knocks on Lyra’s window.':'Three knocks beneath the causeway.',
      'Repeat the call, then its echo.',home?'Low, low, low, high.':'High, high, high, low.',['Low','Middle','High']],
-    ['One set of tracks is a step behind.','Let the smaller number catch up.','Then walk together to 4.',
+    tracks:['One set of tracks is a step behind.','Let the smaller number catch up.','Then walk together to 4.',
      ['Small','Both','Large']],
-    ['The koi are trapped under the lock.','Each wheel flips its own gate','and the gates next to it. Open all three.',['Left','Centre','Right']],
-    ['A timetable floats in the reeds.','Fold up the base, then the left corner.','Tuck the right one inside.',['Left','Base','Right']],
-    ['The bell has lost its clapper.','Match the glowing mark, then hum.',home?'Find the fourth note.':'Find the second note.',['Lower','Hum','Higher']],
-    ['A glass plate in a red room.','Dip it in developer. Rinse in water.','Set the image with fixer.',['Rinse','Fix','Develop']],
-    ['A cradle has come apart.','Weave over, under, over, under.','Tie the ends with red thread.',['Over','Under','Tie']],
-    ['Three lamps share a wick.','Each tap flips that lamp and the one',
+    tune:['The bell has lost its clapper.','Match the glowing mark, then hum.',home?'Find the fourth note.':'Find the second note.',['Lower','Hum','Higher']],
+    plate:['A glass plate in a red room.','Dip it in developer. Rinse in water.','Set the image with fixer.',['Rinse','Fix','Develop']],
+    weave:['A cradle has come apart.','Weave over, under, over, under.','Tie the ends with red thread.',['Over','Under','Tie']],
+    lamps:['Three lamps share a wick.','Each tap flips that lamp and the one',
      (home?'to its right.':'to its left.')+' Light all three.',['Left','Centre','Right']],
-    ['Two piers move in opposite directions.','Bring sun and moon to the centre.','Move one at a time or both together.',['Sun','Both','Moon']],
-    [home?'Follow the light from Genesis.':'Follow the current under the bell.',
+    send:[home?'Follow the light from Genesis.':'Follow the current under the bell.',
      'Rock the boat, then push it free.',home?'Left, both, right, left.':'Right, both, left, right.',['Left','Both','Right']]
-   ][d.n];
+   }[d.page];
    const hintLine=d.wrong?(order?'Start again from the first mark.':d.page==='tune'?'Move the note closer to the gold ring.':'Try again. Keep the pair together.'):
     order?d.notes.length+' / '+order.length+'   ·   '+(d.notes.length?d.notes.map(i=>labels[i]).join('  ›  '):'Choose in order'):
     d.page==='tracks'?'Small  '+d.a+'   ·   Large  '+d.b:
-    d.page==='tune'?'Pitch  '+d.pitch+' / 5':d.page==='span'?'Sun  '+d.a+'   ·   Centre  2   ·   Moon  '+d.b:switches;
+    d.page==='tune'?'Pitch  '+d.pitch+' / 5':switches;
    lines(lead,clue,hint,hintLine);
-   options(labels,d.page==='sluice'||d.page==='lamps'?d.lights:labels.map((_,i)=>d.last===i));
+   options(labels,d.page==='lamps'?d.lights:labels.map((_,i)=>d.last===i));
    return
   }
   switch(d.page){

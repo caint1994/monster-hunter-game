@@ -1,0 +1,58 @@
+/* Midnight enamel with a rose rim and a lunar silver Expert setting. */
+:root{--mint:#9effdd;--gold:#ffe192;--tan:#f8edff;background:#171f43}
+body[data-mode=expert]{--mint:#9bfff0;--tan:#f1eaff;--gold:#ffe29b}
+.console,dialog,body[data-mode=expert] :is(.console,dialog){
+ background:radial-gradient(ellipse at 10% 0%,#563c70,transparent 73%),linear-gradient(145deg,#312958,#1d254c 65%,#141932);
+ border-color:#0e1230;
+ box-shadow:inset 0 0 0 2px #ffeec8,inset 0 0 0 5px #a95d85,0 6px #130e30,0 15px 32px #0c10268a
+}
+body[data-mode=expert] :is(.console,dialog){
+ background:radial-gradient(ellipse at 25% 0%,#315483,transparent 71%),linear-gradient(145deg,#263363,#182247 70%,#171c38);
+ box-shadow:inset 0 0 0 2px #e9faff,inset 0 0 0 5px #617bb2,0 6px #110d27,0 15px 40px #0d183aa3
+}
+.brand span{color:#fff6dd;text-shadow:0 2px 4px #22133a}
+.speech{background:linear-gradient(155deg,#fffef9,#ffe8e6);box-shadow:inset 0 0 0 2px #ffb8ce,inset 0 0 0 5px #fff5d7,0 6px #0b143775}
+.speech b{background:#382554;border-color:#ffc7b1}
+nav button,#list,footer button:not(#hint),.row{background:linear-gradient(#494675,#28244d);border-color:#af9bcf}
+.modes button[aria-pressed=true]:first-child{background:linear-gradient(#cdfff4,#76e4ca)}
+.mastery{background:#161837;border-color:#805886}
+.row.active{background:linear-gradient(#944371,#5b2d60);border-color:#ffc7cd}
+.mastery .prize{width:56px;height:56px}
+#master .prize{width:35px}
+#board{color:#fffaff}
+#pop[data-kind=menu] .row b{line-height:1.18}
+@media(max-width:440px){
+ #master .prize{width:28px}
+ .mastery b{font-size:15px}
+ .mastery span{font-size:13px}
+ .mastery{gap:7px;padding-inline:8px}
+ #pop[data-kind=menu] .row b{font-size:14px}
+ #pop[data-kind=menu] .row small{font-size:12px}
+ .ledger{grid-template-columns:minmax(0,1fr) 22% 22%;gap:5px;font-size:13px}
+ .ledger b{font-size:12px}
+}
+@media(max-width:354px){
+ #pop[data-kind=menu] .row b{font-size:13px}
+ #pop[data-kind=menu] .row{padding-inline:5px}
+ .mastery .prize{width:40px;height:41px}
+ .mastery b{font-size:14px}
+ .mastery span{font-size:12px}
+}
+/* Keep the controls and the puzzle side by side on small landscape phones. */
+@media(orientation:landscape) and (min-width:540px) and (max-width:599px) and (max-height:570px){
+ .brand img{height:38px;width:137px}
+ nav button,#story{height:38px;min-height:38px;font-size:13px}
+ main{display:block;width:calc(100% - 12px);padding:7px 0 12px}
+ .console{display:grid;grid-template-columns:minmax(0,1fr) 49%;column-gap:10px;align-items:center;padding:9px 10px 12px}
+ #title,#task,.location,#status,footer{grid-column:1}
+ #board{grid-row:1/6;grid-column:2;margin:0}
+ #title{font-size:21px;margin:3px 0}
+ #task{font-size:13px;line-height:1.25}
+ #status{font-size:12px;margin:6px 0}
+ .location .modes button{font-size:12px;padding-inline:4px}
+ .location #target,#target strong{font-size:12px;gap:3px;padding-inline:4px}
+ #target .flag{display:none}
+ footer{gap:5px}
+ footer button{font-size:13px;gap:4px;min-height:40px}
+ footer .ico{width:16px}
+}
