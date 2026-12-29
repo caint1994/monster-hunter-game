@@ -1,0 +1,32 @@
+/* Route 07 · windmill, glider and optical lab */
+.fw-mill{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:9px;width:min(100%,calc(var(--cols) * min(12svh,111px)))}
+.fw-vane{display:grid;grid-template-rows:1fr 21px;padding:1px 2px 4px;width:100%;gap:0;background:linear-gradient(180deg,#246883,#103453);border-color:#91beda;border-radius:16px}
+.fw-vane svg{width:100%;max-height:clamp(61px,11svh,108px);display:block}
+.fw-vane span{font-size:clamp(12px,4cqw,15px);letter-spacing:.02em;color:#ffe3ae;white-space:nowrap}
+.fw-set{background:linear-gradient(#236864,#163f51);border-color:#65ddb7}
+.fw-set span{color:#83ffce}
+.fw-course{display:grid;justify-items:center;gap:9px;width:100%}
+.fw-sky{width:min(100%,clamp(207px,33svh,318px));display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:2px;padding:4px;border-radius:12px;background:linear-gradient(130deg,#34899b,#125477 60%,#186a7b);border:1px solid #71bbcf;box-shadow:inset 0 3px 8px #0b284d}
+.fw-sky svg{display:block;width:100%;aspect-ratio:1/1;background:#0a315990;border-radius:6px}
+.fw-pad{display:flex;justify-content:center;width:100%;gap:7px}
+.fw-helm,.fw-adjust{min-height:44px;width:100%;font-size:25px;padding:0;line-height:1;font-weight:900;background:linear-gradient(#34678c,#1e4767);border-color:#6f9aba}
+.fw-helm{max-width:68px}
+.fw-observatory{display:flex;gap:5px;width:100%}
+.fw-column{display:grid;grid-template-rows:auto 1fr auto;flex:1;gap:8px}
+.fw-linked{background:linear-gradient(#ffe8a7,#e9a93f);color:#462424;border-color:#fff0bf}
+.fw-glass{position:relative;background:linear-gradient(155deg,#3fb8dc,#8ce3dc);border:2px solid #83a7c3;border-radius:7px;box-shadow:0 2px 4px #051c2c,inset 0 3px 5px #17608fd1}
+.fw-glass svg{display:block;width:100%;height:clamp(113px,48cqw,195px);border-radius:5px;overflow:hidden}
+.fw-glass::before,.fw-glass::after{content:"";position:absolute;top:50%;height:4px;width:16%;background:white;border-radius:2px;box-shadow:0 0 0 1px #183449;transform:translateY(-50%)}
+.fw-glass::before{left:-2px}
+.fw-glass::after{right:-2px}
+.fw-sharp .fw-glass{border-color:#69ffba;box-shadow:0 0 0 1px #208568,0 0 8px #6affc055}
+@media(max-height:660px){
+ .fw-mill{width:min(100%,calc(var(--cols) * 93px));gap:6px}
+ .fw-sky{width:min(100%,190px)}
+ .fw-glass svg{height:116px}
+}
+@media(orientation:landscape) and (max-height:470px){
+ .fw-sky{width:min(100%,180px)}
+ .fw-glass svg{height:104px}
+ .fw-vane svg{max-height:65px}
+}

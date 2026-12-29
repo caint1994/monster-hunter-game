@@ -1,4 +1,11 @@
 'use strict';
+// Chapter previews can follow the clues without saving a puzzle result.
+// The host commits the puzzle and its quest callback in a single save.
+function flightChallenge(index,complete){
+ if(!previewMode&&!flightPuzzles.done(index))return flightPuzzles.open(index,complete);
+ complete()
+}
+
 // Route 07. The old five checkpoints stay valid even if the flight board
 // has never been touched. Each new checkpoint needs its own part of the case.
 const cloudwalk=(()=>{
@@ -49,9 +56,13 @@ const cloudwalk=(()=>{
  function show(page,data={}){openPanel('flightCard',{page,started:now,...data})}
  function arrive(){show('arrival')}
  function next(){go(roadGoal().target)}
- function advance(n){
+ function advance(n,save=true){
   if(!here()||state().step!==n||sites[n].x>=nextGate())return false;
-  state().step=n+1;remember(true);sound('glass');return true
+  state().step=n+1;if(save)remember(true);sound('glass');return true
+ }
+ function investigate(step,index,page){
+  if(state().step>step)return show(page);
+  flightChallenge(index,()=>{if(advance(step,false))show(page)})
  }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
@@ -62,10 +73,16 @@ const cloudwalk=(()=>{
   if(rivals.includes(o))return show('duel',{rival:o});
   switch(n){
    case 0:return show('board');
-   case 1:return p.step>1?show('wind'):show('vanes',{vanes:[3,0,2]});
-   case 2:case 4:return show('launch',{course:n===2?0:1});
-   case 3:return p.step>3?show('lens'):show('search',{checked:0,last:-1});
-   case 5:return p.step>5?show('signal'):show('tune',{channel:0});
+   case 1:return investigate(1,0,'wind');
+   case 2:return show('launch',{course:0});
+   case 3:return investigate(3,2,'lens');
+   case 4:
+    // Chart the approach once. Only a successful flight earns the crossing.
+    if(p.step>4)return show('launch',{course:1});
+    return flightChallenge(1,()=>{
+     if(here()&&p===state()&&p.step===4&&o.x<nextGate())show('launch',{course:1})
+    });
+   case 5:return investigate(5,3,'signal');
    case 6:return p.step>6?show('list'):show('port',{wrong:-1});
    case 7:return show('voice')
   }
@@ -92,6 +109,7 @@ const cloudwalk=(()=>{
  function launch(){
   const d=modal;
   if(!here()||!['launch','result'].includes(d?.page)||state().step<2+d.course*2)return;
+  if(d.course===1&&state().step===4&&!previewMode&&!flightPuzzles.done(1))return;
   show('glide',{course:d.course,takeoff:now,leg:0,score:0,lane:1,from:1})
  }
  function steer(d,i){
@@ -115,17 +133,7 @@ const cloudwalk=(()=>{
   const d=modal;
   if(!here()||d?.type!=='flightCard'||!Number.isInteger(i)||i<0||i>2)return;
   if(d.page==='glide')return steer(d,i);
-  if(d.page==='vanes'){
-   d.vanes[i]=(d.vanes[i]+1)%4;sound('small');
-   if(d.vanes.every(n=>n===1)&&advance(1))show('wind')
-  }else if(d.page==='search'){
-   d.last=i;d.checked|=1<<i;sound('small');
-   if(d.checked===7&&advance(3))show('lens')
-  }else if(d.page==='tune'){
-   if(i===1){
-    if(d.channel===3&&advance(5))show('signal');else d.noise=true
-   }else{d.channel=(d.channel+i-1+7)%7;d.noise=false;sound('small')}
-  }else if(d.page==='port'){
+  if(d.page==='port'){
    if(i!==1){d.wrong=i;return}
    if(advance(6))show('list')
   }
@@ -135,7 +143,7 @@ const cloudwalk=(()=>{
   if(page==='glide'&&['arrowup','enter',' ','arrowdown'].includes(k)){
    choose(k==='arrowup'?0:k==='arrowdown'?2:1);return true
   }
-  if(['glide','vanes','search','tune','port'].includes(page)&&/^[1-3]$/.test(k)){choose(Number(k)-1);return true}
+  if(['glide','port'].includes(page)&&/^[1-3]$/.test(k)){choose(Number(k)-1);return true}
   return false
  }
  function engage(){
@@ -248,7 +256,7 @@ const cloudwalk=(()=>{
   function choices(labels){
    const cw=(S+6)/labels.length;
    labels.forEach((name,i)=>button(l+cw*i,by,cw-6,bh,name,()=>choose(i),
-    i===d.wrong?'subtle':d.checked&(1<<i)||d.vanes?.[i]===1?'sea':'gold'))
+    i===d.wrong?'subtle':'gold'))
   }
   function art(kind){drawCloudCard(g,l,top,S,height,t,kind)}
   function onward(){action(roadGoal().title,next,'Explore')}
@@ -292,17 +300,6 @@ const cloudwalk=(()=>{
     head('FLIGHT 07   /   00:00','An empty sky');art('shadow');
     lines('Only a shadow passes overhead.','It slips east across the cloud tops.','The windmill turns to follow it.');
     action(s.step?'Continue':'Follow the shadow',follow,'Stay');break;
-   case 'vanes':
-    head('WINDMILL   /   AIR INTAKE','Catch the eastbound wind');art('home');
-    d.vanes.forEach((a,i)=>{
-     const u=cx+(i-1)*S*.29,R=Math.min(36,height*.29,S*.113);
-     disk(u,v,R,ink,a===1?aqua:gold,3);
-     g.save();g.translate(u,v);g.rotate(a*Math.PI/2);
-     shape([[0,-R*.8],[R*.5,R*.5],[0,R*.25],[-R*.5,R*.5]],a===1?aqua:gold);g.restore();
-     hit(u-R,v-R,2*R,2*R,'Turn vane '+(i+1),()=>choose(i))
-    });
-    lines('Point all three vanes east  →','Tap a vane to rotate it clockwise.','The wind will lift your glider.');
-    choices(['Left','Centre','Right']);break;
    case 'wind':
     head('WINDMILL   /   RESTORED','The launch flags lift');art('glide');
     lines('The first updraft is ready.','Take a glider from the southern island.','Watch the gust before each ring.');onward();break;
@@ -327,23 +324,9 @@ const cloudwalk=(()=>{
      d.pass?'Replay this course from the Sky map.':'Catch '+(3+j)+' rings to cross.');
     if(d.pass)action(j?'Land by the lab':'Land on Mill Bridge',land,'Replay',launch);
     else action('Retry',launch);break;
-   case 'search':
-    head('RESEARCH STATION I   /   LENS LAB','The hidden observatory');art('lab');
-    lines('Search the abandoned lab.',d.last<0?'Three objects catch the light.':['A lens that stores the light of a flight.','An unused ticket, torn across the name.','A log lists a lens test on Flight 07.'][d.last],
-     'Look for clues to the shadow.');
-    choices(['Lens','Ticket','Logbook']);break;
    case 'lens':
     head('LENS LAB   /   RECOVERED','Light held in glass');art('manifest');
     lines('An unused ticket for seat 04','The lens projects the ship’s old shadow.','The ticket bears Dr Lyra’s seal.');onward();break;
-   case 'tune':{
-    head('RESEARCH STATION II   /   ECHO LAB','Find the strongest signal');art('lab');
-    const strength=4-Math.abs(3-d.channel);
-    box(cx-110,v-29,220,58,8,'#0c203aee',border);
-    text('CH 0'+(1+d.channel),cx-67,v,16,cream,'center',900);
-    for(let a=0;a<4;a++)box(cx-18+29*a,v+16-(a+1)*9,23,(a+1)*9,3,a<strength?aqua:border);
-    lines(d.noise?'Static. Try another channel.':'A second pulse hides in the wind.','Shift channels until all four bars light.','Lock on to hear the pilot.');
-    choices(['− Channel','Lock on','+ Channel']);break
-   }
    case 'signal':
     head('ECHO LAB   /   FINAL APPROACH','The pilot’s voice');art('lab');
     lines('“Tower, keep berth 7 clear.”','“My passenger stayed in Frostlock.','I’m taking the ship up alone.”');onward();break;

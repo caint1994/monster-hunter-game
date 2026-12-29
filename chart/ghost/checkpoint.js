@@ -6,7 +6,7 @@ const modes=['standard','expert'];
 const sets={standard:games,expert:expertGames};
 const moveLimit=864;
 const keysFor=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+i);
-const inputs=[
+const inputs=pack?.inputs??[
  [...keysFor('p',3),...keysFor('m',3)],keysFor('s',4),keysFor('b',5),
  [...keysFor('bp',4),...keysFor('bm',4)],['v01','v02','v10','v12','v20','v21'],
  keysFor('e',30),keysFor('t',3)

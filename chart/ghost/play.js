@@ -1,5 +1,8 @@
 'use strict';
-const episodes=[
+const region=pack?.region??'Aurora Spine & Frostlock Pass';
+const award=pack?.award??'Gold Mastery';
+const medalIcon=pack?.medal??goldMedal;
+const episodes=pack?.episodes??[
  ['Rescue Radio','Frosthorn','Frosthorn','Frosthorn stops. Riven’s voice crackles on the radio. He’s right beside you, holding its battery.',
   '“We lost the trail.” Two more voices break through. Tali and Wes are out on the ice.','radio'],
  ['Whiteout Rescue','riven','Riven','“See those red flares? That’s Tali and Wes. Don’t follow the blue lights. They lead straight over the edge.”',
@@ -16,16 +19,16 @@ const episodes=[
   'The beacon is set for three days from now. The red flares are ready to send.','clock']
 ];
 const by=id=>document.getElementById(id);
-const ids=range(7);
+const ids=range(7),listOrder=pack?.order??ids;
 const freshSeed=()=>Math.floor(Math.random()*4294967296);
-const session=window.frameElement?.ghostSession;
+const session=window.frameElement?.[pack?.session??'ghostSession'];
 const practice=session?.practice===true,storyWins=new Set(session?.won);
 const collections={standard:[],expert:[]};
 let page=session?.page??0,mode='standard',bank,targets=session?.targets!==false;
 let sound=false,soundCtx,highlight='',dialogKind='',returned=false;
 const expert=()=>mode==='expert';
 const difficulty=()=>expert()?'Expert':'Standard';
-const area=i=>i<4?'Aurora Spine':'Frostlock Pass';
+const area=pack?.area??(i=>i<4?'Aurora Spine':'Frostlock Pass');
 function game(id=page){return sets[mode][id]}
 function here(){return bank[page]}
 const solved=()=>game().win(here().c,here().s);
@@ -85,8 +88,8 @@ function updateHeader(){
  by('sound').setAttribute('aria-label',sound?'Mute sounds':'Play sound effects');
  by('sound').setAttribute('aria-pressed',String(sound));
  const total=flagCount();
- by('master').innerHTML=goldMedal+'<span>'+total+'/14</span>';
- by('master').setAttribute('aria-label','Gold Mastery · '+total+' of 14 Perfect Move flags');
+ by('master').innerHTML=medalIcon+'<span>'+total+'/14</span>';
+ by('master').setAttribute('aria-label',award+' · '+total+' of 14 Perfect Move flags');
  by('master').classList.toggle('earned',total===14);
  if(practice){
   by('list').innerHTML=icon('tiles')+'Puzzles';
@@ -170,7 +173,7 @@ function retry(newBoard){
  bank[page]=d;openBoard(page)
 }
 function hide(){if(by('pop').open)by('pop').close();dialogKind=''}
-function show(kind,title,html,meta='Aurora Spine & Frostlock Pass'){
+function show(kind,title,html,meta=region){
  stopGuide();dialogKind=kind;by('pop').dataset.kind=kind;
  by('content').innerHTML=slot('close',icon('close'),'close','Close')+
  `<div class="meta">${meta}</div><h2 id="dialogTitle">${title}</h2>${html}`;
@@ -193,7 +196,7 @@ function flagCount(m){
 }
 function mastery(){
  const n=flagCount(),earned=n===14;
- return '<div class="mastery'+(earned?' earned':'')+'" role="status">'+goldMedal+'<div><b>Gold Mastery'+(earned?' unlocked':'')+'</b><span>'+n+' / 14 Perfect Move flags</span><div class="bar"><i style="width:'+100*n/14+'%"></i></div></div></div>'
+ return '<div class="mastery'+(earned?' earned':'')+'" role="status">'+medalIcon+'<div><b>'+award+(earned?' unlocked':'')+'</b><span>'+n+' / 14 Perfect Move flags</span><div class="bar"><i style="width:'+100*n/14+'%"></i></div></div></div>'
 }
 function medals(){
  const std=progressFor('standard'),exp=progressFor('expert');
@@ -205,20 +208,20 @@ function medals(){
  const note=!practice?'Earn a flag by meeting the target in each mode. Replay cleared puzzles from More, then Puzzles.':
   session.canEarn===false?'Chapter previews do not save flags.':'Tap a cell to play. You can earn flags once you’ve cleared that puzzle in the story.';
  show('medals','Perfect Moves',mastery()+'<div class="ledger"><span></span><b>Standard</b><b>Expert</b>'+
- ids.map(i=>'<span>'+episodes[i][0]+'</span>'+cell(i,'st',std[i])+cell(i,'ex',exp[i])).join('')+
- '</div><p class="caption">'+note+'</p>'+actions(primary('close','Back to puzzle')),'The Ghost Transmission')
+ listOrder.map(i=>'<span>'+episodes[i][0]+'</span>'+cell(i,'st',std[i])+cell(i,'ex',exp[i])).join('')+
+ '</div><p class="caption">'+note+'</p>'+actions(primary('close','Back to puzzle')),pack?.chapter??'The Ghost Transmission')
 }
 function menu(){
  if(!practice)return exit();
- const rows=bank.map((d,i)=>slot('go'+i,
+ const rows=listOrder.map(i=>slot('go'+i,
   icon(episodes[i][5])+`<span><b>${episodes[i][0]}</b><small>${area(i)}</small></span>`+
-  (targets&&earned(mode,i)?'<span class="badge" aria-label="Perfect Move">'+flag+'</span>':d.won?icon('check'):'<em>'+(d.moves.length?'Resume':'Play')+'</em>'),
+  (targets&&earned(mode,i)?'<span class="badge" aria-label="Perfect Move">'+flag+'</span>':bank[i].won?icon('check'):'<em>'+(bank[i].moves.length?'Resume':'Play')+'</em>'),
   'row '+(i===page?'active':''))).join('');
  const choices='<div class="modes" role="group" aria-label="List difficulty">'+
   modes.map(k=>'<button type="button" data-k="'+k+'" aria-pressed="'+(k===mode)+'">'+(k==='expert'?'Expert':'Standard')+'</button>').join('')+'</div>';
  const note=session.canEarn===false?'Chapter previews do not save flags.':
-  'Clear a puzzle in the story to earn flags on replays. Collect all seven in both modes for the gold badge.';
- show('menu','Aurora Spine & Frostlock Pass',mastery()+choices+'<div class="list">'+rows+'</div><p class="caption">'+note+'</p>'+
+  'Clear a puzzle in the story to earn flags on replays. Collect all seven in both modes for '+(pack?.award??'the gold badge')+'.';
+ show('menu',region,mastery()+choices+'<div class="list">'+rows+'</div><p class="caption">'+note+'</p>'+
   actions(primary('return','Return to story')),count('won')+' / 7 solved'+(targets?' · '+flagCount(mode)+' / 7 flags':''))
 }
 function info(){
@@ -241,7 +244,7 @@ function hint(){
 function result(unlocked=false){
  const d=here(),perfect=!d.guided&&used(d)===d.target;
  const meta=d.guided?'Guided solve':targets&&perfect&&eligible(page)?flag+' Perfect Move':'Puzzle solved';
- const n=practice?ids.slice(1).map(i=>(i+page)%7).find(i=>!bank[i].won):undefined;
+ const n=practice?ids.slice(1).map(i=>listOrder[(i+listOrder.indexOf(page))%7]).find(i=>!bank[i].won):undefined;
  const change=slot(expert()?'standard':'expert',expert()?'Play Standard':'Try Expert','changeMode');
  const again=slot('retry','Try again');
  const controls=practice?

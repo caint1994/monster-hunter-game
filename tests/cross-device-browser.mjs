@@ -1323,7 +1323,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   doc.getElementById(mode).click();
@@ -1331,7 +1331,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||section==='ghost'){
+  if(section==='voltage'&&index<3||section==='ghost'||section==='wings'){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1357,6 +1357,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
 }
 const solveVoltage=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'voltage');
 const solveGhost=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'ghost');
+const solveFlight=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'wings');
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -2681,20 +2682,23 @@ test(engineName+' / Cloudwalk, The Missing Flight, two glider courses and eighte
   await visit('roadNote','chartNote');await visit('cloudTavi','duel');await collect(0,3);
   await close();await tap('Sky map');await sequence('Rivals','Flight','Finds','Trail','Heal · Kit ×3');
   await reload();await checkpoint(0);
-  await visit('flightMill','vanes');await sequence('Left','Left','Centre','Right','Right','Right');
+  await visit('flightMill','harbour');assert.equal(await solveFlight(frame,0,'standard'),'wind');
   await visit('flightLoop','launch');await tap('Launch');
   await frame.evaluate(()=>{for(let i=0;i<5;i++)cloudwalk.key('3');draw()});
   await target('flightLoop');await tap('Retry');
   await sequence('Hold · High','Dive · Low','Climb · Mid','Climb · Mid','Hold · High','Land on Mill Bridge');
   await visit('cloudZee','duel');await collect(3,7);await reload();await checkpoint(1);
-  await visit('flightLens','search');await sequence('Ticket','Logbook','Lens');
+  await visit('flightLens','harbour');assert.equal(await solveFlight(frame,2,'expert'),'lens');
   await visit('cloudOrris','duel');await visit('flightSpring','spring');await collect(7,11);await checkpoint(2);
+  await visit('flightDive','harbour');assert.equal(await solveFlight(frame,1,'expert'),'launch');
+  await reload();await target('flightDive');
   await visit('flightDive','launch');await sequence('Launch','Climb · Mid','Hold · High','Dive · Low','Hold · Mid','Dive · Low','Climb · High','Land by the lab');
-  await visit('flightEcho','tune');await sequence('Lock on','+ Channel','+ Channel','+ Channel','Lock on');
+  await visit('flightEcho','harbour');assert.equal(await solveFlight(frame,3,'standard'),'signal');
   await visit('cloudVeda','duel');await collect(11,15);await checkpoint(3);
   await visit('flightPort','port');await sequence('07  /  4','04  /  7');
   await visit('flightCase','voice');await tap('Turn over the tag');
   await visit('cloudBryn','duel');await collect(15,18);await reload();
+  assert.deepEqual(await frame.evaluate(()=>[progress.wings.standard.perfect,progress.wings.expert.perfect]),[[0,3],[1,2]]);
   const saved=await frame.evaluate(()=>progress.roads.cloud);
   assert.deepEqual(saved.best,[5,6]);assert.equal(saved.step,8);assert.equal(saved.used,1);
   assert.deepEqual(saved.found,Array.from({length:18},(_,i)=>i));
@@ -2776,7 +2780,8 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
    }))
   }
   await target('sora');await visit('sora','dialogue');await dialogue();
-  await target('wingPost');await visit('wingPost','post');await tap('11 g');await tap('15 g');
+  await target('wingPost');await visit('wingPost','harbour');
+  assert.equal(await solveFlight(frame,4,'expert'),'letter');
   await reload();await target('Zephyris');
   await visit('Zephyris','wild');await tap('Match signal');await frame.evaluate(()=>modal.seq.forEach(markChoice));
   await visit('westMill','rotor');await target('Gustrel');
@@ -2786,10 +2791,12 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
   await target('wingVanes');await visit('wingVanes','vanes');
   for(const label of ['Left  ←','Centre  ←','Right  ←'])await tap(label);
   await fly('runWest');await fly('runEast');await target('wingTower');
-  await visit('wingTower','tower');for(const note of ['Low','High','Low','Middle'])await tap(note);
+  await visit('wingTower','harbour');assert.equal(await solveFlight(frame,5,'standard'),'radio');
   await reload();await target('runHigh');await fly('runHigh');await visit('sky_ora','duel');await collect(8,15);
-  await visit('eyeGate',undefined);await target('wingBeacon');await visit('wingBeacon','beacon');await tap('•  •  —');
+  await visit('eyeGate',undefined);await target('wingBeacon');await visit('wingBeacon','beacon');await tap('Repair beacon');
+  assert.equal(await solveFlight(frame,6,'expert'),'answer');
   await visit('sky_lark','duel');await collect(15,20);await reload();await target('tempest');
+  assert.deepEqual(await frame.evaluate(()=>[progress.wings.standard.perfect,progress.wings.expert.perfect]),[[5],[4,6]]);
   assert.deepEqual(await frame.evaluate(()=>progress.wind.flight),{step:4,legacy:false,found:Array.from({length:20},(_,i)=>i),rivals:[],used:0});
   await close();await tap('Flight map');await tap('Flight 07');await tap('▷  Sora’s letter');await tap('Back to Flight 07');
   await visit('tempest','guardian');await tap('Battle Tempestalon');

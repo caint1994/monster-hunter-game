@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -1236,7 +1236,7 @@ function floatingIslands(wins=0,step=0){
 }
 
 test('Cloudwalk alternates five checkpoints with eight clues and supports retries and perfect flights',()=>{
- const {run,requests,settle,writes}=floatingIslands();
+ const {run,requests,settle,writes,back,solve}=floatingIslands();
  const meet=k=>run("meetRoad(objectFor('"+k+"'))");
  const target=k=>assert.equal(run('roadGoal().target'),k);
  const select=(...taps)=>taps.forEach(i=>run('cloudwalk.choose('+i+')'));
@@ -1249,17 +1249,27 @@ test('Cloudwalk alternates five checkpoints with eight clues and supports retrie
  run("openPanel('roadBattle',{i:6,n:0});endRouteBattle(6,true)");
  assert.equal(requests.length,0);assert.equal(run('roadWins(6)'),0);
  meet('flightBoard');run('now+=4001;cloudwalk.tick(modal);cloudwalk.follow()');
- main(0);target('flightMill');meet('flightMill');select(0,0,1,2,2,2);
+ const investigate=(site,id,page)=>{
+  target(site);meet(site);back();target(site);
+  const before=writes.length;
+  meet(site);solve(id,'wings');assert.equal(run('modal.page'),page);
+  meet(site);assert.equal(run('modal.page'),page);
+  assert.equal(writes.length,before+1)
+ };
+ main(0);investigate('flightMill',0,'wind');
  target('flightLoop');meet('flightLoop');run('cloudwalk.launch()');select(2,2,2,2,2);
  assert.equal(run('modal.pass'),false);target('flightLoop');
  run('cloudwalk.launch()');select(1,2,0,0,1);
  assert.equal(run('modal.score'),5);main(1);
- target('flightLens');meet('flightLens');select(2,2,1);target('flightLens');select(0);
- main(2);target('flightDive');meet('flightDive');run('cloudwalk.launch()');select(0,1,2,1,2,0);
+ investigate('flightLens',2,'lens');
+ main(2);investigate('flightDive',1,'launch');
+ target('flightDive');assert.equal(writes.at(-1).roads.cloud.step,4);
+ run('cloudwalk.launch()');select(2,2,2,2,2,2);target('flightDive');
+ meet('flightDive');run('cloudwalk.launch()');select(0,1,2,1,2,0);
  assert.deepEqual(writes.at(-1).roads.cloud.best,[5,6]);
  meet('flightDive');run('cloudwalk.launch()');select(2,2,2,2,2,2);
  assert.deepEqual(writes.at(-1).roads.cloud.best,[5,6]);
- target('flightEcho');meet('flightEcho');select(1);target('flightEcho');select(2,2,2,1);
+ investigate('flightEcho',3,'signal');
  main(3);target('flightPort');meet('flightPort');select(0);target('flightPort');select(1);
  target('flightCase');meet('flightCase');run('cloudwalk.listen()');
  assert.equal(writes.at(-1).roads.cloud.step,8);
@@ -1315,26 +1325,84 @@ function skyIslands(){
 }
 
 test('Skyreach follows the missing mail through four clues, course gates and the Flight 07 beacon',()=>{
- const {run,writes}=skyIslands();
+ const {run,writes,back,solve}=skyIslands();
  const goal=k=>assert.equal(run('windGoal().target'),k);
  const meet=k=>run("station('"+k+"')");
  const input=(...keys)=>keys.forEach(i=>run('skyreach.choose('+i+')'));
  const stage=n=>assert.equal(run('restoreWind(progress,true,[]).flight.step'),n);
  goal('sora');meet('wingPost');input(1);stage(0);
- run('progress.wind.met=true');goal('wingPost');meet('wingPost');input(0,3);stage(0);
- input(1,1);stage(1);goal('Zephyris');
+ run('progress.wind.met=true');goal('wingPost');meet('wingPost');back();stage(0);
+ meet('wingPost');solve(4,'wings');stage(1);goal('Zephyris');
  meet('wingPost');assert.equal(run('modal.page'),'letter');
  run("mills();enterSky('aerie')");goal('wingVanes');meet('wingVanes');input(0,1);stage(1);
  input(2);stage(2);goal('runWest');meet('wingTower');input(2,0,1);stage(2);
- run('progress.wind.best=[4,5,0]');goal('wingTower');meet('wingTower');input(2,2,0,1);stage(2);
+ run('progress.wind.best=[4,5,0]');goal('wingTower');meet('wingTower');back();stage(2);
  assert.equal(run('skyreach.canEnter()'),false);
- input(2,0,1);stage(3);goal('runHigh');
+ meet('wingTower');solve(5,'wings');stage(3);goal('runHigh');
+ meet('wingTower');assert.equal(run('modal.page'),'radio');
  run('progress.wind.best[2]=7');goal('eyeGate');assert.equal(run('skyreach.canEnter()'),true);
  run("enterSky('eye');skyreach.tempest()");goal('wingBeacon');assert.equal(run('modal'),null);
- meet('wingBeacon');input(1);stage(3);input(0);stage(4);goal('tempest');
+ meet('wingBeacon');input(0);back();stage(3);goal('wingBeacon');
+ const before=writes.length;
+ meet('wingBeacon');input(0);solve(6,'wings');stage(4);goal('tempest');
+ meet('wingBeacon');assert.equal(run('modal.page'),'answer');
+ assert.equal(writes.length,before+1);
  assert.equal(writes.at(-1).wind.flight.step,4);
  run('skyreach.tempest()');assert.equal(run('modal.page'),'guardian');
  assert.equal(run('progress.wind.won||progress.wind.read'),false)
+});
+
+test('The Missing Flight skips story boards during chapter previews without saving a clear',()=>{
+ const {run,writes}=floatingIslands(1,1);
+ run("previewMode=true;cloudwalk.meet(objectFor('flightMill'))");
+ assert.equal(run('modal.page'),'wind');
+ run("scene='reach';progress.wind=newWind();progress.wind.met=true;skyreach.meet(objectFor('wingPost'))");
+ assert.equal(run('modal.page'),'letter');
+ assert.equal(writes.length,0)
+});
+
+test('The Missing Flight restores verified checkpoints, including a charted but unflown Crosswind course',()=>{
+ const {run,chartHost}=world();
+ const base=JSON.parse(run('JSON.stringify(previewCheckpoint())'));
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const at=(step,n=0)=>({...base,area:'reach',roads:{...base.roads,cloud:{step}},
+  wind:{...base.wind,flight:{step:n},pin:true}});
+ // Old saves get their cleared locations back without any new flags.
+ assert.deepEqual(load(base).wings.won,[]);
+ for(const [step,ids] of [[1,[]],[2,[0]],[3,[0]],[4,[0,2]],[5,[0,1,2]],[6,[0,1,2,3]]]){
+  assert.deepEqual(load(at(step)).wings.won,ids)
+ }
+ const old=load(at(8,4));
+ assert.deepEqual(old.wings,{won:all,boards:{},targets:true,standard:{won:all,perfect:[]},expert:{won:[],perfect:[]}});
+ assert.equal(old.wind.pin,true);
+ const wings={won:all,expert:scores,standard:scores,targets:false,boards:{1:'plan',3:'tune'}};
+ for(const [step,count] of [[0,4],[1,5],[2,5],[3,6],[4,7]]){
+  const data=load({...at(8,step),wings});
+  assert.deepEqual(data.wings.expert.perfect,all.slice(0,count));
+  assert.deepEqual(data.wings.standard.perfect,all.slice(0,count))
+ }
+ // The lens unlocks the next rival. The navigation board is beyond that gate.
+ const atGate={...at(4),area:'pass',wind:{},wings,roads:{active:6,won:[0,1,2,3,4,5],beaten:[2,3,3,4,4,5,2],cloud:{step:4}}};
+ assert.deepEqual(load(atGate).wings.won,[0,2]);
+ atGate.roads.beaten[6]=3;
+ const charted=load(atGate);
+ assert.equal(charted.roads.cloud.step,4);
+ assert.deepEqual(charted.wings.expert.perfect,[0,1,2]);
+ assert.deepEqual(charted.wings.boards,{3:'tune'});
+ assert.deepEqual(load(charted).wings,charted.wings);
+ for(const broken of [{won:all},{standard:scores},{won:'1',expert:scores}]){
+  const pending=load({...at(4),wings:{...broken,boards:wings.boards}});
+  assert.deepEqual(pending.wings.won,[0,2]);assert.deepEqual(pending.wings.boards,wings.boards)
+ }
+ const mastery=load({...at(8,4),wind:{...base.wind,flight:{step:4},pin:false},wings});
+ assert.equal(mastery.wind.pin,false);
+ assert.deepEqual(mastery.wings.expert.perfect,all);
+ assert.deepEqual(load({...at(3),wings}).wings.won,[0]);
+ assert.deepEqual(load({stage:0,wings}).wings.won,[])
 });
 
 test('Skyreach preserves old passes, caps imported finds and keeps the log behind the Sky Plume',()=>{

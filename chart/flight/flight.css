@@ -1,0 +1,31 @@
+/* Flight 07 instruments, brass edging and teal enamel */
+:root{--mint:#8dffdf;--gold:#ffda89;background:#225373}
+.console,dialog{background:linear-gradient(145deg,#21526a,#10324c 42%,#0b213a 91%);border-color:#092032;box-shadow:inset 0 0 0 2px #ffda80,inset 0 0 0 5px #80512c,0 6px #0c1e36,0 14px 28px #031f3d7d}
+.brand span{text-shadow:0 2px 2px #111f38;color:#fff7db}
+.speech{background:linear-gradient(155deg,#fffdf2,#ffedc9);box-shadow:inset 0 0 0 2px #dc9e4d,inset 0 0 0 4px #fff6da,0 6px #0d263775}
+.speech b{background:#123e56;border-color:#ffd585}
+nav button,#list,footer button:not(#hint){background:linear-gradient(#245771,#122d46);border-color:#90ccda}
+.modes button[aria-pressed=true]:first-child{background:linear-gradient(#b3fff2,#53dfcc)}
+.mastery{background:#09293e;border-color:#357888}
+.mastery .prize{width:60px;height:51px}
+#master .prize{width:38px}
+.row.active{background:linear-gradient(#29667b,#1f4864);border-color:#8fffee}
+#board{color:#f7fdff}
+#pop[data-kind=menu] .row b{line-height:1.18}
+@media(max-width:440px){
+ #master .prize{width:28px}
+ .mastery b{font-size:15px}
+ .mastery span{font-size:13px}
+ .mastery{gap:7px;padding-inline:8px}
+ #pop[data-kind=menu] .row b{font-size:14px}
+ #pop[data-kind=menu] .row small{font-size:12px}
+ .ledger{grid-template-columns:minmax(0,1fr) 22% 22%;gap:5px;font-size:13px}
+ .ledger b{font-size:12px}
+}
+@media(max-width:354px){
+ #pop[data-kind=menu] .row b{font-size:13px}
+ #pop[data-kind=menu] .row{padding-inline:5px}
+ .mastery .prize{width:40px}
+ .mastery b{font-size:14px}
+ .mastery span{font-size:12px}
+}

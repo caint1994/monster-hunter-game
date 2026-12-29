@@ -42,6 +42,7 @@ const fieldMenu=(()=>{
     ['forest','Fernway & Verdant Hollow','Play seven forest puzzles and collect separate Perfect Move flags on Standard and Expert.'],
     ['voltage','Copper Heights & Stormspire','Play seven puzzles on Standard and Expert.'],
     ['ghost','Aurora Spine & Frostlock Pass','Trace the Ghost Transmission on Standard and Expert.'],
+    ['wings','Cloudwalk & Skyreach','Follow Flight 07 through the Windway and the Eye of the Storm.'],
     ['previous','Back','Return to more options.']
   ];
   const social=[
@@ -55,6 +56,8 @@ const fieldMenu=(()=>{
 
   // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
   const art={
+    wings:['#196690','M0 2L6 5H10L16 2V7L13 10H11L8 14L5 10H3L0 7Z','M1 4L7 7H9L15 4V6L12 9H10L8 12L6 9H4L1 6Z','#97f6ee','M6 7H10L8 10Z'],
+    goldWings:['#ca661a','M0 1L6 4L8 2L10 4L16 1V7L13 10H11L8 14L5 10H3L0 7Z','M1 3L6 5L8 4L10 5L15 3V5L11 7L15 6L12 9H10L8 12L6 9H4L1 6L5 7L1 5Z','#ffdc5f','M6 7L8 5L10 7L8 10Z'],
     ghost:['#398fc4','M7 0H9V4L13 2L14 4L10 7H16V9H10L14 12L13 14L9 12V16H7V12L3 14L2 12L6 9H0V7H6L2 4L3 2L7 4Z','M7 1H9V6L12 3L13 4L10 7H15V9H10L13 12L12 13L9 10V15H7V10L4 13L3 12L6 9H1V7H6L3 4L4 3L7 6Z','#b6fffc','M7 7H9V9H7Z'],
     voltage:['#2e668d','M9 1H14L10 7H14L4 16L6 10H2Z','M9 2H12L8 8H12L6 13L8 9H4Z','#ffda60',''],
     mastery:['#ad511c','M3 9H13V16L8 14L3 16ZM5 1H11V2H13V4H14V10H12V12H4V10H2V4H3V2H5Z','M5 2H11V3H12V4H13V9H11V11H5V10H4V9H3V4H4V3H5Z','#ffd34f','M8 3H11L8 6H11L6 10L7 7H5Z'],
@@ -77,6 +80,7 @@ const fieldMenu=(()=>{
   };
   const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
+    if(key==='wings'&&flightPuzzles.mastered())key='goldWings';
     if(key==='ghost'&&ghostPuzzles.mastered()){
       const [,shape,inside]=art.mastery;
       return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="'+shape+'" stroke="#432d25" stroke-width="1.5" fill="#dd7928"/><path d="'+inside+'" fill="#ffda5d"/><path d="M8 3V10M5 5L11 8M5 8L11 5" fill="none" stroke="#255078" stroke-width="1.4"/></svg>';
@@ -99,10 +103,11 @@ const fieldMenu=(()=>{
     byId('fieldIcon').innerHTML=glyph(key);
     byId('fieldLabel').textContent=label;
     let help=tip;
-    if(key==='voltage'||key==='ghost'){
-      const collection=key==='ghost'?ghostPuzzles:voltagePuzzles;
-      help=collection.mastered()?'Gold Mastery earned! All 14 Perfect Move flags collected.':
-        collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn Gold Mastery.';
+    if(key==='voltage'||key==='ghost'||key==='wings'){
+      const collection=key==='wings'?flightPuzzles:key==='ghost'?ghostPuzzles:voltagePuzzles;
+      const badge=key==='wings'?'Gold Wings Mastery':'Gold Mastery';
+      help=collection.mastered()?badge+' earned! All 14 Perfect Move flags collected.':
+        collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn '+badge+'.';
     }
     if(key==='journal')help=objective().title+'. Follow this quest or check your map.';
     if(key==='scanner'&&info.firstHunt)help=progress.stage===0&&!previewMode?'Visit Dr. Lyra to scan your first partner, Tideclaw.':'Collect your First Hunt starter, then scan real barcodes to find more.';
@@ -208,6 +213,7 @@ const fieldMenu=(()=>{
     if(key==='forest')return forestPuzzles.practice();
     if(key==='voltage')return voltagePuzzles.practice();
     if(key==='ghost')return ghostPuzzles.practice();
+    if(key==='wings')return flightPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();
