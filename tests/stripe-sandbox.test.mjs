@@ -75,7 +75,14 @@ function fixture(t, config = {}) {
         const form = Object.fromEntries(new URLSearchParams(await req.text()));
         const idempotency = req.headers.get('idempotency-key');
         creates.push({form,idempotency});
-        // Endive rejects the legacy field before creating a session or storing an idempotent result.
+        // Simulate a sandbox whose default Managed Payments setting rejects card filters.
+        if (form['allowed_payment_method_types[0]'] && form['managed_payments[enabled]'] !== 'false') {
+          return json({error:{type:'invalid_request_error',message:'Managed Payments conflict'}},400);
+        }
+        if (idempotency === failures.previousKey) {
+          return json({error:{type:'idempotency_error'}},400);
+        }
+        // Endive rejects the legacy payment method parameter.
         if (failures.validation || Object.keys(form).some(k=>/^payment_method_types(\[|$)/.test(k))) {
           return json({error:{code:'parameter_unknown',message:'internal-only'}},400);
         }
@@ -146,6 +153,7 @@ test('all five packs use fixed GBP amounts and deliver from a signed webhook wit
     const orderId = session.client_reference_id;
     assert.ok(idempotency?.includes(orderId));
     assert.equal(form.mode,'payment');
+    assert.equal(form['managed_payments[enabled]'],'false');
     assert.deepEqual(Object.entries(form).filter(([k])=>k.startsWith('allowed_payment_method_types')),
       [['allowed_payment_method_types[0]','card']]);
     assert.equal(form['line_items[0][quantity]'],'1');
@@ -167,6 +175,24 @@ test('all five packs use fixed GBP amounts and deliver from a signed webhook wit
     assert.deepEqual(wallet.order,{orderId,pack:id,status:'paid'});
     assert.ok(!JSON.stringify(wallet).includes(session.id));
   }
+});
+
+test('a previously rejected order gets one card checkout even if the old key is reserved',async t=>{
+  const f=fixture(t), orderId=randomUUID();
+  f.failures.previousKey='scanborn-test-'+orderId;
+  f.failures.attach=true;
+  assert.equal((await f.checkout(orderId)).status,502);
+  assert.equal(f.orders.get(orderId).sessionId,null);
+  assert.equal(f.sessions.size,1);
+  f.failures.attach=false;
+  assert.equal((await f.checkout(orderId)).status,200);
+  assert.equal((await f.checkout(orderId)).status,200);
+  assert.equal(f.creates.length,2);
+  assert.notEqual(f.creates[0].idempotency,f.failures.previousKey);
+  assert.deepEqual(f.creates[0],f.creates[1]);
+  assert.equal(f.orders.size,1);
+  assert.equal(f.sessions.size,1);
+  assert.equal(f.balance(),0);
 });
 
 test('an API validation error leaves an unpaid order that can retry with the same key',async t=>{

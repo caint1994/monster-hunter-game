@@ -69,6 +69,8 @@ async function verifyStripe(raw, header, secret) {
 function checkoutForm(order, pack) {
   const form = new URLSearchParams({
     mode:'payment', 'allowed_payment_method_types[0]':'card', client_reference_id:order,
+    // A card-only Checkout needs this session-level override when the sandbox defaults to Managed Payments.
+    'managed_payments[enabled]':'false',
     success_url:RETURN + '?result=success&order=' + order,
     cancel_url:RETURN + '?result=cancel&order=' + order,
     'line_items[0][price_data][currency]':'gbp',
@@ -174,8 +176,10 @@ export function createHandler({key,secret,testers,supabase,serviceKey,fetch}) {
     const order = await rpc('order', details);
     check(order.orderId === params.p_order && order.pack === pack.id &&
       ['pending','failed'].includes(order.status), 409);
+    // The previous form's keys were reserved by rejected requests. Keep one stable
+    // key per order for this form and always resume an already attached Session.
     const session = order.sessionId ? await retrieve(order.sessionId, order.orderId, pack) :
-      await stripe('', checkoutForm(order.orderId, pack), order.orderId);
+      await stripe('', checkoutForm(order.orderId, pack), 'card-v2-' + order.orderId);
     validate(session, order.orderId, pack, session.id);
     if (!order.sessionId) await rpc('attach', {...details,p_session:session.id});
     if (session.status !== 'open' || session.payment_status !== 'unpaid') {
