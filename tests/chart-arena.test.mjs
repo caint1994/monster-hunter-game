@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge','lotus'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -1950,7 +1950,7 @@ function straitWalk(wins=0,step=0,beam='blue'){
 
 test('The Missing Minute gates the seven crossings, preserves both signals and follows the glass seed',()=>{
  for(const colour of ['gold','blue']){
-  const {run,requests,settle}=straitWalk();
+  const {run,requests,settle,solve:finish,back,writes}=straitWalk();
   const west=colour==='gold';
   run("progress.fen.plant='"+(west?'fen':'wood')+"'");
   const goal=id=>assert.equal(run('roadGoal().target'),id);
@@ -1960,6 +1960,19 @@ test('The Missing Minute gates the seven crossings, preserves both signals and f
    for(const b of buttons)run('beaconStrait.choose('+b+')');
    assert.equal(run('modal.page'),'entry','puzzle '+n);
    assert.equal(run('restoreRoads(progress).strait.step'),n+1);
+  }
+  function board(n,index,gate){
+   const kind='straitStop'+n,meet=()=>run("meetRoad(objectFor('"+kind+"'))");
+   const before=writes.length;
+   goal(kind);meet();back();goal(kind);
+   assert.equal(run('restoreRoads(progress).strait.step'),n);
+   run("meetRoad(objectFor('roadRival"+gate+"'));challengeRoad(9)");
+   assert.equal(requests.length,0);
+   meet();finish(index,'beacon');
+   assert.equal(writes.at(-1).roads.strait.step,n+1);
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+   meet();assert.equal(run('modal.page'),'entry');
+   assert.equal(writes.length,before+1)
   }
   function gate(n){
    const id='roadRival'+(n||''),battle='route:9'+(n?':'+n:'');
@@ -1971,10 +1984,10 @@ test('The Missing Minute gates the seven crossings, preserves both signals and f
   assert.equal(requests.length,0);assert.equal(run('roadWins(9)'),0);
   solve(0,2,0,1);gate(0);
   solve(1,0,0,0,0,1,2,0,1,1,1);gate(1);
-  solve(2,1,0,0,2,1);solve(3,1,0,2,0,1,0,1);gate(2);
-  solve(4,1,2,1,0);gate(3);solve(5,2,2,0,1);gate(4);
+  solve(2,1,0,0,2,1);board(3,0,2);gate(2);
+  board(4,1,3);gate(3);solve(5,2,2,0,1);gate(4);
   solve(6,1,west?0:2,1);gate(5);
-  solve(7,1,0,0,1,1);
+  board(7,2,6);
   run("meetRoad(objectFor('straitStop8'));beaconStrait.choose(0);beaconStrait.choose(1)");
   assert.equal(run('progress.roads.strait.beam'),null);goal('straitStop8');
   solve(8,1,0,1,2,0,1,west?0:1);gate(6);goal('eastRoad');
@@ -2055,7 +2068,7 @@ function portJourney(beam='gold',plant='wood'){
 
 test('Duskport links all six clues to both Strait signals, both gardens, Riptalon and the Starfall crossing',()=>{
  for(const beam of ['blue','gold'])for(const plant of ['wood','fen']){
-  const {run,visit,tap,target,settle,requests,writes}=portJourney(beam,plant);
+  const {run,visit,tap,target,settle,requests,writes,solve,back}=portJourney(beam,plant);
   const blue=beam==='blue',fen=plant==='fen',channel=fen?'east':'west';
   const choose=seq=>run('['+seq+'].forEach(i=>lastFerry.choose(i))');
   function puzzle(kind,wrong,correct,n){
@@ -2073,6 +2086,16 @@ test('Duskport links all six clues to both Strait signals, both gardens, Riptalo
    choose(correct);
    assert.equal(writes.length,count+1,'only one checkpoint per clue');
   }
+  function board(kind,index,n){
+   const before=writes.length;
+   target(kind);visit(kind);back();target(kind);
+   assert.equal(run('roadOpen(10)'),false);
+   visit(kind);solve(index,'beacon');
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+   assert.deepEqual(JSON.parse(run('JSON.stringify(restoreDusk(progress,true))')),writes.at(-1).dusk,kind+' reload');
+   if(n!==5){visit(kind);assert.equal(run('modal.page'),'entry')}
+   assert.equal(writes.length,before+1,'only one checkpoint per board')
+  }
   function sail(track){
    assert.equal(run('modal.track'),track);
    run("sailInput('hint');sailInput(modal.hint);sailInput('undo')");
@@ -2088,14 +2111,14 @@ test('Duskport links all six clues to both Strait signals, both gardens, Riptalo
   for(const locked of ['portFlags',channel,'tower','ferryPier']){
    visit(locked);assert.equal(run('modal.type'),'dialogue',locked);
   }
-  puzzle('portBell',[0,1],[0,0,1,0,1],0);
+  board('portBell',3,0);
   puzzle('portFlags',blue?[1,0,2]:[2,0,1],blue?[2,0,1]:[1,0,2],1);
   target(channel);visit(channel);sail(Number(fen));
   assert.equal(run('modal.type'),'mooring');target('tower');visit('tower');
   assert.equal(run('scene'),'clockworks');
   visit('portUp');assert.equal(run('scene'),'clockworks');
   visit('portPrism');assert.equal(run('modal.type'),'dialogue');
-  puzzle('portWeight',[1],[0,0,2,1],2);
+  board('portWeight',4,2);
   puzzle('portPrism',[1],blue?[0,1]:[2,1],3);
   target('portUp');visit('portUp');assert.equal(run('scene'),'beacon');
   target('duel');visit('duel');tap('Face Riptalon');settle('dusk',{won:false});
@@ -2106,9 +2129,9 @@ test('Duskport links all six clues to both Strait signals, both gardens, Riptalo
   assert.equal(run('modal.type'),'homecoming');run('dockFerry()');
   target('ferryPier');visit('ferryPier');assert.equal(run('scene'),'nightferry');
   visit('portTicket');assert.equal(run('modal.type'),'dialogue');
-  puzzle('portLantern',[1,1,1,1],[0,1,1,1],4);
+  board('portLantern',5,4);
   assert.equal(run('roadOpen(10)'),false);
-  puzzle('portTicket',[0],[1,2,0],5);tap('Turn it over');
+  board('portTicket',6,5);tap('Turn it over');
   assert.equal(run('modal.type'),'duskEnd');assert.equal(run('roadOpen(10)'),true);
   visit('gangway');target('bottle');visit('bottle');target('portIona');visit('portIona');
   assert.equal(run('progress.dusk.pin'),true);
@@ -2122,6 +2145,46 @@ test('Duskport links all six clues to both Strait signals, both gardens, Riptalo
   assert.equal(run('progress.roads.active'),10);
   run('leaveRoad(false)');assert.equal(run('scene'),'dusk');assert.equal(run('progress.dusk.done'),true);
  }
+});
+
+test('Beacon Strait and Duskport previews open the next story entry without recording board results',()=>{
+ const {run,writes}=straitWalk(2,3);
+ run("previewMode=true;meetRoad(objectFor('straitStop3'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.strait.step'),4);
+ run(`scene='dusk';Object.assign(progress.dusk,{arrived:true,met:true,clock:true});
+  lastFerry.meet(objectFor('portBell'))`);
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.dusk.rescue'),1);
+ assert.equal(writes.length,0)
+});
+
+test('Beacon Strait and Duskport only restore flags behind verified crossings, clockworks and ferry milestones',()=>{
+ const {run,chartHost}=portJourney();
+ const base=JSON.parse(run('JSON.stringify(progress)'));
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const beacon={won:all,expert:scores,standard:scores,targets:false,boards:{1:'flags',5:'lamp'}};
+ for(const [step,count] of [[3,0],[4,1],[5,2],[7,2],[8,3],[9,3]]){
+  const saved=load({...base,beacon,roads:{...base.roads,strait:{step,beam:'gold'}}});
+  assert.deepEqual(saved.beacon.won,all.slice(0,count));
+  assert.deepEqual(saved.beacon.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.beacon.boards,step<5?beacon.boards:{5:'lamp'})
+ }
+ const dusk={arrived:true,met:true,clock:true};
+ for(const [extra,count] of [[{},3],[{rescue:1},4],[{rescue:2},4],[{west:true},4],[{gears:1},5],
+  [{gears:2,won:true,lit:true},5],[{lantern:true},6],[{done:true},7]]){
+  Object.assign(dusk,extra);
+  const saved=load({...base,dusk,beacon});
+  assert.deepEqual(saved.beacon.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.beacon.expert.perfect,all.slice(0,count));
+  assert.deepEqual(saved.beacon.boards,count<6?{5:'lamp'}:{});
+  assert.equal(saved.dusk.pin,false);assert.deepEqual(load(saved).beacon,saved.beacon)
+ }
+ const invalid=load({...base,dusk,beacon,roads:{won:base.roads.won.slice(0,9),strait:{step:4}}});
+ assert.deepEqual(invalid.beacon.won,[]);assert.equal(invalid.dusk.done,false);
+ assert.deepEqual(load({stage:0,beacon}).beacon.won,[])
 });
 
 test('Duskport migrates old bookmarks, unlocked lighthouse duels and ferry records without replaying the rescue',()=>{
@@ -2140,12 +2203,15 @@ test('Duskport migrates old bookmarks, unlocked lighthouse duels and ferry recor
  assert.equal(load('dusk',{gears:0},{bookmark:{...bookmark,x:68}}).bookmark.x,68);
  const inside=load('beacon');
  assert.equal(inside.area,'beacon');assert.equal(inside.dusk.gears,2);
+ assert.deepEqual([...inside.beacon.won],[0,1,2,3,4]);
  visit('duel');tap('Face Riptalon');
  assert.equal(writes.at(-1).dusk.gears,2,'host receives the migrated checkpoint');
  settle('dusk');
  load('beacon',{won:true});visit('duel');assert.equal(run('modal.track'),2);
  const complete=load('dusk',{won:true,lit:true,done:true,best:[8,12],bottle:true,pin:true});
  assert.equal(complete.dusk.rescue,2);assert.equal(complete.dusk.lantern,true);
+ assert.deepEqual([...complete.beacon.standard.won],[0,1,2,3,4,5,6]);
+ assert.deepEqual([...complete.beacon.standard.perfect],[]);assert.deepEqual([...complete.beacon.expert.won],[]);
  assert.deepEqual([...complete.dusk.best],[8,12]);assert.equal(complete.dusk.pin,true);
  assert.equal(run('roadOpen(10)'),true);
  visit('ferryPier');tap('Explore deck');assert.equal(run('scene'),'nightferry');

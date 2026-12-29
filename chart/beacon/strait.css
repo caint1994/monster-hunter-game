@@ -1,0 +1,36 @@
+/* Beacon Strait · mail gantry, signal deck and channel chart */
+.bs-panel{
+ width:min(100%,385px);padding:8px 9px 12px;border-radius:18px;
+ border:2px solid #8adacc;background:linear-gradient(145deg,#1e4967,#0e203b);
+ box-shadow:inset 0 0 0 3px #0d243b,0 3px #081326;display:grid;gap:9px
+}
+.bs-scene{display:block;width:100%;background:linear-gradient(#254d77,#bd8b88 57%,#ffca81 75%,#23526b);border-radius:10px}
+.bs-chain,.bs-controls{display:flex;gap:7px;justify-content:center;align-items:center}
+.bs-chain{gap:3px;position:relative;isolation:isolate}
+.bs-chain:before{content:'';position:absolute;left:2%;right:2%;background:#9bbfcd;height:5px;z-index:-1}
+.bs-chain span{flex:1;border:2px solid #80bccf;border-radius:13px;background:#0f2742;font-weight:900;font-size:clamp(15px,5cqw,19px);padding-block:3px}
+.bs-chain .spent{background:#132639;color:#7a96af;border-color:#365274}
+.bs-chain .end{color:#371c20;background:#ffda83;border-color:#fff4be}
+.bs-key{flex:1;min-width:0;min-height:47px;padding:4px 2px;font-size:clamp(14px,5cqw,18px);background:linear-gradient(#2e708c,#123d57);border-color:#97d5de}
+.bs-key:disabled{opacity:.58;background:#11253c}
+.bs-key:is([data-k=port],[data-k=starboard],[data-k=up]):enabled{background:linear-gradient(#fff0a3,#ffbe63);border-color:#ffedaf;color:#43222b}
+.bs-course{background:radial-gradient(ellipse at 58% 50%,#23647c,#09233f);padding:8px}
+.bs-course>div{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.bs-wake{position:absolute;inset:0;width:100%;height:100%}
+.bs-buoy{position:relative;border:2px solid transparent;padding:0;min-height:44px;height:clamp(47px,19cqw,71px);background:none;box-shadow:none}
+.bs-buoy svg{height:100%;max-width:100%;display:block}
+.bs-buoy:disabled{opacity:1}
+.bs-buoy.reef:disabled{opacity:.79}
+.bs-buoy.here{background:radial-gradient(#126082 45%,transparent 72%)}
+.bs-buoy:enabled{border-color:#ffda79;background:#ffe07623;box-shadow:inset 0 0 10px #ffdc713b}
+@media(max-height:735px){
+ .bs-buoy{height:49px}
+ .bs-panel{gap:6px}
+ .bs-scene{max-height:131px}
+}
+@media(max-height:595px){
+ .bs-buoy{height:45px}
+ .bs-scene{max-height:110px}
+ .bs-chain span{padding-block:1px}
+ .bs-key{min-height:44px}
+}
