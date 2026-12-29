@@ -328,7 +328,7 @@ before(async () => {
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-    if (!allowed.has(file) && !/^assets\/seeker\/end\/[\w-]+\.(?:webp|ttf)$/.test(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/V2-[a-zA-Z0-9-]+\.mp3$/.test(file)) {
+    if (!allowed.has(file) && !/^assets\/seeker\/end\/[\w-]+\.(?:webp|ttf)$/.test(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/score-[a-z]+\.mp3$/.test(file)) {
       response.writeHead(404);response.end();return;
     }
     try {

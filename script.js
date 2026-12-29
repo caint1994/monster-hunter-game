@@ -547,7 +547,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bossClubMember = member;
     if (!member && !bossHunt) return;
     try {
-      bossHunt ??= import("./club-boss-hunt.mjs?v=20261228-cries1").then(({createClubBossHunt}) => {
+      bossHunt ??= import("./club-boss-hunt.mjs?v=20261228-score1").then(({createClubBossHunt}) => {
         const boss = {...getFamily({familyId: "water"}).forms[2], familyId: "water"};
         const hunter = {...getFamily({familyId: "fire"}).forms[1], familyId: "fire"};
         document.getElementById("clubBossArtwork").replaceChildren(createBattleArtwork(boss, "enemy", false));
@@ -598,7 +598,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-cries1").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-score1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,
@@ -1079,7 +1079,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
     let onlineNativeActive=false;
-  window.showSection = function(sectionId, initialTab) {
+  window.showSection = function(sectionId, initialTab, returningToStory=false) {
     if(onlineNativeActive)return; // Online screen owns its controls until the server match is left.
     // The confirmed discovery owns the screen until Next.
     if(scannerRevealActive)return;
@@ -1234,7 +1234,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
     currentSection = sectionId;
-    if(sectionId!=="battleSection"||!secureWildPending())globalThis.window?.ScanbornMusic?.scene(sectionId==="scannerSection"?"scanner":sectionId==="battleSection"&&pendingWildEncounter?"wild":"home",changedSection);
+    if(!returningToStory&&!lostChart?.playing?.()&&(sectionId!=="battleSection"||!secureWildPending()))
+      globalThis.window?.ScanbornMusic?.scene(sectionId==="scannerSection"?"scanner":sectionId==="battleSection"&&pendingWildEncounter?"wild":"home",changedSection);
     if(sectionId==="homeSection"){renderHomeEnergy();renderVisibleDailyPlay();}
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(changedSection&&sectionId==="bestiarySection")window.scrollTo?.(0,bestiaryScroll);
@@ -7159,7 +7160,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           // Use the ordinary navigation path for camera teardown, animations and auto battle.
           if(currentSection==="scannerSection"||currentSection==="battleSection"){
-            window.showSection("homeSection");
+            window.showSection("homeSection",undefined,true);
             if(currentSection!=="homeSection")return false;
           }
           return true;
@@ -11342,6 +11343,9 @@ function activateRivalMember(index) {
   if(globalThis.window?.ScanbornCries&&currentSection==="battleSection"&&battleArena.style.display==="block")
     window.ScanbornCries.switchIn?.(currentBattle.enemy,"enemy");
   const activeRival = currentBattle.rivalSquad[index];
+  const music=globalThis.window?.ScanbornMusic;
+  if(music&&currentSection==="battleSection"&&battleArena.style.display==="block")
+    music.scene(music.battleTrack(currentBattle));
   if (activeRival.boss) {
     battleMatchup.textContent = "👑 " + activeRival.bossTitle + " has entered!";
   }
@@ -17377,7 +17381,7 @@ window.ScanbornNativePvP={
     battleItemsPanel.hidden=true;squadSwitchPanel.hidden=true;squadRoster.replaceChildren();
     document.getElementById('battleRewardSummary').hidden=true;document.getElementById('battleNextSteps').hidden=true;
     globalThis.window?.ScanbornBattleFX?.reset();globalThis.window?.ScanbornWeather?.sync(null);
-    if(match.phase==='active')globalThis.window?.ScanbornMusic?.scene('arena',true);
+    if(match.phase==='active')globalThis.window?.ScanbornMusic?.scene('online',true);
     window.scrollTo?.(0,0);return true;
   },
   frame:onlineNativeFrame,

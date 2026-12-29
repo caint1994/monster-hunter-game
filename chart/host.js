@@ -14,6 +14,11 @@ if(!chartHost){
   function fail(){failed=true;chartHost.failed()}
   function check(event){if(event.error||event.message)fail()}
   window.addEventListener('error',check);
+  // Story opens in its own document. Its gestures do not bubble to the game.
+  function unlockMusic(event){if(event.isTrusted)chartHost.unlockMusic?.()}
+  for(const name of ['pointerdown','keydown','touchend','click']){
+    window.addEventListener(name,unlockMusic,{capture:true,passive:true});
+  }
   const vaultFiles=new Set(['world','roads','controls','coast','awakening','last-knock']);
   const dawnFiles=new Set(['genesis','roads','controls','coast','world','atlas','dawn-land','dawn-art','dawn-ascent']);
   const springFiles=new Set(['roads','controls','coast','world','wellspring','awakening','letter-art','spring-letters']);

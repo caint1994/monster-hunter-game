@@ -32,7 +32,7 @@ test("music defaults on, starts on first gesture and saves only device preferenc
  assert.equal(calls.length,0);assert.equal(els.musicToggle["aria-pressed"],"true");
  assert.match(els.musicStatus.textContent,/first tap/);
  doc.dispatchEvent(new Event("touchend"));await tick();assert.equal(player.status().playing,"scanner");
- assert.match(calls[1],/V2-02-Scanner/);assert.equal(sources[0].loop,true);
+ assert.match(calls[1],/score-scanner\.mp3/);assert.equal(sources[0].loop,true);
  player.setVolume(70);assert.equal(values.get(keys.volume),"70");assert.equal(values.get(keys.enabled),"on");
  assert.deepEqual([...values.keys()].sort(),Object.values(keys).sort());
  player.setEnabled(false);await tick();assert.equal(player.status().playing,null);assert.ok(sources.every(s=>s.stopped));player.destroy();
@@ -69,7 +69,7 @@ test("fast navigation and hiding cancel pending fetches and resume the correct l
  pending[1].resolve();await tick();assert.equal(player.status().playing,"wild");
  player.scene("scanner");await tick();doc.hidden=true;doc.dispatchEvent(new Event("visibilitychange"));await tick();
  assert.equal(pending.at(-1).signal.aborted,true);assert.equal(player.status().playing,null);
- doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));await tick();assert.match(pending.at(-1).url,/V2-02-Scanner/);
+ doc.hidden=false;doc.dispatchEvent(new Event("visibilitychange"));await tick();assert.match(pending.at(-1).url,/score-scanner\.mp3/);
  pending.at(-1).resolve();await tick();assert.equal(player.status().playing,"scanner");
  player.destroy();
 });
@@ -77,7 +77,8 @@ test("failed audio is isolated, retries on next gesture, and battle routing is d
  const {player,pending,doc}=fixture({},true);player.setEnabled(true);await tick();
  pending[0].reject(Error("network"));await tick();assert.equal(player.status().failed,true);
  doc.dispatchEvent(new Event("pointerdown"));await tick();pending.at(-1).resolve();await tick();assert.equal(player.status().playing,"home");player.destroy();
- for(const b of [{secretCode:"x"},{championship:true},{towerFloor:1},{rivalLadder:true},{rivalNumber:4},{regionIndex:0},{storyTrial:0}])assert.equal(battleTrack(b),"rival");
+ for(const b of [{secretCode:"x"},{championship:true}])assert.equal(battleTrack(b),"boss");
+ for(const b of [{towerFloor:1},{rivalLadder:true},{rivalNumber:4},{regionIndex:0},{storyTrial:0}])assert.equal(battleTrack(b),"rival");
  assert.equal(battleTrack({wildEncounter:true,regionIndex:null,storyTrial:null}),"wild");
  assert.equal(battleTrack({standardNumber:1,regionIndex:null,storyTrial:null}),"arena");
  for(const file of Object.values(paths)){const p=path.join(__dirname,"../assets/music",file);assert.ok(fs.statSync(p).size>10000);}
@@ -340,4 +341,53 @@ test("missing, hidden, muted and dismissed monster calls cannot leak into a late
  assert.equal(await player.switchIn({name:"Emberfang",radiant:true},"player"),false);
  assert.equal(sources.length,0);
  assert.equal(await player.discovery("Emberfang"),true);
+});
+
+test("soundtrack inventory matches the fourteen loops and three one-shot cues",async()=>{
+ const expectedLoops="home town coast grove forge sky deep vault scanner wild arena rival online boss".split(" ");
+ const events=["discovery","victory","defeat"];
+ const dir=path.join(__dirname,"../assets/music");
+ assert.deepEqual(Object.keys(paths).sort(),[...expectedLoops,...events].sort());
+ assert.equal(new Set(Object.values(paths)).size,17);
+ assert.deepEqual(fs.readdirSync(dir).filter(x=>x.endsWith(".mp3")).sort(),Object.values(paths).sort());
+ const {player,sources}=fixture();
+ player.unlock();await tick();
+ for(const track of expectedLoops){
+  player.scene(track,true);await tick();
+  assert.equal(player.status().playing,track);assert.equal(sources.at(-1).loop,true);
+ }
+ for(const track of events){
+  player.cue(track,null,"town");await tick();
+  assert.equal(player.status().playing,track);assert.equal(sources.at(-1).loop,false);
+  sources.at(-1).onended();await tick();
+  assert.equal(player.status().playing,"town");
+ }
+ player.destroy();
+});
+test("guardians, training, Riven, online matches and mid-fight bosses get the right theme",()=>{
+ for(const [arenaEncounter,track] of [
+  [{training:true},"wild"],[{id:"escape:5"},"wild"],[{id:"riven"},"rival"],
+  [{id:"duel:nella"},"rival"],[{id:"route:2:2",trainer:"Rumi"},"rival"],
+  [{id:"duel:sovereign",boss:true},"boss"],[{id:"finale",boss:true},"boss"],
+  [{legendaryTrial:{}},"boss"],[{drill:{}},"arena"]
+ ])assert.equal(battleTrack({arenaEncounter}),track);
+ const b={rivalLadder:true,rivalSquad:[{}, {boss:true}],activeRivalIndex:0};
+ assert.equal(battleTrack(b),"rival");b.activeRivalIndex=1;
+ assert.equal(battleTrack(b),"boss");assert.equal(battleTrack({online:true}),"online");
+});
+test("overlapping calls duck the music once without changing the saved volume",async()=>{
+ const {player,gains,contexts,values}=fixture();player.unlock();await tick();player.setVolume(67);
+ const changes=[];gains[1].gain.setTargetAtTime=(value,time)=>changes.push([value,time]);
+ player.duck(1);contexts[0].currentTime=.2;player.duck(.4);player.duck(2);
+ assert.deepEqual(changes,[[.54,0],[1,1],[.54,.2],[1,2.2]]);
+ assert.equal(values.get(keys.volume),"67");assert.equal(gains[0].gain.value,.67);
+ player.destroy();
+});
+test("a missed fanfare returns to the intended scene and never replays on a later tap",async()=>{
+ const {player,pending,doc}=fixture({},true);
+ player.scene("boss");player.unlock();await tick();pending[0].resolve();await tick();
+ player.cue("victory","result","town");await tick();pending[1].reject(Error("offline"));await tick();
+ assert.match(pending[2].url,/score-town/);pending[2].resolve();await tick();
+ doc.dispatchEvent(new Event("pointerdown"));await tick();assert.equal(pending.length,3);
+ assert.equal(player.status().playing,"town");player.destroy();
 });
