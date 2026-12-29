@@ -378,8 +378,8 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
   const {context,page,errors}=await fixture();
   try{
     await page.evaluate(()=>window.showSection("scannerSection"));
-    // 0299770000093 rolls a Common Infernodrake in roster v5, matching Fixture-0.
-    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[9,972,2445];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+    // 0299770003490 rolls a Common Infernodrake in roster v6, matching Fixture-0.
+    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[349,506,629];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
     async function scan(){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
@@ -1682,7 +1682,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   await acknowledgeDiscovery(page);
   await page.locator("#monsterPanel").getByRole("button",{name:"Start your first battle"}).click();
   await page.locator("#battleArena").waitFor({state:"visible"});await fits();
-  assert.match(await page.locator("#enemyBattleMonster").innerText(),/Aquavelle/);
+  assert.match(await page.locator("#enemyBattleMonster").innerText(),/Pearlora/);
   const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
   for(let i=0;i<24&&!await result.isVisible();i++){
    await attack.click({timeout:10000});await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);
@@ -1742,7 +1742,7 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
   const {context,page,errors}=await fixture({width:320,reducedMotion:"no-preference"});
   try{
     await page.evaluate(()=>{
-      window.__qolRewardSeeds=[9,37,2,14];
+      window.__qolRewardSeeds=[349,37,2,14];
       window.cries=[];
       window.ScanbornCries={discovery:m=>window.cries.push([m.name,document.getElementById("scannerRevealDialog").dataset.scanPhase])};
       showSection("scannerSection");
@@ -1857,7 +1857,7 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   assert.equal(await page.evaluate(()=>window.ScanbornSound.context()),null);
   assert.deepEqual(await saved(page),before);
   await page.evaluate(()=>window.showSection("scannerSection"));await waitTrack("scanner");
-  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[9,972,2445];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[349,506,629];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
   await page.locator("#startButton").click();
   await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
   await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
@@ -3057,7 +3057,7 @@ async function importGuestSave(page,buffer){
 test("Backup restores the scan streak earned by three distinct camera scans",async()=>{
   const {context,page,errors}=await fixture();
   try{
-    await page.evaluate(()=>{window.__qolRewardSeeds=[9,37,2];showSection("scannerSection");});
+    await page.evaluate(()=>{window.__qolRewardSeeds=[349,37,2];showSection("scannerSection");});
     for(const barcode of ["9900000000141","5901234123457","5901234123464"]){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
