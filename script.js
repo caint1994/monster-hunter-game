@@ -5732,7 +5732,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     trainingPanel.append(trainingHelp);
     if(centre&&window.ScanbornTrainingDrills){
       trainingPanel.append(centre.records(monster,allocation,busy||!collectionWritable,
-        (key,tier)=>startStatChallenge(monster,key,tier)));
+        (key,tier)=>startStatChallenge(monster,key,tier),spent>=budget));
     }else{
       const warning=document.createElement("p");
       warning.textContent="Training games could not load. Reload to try again. Crystals still work.";
@@ -7421,8 +7421,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const title=document.createElement("strong");
       title.textContent="Slot "+(index+1)+": "+(monster.nickname||monster.name)+" • Lv "+monster.level;
       const detail=document.createElement("p");
-      const type=getBattleType(monster),role=getRole(monster);
-      detail.textContent=monster.rarity+" • "+(battleTypeNames[type]||type)+" type • "+roleInfo[role][1];
+      const elements=battleElements(monster).map(type=>battleTypeNames[type]||type);
+      detail.textContent=monster.rarity+" • "+elements.join(" / ")+" • "+roleInfo[getRole(monster)][1];
       const statGrid=document.createElement("div");
       statGrid.className="squad-comparison-stats";
       for(const [label,key] of dimensions){
@@ -7449,7 +7449,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(title,detail,statGrid,kit);
       list.append(card);
     }
-    const types=new Set(selectedSquad.map(getBattleType));
+    const types=new Set(selectedSquad.flatMap(battleElements));
     const roles=new Set(selectedSquad.map(getRole));
     const teamNote=document.createElement("p");
     teamNote.className="squad-comparison-note";
@@ -7506,8 +7506,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(selectedSquad.length===3){
       if(roleFormation(selectedSquad)==="versatile")addTip("Formation bonus:","Three different roles provide Role Balance (+5% HP, or +7% total with Elemental Balance).");
       else if(roleFormation(selectedSquad)==="mastery")addTip("Formation bonus:","Matching roles provide Role Mastery (+10 starting Signal).");
-      if(types.size===3)addTip("Type bonus:","Three different elements provide Elemental Balance (+5% HP, or +7% total with Role Balance).");
-      else if(types.size===1)addTip("Type bonus:","Matching elements provide Type Unity (+10 starting Signal).");
+      // Squad bonuses use primary types, even when the squad covers more elements.
+      const primaryCount=new Set(selectedSquad.map(getBattleType)).size;
+      if(primaryCount===3)addTip("Type bonus:","Three different primary types provide Elemental Balance (+5% HP, or +7% total with Role Balance).");
+      else if(primaryCount===1)addTip("Type bonus:","Matching primary types provide Type Unity (+10 starting Signal).");
     }
     if(!developerPracticeSelected&&!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<campaignLadderLimit){
       const next=standardStage(standardCleared()+1);
@@ -7630,7 +7632,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const exact=Array.isArray(target.opponents)&&target.opponents.length>0;
     const foes=exact?target.opponents.map(battleElements):[...new Set(target.types)].map(type=>[type]);
     const enemyTypes=[...new Set(foes.flat())];
-    const ownTypes=team.map(getBattleType);
+    const ownTypes=team.flatMap(battleElements);
     const ownRoles=team.map(getRole);
     const counters=foes.filter(types=>team.some(monster=>squadAttackTypes(monster).some(type=>typeFactor(type,types)>1)));
     const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>typeFactor(enemy,battleElements(monster))>1));
@@ -8636,7 +8638,7 @@ function selectBattleMode(mode) {
       if(!team.length){if(status)status.textContent="No Scanborn are currently available for battle.";return;}
       selectedSquad=team;
       renderBattleSelection(true,true);
-      if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.map(getBattleType)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles, "+new Set(team.flatMap(squadCounterTypes)).size+"/"+standardTypes.length+" enemy elements countered by equipped moves.";
+      if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.flatMap(battleElements)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles, "+new Set(team.flatMap(squadCounterTypes)).size+"/"+standardTypes.length+" enemy elements countered by equipped moves.";
       return;
     }
     // Score each candidate once, rather than recalculating six stats in every

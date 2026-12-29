@@ -1,16 +1,128 @@
-const {chromium,devices}=require('playwright'),assert=require('node:assert/strict');
-(async()=>{
- const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/tmp/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});
- const p=await b.newPage({...devices['iPhone 13']});const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&!m.text().includes('willReadFrequently'))errors.push(m.text())});
- await p.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><button id="control">Action</button><dialog id="d"><div id="stage" class="reward-stage"><span class="reward-core">Reward</span></div></dialog>');
- await p.addStyleTag({path:'progression-effects.css'});await p.evaluate(()=>{let t=0,seq=0,jobs=new Map();Object.defineProperty(performance,'now',{value:()=>t});window.requestAnimationFrame=f=>{jobs.set(++seq,f);return seq};window.cancelAnimationFrame=id=>jobs.delete(id);window.step=ms=>{t+=ms;let f=[...jobs.values()];jobs.clear();f.forEach(cb=>cb(t))};window.pending=()=>jobs.size;window.media={matches:false,addEventListener(){}};window.matchMedia=()=>media;window.pix=e=>{const c=e?.querySelector('canvas');if(!c)return 0;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>8)n++;return n};});
- await p.addScriptTag({path:'progression-effects.js'});
- for(const type of ['fire','water','earth','electric','frost','leaf','shadow','light','wind','toxic','metal','psychic','undead']){
-  const r=await p.evaluate(type=>{ScanbornProgressionFX.notify({kind:'monster',type,title:'LEVEL UP',label:'Example',detail:'Level 25 → 26',art:()=>document.createElement('div')});step(600);const n=document.querySelector('.scanborn-progression-notice');let a=pix(n),hit=getComputedStyle(n).pointerEvents,bounds=n.getBoundingClientRect();step(3500);return [a,hit,bounds.width,bounds.right,pending(),!!document.querySelector('.scanborn-progression-notice')]},type);assert.ok(r[0]>200,type);assert.equal(r[1],'none');assert.ok(r[2]<=390&&r[3]<=390);assert.deepEqual(r.slice(4),[0,false]);
- }
- for(const stat of ['hp','attack','defence','specialAttack','specialDefence','speed']){assert.ok(await p.evaluate(stat=>{ScanbornProgressionFX.notify({kind:'monster',type:'water',title:'STAT UPGRADED',label:'Tideclaw',stat});step(750);let n=pix(document.querySelector('.scanborn-progression-notice'));step(4000);return n},stat)>250)}
- for(const e of [{kind:'monster',ability:true,max:true,stars:[0,1,2,3,4,5],crystal:true},{kind:'medal',type:'water'},{kind:'medal',type:'fire'},{kind:'medal',type:'earth'},{kind:'medal',type:'electric'},{kind:'champion'},{kind:'rank'}]){assert.ok(await p.evaluate(e=>{ScanbornProgressionFX.notify({...e,title:'Milestone',label:'Saved'});step(1100);let n=pix(document.querySelector('.scanborn-progression-notice'));step(4000);return n},e)>250)}
- for(const kind of ['gear','expedition']){const r=await p.evaluate(kind=>{let d=document.querySelector('#d'),s=document.querySelector('#stage');s.replaceChildren();d.showModal();ScanbornProgressionFX.modal(s,{kind,type:'water'});step(700);let a=pix(s);step(3500);let z=pix(s);d.close();return [a,z,pending()]},kind);assert.ok(r[0]>250&&r[1]>250);assert.equal(r[2],0)}
- await p.evaluate(()=>{media.matches=true;ScanbornProgressionFX.notify({kind:'monster',title:'Reduced motion',label:'Saved'});});assert.equal(await p.evaluate(()=>pending()),0);assert.ok(await p.locator('.scanborn-progression-notice').isVisible());await p.evaluate(()=>ScanbornProgressionFX.clear());
- assert.deepEqual(errors,[]);await b.close();console.log('PASS all 13 elemental effects; six stats; six prestige stars; ability, level 100, essence, four medals, trophy, rank, equipment, expedition, reduced motion, pointer safety and cleanup on iPhone viewport');
-})().catch(e=>{console.error(e);process.exit(1)});
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {createRequire} = require('node:module');
+const {join} = require('node:path');
+const {runInNewContext} = require('node:vm');
+const deps = createRequire(join(__dirname, 'tests/gifting/package.json'));
+const {chromium, devices} = deps('playwright');
+
+test('progression effects render every battle type, training stat and milestone on mobile', async t => {
+  // Compare the full registry with the game before painting. A missing type would
+  // otherwise fall back to Light and still draw a non-empty canvas.
+  const source = readFileSync(join(__dirname, 'script.js'), 'utf8');
+  const chart = source.slice(source.indexOf('const battleTypeNames'), source.indexOf('const standardTypes'));
+  const names = {...runInNewContext(chart + ';battleTypeNames')};
+  assert.equal(Object.keys(names).length, 15);
+  assert.equal(names.insect, 'Insect');
+  assert.equal(names.warrior, 'Warrior');
+
+  const binary = process.env.SCANBORN_CHROMIUM_EXECUTABLE || process.env.CHROMIUM_PATH;
+  const bundled = binary ? null : deps('@sparticuz/chromium').default;
+  const browser = await chromium.launch({
+    executablePath: binary || await bundled.executablePath(),
+    args: binary ? ['--no-sandbox', '--disable-dev-shm-usage'] : bundled.args
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({...devices['iPhone 13']});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => {
+    if (msg.type() === 'warning' && !msg.text().includes('willReadFrequently')) errors.push(msg.text());
+  });
+  await page.setContent(`
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <dialog><div id="stage" class="reward-stage"><span class="reward-core">Reward</span></div></dialog>
+  `);
+  await page.addStyleTag({path: join(__dirname, 'progression-effects.css')});
+  // Advance one animation frame at a time, independent of CI CPU and frame rates.
+  await page.evaluate(() => {
+    let now = 0, sequence = 0;
+    const jobs = new Map();
+    Object.defineProperty(performance, 'now', {value: () => now});
+    window.requestAnimationFrame = callback => {
+      jobs.set(++sequence, callback);
+      return sequence;
+    };
+    window.cancelAnimationFrame = id => jobs.delete(id);
+    window.step = ms => {
+      now += ms;
+      const callbacks = [...jobs.values()];
+      jobs.clear();
+      for (const draw of callbacks) draw(now);
+    };
+    window.pending = () => jobs.size;
+    window.pixels = host => {
+      const canvas = host.querySelector('canvas');
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 8) count++;
+      return count;
+    };
+  });
+  await page.addScriptTag({path: join(__dirname, 'progression-effects.js')});
+  const {palette, stats, stars} = await page.evaluate(() => ScanbornProgressionFX);
+  assert.deepEqual(Object.fromEntries(Object.entries(palette).map(([key, entry]) => [key, entry[0]])), names);
+  const statKeys = ['hp', 'attack', 'defence', 'specialAttack', 'specialDefence', 'speed'];
+  assert.deepEqual(Object.keys(stats).sort(), statKeys.sort());
+  assert.equal(stars.length, 6);
+
+  async function checkNotice(event, ms, minPixels = 250) {
+    const result = await page.evaluate(({event, ms}) => {
+      const accepted = ScanbornProgressionFX.notify({
+        title: 'Milestone', label: 'Saved', detail: 'Level 25 → 26',
+        art: () => document.createElement('div'), ...event
+      });
+      step(ms);
+      const notice = document.querySelector('.scanborn-progression-notice');
+      const bounds = notice.getBoundingClientRect();
+      const sample = {
+        accepted, pixels: pixels(notice), pointerEvents: getComputedStyle(notice).pointerEvents,
+        accent: notice.style.getPropertyValue('--progression-accent'),
+        fits: bounds.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth
+      };
+      step(4000);
+      return {...sample, pending: pending(), removed: !notice.isConnected};
+    }, {event, ms});
+    const name = event.stat || event.type || event.kind;
+    assert.ok(result.accepted && result.pixels > minPixels, name);
+    assert.equal(result.pointerEvents, 'none', name);
+    if (event.type) assert.equal(result.accent, palette[event.type][1], name);
+    assert.ok(result.fits && result.removed, name);
+    assert.equal(result.pending, 0, name);
+  }
+  for (const type of Object.keys(names)) await checkNotice({kind: 'monster', type}, 600, 200);
+  for (const stat of statKeys) await checkNotice({kind: 'monster', type: 'water', stat}, 750);
+  await checkNotice({kind: 'monster', ability: true, max: true, stars: [0, 1, 2, 3, 4, 5], crystal: true}, 1100);
+  for (const type of ['water', 'fire', 'earth', 'electric']) await checkNotice({kind: 'medal', type}, 1100);
+  for (const kind of ['champion', 'rank']) await checkNotice({kind}, 1100);
+
+  for (const kind of ['gear', 'expedition']) {
+    const result = await page.evaluate(kind => {
+      const dialog = document.querySelector('dialog'), stage = document.getElementById('stage');
+      stage.querySelector('canvas')?.remove();
+      dialog.showModal();
+      const accepted = ScanbornProgressionFX.modal(stage, {kind, type: 'water'});
+      step(700);
+      const first = pixels(stage);
+      step(3500);
+      const final = pixels(stage);
+      dialog.close();
+      return {accepted, first, final, pending: pending()};
+    }, kind);
+    assert.ok(result.accepted && result.first > 250 && result.final > 250, kind);
+    assert.equal(result.pending, 0, kind);
+  }
+
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const reduced = await page.evaluate(() => {
+    ScanbornProgressionFX.notify({kind: 'monster', title: 'Reduced motion', label: 'Saved'});
+    const notice = document.querySelector('.scanborn-progression-notice');
+    const result = {visible: notice.getBoundingClientRect().height > 0, pixels: pixels(notice), pending: pending()};
+    ScanbornProgressionFX.clear();
+    return {...result, removed: !notice.isConnected};
+  });
+  assert.ok(reduced.visible && reduced.pixels > 0 && reduced.removed);
+  assert.equal(reduced.pending, 0);
+  assert.deepEqual(errors, []);
+});
