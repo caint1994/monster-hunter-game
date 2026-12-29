@@ -1,6 +1,12 @@
 'use strict';
 // Route 09 · The Borrowed Lights. Keep the story separate from the original
 // seven checkpoint wins so older saves can investigate in either direction.
+// The host saves the story and score together. Previews have no puzzle records.
+function lotusChallenge(index,complete){
+ if(previewMode)return complete();
+ lotusPuzzles.open(index,complete)
+}
+
 const lanternMarsh=(()=>{
  const here=()=>onRoad()&&progress.roads.active===8;
  const state=()=>progress.roads.marsh;
@@ -17,6 +23,7 @@ const lanternMarsh=(()=>{
   stop('marshChimes','Bell caps',113,70,'Play',110),
   stop('marshBeacon','Last lantern',136,20,'Light',125)
  ];
+ const boards={marshLilies:0,marshSluice:1,marshNursery:2};
  const artKeys=['lamp','reed','lilies','sluice','nursery','mirror','chimes','beacon'];
  const goals=['Inspect the lamp','Listen to the reeds','Guide the frog','Set the sluice',
   'Free the fireflies','Aim the mirror','Play the chimes','Light the beacon'];
@@ -54,9 +61,9 @@ const lanternMarsh=(()=>{
  function arrive(){show('arrival')}
  function next(){go(roadGoal().target)}
  function entry(n,replay=false){show('entry',{n,replay,glow:state().glow})}
- function solve(n){
+ function solve(n,save=true){
   if(!here()||n!==state().step||sites[n].x>=nextGate())return;
-  state().step++;remember(true);sound('glass');entry(n)
+  state().step++;if(save)remember(true);sound('glass');entry(n)
  }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
@@ -67,8 +74,9 @@ const lanternMarsh=(()=>{
   if(n>=0){
    if(n<state().step)return entry(n);
    if(n>state().step)return next();
-   return show(artKeys[n],{n,last:-1,checked:0,pad:0,level:5,opened:[false,false,false],
-    dir:3,notes:[],lights:[false,true,false],wrong:false})
+   const index=boards[o.kind];
+   if(index!==undefined)return lotusChallenge(index,()=>solve(n,false));
+   return show(artKeys[n],{n,last:-1,checked:0,dir:3,notes:[],lights:[false,true,false],wrong:false})
   }
   if(!caches.includes(o)||found(o))return;
   state().found.push(o.n);remember(true);sound('glass');show('cache',{cache:o});
@@ -87,27 +95,6 @@ const lanternMarsh=(()=>{
    case 'reed':
     if(i===1)solve(1);else d.wrong=true;
     break;
-   case 'lilies':{
-    if(i===2){d.pad=0;break}
-    const dest=d.pad+i+1;
-    if(dest===2||dest>4){d.wrong=true;break}
-    d.pad=dest;
-    if(dest===4)solve(2);
-    break
-   }
-   case 'sluice':
-    if(i===1){
-     if(d.level===2)solve(3);else d.wrong=true
-    }else d.level=clamp(d.level+(i===0?-2:1),0,6);
-    break;
-   case 'nursery':{
-    // Release one brood at a time so the younger fireflies can follow.
-    const order=[1,0,2],count=d.opened.filter(Boolean).length;
-    if(i!==order[count]){d.wrong=true;break}
-    d.opened[i]=true;
-    if(count===2)solve(4);
-    break
-   }
    case 'mirror':
     if(i===1){
      if(d.dir===1)solve(5);else d.wrong=true
@@ -198,7 +185,7 @@ const lanternMarsh=(()=>{
  const pages=[
   ['A lamp full of stars','“No soot,” Iona says. “No flame either.”','The old lamps held wild fireflies.','There’s one left. It flies to a glass reed.','A second light moves inside the stem.'],
   ['A stolen reflection','The reed is hollow. The light is a reflection.','A line of false stars runs under the water.','A little frog is circling the same lily.','It’s been following them all night.'],
-  ['An unexpected guide','The frog lands with a very small splash.','It hops down to a rusted sluice.','Two pale rings run around the old post.','The water is three marks too high.'],
+  ['An unexpected guide','The frog lands with a very small splash.','It hops down to a rusted sluice.','Two pale rings run around the old post.','The water sits above the second ring.'],
   ['The boat under the bridge','A reed skiff drifts out of the shadows.','Use Finds to ride back to any moon drop.','You can hear wings behind the shutters.','Someone has been collecting fireflies.'],
   ['The keeper’s promise','“I put them here for one night,” Bea says.','“They chased the reflections into the water.','I thought the glass would be gone by dawn.”','A beam sweeps across Mirror Pool.'],
   ['A light that listens','The swarm turns east with the beam.','The reeds are copying each flash.','Two mushroom caps echo the rhythm.','One low note. Two high. One low.'],
@@ -267,22 +254,6 @@ const lanternMarsh=(()=>{
      d.wrong?'Only the wind answers. Try another stem.':'A spark catches on the rim of the glass.',
      d.wrong?'The middle stem stands tallest.':'“It flew as high as it could.”');
     options(['Left reed','Middle reed','Right reed']);break;
-   case 'lilies':
-    art('lilies','A leap in the dark','LILY RUN   /   FIVE PADS');
-    lines('Help the frog reach pad 5.','Skip the torn leaf on pad 3.',
-     d.wrong?'Find a safe landing. Try a different hop.':'Hop one pad or leap across two.',
-     'Standing on pad  '+(d.pad+1)+' / 5');
-    options(['Hop  +1','Leap  +2','Restart']);break;
-   case 'sluice':
-    art('sluice','High water','OLD SLUICE   /   BRIDGE CHANNEL');
-    lines('Water  ·  '+d.level+' of 6    /    Target 2','Drain two marks or let one back in.','Latch the gate level with the second ring.',
-     d.wrong?(d.level<2?'Too low. Let water in.':'Too high. Open the drain.'):'A boat is wedged under the bridge.');
-    options(['Drain  −2','Latch','Fill  +1']);break;
-   case 'nursery':
-    art('nursery','Open the nursery','GLOW GARDEN   /   KEEPER BEA');
-    lines('Release the oldest fireflies first.','The middle jar is the oldest.','The youngest are on the right.',
-     d.wrong?'Let the older ones lead the way.':'Open jars  ·  '+d.opened.filter(Boolean).length+' / 3');
-    options(['Left jar','Middle jar','Right jar'],d.opened);break;
    case 'mirror':
     art('mirror','Across the water','MIRROR POOL   /   SUNSET');
     lines('Send a clear beam to the east bank.','Each turn moves the beam a quarter circle.',

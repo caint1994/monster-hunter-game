@@ -4,7 +4,7 @@
 // the story board may write a checkpoint or continue its own quest.
 function puzzleCollection(section,name,version,firstSeed=0,folder=section){
  const hasTargets=firstSeed>0;
- const modes=['forest','voltage','ghost','wings','forge'].includes(section)?['standard','expert']:null;
+ const modes=['forest','voltage','ghost','wings','forge','lotus'].includes(section)?['standard','expert']:null;
  function earn(record,n,mode,perfect){
   const result=record[mode];
   let changed=false;
@@ -79,6 +79,9 @@ function puzzleCollection(section,name,version,firstSeed=0,folder=section){
    finish:perfect=>leave(true,perfect),
    back:()=>leave(false)
   };
+  // A beacon choice is part of the journey, independent of a shuffled
+  // practice seed. Keep the colour Terra recorded when the story began.
+  if(section==='lotus')session.glow=journey.fen?.heart?.glow||journey.roads?.marsh?.glow||'gold';
   if(hasTargets){
    // Mix the saved field seed separately for each board. Retries, re-entry
    // and reloads keep the same combination without sharing a random stream.
@@ -129,3 +132,4 @@ const voltagePuzzles=puzzleCollection('voltage','Copper Heights & Stormspire','2
 const ghostPuzzles=puzzleCollection('ghost','Aurora Spine & Frostlock Pass','20261229-ghost1',29);
 const flightPuzzles=puzzleCollection('wings','Cloudwalk & Skyreach','20261229-wings1',36,'flight');
 const forgePuzzles=puzzleCollection('forge','Foundry Run & Ironveil','20261229-forge1',43);
+const lotusPuzzles=puzzleCollection('lotus','Lantern Marsh & Glassfen','20261229-lotus1',50);

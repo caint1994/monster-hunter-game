@@ -1,0 +1,39 @@
+/* Lantern Marsh · the old post line */
+.lm-pond,.lm-dam,.lm-nursery{
+ width:min(100%,380px);border:2px solid #59bcbc;border-radius:18px;
+ box-shadow:inset 0 0 0 3px #0c203a,inset 0 7px 18px #060e29,0 3px #050f21;
+ background:radial-gradient(ellipse at 40% 65%,#186976,#123759 58%,#16263f)
+}
+.lm-pond{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px;padding:7px}
+.lm-pad{padding:0;border:none;min-width:0;min-height:44px;background:none;box-shadow:none}
+.lm-pad svg{display:block;width:100%;height:clamp(44px,17cqw,68px)}
+.lm-pad:disabled{opacity:1}
+.lm-pad:enabled{border-radius:50%;background:radial-gradient(ellipse,#ffda6966 25%,#ffe68317 59%,transparent 71%)}
+.lm-pad:enabled svg{filter:drop-shadow(0 0 3px #ffe985b0)}
+.lm-dam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:7px 9px 12px;gap:7px;
+ --post:clamp(112px,38cqw,156px);--line:calc(7px + var(--post) * (1 - .095 * var(--water)));
+ background:linear-gradient(#131f3a,#193758 var(--line),#8dfcf4 var(--line),#8dfcf4 calc(var(--line) + 2px),#298698 calc(var(--line) + 3px),#15506a)}
+.lm-dam>div{display:grid;justify-items:center;gap:7px;min-width:0}
+.lm-dam svg{width:100%;height:var(--post)}
+.lm-lift,.lm-hatch{width:100%;padding:0;min-height:44px;color:#eefcff;
+ background:linear-gradient(#2a6e81,#153f5b);border-color:#75cdf0;font-size:clamp(16px,5cqw,19px)}
+.lm-lift:disabled,.lm-hatch:disabled{opacity:.62;background:#102f40}
+.lm-nursery{display:grid;gap:14px;padding:16px 6px 13px;
+ background:radial-gradient(ellipse at 50% 25%,#1f6060,#152844 73%)}
+.lm-jars,.lm-row{display:flex;justify-content:center}
+.lm-jars svg{width:100%;min-width:0;max-width:72px}
+.lm-row{gap:9px;padding-inline:7px}
+.lm-hatch{font-size:25px;max-width:85px}
+.lm-hatch[data-k="open"]{font-size:17px;max-width:125px}
+.lm-hatch[data-k="open"]:enabled{color:#35203f;border-color:#fff3b7;background:linear-gradient(#fff0ae,#ffb351)}
+@media(max-height:735px){
+ .lm-pad svg{height:46px}
+ .lm-dam{--post:108px}
+ .lm-jars svg{max-height:112px}
+}
+@media(max-height:595px){
+ .lm-pad svg{height:42px}
+ .lm-pond{gap:3px}
+ .lm-dam{--post:94px}
+ .lm-jars svg{max-height:94px}
+}

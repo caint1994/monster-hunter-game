@@ -44,6 +44,7 @@ const fieldMenu=(()=>{
     ['ghost','Aurora Spine & Frostlock Pass','Trace the Ghost Transmission on Standard and Expert.'],
     ['wings','Cloudwalk & Skyreach','Follow Flight 07 through the Windway and the Eye of the Storm.'],
     ['forge','Foundry Run & Ironveil','Trace the rail signals to the last carriage.'],
+    ['lotus','Lantern Marsh & Glassfen','Follow the fireflies into the Glass Sanctum.'],
     ['previous','Back','Return to more options.']
   ];
   const social=[
@@ -57,6 +58,8 @@ const fieldMenu=(()=>{
 
   // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
   const art={
+    lotus:['#25716f','M1 6L5 7V4L8 1L11 4V7L15 6V10L12 13H4L1 10Z','M2 8L6 9L8 12H5L2 10Z M14 8L10 9L8 12H11L14 10Z M8 3L10 6L8 10L6 6Z','#ffb4e8','M2 14H14V15H2Z'],
+    goldLotus:['#b66428','M1 5H4V3H6L8 1L10 3H12V5H15V11L12 14H4L1 11Z','M2 6L6 8L8 12L10 8L14 6V10L11 13H5L2 10Z M8 3L10 6L8 10L6 6Z','#ffeb79','M2 2H4V4H2Z M12 2H14V4H12Z'],
     forge:['#ce6641','M3 1H13V3H15V11H13V13H15V15H11V13H5V15H1V13H3V11H1V3H3Z','M3 4H7V8H3Z M9 4H13V8H9Z M4 10H6V12H4Z M10 10H12V12H10Z','#98f7e2','M7 2H9V3H7Z'],
     goldForge:['#b15b23','M5 0H11V2H14V5H16V11H14V14H11V16H5V14H2V11H0V5H2V2H5Z','M5 2H11V3H13V5H14V11H13V13H11V14H5V13H3V11H2V5H3V3H5Z','#ffe273','M4 5H12V7H10V8H9V10H11V11H5V10H7V8H6V7H4Z'],
     wings:['#196690','M0 2L6 5H10L16 2V7L13 10H11L8 14L5 10H3L0 7Z','M1 4L7 7H9L15 4V6L12 9H10L8 12L6 9H4L1 6Z','#97f6ee','M6 7H10L8 10Z'],
@@ -83,6 +86,7 @@ const fieldMenu=(()=>{
   };
   const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
+    if(key==='lotus'&&lotusPuzzles.mastered())key='goldLotus';
     if(key==='forge'&&forgePuzzles.mastered())key='goldForge';
     if(key==='wings'&&flightPuzzles.mastered())key='goldWings';
     if(key==='ghost'&&ghostPuzzles.mastered()){
@@ -107,9 +111,9 @@ const fieldMenu=(()=>{
     byId('fieldIcon').innerHTML=glyph(key);
     byId('fieldLabel').textContent=label;
     let help=tip;
-    if(['voltage','ghost','wings','forge'].includes(key)){
-      const collection={voltage:voltagePuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles}[key];
-      const badge={wings:'Gold Wings Mastery',forge:'Gold Forge Mastery'}[key]||'Gold Mastery';
+    if(['voltage','ghost','wings','forge','lotus'].includes(key)){
+      const collection={voltage:voltagePuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles}[key];
+      const badge={wings:'Gold Wings Mastery',forge:'Gold Forge Mastery',lotus:'Gold Lotus Mastery'}[key]||'Gold Mastery';
       help=collection.mastered()?badge+' earned! All 14 Perfect Move flags collected.':
         collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn '+badge+'.';
     }
@@ -219,6 +223,7 @@ const fieldMenu=(()=>{
     if(key==='ghost')return ghostPuzzles.practice();
     if(key==='wings')return flightPuzzles.practice();
     if(key==='forge')return forgePuzzles.practice();
+    if(key==='lotus')return lotusPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();
