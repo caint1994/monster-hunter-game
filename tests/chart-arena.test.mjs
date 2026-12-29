@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -2295,16 +2295,26 @@ function shoalWalk(wins=0,step=0,beam='blue'){
 
 test('The Second Passenger follows both ferry lights, gates the post and remembers the fold at Starfall',()=>{
  for(const [beam,letter] of [['gold','sky'],['blue','sea']]){
-  const {run,requests,settle}=shoalWalk(0,0,beam);
+  const {run,requests,settle,solve,back,writes}=shoalWalk(0,0,beam);
   const goal=id=>assert.equal(run('roadGoal().target'),id);
   run("meetRoad(objectFor('roadRival'));challengeRoad(10);openPanel('roadBattle',{i:10,n:0});endRouteBattle(10,true)");
   assert.equal(requests.length,0);assert.equal(run('roadWins(10)'),0);
-  const attempts=[[0,1,2],[2,1,0,2],[0,1,2],[1,2,1],[1,0,1],
-   [1,beam==='blue'?2:0,1,0,1],[0,2,0,1],[1,0,0,1]];
+  const attempts=[[0,1,2],0,[0,1,2],[1,2,1],1,[1,beam==='blue'?2:0,1,0,1],2,[1,0,0,1]];
   for(const [n,keys] of attempts.entries()){
-   goal('shoalStop'+n);
-   run("meetRoad(objectFor('shoalStop"+n+"'))");
-   for(const k of keys)run('mirrorShoals.choose('+k+')');
+   const site='shoalStop'+n,meet=()=>run("meetRoad(objectFor('"+site+"'))");
+   const before=writes.length;
+   goal(site);meet();
+   if(Array.isArray(keys)){
+    for(const k of keys)run('mirrorShoals.choose('+k+')')
+   }else{
+    back();goal(site);assert.equal(run('progress.roads.shoals.step'),n);
+    run("meetRoad(objectFor('roadRival"+n+"'));challengeRoad(10)");
+    assert.equal(requests.length,0);
+    meet();solve(keys,'starlight');
+    assert.equal(writes.at(-1).roads.shoals.step,n+1);
+    meet();assert.equal(run('modal.n'),n)
+   }
+   assert.equal(writes.length,before+1);
    assert.equal(run('modal.page'),'entry','puzzle '+n);
    assert.equal(run('restoreRoads(progress).shoals.step'),n+1);
    const id='roadRival'+(n||''),battle='route:10'+(n?':'+n:'');
@@ -2392,28 +2402,40 @@ function islandStory(letter='sky'){
 
 test('The Sky Below keeps the postmark, individual dial patterns, two gallery locks and both replies',()=>{
  for(const [letter,reply] of [['sky','map'],['sea','warn']]){
-  const {run,visit,target,press,dial,settle,writes,requests}=islandStory(letter);
-  target('starIona');visit('skyKite');press(0,0,2,1);
+  const {run,visit,target,press,dial,settle,writes,requests,solve,back}=islandStory(letter);
+  function board(site,index){
+   const before=writes.length;
+   const saved=run('JSON.stringify(progress.star)');
+   visit(site);back();assert.equal(run('JSON.stringify(progress.star)'),saved);
+   visit(site);solve(index,'starlight');
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),index-2);
+   assert.equal(run('modal.letter'),letter);
+   assert.deepEqual(JSON.parse(run('JSON.stringify(progress.star)')),writes.at(-1).star);
+   visit(site);assert.equal(run('modal.page'),'entry');
+   assert.equal(writes.length,before+1)
+  }
+  target('starIona');visit('skyKite');assert.equal(run('modal'),null);
   assert.equal(run('progress.star.keys.length'),0);
   visit('starIona');assert.match(run('modal.lines[0]'),letter==='sky'?/paper bird/:/paper boat/);
   target('postBench');
-  for(const [site,key,moves] of [['tideLens','moon',[0,0,1]],['postBench','star',letter==='sky'?[0,2,1]:[1,2,0]],['skyKite','sun',[0,0,2,1]]]){
+  for(const [site,key,index] of [['tideLens','moon',4],['postBench','star'],['skyKite','sun',3]]){
    visit(key);run("startDial('"+key+"')");assert.notEqual(run('modal?.type'),'starDial');
-   visit(site);const before=writes.length;
-   press(1+Number(key==='star'));assert.equal(run('modal.wrong'),true);
-   assert.equal(writes.length,before);press(...moves);press(...moves);
-   assert.equal(run('modal.page'),'entry');assert.equal(writes.length,before+1);
+   if(key==='star'){
+    const moves=letter==='sky'?[0,2,1]:[1,2,0],before=writes.length;
+    visit(site);press(2);assert.equal(run('modal.wrong'),true);
+    assert.equal(writes.length,before);press(...moves);press(...moves);
+    assert.equal(run('modal.page'),'entry');assert.equal(writes.length,before+1)
+   }else board(site,index);
    run('progress.star=restoreStar(progress,true)');
    dial(key);dial(key);
    assert.equal(run('progress.star.tuned.length'),run('progress.star.keys.length'))
   }
   target('dome');visit('dome');target('skyPlate');
   visit('skyStairs');assert.equal(run('scene'),'starGallery');
-  visit('skyProjector');press(0,1,2);assert.equal(run('progress.star.projected'),false);
-  visit('skyPlate');press(0,0,0,1);assert.equal(run('modal.wrong'),true);
-  press(2,0,0,1,1);target('skyProjector');assert.equal(run('restoreStar(progress,true).plate'),true);
-  visit('skyProjector');press(0,0,0,2);assert.equal(run('progress.star.projected'),false);
-  press(1);target('skyStairs');assert.equal(run('restoreStar(progress,true).projected'),true);
+  visit('skyProjector');assert.equal(run('modal'),null);assert.equal(run('progress.star.projected'),false);
+  board('skyPlate',5);target('skyProjector');assert.equal(run('restoreStar(progress,true).plate'),true);
+  visit('skyStairs');assert.equal(run('scene'),'starGallery');
+  board('skyProjector',6);target('skyStairs');assert.equal(run('restoreStar(progress,true).projected'),true);
   visit('skyStairs');target('lens');assert.equal(run('scene'),'orrery');
   const challenge=()=>{visit('lens');assert.equal(run('modal.page'),'guardian');run('skyBelow.battle()')};
   challenge();settle('star',{won:false});assert.equal(run('progress.star.won'),false);
@@ -2430,6 +2452,53 @@ test('The Sky Below keeps the postmark, individual dial patterns, two gallery lo
   run("takeRoad(11);leaveRoad(false)");assert.equal(run('scene'),'starfall');
   assert.equal(run('progress.star.medal'),true)
  }
+});
+
+test('Mirror Shoals and Starfall preview clues never write scores or open the Observatory early',()=>{
+ const {run,writes}=shoalWalk(1,1);
+ run("previewMode=true;meetRoad(objectFor('shoalStop1'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.shoals.step'),2);
+ run("scene='starfall';progress.star.met=true;skyBelow.meet(objectFor('skyKite'))");
+ assert.equal(run('modal.page'),'entry');assert.deepEqual([...run('progress.star.keys')],['sun']);
+ run("closePanel();scene='starGallery';skyBelow.meet(objectFor('skyPlate'))");
+ assert.equal(run('modal'),null);assert.equal(run('progress.star.plate'),false);
+ assert.equal(writes.length,0)
+});
+
+test('Mirror Shoals and Starfall recover old clues and preserve separate instrument unlocks and dial tunings',()=>{
+ const {run,chartHost}=islandStory();
+ const base=JSON.parse(run('JSON.stringify(progress)'));
+ Object.assign(base.dusk,{met:true,clock:true,west:true,east:true,won:true,lit:true});
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const starlight={won:all,expert:scores,standard:scores,targets:false,boards:{1:'dial',5:'plate'}};
+ for(const [step,count] of [[1,0],[2,1],[4,1],[5,2],[6,2],[7,3],[9,3]]){
+  const saved=load({...base,starlight,roads:{...base.roads,shoals:{step,letter:'sky'}}});
+  assert.deepEqual(saved.starlight.won,all.slice(0,count));
+  assert.deepEqual(saved.starlight.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.starlight.boards,step<5?starlight.boards:{5:'plate'})
+ }
+ const tuned=['star','sun','moon'],old={arrived:true,met:true,tuned,won:true,reply:'map'};
+ const prior=load({...base,star:old});
+ assert.deepEqual(prior.starlight.standard,{won:all,perfect:[]});
+ assert.deepEqual(prior.starlight.expert,{won:[],perfect:[]});
+ assert.equal(prior.star.reply,'map');assert.equal(prior.star.projected,true);
+ const star={...base.star,met:true};
+ for(const [extra,ids] of [[{keys:['star']},[]],[{keys:['moon']},[4]],[{keys:['sun']},[3]],
+  [{keys:tuned,tuned:['moon'],plate:true,projected:true},[3,4]],[{keys:tuned,tuned,plate:true},[3,4,5]],
+  [{keys:tuned,tuned,plate:true,projected:true},[3,4,5,6]]]){
+  const saved=load({...base,starlight,star:{...star,...extra}});
+  assert.deepEqual(saved.starlight.expert.perfect,[0,1,2,...ids]);
+  assert.deepEqual(saved.starlight.boards,ids.includes(5)?{}:{5:'plate'});
+  assert.deepEqual(saved.star.tuned,extra.tuned||[]);
+  assert.equal(saved.star.medal,false);assert.deepEqual(load(saved).starlight,saved.starlight)
+ }
+ const invalid=load({...base,star:old,starlight,roads:{won:base.roads.won.slice(0,10),shoals:{step:2}}});
+ assert.deepEqual(invalid.starlight.won,[]);assert.equal(invalid.star.arrived,false);
+ assert.deepEqual(load({stage:0,starlight}).starlight.won,[])
 });
 
 test('Starfall retains old dial, guardian and message saves and rejects inaccessible gallery items',()=>{

@@ -27,6 +27,7 @@ const skyBelow=(()=>{
   ['skyPlate','Darkroom','starGallery',12,18,'Develop',136,109,'plate',null,'Develop the plate'],
   ['skyProjector','Projector','starGallery',56,18,'Align',150,122,'projector',null,'Align the beams']
  ].map(([kind,name,area,x,y,action,w,h,page,dial,title],n)=>({...site(kind,name,area,x,y,action,w,h),page,dial,title,n}));
+ const boards={skyKite:3,tideLens:4,skyPlate:5,skyProjector:6};
  const cafe=site('moonCafe','Moon café','starfall',36,67,'Rest',121,109);
  const lounge=site('skyLounge','Reading nook','starGallery',34,40,'Rest',135,83);
  const view=site('dawnLook','Dawn terrace','starfall',103,72,'Look',116,100);
@@ -68,9 +69,19 @@ const skyBelow=(()=>{
   if(!s.projected)return goal(stations[4]);
   return s.done?{target:exit.kind,title:'Back to the isles'}:{target:upstairs.kind,title:s.won?'Hear the echo':'Find Prismwing'}
  }
- const entry=(n,replay=false)=>show('entry',{n,replay,done:true,fold:3,dir:2,height:4,exposure:2,beams:[true,true,true]});
+ const entry=(n,replay=false)=>show('entry',{n,replay,done:true});
  function puzzle(o,replay=false){
-  show(o.page,{n:o.n,replay,fold:0,height:1,dir:0,exposure:0,rinsed:false,beams:[false,false,false],last:-1,wrong:false})
+  const index=boards[o.kind];
+  if(index===undefined)return show(o.page,{n:o.n,replay,fold:0,wrong:false});
+  if(replay)return starlightPuzzles.practice(index);
+  return starlightChallenge(index,()=>{
+   const s=state();
+   if(!inStar()||!s.met||!local(o)||!access(s,o)||clear(o)||o.page==='projector'&&!s.plate)return;
+   if(o.dial)s.keys.push(o.dial);
+   else if(o.page==='plate')s.plate=true;
+   else s.projected=true;
+   sound('glass');entry(o.n)
+  })
  }
  function meet(o){
   if(!inStar()||!o||!local(o)||!access(state(),o))return;
@@ -95,48 +106,15 @@ const skyBelow=(()=>{
  }
  const pattern=d=>d.letter==='sky'?[0,2,1]:[1,2,0];
  function choose(i){
-  const d=modal,s=state();
-  if(d?.type!=='islesCard'||!Number.isInteger(i)||i<0||i>2||!s.met)return;
-  const o=stations[d.n];
-  if(!o||o.page!==d.page||!inStar()||!access(s,o))return;
-  // The log can replay a solved puzzle from any island without changing the save.
+  const d=modal,s=state(),o=stations[0];
+  if(!inStar()||!s.met||d?.type!=='islesCard'||d.n!==o.n||d.page!==o.page||!Number.isInteger(i)||i<0||i>2)return;
+  // The original letter can still be unfolded from the Log on any island.
   if(d.replay?!clear(o):!local(o)||clear(o))return;
-  sound('small');d.wrong=false;d.last=i;
-  switch(d.page){
-   case 'letter':
-    if(i!==pattern(d)[d.fold]){d.fold=0;d.wrong=true;return}
-    if(++d.fold<3)return;
-    break;
-   case 'kite':
-    if(i!==1){d.height=clamp(d.height+(i===0?2:-1),1,6);return}
-    if(d.height!==4){d.wrong=true;return}
-    break;
-   case 'tide':
-    if(i!==1){d.dir=(d.dir+i+3)%4;return}
-    if(d.dir!==2){d.wrong=true;return}
-    break;
-   case 'plate':
-    if(i===2){d.exposure=0;d.rinsed=false;return}
-    if(!d.rinsed){
-     if(i===0){d.exposure=Math.min(3,d.exposure+1);return}
-     if(d.exposure!==2){d.wrong=true;return}
-     d.rinsed=true;return
-    }
-    if(i!==1){d.exposure=0;d.rinsed=false;return}
-    break;
-   case 'projector':
-    if(!s.plate)return;
-    d.beams[i]=!d.beams[i];
-    if(i!==1)d.beams[1]=!d.beams[1];
-    if(!d.beams.every(Boolean))return;
-    break;
-   default:return
-  }
+  sound('small');d.wrong=false;
+  if(i!==pattern(d)[d.fold]){d.fold=0;d.wrong=true;return}
+  if(++d.fold<3)return;
   if(d.replay)return entry(o.n,true);
-  if(o.dial)s.keys.push(o.dial);
-  else if(o.page==='plate')s.plate=true;
-  else s.projected=true;
-  remember(true);sound('glass');entry(o.n)
+  s.keys.push(o.dial);remember(true);sound('glass');entry(o.n)
  }
  function engage(){
   const d=modal,a=d?.rival;
@@ -240,34 +218,6 @@ const skyBelow=(()=>{
      d.wrong?'The paper sprang shut. Start again.':'Folds opened   ·   '+d.fold+' / 3');
     actions(['Left','Centre','Right']);break
    }
-   case 'kite':
-    art('kite','Above the sun');
-    lines('A golden kite tugs at its tether.','Catch the fourth band of sunlight.',
-     'Height   ·   '+d.height+' / 6',d.wrong?'Pin the line at height 4.':'Climb two bands or drop one.');
-    actions(['Rise +2','Pin','Drop −1']);break;
-   case 'tide':
-    art('tide','The tide lens');
-    lines('The moon dial needs a second horizon.','Look for the city beneath your feet.',
-     'Facing   ·   '+['Sky','East','Sea floor','West'][d.dir],d.wrong?'Turn the lens straight down.':'Turn a quarter circle at a time.');
-    actions(['Turn left','Focus','Turn right']);break;
-   case 'plate':
-    art('plate','A minute in silver');
-    if(d.rinsed){
-     lines('A face appears on the wet plate.','You recognise Lyra’s goggles.',
-      'The fleck beside them looks like a wing.','Fix the image before the light fades.');
-     actions(['Start over','Fix image'],[()=>choose(2),()=>choose(1)])
-    }else{
-     lines('Three dials cast a single image.','Expose it twice, then rinse the glass.',
-      'Exposures   ·   '+d.exposure+' / 3',d.exposure===3?'Too bright. Reset the plate.':d.wrong?'The glass needs more light.':'The red lamp keeps the image safe.');
-     actions(['Expose','Rinse','Reset'])
-    }
-    break;
-   case 'projector':
-    art('projector','A reel of daylight');
-    lines('Light all three beams.','Each side switch also flips the centre.',
-     d.beams.map((b,i)=>['Sun','Star','Moon'][i]+(b?' ●':' ○')).join('      '),
-     d.beams[0]&&d.beams[2]?'Only the middle switch works alone.':'The two outer lenses catch the dawn.');
-    actions(['Sun','Star','Moon']);break;
    case 'entry':{
     const o=stations[d.n],sky=d.letter==='sky';
     const [title,...copy]=[

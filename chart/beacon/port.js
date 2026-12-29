@@ -56,9 +56,9 @@ function portBell(expert){
    '<path d="M181 80H300" stroke="#6992b3"/>'+portLabel(241,104,17,'Avoid depths','#ffa4a1')+portLabel(241,128,16,c.snags.join('  '),'#ffcec4');
   const buttons=depth?keys.slice(0,4).map((k,i)=>{
    const target=move(c,s,k),name=['Ease','Coast','Pull','Drop'][i];
-   return slot(k,name+'<b>'+(target===null?'—':Math.floor(target/10)+' m')+'</b>','',name+(target===null?' unavailable':' to '+Math.floor(target/10)+' metres'),target===null)
+   return slot(k,name+'<b>'+(target===null?'—':Math.floor(target/10)+' m')+'</b>','',name+(target===null?' unavailable':' to '+metres(Math.floor(target/10))),target===null)
   }).join(''):slot('brake','Brake','','Secure the bell',s===-1);
-  return ['<div class="dp-bell">'+portSVG(320,150,water+bell+meter,depth+' metres. Speed '+Math.max(0,s%10)+'. Avoid depths '+c.snags.join(', '))+portKeys(buttons)+'</div>',s===-1?'Bell secured':!depth?'Set the brake':'Next depth shown on each lever']
+  return ['<div class="dp-bell">'+portSVG(320,150,water+bell+meter,metres(depth)+'. Speed '+Math.max(0,s%10)+'. Avoid depths '+c.snags.join(', '))+portKeys(buttons)+'</div>',s===-1?'Bell secured':!depth?'Set the brake':'Next depth shown on each lever']
  }
  return {make,render,next:move,solve:portSolve,win:(c,s)=>s===-1,
   task:'Rise to 0 m and brake. Ease slows by 1, Pull speeds up by 1. Drop sinks 1 m and resets speed.',

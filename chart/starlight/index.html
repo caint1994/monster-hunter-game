@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#191942">
+<title>Scanborn · Mirror Shoals &amp; Starfall Isles</title>
+<link rel="icon" href="../reef/art/flag.png">
+<link rel="stylesheet" href="../ghost/style.css?v=20261229-starlight1">
+<link rel="stylesheet" href="starlight.css?v=20261229-starlight1">
+<link rel="stylesheet" href="shoals.css?v=20261229-starlight1">
+<link rel="stylesheet" href="isles.css?v=20261229-starlight1">
+</head>
+<body>
+<canvas id="skyline" aria-hidden="true"></canvas>
+<header>
+ <div class="brand"><img src="../../artwork/scanborn-wordmark.webp" alt="Scanborn"><span>The Sky Below</span></div>
+ <nav aria-label="Puzzle controls">
+  <button id="story" aria-label="Story clue" aria-haspopup="dialog"></button>
+  <button id="sound" title="Sound effects"></button>
+  <button id="master" aria-haspopup="dialog"></button>
+  <button id="list" aria-haspopup="dialog"></button>
+ </nav>
+</header>
+<main>
+ <section class="guide" aria-label="Story clue">
+  <div class="portrait"><img id="portrait" alt=""></div>
+  <div class="speech"><b><span id="name"></span><span id="area"></span></b><p id="quote"></p></div>
+ </section>
+ <section class="console" aria-labelledby="title">
+  <div class="location"><div id="difficulty" class="modes" role="group" aria-label="Puzzle difficulty">
+    <button id="standard" aria-pressed="true">Standard</button>
+    <button id="expert" aria-pressed="false">Expert</button>
+   </div><button id="target" aria-haspopup="dialog"></button></div>
+  <h1 id="title" tabindex="-1"></h1><p id="task"></p>
+  <div id="board" role="group" aria-labelledby="title" aria-describedby="task"></div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <footer>
+   <button id="undo"></button>
+   <button id="reset" aria-haspopup="dialog"></button>
+   <button id="hint" aria-haspopup="dialog"></button>
+  </footer>
+ </section>
+</main>
+<dialog id="pop" aria-labelledby="dialogTitle"><div id="content"></div></dialog>
+<script src="../ghost/art.js?v=20261229-starlight1"></script>
+<script src="../lotus/path.js?v=20261229-starlight1"></script>
+<script src="shoals.js?v=20261229-starlight1"></script>
+<script src="isles.js?v=20261229-starlight1"></script>
+<script src="pack.js?v=20261229-starlight1"></script>
+<script src="../ghost/puzzles.js?v=20261229-starlight1"></script>
+<script src="../ghost/checkpoint.js?v=20261229-starlight1"></script>
+<script src="../ghost/play.js?v=20261229-starlight1"></script>
+<script src="skyline.js?v=20261229-starlight1"></script>
+</body>
+</html>

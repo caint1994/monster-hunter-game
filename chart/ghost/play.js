@@ -333,7 +333,7 @@ if(session){
   mode=saved.mode;
   by('list').removeAttribute('aria-haspopup')
  }
- bindControls();selectMode(mode,practice);session.ready()
+ bindControls();selectMode(mode,practice&&!session.direct);session.ready()
 }else{
  const home=document.createElement('a');
  home.href='../../';home.textContent='Open Scanborn';home.style.color='white';

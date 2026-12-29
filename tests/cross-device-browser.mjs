@@ -1318,21 +1318,24 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
 
 // Complete the story board through the visible controls, then verify that
 // the quest advances once and only the selected difficulty earns its flag.
-async function solveDualPuzzle(frame,index,mode,section='forest'){
+async function solveDualPuzzle(frame,index,mode,section='forest',replay=false){
  const puzzle=frame.locator('#harbourGame:not([hidden])');
  await puzzle.waitFor({state:'visible',timeout:12000});
- return puzzle.evaluate((panel,{index,mode,section})=>{
+ return puzzle.evaluate((panel,{index,mode,section,replay})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles}[section];
   const puzzle=section+' '+index;
-  if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
+  if(session?.page!==index||session.practice!==replay||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   if(section==='beacon'&&session.beam!==progress.roads.strait.beam)throw Error('Wrong rescue light '+puzzle);
+  if(section==='starlight'&&session.letter!==(progress.roads.shoals.letter||'sea'))throw Error('Wrong letter '+puzzle);
+  if(replay&&(!session.direct||doc.querySelector('dialog[open]')))throw Error('Wrong replay '+puzzle);
+  const story=replay&&JSON.stringify([progress.roads,progress.star]);
   doc.getElementById(mode).click();
   if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+puzzle);
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon'].includes(section)){
+  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon','starlight'].includes(section)){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1347,14 +1350,15 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
    if(!button)throw Error('Missing puzzle move '+puzzle+' '+key);
    button.click()
   }
-  if(!doc.querySelector('.result.perfect')||collection.done(index))throw Error('Bad solve '+puzzle);
+  if(!doc.querySelector('.result.perfect')||collection.done(index)!==replay)throw Error('Bad solve '+puzzle);
   doc.querySelector('dialog[open] [data-k="return"]').click();
   const record=progress[section],other=mode==='standard'?'expert':'standard';
   if(!collection.done(index)||record.boards[index]||modal?.type==='harbour')throw Error('Result lost '+puzzle);
   if(!record[mode].won.includes(index)||!record[mode].perfect.includes(index)||
-     record[other].won.includes(index)||record[other].perfect.includes(index))throw Error('Wrong puzzle credit '+puzzle);
+     record[other].won.includes(index)!==replay||record[other].perfect.includes(index)!==replay)throw Error('Wrong puzzle credit '+puzzle);
+  if(replay&&JSON.stringify([progress.roads,progress.star])!==story)throw Error('Replay changed the story '+puzzle);
   return modal?.page||modal?.type
- },{index,mode,section})
+ },{index,mode,section,replay})
 }
 const solveVoltage=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'voltage');
 const solveGhost=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'ghost');
@@ -1362,6 +1366,7 @@ const solveFlight=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'wings');
 const solveForge=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'forge');
 const solveLotus=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'lotus');
 const solveBeacon=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'beacon');
+const solveStarlight=(frame,index,mode,replay=false)=>solveDualPuzzle(frame,index,mode,'starlight',replay);
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -3619,33 +3624,59 @@ test(engineName+' / Mirror Shoals, all nine islands, checkpoint recovery and del
   assert.deepEqual(await frame.evaluate(()=>[scene,roadGoal().target,progress.roads.shoals.used]),['trail','roadRival',1]);
   // Walk the actual paths, skipping the wait between frames. The arena tests
   // cover combat, so settle each checkpoint in the story after its intro.
-  const end=await frame.evaluate(()=>{
-   function reach(dest,expected){
-    go(dest);
-    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
-    const result=modal?.page||modal?.type||scene;
-    if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected)
+  const puzzles={1:0,4:1,6:2};
+  for(let n=0;n<=8;n++){
+   const index=puzzles[n];
+   if(index!==undefined){
+    await visit('shoalStop'+n,'harbour');
+    if(index===0){
+     const chimes=()=>frame.frameLocator('#harbourGame');
+     const press=el=>options.hasTouch?el.tap():el.click();
+     await press(chimes().locator('#board button:enabled').first());
+     const attempt=await frame.evaluate(()=>progress.starlight.boards[0]);
+     assert.equal(JSON.parse(attempt).standard.run.moves.length,1);
+     await press(chimes().locator('#list'));
+     await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+     assert.equal(await frame.evaluate(()=>roadGoal().target),'shoalStop1');
+     await visit('shoalStop1','harbour');
+     await chimes().locator('#undo:enabled').waitFor({state:'visible'});
+     assert.equal(await frame.evaluate(()=>progress.starlight.boards[0]),attempt);
+     await press(chimes().locator('#undo'))
+    }
+    assert.equal(await solveStarlight(frame,index,index===1?'expert':'standard'),'entry')
    }
-   const keys=[[],[1,0,2],[1,2],[2,1],[0,1],[2,0,1],[2,0,1],[2,2,1]];
-   for(let n=0;n<=8;n++){
-    if(n>0&&n<8){
-     reach('shoalStop'+n,['','bells','boats','shell','dial','lamp','whale','orrery'][n]);
-     for(const k of keys[n])mirrorShoals.key(String(k+1));
+   await frame.evaluate(n=>{
+    function reach(dest,expected){
+     go(dest);
+     for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+     const result=modal?.page||modal?.type||scene;
+     if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected)
+    }
+    const clue={2:['boats',1,2],3:['shell',2,1],5:['lamp',2,0,1],7:['orrery',2,2,1]}[n];
+    if(clue){
+     const [page,...keys]=clue;
+     reach('shoalStop'+n,page);
+     for(const k of keys)mirrorShoals.key(String(k+1));
      if(modal.page!=='entry')throw Error('Puzzle '+n);
      draw()
     }
     reach('shoal_'+shoalCrews[n],'duel');
     for(let j=Math.max(1,n*3);j<n*3+3;j++)reach('shoalStar'+j,'find');
     if(n===4)reach('shoalTea','rest');
-    if(n===8)break;
-    reach('roadRival'+(n||''),'rivalIntro');
-    openPanel('roadBattle',{i:10,n});endRouteBattle(10,true);
-    if(roadWins(10)!==n+1)throw Error('Checkpoint '+n)
-   }
-   draw();return [roadGoal().target,progress.roads.shoals.found.length]
-  });
-  assert.deepEqual(end,['shoalStop8',27]);
+    if(n<8){
+     reach('roadRival'+(n||''),'rivalIntro');
+     openPanel('roadBattle',{i:10,n});endRouteBattle(10,true);
+     if(roadWins(10)!==n+1)throw Error('Checkpoint '+n)
+    }
+    draw()
+   },n)
+  }
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,progress.roads.shoals.found.length]),['shoalStop8',27]);
   await tap('Look through the lens');await tap('Back to Finds');await tap('Secret photo');
+  await tap('Back to Finds');await tap('Clues');await tap('▷  Glass whale');await tap('Replay puzzle');
+  await solveStarlight(frame,2,'expert',true);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,progress.starlight.standard.perfect,progress.starlight.expert.perfect,starlightPuzzles.flags()]),['shoalStop8',[0,2],[1,2],4]);
   await visit('eastRoad','post');await tap('Paper boat');await tap('Send boat');
   await visit('eastRoad','starSail');
   await frame.evaluate(()=>stepAshore());
@@ -3702,13 +3733,14 @@ test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl 
    if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
   },[id,expected]);
   assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y]),['starfall',67,46]);
+  assert.deepEqual(await frame.evaluate(()=>[progress.starlight.won,starlightPuzzles.flags()]),[[0,1,2],0]);
   await visit('starIona','dialogue');
   assert.match(await frame.evaluate(()=>modal.lines[0]),/paper bird/);
   await visit('postBench','letter');await tap('Left');await tap('Right');await tap('Centre');
   assert.equal(await frame.evaluate(()=>modal.page),'entry');
   // Keep the real terrain, people and pathfinder, skipping only time between steps.
   const walk=steps=>frame.evaluate(steps=>{
-   for(const [dest,expected,...actions] of steps){
+   for(const [dest,expected] of steps){
     go(dest);
     for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
     const got=modal?.page||modal?.type||scene;
@@ -3716,9 +3748,6 @@ test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl 
     if(expected==='starDial'){
      for(const dot of starGraphs[dest].path.slice(1))traceLine(dot);
      if(modal.type!=='starLit')throw Error(dest+' dial failed');
-    }else if(actions.length){
-     for(const i of actions)skyBelow.choose(i);
-     if(modal.page!=='entry')throw Error(dest+' puzzle failed')
     }
    }
    draw();return [scene,starGoal().target,progress.star.stones.length]
@@ -3727,14 +3756,19 @@ test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl 
    const j=(n+(keys.length===4?8:0))*2;
    return [['isles_'+k,'duel'],['skyStone'+j,'find'],['skyStone'+(j+1),'find']]
   });
-  assert.deepEqual(await walk([['star','starDial'],['tideLens','tide',2,2,1],['moon','starDial'],
-   ['skyKite','kite',0,0,2,1],['sun','starDial'],['dawnLook','view'],['moonCafe','rest'],
+  async function board(site,index,mode){
+   await visit(site,'harbour');assert.equal(await solveStarlight(frame,index,mode),'entry')
+  }
+  await walk([['star','starDial']]);await board('tideLens',4,'standard');
+  await walk([['moon','starDial']]);await board('skyKite',3,'expert');
+  assert.deepEqual(await walk([['sun','starDial'],['dawnLook','view'],['moonCafe','rest'],
    ...explore(['tavi','elle','koa','niah','obi','ami','rue','lynn']),['brass','dialogue'],['starRiven','dialogue'],
-   ['dome','starGallery'],['skyPlate','plate',0,0,1,1]]),['starGallery','skyProjector',16]);
+   ['dome','starGallery']]),['starGallery','skyPlate',16]);
+  await board('skyPlate',5,'expert');
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[scene,starGoal().target,progress.star.medal]),['starGallery','skyProjector',true]);
-  assert.deepEqual(await walk([['skyLounge','rest'],['skyProjector','projector',0,2,1],
-   ...explore(['nox','iris','otto','esme'])]),['starGallery','skyStairs',24]);
+  await visit('skyLounge','rest');await board('skyProjector',6,'standard');
+  assert.deepEqual(await walk(explore(['nox','iris','otto','esme'])),['starGallery','skyStairs',24]);
   await tap('Hold it to the light');await tap('Back to Finds');await tap('Secret photo');
   await visit('skyStairs','orrery');await visit('lens','guardian');
   // Native combat and ray timing are exercised by the story arena suite.
@@ -3745,9 +3779,12 @@ test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl 
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.star.reply]),['trail',11,'map']);
   await visit('westRoad','starfall');
   assert.deepEqual(await frame.evaluate(()=>[progress.star.stones.length,progress.star.done,walkable(player.x,player.y)]),[24,true,true]);
-  await tap('Isles map');await tap('Log');await tap('▷  Projector');await tap('Replay puzzle');
-  await frame.evaluate(()=>[0,1,2].forEach(skyBelow.choose));
-  assert.deepEqual(await frame.evaluate(()=>[modal.page,progress.star.reply,progress.star.stones.length]),['entry','map',24]);
+  await tap('Isles map');await tap('Log');await tap('▷  Letter desk');await tap('Replay puzzle');
+  await tap('Left');await tap('Right');await tap('Centre');await tap('Back to log');
+  await tap('▷  Projector');await tap('Replay puzzle');await solveStarlight(frame,6,'expert',true);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[progress.star.reply,progress.star.stones.length,progress.star.tuned.length]),['map',24,3]);
+  assert.deepEqual(await frame.evaluate(()=>[progress.starlight.standard.perfect,progress.starlight.expert.perfect,starlightPuzzles.flags()]),[[4,6],[3,5,6],5]);
   // A player who still needs to clear the escape must reach the same
   // objective from the Log as from the main quest button.
   await frame.evaluate(()=>{
