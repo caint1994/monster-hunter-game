@@ -15205,7 +15205,13 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if (tutorial) {
     const matchingFamilies = ordinaryFamilies.filter(family =>
       family.id !== selectedBattleMonster.familyId && getBattleType(family.id) === getBattleType(selectedBattleMonster));
-    enemy.familyId = matchingFamilies[Math.floor(Math.random()*matchingFamilies.length)]?.id ||
+    // First Hunt teaches the basic controls. A shared primary type can still
+    // hide a super-effective second move (Brontide against Tideclaw).
+    const starterTypes = battleElements(selectedBattleMonster);
+    const neutralFamilies = matchingFamilies.filter(family => family.forms.every(form =>
+      typeFactor(moveElement({familyId: family.id, name: form.name}, true), starterTypes) <= 1));
+    const tutorialFamilies = neutralFamilies.length ? neutralFamilies : matchingFamilies;
+    enemy.familyId = tutorialFamilies[Math.floor(Math.random()*tutorialFamilies.length)]?.id ||
       ordinaryFamilies.find(f=>elementMultiplier(selectedBattleMonster.familyId,f.id)===2).id;
     enemy.level = selectedBattleMonster.level;
     enemy.rarity = "Common";

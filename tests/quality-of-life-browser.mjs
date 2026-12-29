@@ -1664,8 +1664,8 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
    crypto.getRandomValues=values=>{if(values instanceof Uint32Array&&values.length===1){values[0]=37;return values;}return realGetRandomValues(values);};
    window.Html5QrcodeSupportedFormats={EAN_13:0};
    window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
-   // Keep the Tideclaw vs Aquavelle tutorial after Brontide joined the Aqua pool.
-   let seed=536;
+   // This draw would give Tideclaw a Thunder counter without First Hunt's type check.
+   let seed=617;
    Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
    Object.defineProperty(navigator,"share",{value:undefined,configurable:true});
   });
