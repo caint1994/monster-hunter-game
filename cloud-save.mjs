@@ -70,6 +70,27 @@ const shopPrices = new Map([
   ["scanner_aurora",200], ["scanner_solar",200], ["border_tide",250], ["border_ember",250],
   ["arena_sky",400], ["arena_reef",400], ["banner_dawn",300], ["banner_night",300]
 ]);
+// These orders have a separate RPC. A receipt in wallet history must never
+// make a pack eligible for the older spend route.
+const bundlePrices = new Map(Object.entries({
+  rare3:25, rare6:50, rare12:90, rare24:170, rare45:300, rare75:450,
+  stat3:50, stat10:150, stat30:400, xp3000:25, xp10000:75, xp25000:160, xp50000:300,
+  shard25:225, shard75:550, shard150:1000, shard260:1650,
+  relic5:100, relic10:180, relic20:400, stone3:2700, stone6:5000
+}));
+const bundleStats = ["hp","attack","defence","specialAttack","specialDefence","speed"];
+function validBundleOptions(item, options) {
+  if (!bundlePrices.has(item) || !options || Array.isArray(options) || typeof options !== "object") return false;
+  const count = Object.keys(options).length;
+  if (item.startsWith("stat")) {
+    return count === bundleStats.length && bundleStats.every(key => Object.hasOwn(options,key) &&
+      Number.isSafeInteger(options[key]) && options[key] >= 0) &&
+      bundleStats.reduce((n,key) => n + options[key],0) === Number(item.slice(4));
+  }
+  if (item.startsWith("relic")) return count === 1 && Object.hasOwn(options,"element") &&
+    Number.isInteger(options.element) && options.element >= 0 && options.element <= 3;
+  return count === 0;
+}
 const shopRewards = new Map([["streak",10],["weekly",25],["monthly",50],["club",50],["community",25]]);
 const shopUUID = value => typeof value === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 const isStyle = item => shopPrices.has(item) && item.includes("_");
@@ -87,7 +108,7 @@ function tokenWallet(data) {
     if (!Number.isSafeInteger(amount) || typeof at !== "string" || !Number.isFinite(Date.parse(at)) ||
         !(kind === "credit" && amount > 0 || kind === "reward" && [10,25,50].includes(amount) ||
           kind === "energy" && amount >= -50 && amount <= -1 ||
-          shopPrices.get(kind) === -amount)) throw Error("Invalid token receipt");
+          shopPrices.get(kind) === -amount || bundlePrices.get(kind) === -amount)) throw Error("Invalid token receipt");
     return {kind, amount, at};
   });
   return {balance:data.balance, version:data.version, history};
@@ -96,7 +117,9 @@ function tokenWallet(data) {
 function shopSnapshot(data) {
   // Older tabs accept a one-hour timer and only the original receipt kinds.
   // Updated servers send the full expiry and history alongside those fields.
-  const wallet = tokenWallet(data?.fullHistory === undefined ? data : {...data, history:data.fullHistory});
+  const history = data?.bundleHistory !== undefined ? data.bundleHistory :
+    data?.fullHistory !== undefined ? data.fullHistory : data?.history;
+  const wallet = tokenWallet({...data,history});
   const {owned, equipped, club, serverTime, rewards, shards, shardRewards} = data;
   const boostUntil = data.boostExpiresAt === undefined ? data.boostUntil : data.boostExpiresAt;
   const validGoals = (rows, catalog) => Array.isArray(rows) && rows.every(r =>
@@ -242,6 +265,26 @@ export function cloudTransport(client, bindToken) {
       const {data,error} = await request.rpc("scanborn_ascension_wallet",{p_expected_user:userId});
       if (error) throw error;
       return shopSnapshot(data);
+    },
+    async shopBundle(userId, item, options, requestId, version, revision = null) {
+      const saveOrder = /^(rare|stat|xp|relic)/.test(item);
+      if (!validBundleOptions(item,options) || !shopUUID(requestId) ||
+          !Number.isSafeInteger(version) || version < 0 ||
+          (saveOrder ? !Number.isSafeInteger(revision) || revision < 1 : revision !== null))
+        throw Error("Invalid bundle request");
+      const request = await verify(userId);
+      const {data,error} = await request.rpc("scanborn_upgrade_bundle",{
+        p_expected_user:userId, p_item:item, p_options:options, p_request_id:requestId,
+        p_expected_version:version, p_expected_revision:revision
+      });
+      if (error) throw error;
+      if (!["spent","replayed","changed","insufficient","save_conflict","storage_full","busy"].includes(data?.status) ||
+          (data.status === "spent" && data.version !== version + 1) ||
+          (data.status === "replayed" && data.version <= version) ||
+          (["spent","replayed"].includes(data.status) &&
+           (saveOrder ? data.revision !== revision + 1 : data.revision != null)))
+        throw Error("Unconfirmed bundle exchange");
+      return {...shopSnapshot(data), status:data.status, revision:data.revision ?? null};
     },
     async shopAction(userId, action, item, requestId, version, clubId = null, maxPrice = null) {
       if (!(action === "spend" && shopPrices.has(item) ||

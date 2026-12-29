@@ -3,11 +3,7 @@
 (() => {
   "use strict";
   const offers = {
-    shard10: {name:"10 Ascension Shards", price:100, shards:10},
-    shard30: {name:"30 Ascension Shards", price:250, shards:30},
-    shard60: {name:"60 Ascension Shards", price:450, shards:60},
     energy: {name:"Scanner refill", price:1},
-    stone: {name:"Radiant Stone", price:1000},
     boost30m: {name:"EXP Booster · 30 minutes", duration:"30 minutes", price:60},
     boost: {name:"EXP Booster · 1 hour", duration:"1 hour", price:100},
     boost3h: {name:"EXP Booster · 3 hours", duration:"3 hours", price:250},
@@ -21,11 +17,68 @@
     banner_dawn: {name:"Dawn Patrol", slot:"banner", price:300},
     banner_night: {name:"Midnight Watch", slot:"banner", price:300}
   };
+  // Packs shared between shop tabs use the same price, description and exchange.
+  const originalPacks = new Set(["shard10","shard30","shard60","stone"]);
+  const stats = {
+    hp:"HP", attack:"Attack", defence:"Defence",
+    specialAttack:"Special Attack", specialDefence:"Special Defence", speed:"Speed"
+  };
+  const relics = [
+    ["Fire","Power Fang"], ["Water","Guardian Armour"],
+    ["Earth","Healing Amulet"], ["Electric","Disruption Orb"]
+  ];
+  const defaults = {rare:"rare45", stat:"stat10", xp:"xp10000", shard:"shard75", relic:"relic20", stone:"stone3"};
+  const number = n => n.toLocaleString("en-GB");
+  function pack(family, size, price, name, detail, label = String(size)) {
+    const item = family === "stone" && size === 1 ? "stone" : family + size;
+    offers[item] = {family,size,price,name,detail,label,bundle:!originalPacks.has(item)};
+    if (family === "shard") offers[item].shards = size;
+  }
+  for (const [n,price,detail] of [
+    [3,25,"Upgrade one Common item to Uncommon."],
+    [6,50,"Upgrade one Uncommon item to Rare."],
+    [12,90,"Upgrade one Rare item to Epic."],
+    [24,170,"Upgrade one Epic item to Legendary."],
+    [45,300,"Take one piece of equipment from Common to Legendary in four upgrades."],
+    [75,450,"Cover all four habitat upgrades from Lv. 1 to 5. Each level still needs matching Scanborn."]
+  ]) pack("rare",n,price,n+" Rare Crystals",detail);
+  for (const [n,price,detail] of [
+    [3,50,"Pick any mix of the six stats. Each crystal adds one training point."],
+    [10,150,"Fully train one stat or split the crystals across several. Level limits apply."],
+    [30,400,"Cover a full training allowance by Lv. 90. Each Scanborn can use up to 10 per stat."]
+  ]) pack("stat",n,price,n+" Stat Crystals",detail);
+  for (const [count,tier,xp,price] of [
+    [4,"Superior",750,25], [5,"Primal",2000,75], [5,"Genesis",5000,160], [10,"Genesis",5000,300]
+  ]) {
+    const total = number(count*xp);
+    pack("xp",count*xp,price,count+" × "+tier+" Essence",
+      total+" base XP in total. Use each "+number(xp)+" XP item separately or share the pack across your squad.",total+" XP");
+  }
+  for (const [n,price,detail] of [
+    [10,100,"Common to Uncommon at Lv. 20 with 10 wins."],
+    [25,225,"Uncommon to Rare at Lv. 40 with 25 wins."],
+    [30,250,"Top up your shard balance for your next upgrade."],
+    [60,450,"Build towards Epic or Legendary."],
+    [75,550,"Rare to Epic at Lv. 70 with 75 wins."],
+    [150,1000,"Epic to Legendary. Requires Lv. 100, 150 wins, full training, Inseparable bond and a trial win."],
+    [260,1650,"All four rarity upgrades from Common to Legendary. Each step still needs its gameplay requirements."]
+  ]) pack("shard",n,price,n+" Ascension Shards",detail);
+  for (const [n,price] of [[5,100],[10,180],[20,400]]) {
+    pack("relic",n,price,n+" Relic Fragments"+(n === 20 ? " + 1 key" : ""),
+      n === 20 ? "Choose an element for a full crafting set. Assemble your relic in Inventory."
+        : "Choose an element. A relic needs 20 fragments and a matching key.",
+      n === 20 ? "20 + key" : n+" fragments");
+  }
+  for (const [n,price] of [[1,1000],[3,2700],[6,5000]]) {
+    pack("stone",n,price,n === 1 ? "Radiant Stone" : n+" Radiant Stones",
+      n === 1 ? "Turn one eligible Scanborn Radiant and keep its progress."
+        : "Turn up to "+n+" eligible Scanborn Radiant. Each keeps its level, training and equipment.");
+  }
   const categories = {
     scanner:"Scanner designs", border:"Animated card borders",
     arena:"Battle arenas", banner:"Seeker Club banners"
   };
-  const tokens = n => n.toLocaleString("en-GB") + " ST";
+  const tokens = n => number(n) + " ST";
   const date = new Intl.DateTimeFormat("en-GB", {day:"numeric", month:"short", year:"numeric"});
   const ready = reward => !reward.claimed && reward.progress >= reward.goal;
   function node(tag, text, style) {
@@ -33,6 +86,16 @@
     if (text) e.textContent = text;
     if (style) e.className = style;
     return e;
+  }
+  function button(text, action) {
+    const control = node("button",text);
+    control.type = "button";
+    control.onclick = action;
+    return control;
+  }
+  function relicContents(size, element) {
+    const [type] = relics[element];
+    return size+" "+type+" fragments"+(size === 20 ? " + 1 "+type+" key" : "");
   }
 
   function mount() {
@@ -42,13 +105,13 @@
     const supplies = document.getElementById("marketSupplies");
     const dialog = el("Confirm");
     let account = null, wallet = null, draft = null, order = null;
-    let active = false, busy = false, generation = 0, reviewId = 0;
+    let active = false, busy = false, needsReload = false, generation = 0, reviewId = 0;
     let boostEnd = 0, boostWall = 0, boostTimer;
     const boostRemaining = () => Math.min(boostEnd - performance.now(), boostWall - Date.now());
-    const tabs = ["Items","Shards","Styles","Earn"];
+    const tabs = ["Items","Bundles","Shards","Styles","Earn"];
     const styleButtons = new Map(), rewardButtons = new Map();
     const showing = () => active && !el("Panel").hidden;
-    const locked = () => !account || busy || !wallet || !!order || navigator.onLine === false;
+    const locked = () => !account || busy || needsReload || !wallet || !!order || navigator.onLine === false;
 
     function selectTab(tab) {
       for (const name of tabs) {
@@ -57,6 +120,113 @@
       }
     }
     for (const tab of tabs) el("Show" + tab).onclick = () => selectTab(tab);
+
+    const bundleIcons = {
+      xp:el("Items").querySelector(".st-boost-offer svg"),
+      shard:el("Shards").querySelector("svg"),
+      stone:el("BuyStone").closest(".st-offer").querySelector("svg")
+    };
+    const bundleButtons = [];
+    for (const card of el("Bundles").querySelectorAll("[data-st-family]")) {
+      const family = card.dataset.stFamily;
+      const heading = card.querySelector(".st-bundle-title");
+      if (bundleIcons[family]) heading.prepend(bundleIcons[family].cloneNode(true));
+      const choices = node("div","","st-sizes"), info = node("div","","st-pack-info");
+      choices.setAttribute("role","group");
+      choices.setAttribute("aria-label",card.querySelector("h4").textContent+" pack sizes");
+      info.setAttribute("aria-live","polite");
+      const title = node("strong"), detail = node("p"), shortfall = node("p","","st-shortfall");
+      info.append(title,detail,shortfall);
+      const action = family === "stat" ? "Choose stats" : family === "relic" ? "Choose element" : "Review pack";
+      const buy = button(action,() => review(buy.dataset.stBundle));
+      const price = node("span");
+      buy.append(price);
+      const update = () => {
+        const cost = offers[buy.dataset.stBundle].price;
+        const missing = wallet ? cost - wallet.balance : 0;
+        buy.disabled = locked() || missing > 0;
+        shortfall.hidden = missing <= 0;
+        shortfall.textContent = missing > 0 ? "You need "+tokens(missing)+" more." : "";
+      };
+      const select = item => {
+        const offer = offers[item];
+        for (const choice of choices.children)
+          choice.setAttribute("aria-pressed",String(choice.dataset.stSize === item));
+        title.textContent = offer.name;
+        detail.textContent = offer.detail;
+        price.textContent = tokens(offer.price);
+        buy.dataset.stBundle = item;
+        buy.setAttribute("aria-label",action+" · "+offer.name+" for "+tokens(offer.price));
+        update();
+      };
+      for (const [item,offer] of Object.entries(offers)) {
+        if (offer.family !== family) continue;
+        const choice = button(offer.label,() => select(item));
+        choice.dataset.stSize = item;
+        choice.setAttribute("aria-label",offer.name+" for "+tokens(offer.price));
+        choices.append(choice);
+      }
+      card.append(choices,info,buy);
+      select(defaults[family]);
+      bundleButtons.push(update);
+    }
+
+    function configureBundle({family,size},options) {
+      const panel = el("Options");
+      if (family === "relic") {
+        const label = node("label","Element and crafting result"), select = node("select"), recipe = node("p");
+        label.htmlFor = select.id = "stElement";
+        relics.forEach(([type,equipment],i) => select.add(new Option(type+" · "+equipment,String(i))));
+        recipe.setAttribute("role","status");
+        select.onchange = () => {
+          options.element = Number(select.value);
+          recipe.textContent = relicContents(size,options.element)+" · Legendary "+relics[options.element][1];
+        };
+        select.onchange();
+        panel.append(label,select,recipe);
+      } else if (family === "stat") {
+        const keys = Object.keys(stats), rows = [];
+        const tools = node("div","","st-allocation"), remaining = node("strong");
+        remaining.setAttribute("role","status");
+        function update() {
+          const left = size - keys.reduce((total,key) => total + options[key],0);
+          remaining.textContent = left ? left+" left" : "All chosen";
+          el("Accept").disabled = left !== 0;
+          for (const {key,remove,add,count} of rows) {
+            remove.disabled = !options[key];
+            add.disabled = !left;
+            count.textContent = String(options[key]);
+          }
+        }
+        const split = button("Split evenly",() => {
+          keys.forEach((key,i) => options[key] = Math.floor(size / keys.length) + (i < size % keys.length ? 1 : 0));
+          update();
+        });
+        const clear = button("Clear",() => {
+          keys.forEach(key => options[key] = 0);
+          update();
+        });
+        split.id = "stSplit";
+        clear.id = "stClear";
+        tools.append(remaining,split,clear);
+        panel.append(tools);
+        for (const key of keys) {
+          options[key] = 0;
+          const row = node("div","","st-stat"), count = node("output");
+          const remove = button("−",() => { options[key]--; update(); });
+          const add = button("+",() => { options[key]++; update(); });
+          remove.dataset.stRemove = add.dataset.stAdd = key;
+          remove.setAttribute("aria-label","Remove 1 "+stats[key]);
+          add.setAttribute("aria-label","Add 1 "+stats[key]);
+          count.setAttribute("aria-label",stats[key]+" crystals");
+          row.append(node("span",stats[key]),remove,count,add);
+          panel.append(row);
+          rows.push({key,remove,add,count});
+        }
+        update();
+      }
+      panel.hidden = !panel.childElementCount;
+    }
 
     const boostButtons = new Map();
     for (const [item,{duration,price,name}] of Object.entries(offers)) {
@@ -172,9 +342,11 @@
     function controls() {
       const unavailable = locked();
       el("Refresh").hidden = !account;
-      el("Refresh").disabled = busy || navigator.onLine === false;
+      el("Refresh").disabled = busy || needsReload || navigator.onLine === false;
+      el("Reload").hidden = !needsReload;
       el("Retry").hidden = !order || busy;
       el("Retry").disabled = navigator.onLine === false;
+      for (const update of bundleButtons) update();
       for (const [id,button] of shardButtons) button.disabled = unavailable || wallet.balance < offers[id].price;
       el("BuyEnergy").disabled = unavailable || wallet.balance < offers.energy.price;
       el("BuyStone").disabled = unavailable || wallet.balance < offers.stone.price;
@@ -253,6 +425,9 @@
       el("Preview").hidden = true;
       delete el("Preview").dataset.stSample;
       el("Explanation").textContent = "";
+      el("Options").replaceChildren();
+      el("Options").hidden = true;
+      el("Accept").disabled = false;
       el("Remaining").textContent = "";
     }
     function showTokens(on) {
@@ -267,6 +442,7 @@
     function disconnect() {
       generation++;
       account = wallet = order = null;
+      needsReload = false;
       busy = false;
       dismiss();
       selectTab("Items");
@@ -275,6 +451,8 @@
       report("Sign in to view your account wallet.");
     }
     function summary() {
+      if (needsReload) return "Your save changed during this exchange. Reload the game before continuing.";
+      if (order?.action === "bundle") return "Bundle unconfirmed. Retry the same exchange to check it without paying twice.";
       if (order) return "Update unconfirmed. Retry or refresh your wallet to check.";
       if (!wallet) return "Balance unavailable. Refresh to try again.";
       if (wallet.rewards?.some(ready)) return "You have rewards to collect in Earn ST.";
@@ -282,7 +460,7 @@
       return "Choose an item to review the cost before spending.";
     }
     async function refresh() {
-      if (!account || busy || dialog.open) return;
+      if (!account || busy || needsReload || dialog.open) return;
       if (navigator.onLine === false) return report("Reconnect to check your balance.");
       const current = ++generation;
       busy = true;
@@ -290,8 +468,8 @@
       try {
         const value = await account.read();
         if (current !== generation) return;
-        // A completed or superseded order can no longer debit this version.
-        if (order && value.version > order.version) {
+        // A newer balance cannot tell us whether bundle items have synced into this save.
+        if (order && order.action !== "bundle" && value.version > order.version) {
           if (order.item === "energy") void account.refreshEnergy();
           order = null;
         }
@@ -321,10 +499,11 @@
       let detail = "Permanently unlock this style. Equip it here, or restore the original at any time.";
       if (slot === "banner") detail = "Give this banner to your current Seeker Club. It stays with the club if you leave. The leader can equip it for everyone.";
       if (offers[item].duration) detail = "Double monster EXP for " + offers[item].duration + " starting now. Win in Story Mode, wild training or the Arena before the timer ends. The timer runs offline. Scanner encounters, online battles and items are excluded.";
-      if (offers[item].shards) {
-        detail = "You’ll have " + (wallet.shards + offers[item].shards).toLocaleString("en-GB") +
-          " shards. Shop shards can cover the full cost of any upgrade. Training and battle requirements still apply.";
-      }
+      if (offers[item].family) detail = offers[item].detail;
+      if (offers[item].family === "stat")
+        detail = "Share crystals across your team. Each Scanborn can use up to 10 per stat and 30 total as it levels up.";
+      if (offers[item].shards)
+        detail += " You’ll have "+number(wallet.shards+offers[item].shards)+" shards. Training and battle requirements still apply.";
       if (item === "stone") detail = "Add one stone to your account. Choose which monster to transform later in your collection.";
       if (item === "energy") {
         const current = ++generation;
@@ -355,6 +534,11 @@
         report(summary());
       }
       draft = {action:"spend",item,version:wallet.version,clubId,maxPrice:item === "energy" ? price : null};
+      if (offers[item].bundle) {
+        draft.action = "bundle";
+        draft.options = {};
+        configureBundle(offers[item],draft.options);
+      }
       el("Prompt").textContent = name;
       el("Preview").hidden = !slot;
       if (slot) el("Preview").dataset.stSample = item;
@@ -362,6 +546,8 @@
       el("Remaining").textContent = tokens(wallet.balance) + " → " + tokens(wallet.balance - price);
       el("Accept").textContent = "Spend " + tokens(price);
       dialog.showModal();
+      if (!el("Options").hidden) el("Options").querySelector("button,select").focus({preventScroll:true});
+      dialog.scrollTop = 0;
     }
     function submit(request) {
       if (!showing() || locked() || dialog.open) return;
@@ -369,9 +555,12 @@
       order = {...request, id:window.crypto.randomUUID()};
       void exchange();
     }
-    function receipt({action,item,amount}, status) {
+    function receipt({action,item,amount,options}, status) {
       const message = {
         insufficient:"You need more Seeker Tokens. No tokens spent.",
+        busy:"Your save is busy. Finish your current activity and try again.",
+        save_conflict:"Your save changed. Reload the game and review the pack again.",
+        storage_full:"There’s no room for this pack. Free up space and try again.",
         changed:item === "energy" ? "Your energy or balance changed. Check the price again. No tokens spent." : "Your balance or club changed. Review it before trying again.",
         full:"Your scanner is already full. No tokens spent.",
         unavailable:"This option is no longer available. Refresh to check your progress.",
@@ -379,6 +568,14 @@
         active:"An EXP Booster is already active. No tokens spent."
       }[status];
       if (message) return message;
+      if (action === "bundle") {
+        const {family,size,price,name} = offers[item];
+        let contents = name;
+        if (family === "relic") contents = relicContents(size,options.element);
+        if (family === "stat") contents += " ("+Object.keys(stats).filter(key => options[key])
+          .map(key => options[key]+" "+stats[key]).join(", ")+")";
+        return contents+" added · "+tokens(price)+(status === "replayed" ? ". Original purchase confirmed." : ".");
+      }
       if (action === "claim") return "Reward collected · +" + (item.startsWith("shard_") ? amount + " shards" : tokens(amount));
       if (offers[item]?.shards) return offers[item].name + " added to your balance.";
       if (action === "equip") return item.startsWith("default_") ? "Original style restored." : offers[item].name + " equipped.";
@@ -398,12 +595,15 @@
       report(action === "claim" ? "Collecting reward…" : action === "equip" ? "Updating style…" : "Confirming exchange…");
       try {
         const result = action === "claim" ? await account.claim(item,id,version)
+          : action === "bundle" ? await account.bundle(item,request.options,id,version)
           : await account[action](item,id,version,clubId,request.maxPrice);
         if (current !== generation) return;
         order = null;
+        needsReload = !!result.needsReload;
         display(result);
+        if (needsReload) return report(summary(),true);
         if (item === "energy" && (result.status === "spent" || result.status === "replayed")) void account.refreshEnergy();
-        report(receipt(request,result.status), !["spent","equipped","claimed","replayed"].includes(result.status));
+        report(receipt(request,result.status), !!offers[item]?.family || !["spent","equipped","claimed","replayed"].includes(result.status));
       } catch {
         if (current === generation) {
           display(null);
@@ -419,12 +619,13 @@
     el("ShowSupplies").onclick = () => showTokens(false);
     el("ShowTokens").onclick = () => showTokens(true);
     el("Refresh").onclick = refresh;
+    el("Reload").onclick = () => location.reload();
     el("BuyStone").onclick = () => review("stone");
     el("BuyEnergy").onclick = () => review("energy");
     el("Cancel").onclick = dismiss;
     dialog.oncancel = dismiss;
     el("Accept").onclick = () => {
-      if (!draft || !dialog.open) return;
+      if (!draft || !dialog.open || el("Accept").disabled) return;
       const request = draft;
       dismiss();
       submit(request);
@@ -432,7 +633,7 @@
     // Only a confirmed order is retried. Keep its original ID and wallet version.
     el("Retry").onclick = exchange;
     window.addEventListener("offline", () => {
-      if (!account) return;
+      if (!account || needsReload) return;
       dismiss();
       report("Reconnect to check your balance.");
     });
@@ -446,7 +647,11 @@
       connect(api) { disconnect(); account = api; void refresh(); },
       disconnect,
       refresh,
-      open(tab) { active = true; selectTab(tab === "shards" ? "Shards" : "Items"); showTokens(tab === "tokens" || tab === "shards"); },
+      open(tab) {
+        active = true;
+        selectTab(tab === "bundles" ? "Bundles" : tab === "shards" ? "Shards" : "Items");
+        showTokens(["tokens","shards","bundles"].includes(tab));
+      },
       leave() { if (active) { active = false; dismiss(); clearTimeout(boostTimer); } }
     };
   }

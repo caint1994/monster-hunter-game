@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261228-curve1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261229-bundles1">
   <link rel="stylesheet" href="weather-effects.css?v=20261228-visuals1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -930,6 +930,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <p id="stMessage" role="status" aria-live="polite"></p>
       <a id="stSignIn" href="account.html" hidden>Sign in</a>
       <button type="button" id="stRetry" hidden>Retry same exchange</button>
+      <button type="button" id="stReload" hidden>Reload game</button>
     </div>
     <div id="stBoost" hidden>
       <span>2× monster EXP</span>
@@ -937,6 +938,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div id="stTabs" role="group" aria-label="Seeker Token shop">
       <button type="button" id="stShowItems" aria-controls="stItems" aria-pressed="true">Items</button>
+      <button type="button" id="stShowBundles" aria-controls="stBundles" aria-pressed="false">Bundles</button>
       <button type="button" id="stShowShards" aria-controls="stShards" aria-pressed="false">Shards</button>
       <button type="button" id="stShowStyles" aria-controls="stStyles" aria-pressed="false">Styles</button>
       <button type="button" id="stShowEarn" aria-controls="stEarn" aria-pressed="false">Earn ST <span id="stReady" hidden></span></button>
@@ -975,6 +977,48 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </div>
       <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
     </div>
+    <div id="stBundles" hidden>
+      <div class="st-bundle-heading">
+        <img src="artwork/roster-thumbs/Thundermaw.webp" loading="lazy" alt="">
+        <h3>Upgrade Bundles</h3>
+        <p>Choose a pack size and review the cost. Buy as often as you like with Seeker Tokens.</p>
+      </div>
+      <div class="st-bundle-grid">
+        <article data-st-family="rare">
+          <div class="st-bundle-title">
+            <svg aria-hidden="true" viewBox="0 0 68 72"><path d="M14 44 8 11l19 11 6 34zm27-9 17-14-1 29-21 12" fill="#796cf3" stroke="#b9a3ff" stroke-width="2"/><path d="m8 11 17 28-11 5m44-23-8 25-9-11" fill="#ddd1ff"/><path d="M19 30 37 3l12 24-7 30-15 10-9-20Z" fill="#cc85ff" stroke="#ffc3ff" stroke-width="2"/><path d="m19 30 18-27-4 31z" fill="#f8d9ff"/><path d="m33 34 16-7-7 30-15 10" fill="#7453db"/><path d="m19 30 14 4-6 33" fill="#9a72ff"/><path d="m10 53 3 6 6 2-6 2-3 6-2-6-6-2 6-2zm44-47 2 5 6 3-6 2-2 5-2-5-6-2 6-3z" fill="#fff"/></svg>
+            <div><h4>Rare Crystals</h4><p>Equipment &amp; habitats</p></div>
+          </div>
+        </article>
+        <article data-st-family="stat">
+          <div class="st-bundle-title">
+            <svg aria-hidden="true" viewBox="0 0 64 68"><path d="M32 2 60 19v31L32 66 4 50V19Z" stroke="#a0ffed" stroke-width="2" fill="#134753"/><path d="M32 3v32L5 19" fill="#d3fff6"/><path d="m32 3 27 16-27 16" fill="#4bd6f1"/><path d="m5 19 27 16L5 49" fill="#6cfdd9"/><path d="m59 19-27 16 27 14" fill="#1498cd"/><path d="m5 49 27-14v30" fill="#269daa"/><path d="M32 35v30l27-16" fill="#496bc7"/><path d="m32 15 15 9v17L32 51 17 41V24Z" fill="#123a50" stroke="white"/><path d="M32 23v20m-10-10h20" stroke="#88ffdb" stroke-width="5"/></svg>
+            <div><h4>Stat Crystals</h4><p>Build your own training pack</p></div>
+          </div>
+        </article>
+        <article data-st-family="xp">
+          <div class="st-bundle-title">
+            <div><h4>EXP Essences</h4><p>Monster levels</p></div>
+          </div>
+        </article>
+        <article data-st-family="shard">
+          <div class="st-bundle-title">
+            <div><h4>Ascension Shards</h4><p>Monster rarity</p></div>
+          </div>
+        </article>
+        <article data-st-family="relic">
+          <div class="st-bundle-title">
+            <svg aria-hidden="true" viewBox="0 0 64 70"><path d="M46 30 17 63l-11-1-1-12 9 1 1-9 7 1 17-19" fill="#feb648" stroke="#ffe592" stroke-width="3"/><path d="M40 4 59 10l-1 19-15 10-18-7-3-17Z" fill="#c47433" stroke="#ffdc78" stroke-width="3"/><path d="M40 10 53 16l-3 13-11 3-10-10Z" fill="#f78649"/><path d="m40 10-1 22-10-10" fill="#ffe09a"/><path d="m54 42 3 7 6 2-6 3-3 6-2-6-7-3 7-2z" fill="#fff7c4"/></svg>
+            <div><h4>Ancient Relics</h4><p>Craft Legendary equipment</p></div>
+          </div>
+        </article>
+        <article data-st-family="stone">
+          <div class="st-bundle-title">
+            <div><h4>Radiant Stones</h4><p>Radiant forms</p></div>
+          </div>
+        </article>
+      </div>
+    </div>
     <div id="stShards" hidden>
       <div class="st-shard-heading">
         <svg viewBox="0 0 60 72" aria-hidden="true">
@@ -1011,7 +1055,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <span class="st-label">Seeker Tokens</span>
       <h3 id="stPrompt"></h3>
       <div id="stPreview" aria-hidden="true" hidden></div>
-      <p id="stExplanation"></p><p id="stRemaining"></p>
+      <p id="stExplanation"></p>
+      <div id="stOptions" hidden></div>
+      <p id="stRemaining"></p>
       <div class="st-actions">
         <button id="stCancel" type="button" autofocus>Cancel</button>
         <button id="stAccept" type="button">Confirm</button>
@@ -1524,11 +1570,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="radiant-stones.js?v=20261227-vault1"></script>
 <script src="ascension-session.js?v=20261227-asc1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261228-curve1"></script>
+<script src="seeker-tokens.js?v=20261229-bundles1"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261229-records2"></script>
+<script src="script.js?v=20261229-bundles1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2061,7 +2107,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261228-curve1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261229-bundles1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){
