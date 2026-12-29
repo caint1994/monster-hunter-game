@@ -56,7 +56,8 @@ test('mobile arena switches both forms without stale hits or hidden fallback por
     };
     return ScanbornArtwork.names.filter(name => !Object.hasOwn(ScanbornMonsterPortraits, name));
   });
-  for (const name of ['Knockturn', 'Rimebell', 'Frillure', 'Wreckhelm', 'Hypnook', 'Sicklecap', 'Phantarc', 'Spartant', 'Ginkata', 'Wickid']) {
+  for (const name of ['Knockturn', 'Rimebell', 'Frillure', 'Wreckhelm', 'Hypnook', 'Sicklecap', 'Phantarc', 'Spartant', 'Ginkata', 'Wickid',
+                      'Tundrum', 'Maplance', 'Galemur', 'Solotl', 'Brontide']) {
     assert.ok(additions.includes(name), name + ' needs browser coverage');
   }
   const visible = () => page.waitForFunction(() => hosts.every((host, side) => {

@@ -760,7 +760,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261229-beacon1';
+    frame.src='chart/index.html?v=20261229-roster67';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

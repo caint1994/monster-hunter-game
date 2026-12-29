@@ -393,12 +393,13 @@ test("a missed fanfare returns to the intended scene and never replays on a late
 });
 
 
-test("new cries use the correct form on discovery, entry, switches and BornDex taps without loading the legacy banks",async()=>{
+const batch63=["Tundrum","Maplance","Galemur","Solotl","Brontide"];
+for(const [bank,roster] of [[2,["Sicklecap","Phantarc","Spartant","Ginkata","Wickid"]],[3,batch63]])
+test("cry bank "+bank+" selects the correct form on discovery, entry, switches and BornDex taps without loading other banks",async()=>{
  const {ctx,requests,player,sources}=cryRig();
  await ctx.resume();
- const roster=["Sicklecap","Phantarc","Spartant","Ginkata","Wickid"];
  await Promise.all(roster.map(name=>player.prepare({name,radiant:true})));
- assert.deepEqual(requests,[cries.files[2]]);
+ assert.deepEqual(requests,[cries.files[bank]]);
  for(const name of roster){
   const radiant={name,radiant:true};
   assert.equal(await player.discovery(name),true);
@@ -412,7 +413,7 @@ test("new cries use the correct form on discovery, entry, switches and BornDex t
   assert.equal(sources.at(-1).offset,cries.clips[name][1][0]);
  }
  assert.equal(requests.length,1);
- assert.ok(sources.every(s=>s.buffer.data===cries.files[2]));
+ assert.ok(sources.every(s=>s.buffer.data===cries.files[bank]));
  player.stop();
 });
 test("every new move recording covers its own form, shared battle slots and individual special and Surge",async()=>{
@@ -428,29 +429,35 @@ test("every new move recording covers its own form, shared battle slots and indi
  await player.prepareVoice("Knockturn",true);
  assert.equal(requests.length,1);
  const paths=new Set();
- for(const [monster,{slots,split}] of Object.entries(performances)){
+ for(const monster of batch63)assert.ok(performances[monster]?.reactions,monster);
+ for(const [monster,{slots,split,reactions}] of Object.entries(performances)){
   const id=monster.toLowerCase();
   assert.equal(slots.physical[0],moves[id][0]);
   assert.equal(slots.energy[0],moves[id][3]);
   assert.equal(slots.special[0],specials[id].name);
   assert.equal(slots.surge[0],battleAudio.surges[monster][0]);
-  assert.equal(slots.cleave[0],gameTable("speciesMoveSpecializations")[monster].name);
-  assert.equal(slots.burst[0],gameTable("speciesTacticalMoves")[monster].name);
+  for(const table of ["speciesMoveSpecializations","speciesTacticalMoves"]){
+   const {key,name}=gameTable(table)[monster];
+   assert.equal(slots[key][0],name,monster+" "+key);
+  }
   assert.equal(Object.keys(slots).length,17);
-  assert.equal(split,["Spartant","Ginkata","Wickid"].includes(monster));
+  assert.equal(split,["Spartant","Ginkata","Wickid",...batch63].includes(monster));
+  if(reactions)assert.deepEqual(Object.keys(reactions),["0","17","18","19","20"]);
   for(const radiant of [false,true]){
    const file=performancePath(monster,radiant);
    assert.equal(file.includes("-radiant-"),radiant&&split);
    paths.add(file);
    const bytes=fs.statSync(path.join(__dirname,"..",file)).size;
-   assert.ok(bytes<320000&&bytes>240000);
+   // Keep the original 320 KB move budget. The five additional reaction
+   // clips share this request and bring its total budget to 400 KB.
+   assert.ok(bytes<(reactions?400000:320000)&&bytes>240000);
    await Promise.all([player.prepareVoice(monster,radiant),player.prepareVoice(monster,radiant)]);
    let end=0;
    for(const [key,[move,start,length]] of Object.entries(slots)){
     assert.ok(start-end>.14&&length>.4&&start+length<bytes*8/96000);
     end=start+length;
     const kind=key==="surge"?"surge":key==="guard"||move==="Fortify"?"guard":
-      ["Healing Winds","Shield Lock","Team Heal"].includes(move)?"heal":"hit";
+      ["Healing Winds","Shield Lock","Icebound Heart","Kindled Chorus","Team Heal"].includes(move)?"heal":"hit";
     const event={monster,radiant,move,key,kind,delay:key==="surge"?2050:340};
     assert.equal(recordedMove(event),slots[key]);
     assert.equal(recordedMove({...event,kind:"miss"}),undefined);
@@ -465,11 +472,45 @@ test("every new move recording covers its own form, shared battle slots and indi
     group.stop();
     assert.ok(source.stopped);
    }
+   assert.ok(end*96000/8<320000,monster+" move budget");
+   for(const [id,[name,start,length]] of Object.entries(reactions||{})){
+    assert.ok(start-end>.14&&length>.4&&start+length<bytes*8/96000,name);
+    end=start+length;
+    ctx.currentTime+=4;
+    const group=player.reaction(monster,radiant,Number(id),"player"),source=sources.at(-1);
+    assert.equal(group.recording,true);
+    assert.equal(source.buffer.data,file);
+    assert.equal(source.offset,start);
+    assert.equal(source.startAt,ctx.currentTime);
+    group.stop();
+    assert.ok(source.stopped);
+   }
   }
  }
- assert.equal(paths.size,8);
- assert.equal(requests.length,9);
+ assert.equal(paths.size,18);
+ assert.equal(requests.length,19);
  assert.equal(recordedMove({monster:"Wickid",kind:"guard",move:"Wing Rattle",key:"cleave",delay:340}),undefined);
+});
+test("reaction cues use the mounted voice only and skip muted or missed reactions",async()=>{
+ const {ctx,win,doc,sources,requests}=cryRig(),player=createPlayer(win);
+ const orig=ctx.createBufferSource.bind(ctx);
+ ctx.createBufferSource=()=>Object.assign(orig(),{playbackRate:{value:1}});
+ await ctx.resume();await player.prepare();
+ player.reaction("Tundrum",true,17,"enemy");
+ assert.equal(requests.length,1);
+ await player.prepareVoice("Tundrum",true);
+ player.reaction("Wickid",true,17,"player");
+ player.reaction("Tundrum",false,17,"enemy");
+ player.reaction("Tundrum",true,15,"enemy");
+ doc.hidden=true;player.reaction("Tundrum",true,17,"enemy");
+ doc.hidden=false;
+ assert.equal(sources.length,0);
+ assert.equal(requests.length,2);
+ assert.ok(player.reaction("Tundrum",true,17,"enemy").recording);
+ player.reaction("Tundrum",true,17,"enemy");
+ assert.equal(sources.length,1);
+ player.stop();
+ assert.ok(sources[0].stopped);
 });
 test("slow form downloads play existing fallback sounds once and never start a late recording",async()=>{
  const {ctx,win,sources}=cryRig(),player=createPlayer(win),orig=ctx.createBufferSource.bind(ctx);

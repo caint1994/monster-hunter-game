@@ -8,7 +8,15 @@
     Knockturn:'knockturn', Rimebell:'rimebell', Frillure:'frillure',
     Wreckhelm:'wreckhelm', Hypnook:'hypnook',
     Sicklecap:'sicklecap', Phantarc:'phantarc', Spartant:'spartant',
-    Ginkata:'ginkata', Wickid:'wickid'
+    Ginkata:'ginkata', Wickid:'wickid',
+    Tundrum:'tundrum', Maplance:'maplance', Galemur:'galemur',
+    Solotl:'solotl', Brontide:'brontide'
+  });
+  // Full-size dimensions, with the same aspect ratio in each 420px thumbnail.
+  // Maplance and Galemur retain the complete source art on transparent margins.
+  const portraitSizes=Object.freeze({
+    Maplance:[1764,903], Galemur:[1320,1210], 'Galemur-radiant':[1405,1124],
+    'Frillure-radiant':[1536,1024], Solotl:[1536,1024], Brontide:[1536,1024]
   });
   const stem=id=>"artwork/"+id+"/"+id;
   const rigs = Object.freeze({
@@ -33,11 +41,10 @@
     if(Object.hasOwn(additions,name)){
       const base=stem(additions[name])+(radiant===true?"-radiant":"");
       const original=base+".webp?v=1";
-      // Radiant Frillure's open jaws occupy a wider silhouette.
-      const wide=name==="Frillure"&&radiant===true;
-      const originalWidth=wide?1536:1254,originalHeight=wide?1024:1254;
+      const [originalWidth,originalHeight]=(radiant===true&&portraitSizes[name+"-radiant"])||
+        portraitSizes[name]||[1254,1254];
       return {src:full?original:base+"-thumb.webp?v=1",original,
-        width:full?originalWidth:420,height:full?originalHeight:wide?280:420,originalWidth,originalHeight};
+        width:full?originalWidth:420,height:full?originalHeight:420*originalHeight/originalWidth,originalWidth,originalHeight};
     }
     if (!Object.hasOwn(roster, name)) return null;
     if (radiant === true) {

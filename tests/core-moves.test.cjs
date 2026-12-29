@@ -102,7 +102,7 @@ test("Overload caps on hits, carries across switches and can be reused after rec
   assert.equal(b.overload.charge,0);
   assert.equal(b.turn,1);
 });
-test("all 62 species have distinct Surges that consume one turn",()=>{
+test("all 67 species have distinct Surges that consume one turn",()=>{
   const names=new Set();
   for(const name of fixture().roster){
     const c=fixture(),b=c.currentBattle;
@@ -142,7 +142,7 @@ test("all 62 species have distinct Surges that consume one turn",()=>{
       default:assert.fail("Unhandled effect for "+name);
     }
   }
-  assert.equal(names.size,62);
+  assert.equal(names.size,67);
   assert.ok(!names.has("Signal Burst"));
 });
 test("Reboot preserves positive stages and Disrupt expires after three turns",()=>{
@@ -223,10 +223,10 @@ function drillFixture(){
   return {options,rounds,start,ctx};
 }
 
-test("all 62 practice choices launch their own permanent level-50 species",()=>{
+test("all 67 practice choices launch their own permanent level-50 species",()=>{
   const {options,start}=drillFixture();
   assert.deepEqual(options.map(o=>o.text),Array.from(fixture().roster));
-  assert.equal(new Set(options.map(o=>o.text)).size,62);
+  assert.equal(new Set(options.map(o=>o.text)).size,67);
   for(const option of options){
     const {plan,team,preview}=start(option);
     assert.equal(preview,true);

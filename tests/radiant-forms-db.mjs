@@ -103,7 +103,7 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
       const won = await scan(code,request);
       assert.equal(won.status,'accepted');
       assert.equal(won.radiant,true);
-      assert.equal(won.rosterVersion,4);
+      assert.equal(won.rosterVersion,5);
       const m = monsterFor(won);
       await setDraw('00000001');
       assert.deepEqual(await scan(code,request),{...won,replayed:true});
@@ -150,7 +150,7 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
       await login(null);
       await setDraw('00000000');
       const guestId = randomUUID(), receipt = await guest(guestId);
-      assert.equal(receipt.rosterVersion,4);
+      assert.equal(receipt.rosterVersion,5);
       await setDraw('00000001');
       assert.deepEqual(await guest(guestId),receipt);
       assert.equal(new Set([receipt.rewardCode, ...receipt.alternates]).size,3);
@@ -181,16 +181,16 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
   });
 
   await check('Ranked play and Radiant grants use the draw version on the receipt', async () => {
-    // One valid code that resolves to four different species over time.
-    const rewardCode = '0299770093514';
-    const draws = [1,2,3,4].map(rosterVersion => monsterFor({rewardCode,rosterVersion}));
-    assert.deepEqual(draws.map(m => m.name), ['Cragclaw','Knockturn','Rimebell','Phantarc']);
+    // One valid code that resolves to five different species over time.
+    const rewardCode = '0299772385464';
+    const draws = [1,2,3,4,5].map(rosterVersion => monsterFor({rewardCode,rosterVersion}));
+    assert.deepEqual(draws.map(m => m.name), ['Tempestalon','Knockturn','Wreckhelm','Spartant','Brontide']);
     const validate = (user,m) => owner.query(`select seeker_arena.founders_identity(
       $1,$2::jsonb,seeker_arena.squad_snapshot($2::jsonb,'{}','competitive'))`,[user,m]);
     await owner.query('begin');
     try {
       for (const [i,expected] of draws.entries()) {
-        const version = i+1, user = [ids.alice,ids.bob,ids.developer,ids.unverified][i];
+        const version = i+1, user = [ids.alice,ids.bob,ids.developer,ids.unverified,ids.anonymous][i];
         await owner.query(`insert into private.scanner_random_receipts
           (user_id,barcode,scan_day,request_id,reward_code,radiant,roster_version)
           values($1,'4006381333931',current_date,gen_random_uuid(),$2,true,$3)`,[user,rewardCode,version]);
@@ -215,17 +215,17 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
     const {rows} = await owner.query(`
       select code,v,s.family,s.species,private.scanborn_start_wild_from_save(null,null,array[code],0) as wild
       from (select n::text as code from generate_series(1000000000000,1000000001499) n) codes
-      cross join (values (1),(2),(3),(4)) versions(v)
+      cross join (values (1),(2),(3),(4),(5)) versions(v)
       cross join lateral private.scanborn_ordinary_pick(code,v) s`);
-    assert.equal(rows.length,6000);
-    const old = new Set(), previous = new Set(), third = new Set(), current = new Set(), enemies = new Set();
+    assert.equal(rows.length,7500);
+    const old = new Set(), previous = new Set(), third = new Set(), fourth = new Set(), current = new Set(), enemies = new Set();
     for (const {code,v,family,species,wild} of rows) {
       const familyId = game.scanFamily(game.discoveryHash(code+'family'),v).id;
       const m = {barcode:code,familyId};
       game.updateMonsterForm(m);
       assert.equal(family,familyId);
       assert.equal(species,game.savedMonster(m).name);
-      (v===1 ? old : v===2 ? previous : v===3 ? third : current).add(species);
+      (v===1 ? old : v===2 ? previous : v===3 ? third : v===4 ? fourth : current).add(species);
       const enemy = game.savedMonster(game.generateWildEncounter(code));
       assert.deepEqual(wild,{family:enemy.familyId,species:enemy.name});
       enemies.add(wild.species);
@@ -234,13 +234,15 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
     assert.equal(previous.size,49);
     assert.ok(previous.has('Knockturn'));
     assert.equal(third.size,53);
-    assert.equal(current.size,58);
+    assert.equal(fourth.size,58);
+    assert.equal(current.size,63);
     assert.deepEqual(enemies,current);
     const counters = await owner.query(
-      'select private.scanborn_execute_wild_counterattack(null,null,i) as kind from generate_series(20,29) i order by i');
+      'select private.scanborn_execute_wild_counterattack(null,null,i) as kind from generate_series(20,34) i order by i');
     assert.deepEqual(counters.rows.map(x=>x.kind),[
       'blindness','freeze','poison','armour break','sleep',
-      'poison','paralysis','armour break','rooted','blindness'
+      'poison','paralysis','armour break','rooted','blindness',
+      'freeze','rooted','confusion','burn','paralysis'
     ]);
   });
 
@@ -277,10 +279,10 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
     }
   });
 
-  await check('All 62 normal and Radiant combat snapshots match browser stats, including training and Mythical forms', async () => {
+  await check('All 67 normal and Radiant combat snapshots match browser stats, including training and Mythical forms', async () => {
     const roster = (await owner.query(`select family, species from private.wild_species_identity
         where rules_version='138.10.1' order by family_index,form_index`)).rows;
-    assert.equal(roster.length,62);
+    assert.equal(roster.length,67);
     for (const [i, {family, species}] of roster.entries()) for (const radiant of [false,true]) {
       const myth = family.startsWith('myth');
       const m = {name:species, familyId:family, barcode:myth?'MYTHICAL-'+family:String(5901234123400+i),
@@ -302,20 +304,26 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
     }
   });
 
-  await check('Current scanner rewards grant the latest nine Radiant species and their legacy affinities', async () => {
+  await check('Current scanner rewards grant all fifteen added Radiant species and their legacy affinities', async () => {
     const samples = [
-      ['0299770004381','Rimebell','water',3],
-      ['0299770001182','Frillure','earth',1],
-      ['0299770001007','Wreckhelm','fire',0],
-      ['0299770000031','Hypnook','earth',1],
-      ['0299770001014','Sicklecap','water',3],
-      ['0299770003957','Phantarc','fire',0],
-      ['0299770000789','Spartant','earth',1],
-      ['0299770000307','Ginkata','earth',1],
-      ['0299770002042','Wickid','earth',1]
+      ["0299770003322","Knockturn","earth",1],
+      ["0299770003834","Rimebell","water",3],
+      ["0299770000048","Frillure","earth",1],
+      ["0299770002714","Wreckhelm","fire",0],
+      ["0299770002141","Hypnook","earth",1],
+      ["0299770003476","Sicklecap","water",3],
+      ["0299770007214","Phantarc","fire",0],
+      ["0299770000703","Spartant","earth",1],
+      ["0299770003575","Ginkata","earth",1],
+      ["0299770004015","Wickid","earth",1],
+      ["0299770001854","Tundrum","water",3],
+      ["0299770000666","Maplance","earth",1],
+      ["0299770001243","Galemur","electric",2],
+      ["0299770001465","Solotl","fire",0],
+      ["0299770004152","Brontide","water",3]
     ];
     for(const [rewardCode,name,type,element] of samples) {
-      const m=monsterFor({rewardCode,rosterVersion:4});
+      const m=monsterFor({rewardCode,rosterVersion:5});
       assert.equal(m.name,name);
       const grant=await first("select * from private.grant_scan_radiant($1,$2,'scan')",[ids.alice,rewardCode]);
       assert.equal(grant.family_id,m.familyId);
@@ -337,7 +345,12 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
       ['Phantarc','cleave','burst','Power Strike','Grave Dive','Deadstorm'],
       ['Spartant','cleave','burst','Fortify','Shield Lock','Phalanx Rush'],
       ['Ginkata','cleave','burst','Team Heal','Healing Winds','Autumn Tempest'],
-      ['Wickid','cleave','burst','Signal Jam','False Beacon','Lights Out']
+      ['Wickid','cleave','burst','Signal Jam','False Beacon','Lights Out'],
+      ["Tundrum","cleave","burst","Fortify","Icebound Heart","Avalanche Encore"],
+      ["Maplance","cleave","dash","Power Strike","Snap Turn","Falling Crown"],
+      ["Galemur","dash","breach","Signal Jam","Vanishing Act","Cyclone Heist"],
+      ["Solotl","wave","rush","Team Heal","Kindled Chorus","Solar Sanctuary"],
+      ["Brontide","rush","burst","Power Strike","Breaker Roll","Riptide Blitz"]
     ];
     const combatant = async (m,ex={}) => (await first(
       "select seeker_arena.squad_snapshot($1,$2,'competitive') as fighter",[m,ex])).fighter;
@@ -350,9 +363,9 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
         {moves:{[barcode]:moves}});
       assert.deepEqual(m.moves,moves,name);
       const hp=Math.ceil(m.maxHp/2);
-      const signal={physical:80,energy:25,cleave:45,breach:35,burst:name==='Frillure'?10:5,
-        Role:role==='Fortify'?35:20,Signature:['Sicklecap','Phantarc'].includes(name)?80:60,
-        Surge:['Frillure','Wickid'].includes(name)?85:60};
+      const signal={physical:80,energy:25,cleave:45,breach:35,wave:75,dash:name==='Galemur'?45:40,rush:name==='Brontide'?25:20,burst:name==='Frillure'?10:5,
+        Role:role==='Fortify'?35:20,Signature:['Sicklecap','Phantarc','Maplance','Brontide'].includes(name)?80:60,
+        Surge:['Frillure','Wickid','Galemur'].includes(name)?85:60};
       for(const key of [...moves,'Role','Signature','Surge']) {
         const {result}=await first(
           "select seeker_arena.pvp_act(jsonb_build_array($1::jsonb),0,jsonb_build_array($2::jsonb),0,"+
@@ -367,10 +380,10 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
           assert.equal(result.event.name,special,label);
           assert.equal(actor.signatureUsed,true,label);
           if(name==='Hypnook') assert.equal(enemy.skipTurn,1);
-          if(['Frillure','Wickid'].includes(name)) assert.equal(enemy.signal,70);
-          if(['Sicklecap','Phantarc'].includes(name)) assert.ok(result.event.damage>0,label);
-          if(name==='Ginkata') assert.equal(actor.hp,hp+Math.ceil(m.maxHp*.3));
-          if(['Rimebell','Wreckhelm','Spartant'].includes(name)) {
+          if(['Frillure','Wickid','Galemur'].includes(name)) assert.equal(enemy.signal,70);
+          if(['Sicklecap','Phantarc','Maplance','Brontide'].includes(name)) assert.ok(result.event.damage>0,label);
+          if(['Ginkata','Solotl'].includes(name)) assert.equal(actor.hp,hp+Math.ceil(m.maxHp*.3));
+          if(['Rimebell','Wreckhelm','Spartant','Tundrum'].includes(name)) {
             assert.equal(actor.hp,hp+Math.ceil(m.maxHp*.2));
             assert.equal(actor.guard,true);
           }
@@ -379,11 +392,11 @@ export async function checkRadiantForms({check, owner, asUser, ids, snapshot}) {
           assert.equal(result.event.name,surge,label);
           assert.ok(result.event.damage>0,label);
           if (name==='Rimebell') assert.equal(actor.stages.defence,1);
-          if (['Frillure','Wickid'].includes(name)) assert.equal(enemy.signal,75);
-          if (['Wreckhelm','Ginkata'].includes(name)) assert.equal(actor.hp,hp+Math.ceil(m.maxHp*.2));
-          if (['Hypnook','Phantarc'].includes(name)) assert.equal(enemy.stages.speed,-1);
+          if (['Frillure','Wickid','Galemur'].includes(name)) assert.equal(enemy.signal,75);
+          if (['Wreckhelm','Ginkata','Solotl'].includes(name)) assert.equal(actor.hp,hp+Math.ceil(m.maxHp*.2));
+          if (['Hypnook','Phantarc','Brontide'].includes(name)) assert.equal(enemy.stages.speed,-1);
           if (name==='Sicklecap') assert.equal(enemy.stages.defence,-1);
-          if (name==='Spartant') assert.equal(actor.guard,true);
+          if (['Spartant','Tundrum'].includes(name)) assert.equal(actor.guard,true);
         }
       }
     }
