@@ -15,6 +15,7 @@ import {checkShards} from './shards-db.mjs';
 import {checkAscension} from './ascension-db.mjs';
 import {checkSeekerShop} from './seeker-shop-db.mjs';
 import {checkSeekerTokens} from './seeker-tokens-db.mjs';
+import {checkUpgradeBundles} from './upgrade-bundles-db.mjs';
 
 // This suite launches its own PostgreSQL process. It never reads project keys,
 // environment database URLs, user sessions, or a linked Supabase project.
@@ -586,6 +587,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await checkShards({check,owner,ids,asUser,rpc,snapshot});
     await checkAscension({check,owner,ids,asUser,rpc,snapshot,row});
     await checkSeekerShop({check,owner,ids,asUser,rpc,snapshot});
+    await checkUpgradeBundles({check,owner,ids,rpc,snapshot,row});
 
     await t.test('migration upgrades the existing gifting schema without replacing saves, developers, or history', async () => {
       const database = 'scanborn_upgrade_' + randomUUID().replaceAll('-', '');

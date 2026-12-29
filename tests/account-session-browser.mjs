@@ -207,6 +207,41 @@ export function createClient(url,key,options){
         {data:{status:'promoted',rarity:m.rarity,revision:remote.revision},error:null};
      }
      if(name==='scanborn_ascension_wallet')return{data:structuredClone(wallet),error:null};
+     if(name==='scanborn_upgrade_bundle'){
+      const {p_item:kind,p_request_id:id,p_options:options,p_expected_revision:revision}=args;
+      const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
+      const cost={rare3:25,stat3:50,xp3000:25,relic20:400,shard25:225,stone3:2700}[kind];
+      const walletOnly=kind==='shard25'||kind==='stone3';
+      const result=status=>({data:{...structuredClone(wallet),status,revision:walletOnly?null:remote.revision},error:null});
+      if(id===missingTokenReceipt)return result('replayed');
+      if(!cost||wallet.balance<cost||args.p_expected_user!==config.accountId||
+         args.p_expected_version!==wallet.version||revision!==(walletOnly?null:remote.revision))
+        return{data:null,error:Error('Invalid exchange')};
+      if(!walletOnly){
+        const data=remote.payload.data;
+        if(kind==='relic20'){
+          const ex=JSON.parse(data.monsterDiscoveryExpansion)||{claims:{},equipped:{},eggs:{},skins:{}};
+          for(let i=1;i<=21;i++)ex.claims['ST-'+id+'-'+i]={kind:i===21?'key':'fragment',element:options.element};
+          data.monsterDiscoveryExpansion=JSON.stringify(ex);
+        }else{
+          const inventory=JSON.parse(data.monsterInventory)||{};
+          const items=kind==='rare3'?{crystal:3}:kind==='xp3000'?{xp_superior:4}:
+           Object.fromEntries(Object.entries(options).map(([key,n])=>['stat_'+key,n]));
+          for(const [key,n] of Object.entries(items))if(n)inventory[key]=(inventory[key]||0)+n;
+          data.monsterInventory=JSON.stringify(inventory);
+        }
+        remote.revision++;
+        localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+      }
+      if(kind==='shard25')wallet.shards+=25;
+      wallet={...wallet,balance:wallet.balance-cost,version:wallet.version+1,
+        bundleHistory:[{kind,amount:-cost,at:wallet.serverTime},...(wallet.bundleHistory||wallet.history)].slice(0,10)};
+      if(config.loseTokenReply&&!missingTokenReceipt){
+        missingTokenReceipt=id;
+        return{data:null,error:unavailable()};
+      }
+      return result('spent');
+     }
      if(name==='scanborn_refill_scanner'){
       if(args.p_max_price!==50-energyLeft)return{data:null,error:Error('Invalid refill quote')};
       args={...args,p_item:'energy',p_action:'spend',p_club:null};
@@ -1022,9 +1057,9 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
 });
 
 
-// This receipt draws a Common Psionyx in both roster v2 and v3. Reproduce the three slots
+// This receipt draws a Common Psionyx in both roster v3 and v4. Reproduce the three slots
 // from the mobile squad screen with the real account and encounter clients.
-const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299770425490',status:'pending'};
+const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299770498869',status:'pending'};
 const wildRoster=[
   {...monster,name:'Smokewraith',familyId:'smoke',level:63},
   {...monster,barcode:'MYTHICAL-mythfire',name:'Lavathan',familyId:'mythfire',rarity:'Mythical',level:67},
@@ -1514,6 +1549,100 @@ test("Seeker onboarding remains optional and the profile is available directly f
     await page.locator('#moreSection [data-section="profileSection"]').click();
     await page.locator('#profileSection').getByRole('button',{name:'Full-screen editor',exact:true}).waitFor();
     assert.equal(await page.locator('#profileSection').getByRole('textbox',{name:'Seeker name',exact:true}).inputValue(),'');
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+async function openBundles(newPage) {
+  const page=await newPage();
+  await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+  await waitForAccountGame(page);
+  await page.evaluate(()=>showSection('marketplaceSection'));
+  await page.locator('#stShowTokens').click();
+  await page.locator('#stShowBundles').click();
+  await page.locator('#stBundles').waitFor();
+  return page;
+}
+
+test("Bundles support repeat mobile exchanges, custom stats and relics, with real-money sales off",async()=>{
+  const {context,newPage}=await fixtureContext({seekerTokens:true,testBalance:3500,mobile:true});
+  try{
+    const page=await openBundles(newPage);
+    const choose=async item=>{
+      await page.locator('[data-st-size="'+item+'"]').click();
+      await page.locator('[data-st-bundle="'+item+'"]').click();
+    };
+    const buy=async amount=>{
+      await page.locator('#stAccept').click();
+      await page.locator('#stBalance').filter({hasText:amount+' ST'}).waitFor();
+      assert.equal(await page.locator('#stReload').isVisible(),false);
+    };
+    assert.equal(await page.locator('[data-st-family]').count(),6);
+    assert.equal(await page.locator('[data-st-size]').count(),26);
+    assert.equal(await page.locator('#stPacks a,#stPacks button,#stPacks form').count(),0);
+    assert.match(await page.textContent('#stPacks'),/Real-money purchases are disabled/);
+    assert.ok(await page.locator('#stBundles').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await choose('rare3');
+    assert.equal(await page.textContent('#stRemaining'),'3,500 ST → 3,475 ST');
+    await page.locator('#stCancel').click();
+    const orders=async()=>(await calls(page)).filter(c=>c.rpc==='scanborn_upgrade_bundle').map(c=>c.args);
+    assert.equal((await orders()).length,0);
+    await choose('rare3');await buy('3,475');
+    await choose('rare3');await buy('3,450');
+    await choose('stat3');
+    assert.ok(await page.isDisabled('#stAccept'));
+    await page.locator('#stSplit').click();
+    assert.ok(await page.isEnabled('#stAccept'));
+    await page.locator('#stClear').click();
+    assert.ok(await page.isDisabled('#stAccept'));
+    for(const stat of ['hp','hp','speed'])await page.locator('[data-st-add="'+stat+'"]').click();
+    await buy('3,400');
+    await choose('xp3000');await buy('3,375');
+    await choose('relic20');await page.selectOption('#stElement','3');await buy('2,975');
+    await choose('shard25');await buy('2,750');
+    await choose('stone3');await buy('50');
+    assert.ok(await page.locator('[data-st-bundle="stone3"]').isDisabled());
+    const ordersSent=await orders();
+    assert.equal(new Set(ordersSent.map(o=>o.p_request_id)).size,7);
+    // Startup can persist normalised progress before the first order.
+    const base=ordersSent[0].p_expected_revision;
+    assert.ok(base>=7);
+    assert.deepEqual(ordersSent.map(o=>o.p_expected_revision),[base,base+1,base+2,base+3,base+4,null,null]);
+    const state=await saved(page,['cloudBase','monsterInventory','monsterDiscoveryExpansion','monsterHunterEconomy'].map(k=>prefix+k));
+    assert.equal(state[prefix+'monsterHunterEconomy'],'73');
+    assert.equal(JSON.parse(state[prefix+'cloudBase']).revision,base+5);
+    assert.deepEqual(JSON.parse(state[prefix+'monsterInventory']),{crystal:6,stat_hp:2,stat_speed:1,xp_superior:4});
+    const claims=Object.values(JSON.parse(state[prefix+'monsterDiscoveryExpansion']).claims);
+    assert.equal(claims.filter(c=>c.element===3&&c.kind==='fragment').length,20);
+    assert.equal(claims.filter(c=>c.element===3&&c.kind==='key').length,1);
+    await page.evaluate(()=>showSection('inventorySection'));
+    await page.locator('#inventoryList .inventory-card').filter({hasText:'RARE CRYSTAL'}).filter({hasText:'OWNED: 6'}).waitFor();
+    await page.locator('#inventoryMoreToggle').click();
+    await page.locator('[data-inventory-category="relic"]').click();
+    const electric=page.locator('#expansionInventory .inventory-card').filter({hasText:'Electric relic'});
+    await electric.getByRole('button',{name:'ASSEMBLE RELIC'}).click();
+    const after=JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']);
+    assert.ok(Object.values(after.claims).some(c=>c.kind==='equipment'&&c.gear==='orb'&&c.tier===4));
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Bundles recover a lost reply with the original request and one debit",async()=>{
+  const {context,newPage}=await fixtureContext({seekerTokens:true,testBalance:25,loseTokenReply:true});
+  try{
+    const page=await openBundles(newPage);
+    await page.locator('[data-st-size="rare3"]').click();
+    await page.locator('[data-st-bundle="rare3"]').click();
+    await page.locator('#stAccept').click();
+    await page.locator('#stRetry').waitFor();
+    assert.ok(await page.locator('[data-st-bundle="rare3"]').isDisabled());
+    await page.locator('#stRetry').click();
+    await page.locator('#stMessage').filter({hasText:'Original purchase confirmed'}).waitFor();
+    assert.equal(await page.textContent('#stBalance'),'0 ST');
+    const requests=(await calls(page)).filter(c=>c.rpc==='scanborn_upgrade_bundle');
+    assert.equal(requests.length,2);
+    assert.deepEqual(requests[0].args,requests[1].args);
+    assert.deepEqual(JSON.parse((await saved(page,[prefix+'monsterInventory']))[prefix+'monsterInventory']),{crystal:3});
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });

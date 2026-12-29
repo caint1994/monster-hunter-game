@@ -185,3 +185,27 @@ test("shop verifies the active account and binds club contributions to the revie
     await assert.rejects(fixture({data:{...data,...invalid}}).transport.shopWallet(userId),/Invalid shop data/);
   }
 });
+
+test("Upgrade Bundles bind choices, account and revision to a single verified exchange", async () => {
+  const at="2026-12-29T01:00:00Z";
+  const data={balance:75,version:2,history:[],fullHistory:[],bundleHistory:[{kind:"rare3",amount:-25,at}],
+    shards:0,shardRewards:[],rewards:[],club:null,owned:[],equipped:{},serverTime:at,boostUntil:null,
+    status:"spent",revision:8};
+  const {transport,calls}=fixture({data});
+  for(const [item,options,revision] of [
+    ["credit",{},7],["rare3",{price:0},7],["rare3",{},null],["rare3",{},0],["shard25",{},7],
+    ["relic5",{element:4},7],["relic5",{element:"0"},7],["stat3",{hp:3},7],
+    ["stat3",{hp:2,attack:1,speed:1,defence:0,specialAttack:0,specialDefence:0},7]
+  ])await assert.rejects(transport.shopBundle(userId,item,options,giftId,1,revision),/Invalid bundle/);
+  await assert.rejects(transport.shopAction(userId,"spend","rare3",giftId,1),/Invalid shop request/);
+  await assert.rejects(transport.shopBundle(giftId,"rare3",{},giftId,1,7),/Verified account/);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual((await transport.shopBundle(userId,"rare3",{},giftId,1,7)).history,data.bundleHistory);
+  assert.deepEqual(calls,[{name:"scanborn_upgrade_bundle",args:{p_expected_user:userId,p_item:"rare3",
+    p_options:{},p_request_id:giftId,p_expected_version:1,p_expected_revision:7}}]);
+  for(const change of [{revision:9},{version:1},{status:"credited"},{bundleHistory:null},
+    {bundleHistory:[{kind:"rare3",amount:-1,at}]}]){
+    const bad=fixture({data:{...data,...change}}).transport;
+    await assert.rejects(bad.shopBundle(userId,"rare3",{},giftId,1,7));
+  }
+});

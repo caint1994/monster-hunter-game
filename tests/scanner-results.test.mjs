@@ -4,7 +4,8 @@ import fs from "node:fs";
 import vm from "node:vm";
 import {cloudTransport} from "../cloud-save.mjs";
 const source=fs.readFileSync(new URL("../script.js",import.meta.url),"utf8");
-const extract=source.slice(source.indexOf("function normalizeBarcode"),source.indexOf("  const energyDisplay"))+source.slice(source.indexOf('  const dailyScanKey = "monsterHunterDailyScans";'),source.indexOf("  function makeScanner(){"));
+const extract=source.slice(source.indexOf("function savedRosterVersion("),source.indexOf("function scanFamily("))+
+  source.slice(source.indexOf("function normalizeBarcode"),source.indexOf("  const energyDisplay"))+source.slice(source.indexOf('  const dailyScanKey = "monsterHunterDailyScans";'),source.indexOf("  function makeScanner(){"));
 const day=new Date().toISOString().slice(0,10),code="5901234123457",rewardCode="0299771234565";
 const result=(status,replayed=false)=>({status,day,replayed,...(status==="accepted"?{rewardCode}:{})});
 function fixture({account=false,claimed=false,outcomes=[],loot=false,full=false,developer=false,saveOutcomes=[]}={}){

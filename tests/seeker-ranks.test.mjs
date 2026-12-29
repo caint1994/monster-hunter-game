@@ -142,7 +142,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
     refreshScannerEnergy:noop,refreshScannerPanelBatch:noop,showFirstHuntDiscovery:noop
   });
   c.showSeekerScanXP=amount=>notices.push(amount);
-  vm.runInContext(section("function scanFamily(","if (testMode)"),c);
+  vm.runInContext(section("function savedRosterVersion(","if (testMode)"),c);
   vm.runInContext(section("function duplicateScanXP(","let scannerBusy")+section("function normalizeBarcode","  const energyDisplay")+section('const dailyScanKey',"  function showScanRejection")+section("async function processDailyScan(","function makeScanner("),c);
   saveFails=true;await c.processDailyScan(physical);
   assert.equal(c.hunterPoints(),0);assert.equal(c.collection[0].scannerReceipts,undefined);
