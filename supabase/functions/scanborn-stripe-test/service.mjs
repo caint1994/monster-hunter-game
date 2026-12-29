@@ -85,13 +85,38 @@ function checkoutForm(order, pack) {
   return form;
 }
 
+function blocked(reason) {
+  // Only fixed categories. Never log the private checkout link or any response fields.
+  console.warn('Stripe sandbox blocked', reason);
+  throw new Problem(502);
+}
+
 function validate(session, order, pack, id) {
-  check(pack && validId(order) && isSession(id) && session?.id === id &&
+  if (!(pack && validId(order) && isSession(id) && session?.id === id &&
     session.object === 'checkout.session' && session.livemode === false &&
     session.mode === 'payment' && session.currency === 'gbp' &&
     session.amount_total === pack.pence && session.client_reference_id === order &&
     session.metadata?.purpose === PURPOSE && session.metadata.order_id === order &&
-    session.metadata.pack_id === pack.id, 502);
+    session.metadata.pack_id === pack.id)) blocked('session_mismatch');
+}
+
+// Only called for an open, unpaid test session verified directly with Stripe.
+// Stripe owns the URL format. An opaque path need not repeat the session ID.
+function hostedCheckout(session) {
+  if (!['hosted_page','hosted'].includes(session.ui_mode)) blocked('ui_mode');
+  if (typeof session.url !== 'string' || !session.url) blocked('missing_url');
+  let url, path;
+  try {
+    url = new URL(session.url);
+    path = decodeURIComponent(url.pathname);
+  } catch { blocked('invalid_url'); }
+  if (url.protocol !== 'https:' || url.origin !== 'https://checkout.stripe.com' ||
+      url.username || url.password) blocked('url_origin');
+  if (path === '/' || /cs_live_/i.test(path) ||
+      path.split('/').some(part => /^cs_test_/i.test(part) && part !== session.id)) {
+    blocked('url_session');
+  }
+  return {url:url.href, testMode:true, orderId:session.client_reference_id};
 }
 
 function walletView({balance,order,history}) {
@@ -107,10 +132,14 @@ export function createHandler({key,secret,testers,supabase,serviceKey,fetch}) {
   // Legacy service-role keys are JWTs. New Supabase secret keys use apikey only.
   if (!serviceKey?.startsWith('sb_secret_')) backend.Authorization = 'Bearer ' + serviceKey;
   async function request(url, init, auth = false) {
-    const r = await fetch(url, {...init, redirect:'error', signal:AbortSignal.timeout(8000)});
+    const stripeRequest = url.startsWith('https://api.stripe.com/');
+    let r;
+    try {
+      r = await fetch(url, {...init, redirect:'error', signal:AbortSignal.timeout(8000)});
+    } catch { blocked(stripeRequest ? 'stripe_transport' : 'backend_transport'); }
     if (!r.ok) {
       // Keep upstream errors diagnosable without logging URLs, payloads or credentials.
-      if (url.startsWith('https://api.stripe.com/')) console.warn('Stripe sandbox API error', r.status);
+      if (stripeRequest) console.warn('Stripe sandbox API error', r.status);
       if (auth && [400,401,403].includes(r.status)) throw new Problem(401);
       if (url.startsWith(supabase + '/rest/')) {
         const {code} = await r.json().catch(() => ({}));
@@ -119,7 +148,8 @@ export function createHandler({key,secret,testers,supabase,serviceKey,fetch}) {
       }
       throw new Problem(502);
     }
-    return r.json();
+    try { return await r.json(); }
+    catch { blocked(stripeRequest ? 'stripe_response' : 'backend_response'); }
   }
   const rpc = (name, params) => request(supabase + '/rest/v1/rpc/scanborn_test_' + name,
     {method:'POST',headers:{...backend,'Content-Type':'application/json'}, body:JSON.stringify(params)});
@@ -181,15 +211,16 @@ export function createHandler({key,secret,testers,supabase,serviceKey,fetch}) {
     const session = order.sessionId ? await retrieve(order.sessionId, order.orderId, pack) :
       await stripe('', checkoutForm(order.orderId, pack), 'card-v2-' + order.orderId);
     validate(session, order.orderId, pack, session.id);
-    if (!order.sessionId) await rpc('attach', {...details,p_session:session.id});
+    if (!order.sessionId) {
+      const receipt = await rpc('attach', {...details,p_session:session.id});
+      if (receipt?.sessionId !== session.id || receipt.orderId !== order.orderId ||
+          receipt.pack !== pack.id) blocked('attachment');
+    }
     if (session.status !== 'open' || session.payment_status !== 'unpaid') {
       await reconcile(session);
       throw new Problem(409);
     }
-    check(typeof session.url === 'string' &&
-      session.url.startsWith('https://checkout.stripe.com/c/pay/' + session.id) &&
-      new URL(session.url).origin === 'https://checkout.stripe.com', 502);
-    return {url:session.url};
+    return hostedCheckout(session);
   }
 
   async function wallet(params, cancel) {

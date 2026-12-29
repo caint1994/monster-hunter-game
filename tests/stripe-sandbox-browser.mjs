@@ -96,7 +96,8 @@ export async function checkStripeSandbox(browser, game = root) {
     assert.match(first.orderId,/^[0-9a-f-]{36}$/);
     assert.deepEqual(first,{action:'checkout',orderId:first.orderId,pack:'st_550'});
     assert.equal(calls.filter(c => c.body.action === 'checkout').length,1);
-    answer = {data:{url:fakeCheckout}};
+    const redirect = (url, orderId) => ({data:{url,orderId,testMode:true}});
+    answer = redirect(fakeCheckout,first.orderId);
     await page.locator('#retry').click();
     await page.waitForURL(fakeCheckout);
     assert.deepEqual(calls.at(-1).body,first);
@@ -104,6 +105,15 @@ export async function checkStripeSandbox(browser, game = root) {
     const orderId = first.orderId;
     const receipt = status => wallet({orderId, pack:'st_550', status});
     const success = live + '?result=success&order=' + orderId;
+    const opaque = 'https://checkout.stripe.com/c/pay/opaque-example?locale=en-GB#test-fragment';
+    answer = receipt('pending');
+    await page.goto(live + '?order=' + orderId);
+    await page.getByRole('button',{name:'Resume checkout'}).waitFor();
+    answer = redirect(opaque,orderId);
+    await page.locator('#retry').click();
+    await page.waitForURL(opaque);
+    assert.deepEqual(calls.at(-1).body,first);
+
     answer = fail(404);
     await page.goto(success);
     await wait('problem');
@@ -150,17 +160,21 @@ export async function checkStripeSandbox(browser, game = root) {
     assert.equal(await page.locator('#history li').count(),0);
     assert.equal(await page.locator('#balance').textContent(),'—');
 
-    for (const badUrl of [fakeCheckout.replace('cs_test_', 'cs_live_'),
-      fakeCheckout.replace('.com/', '.com.example/'), fakeCheckout.replace('https:', 'http:')]) {
+    for (const override of [
+      {url:fakeCheckout.replace('cs_test_', 'cs_live_')}, {url:fakeCheckout.replace('cs_test_', '%63s_live_')},
+      {url:fakeCheckout.replace('.com/', '.com.example/')}, {url:fakeCheckout.replace('https:', 'http:')},
+      {url:'blob:'+opaque}, {url:opaque.replace('https://','https://user@')}, {url:null},
+      {url:opaque.replace('.com/', '.com:8443/')}, {testMode:false}, {testMode:undefined}, {orderId}
+    ]) {
       answer = wallet();
       await page.goto(live);
       await pack.waitFor();
-      answer = {data:{url:badUrl}};
+      answer = body => ({data:{...redirect(opaque,body.orderId).data,...override}});
       await pack.click();
       await wait('problem');
       assert.equal(await page.locator('#packs button').count(),0);
     }
-    assert.deepEqual(navigations,['/c/pay/cs_test_demo']);
+    assert.deepEqual(navigations,['/c/pay/cs_test_demo','/c/pay/opaque-example']);
     assert.ok(calls.every(c => c.name === 'scanborn-stripe-test' && c.headers.Authorization === 'Bearer test-token'));
     assert.deepEqual(errors,[]);
     console.log('Stripe sandbox mobile UI, access, retry, returns and redirect guards passed');
