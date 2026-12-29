@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID, createHmac} from 'node:crypto';
 import {createWalletBridge} from '../supabase/functions/_shared/stripe-wallet.mjs';
+import {checkAdjustments} from './stripe-adjustments-db.mjs';
+import {checkRecovery} from './stripe-recovery-db.mjs';
 import {checkWalletSpending} from './stripe-wallet-spend.mjs';
 
 const token = () => randomUUID().replaceAll('-','');
@@ -14,12 +16,49 @@ export async function checkStripeWallet(ctx) {
   const secret = 'whsec_' + token();
   const sessions = new Map();
   const lookups = [];
-  const stripe = {checkout:{sessions:{
+  const records = new Map();
+  function record(s,amount,status,kind) {
+    const pi = s.payment_intent, id = pi.latest_charge.id;
+    const item = {object:kind,id:(kind==='refund'?'re_':'du_')+token(),charge:id,
+      payment_intent:pi.id,amount,currency:'gbp',status};
+    if (kind==='dispute') item.livemode = true;
+    if (!records.has(id)) records.set(id,[]);
+    records.get(id).push(item);
+    refreshCharge(s);
+    return item;
+  }
+  const refund = (s,amount,status='succeeded') => record(s,amount,status,'refund');
+  const dispute = (s,amount,status='needs_response') => record(s,amount,status,'dispute');
+  function refreshCharge(s) {
+    const charge = s.payment_intent?.latest_charge;
+    const facts = records.get(charge?.id);
+    if (!facts) return;
+    charge.amount_refunded = facts.filter(r=>r.object==='refund' && r.status==='succeeded')
+      .reduce((n,r)=>n+r.amount,0);
+    charge.refunded = charge.amount_refunded===charge.amount;
+    charge.disputed = facts.some(r=>r.object==='dispute');
+  }
+  const notify = s => event(s.payment_intent.latest_charge,{type:'charge.refunded'});
+  const api = kind => ({async list({charge,limit,starting_after}) {
+    const entries = (records.get(charge)||[]).filter(x=>x.object===kind);
+    const offset = starting_after ? entries.findIndex(x=>x.id===starting_after)+1 : 0;
+    assert.equal(limit,100);
+    return {object:'list',data:structuredClone(entries.slice(offset,offset+limit)),has_more:offset+limit<entries.length};
+  }});
+  const stripe = {refunds:api('refund'),disputes:api('dispute'),charges:{
+    async retrieve(id, options) {
+      assert.deepEqual(options,{expand:['payment_intent']});
+      const s = [...sessions.values()].find(s=>s.payment_intent?.latest_charge?.id===id);
+      if (!s) throw new Error('Charge unavailable');
+      return structuredClone({...s.payment_intent.latest_charge,payment_intent:s.payment_intent});
+    }
+  },checkout:{sessions:{
     async retrieve(id, options) {
       lookups.push(id);
       const s = sessions.get(id);
       if (!s) throw new Error('Stripe unavailable');
       if (s.status === 'complete') assert.deepEqual(options,{expand:['payment_intent.latest_charge']});
+      refreshCharge(s);
       return structuredClone(s);
     }
   }}};
@@ -30,8 +69,9 @@ export async function checkStripeWallet(ctx) {
   const enabled = flag => owner.query('update scanborn_payments.settings set accept_orders=$1',[flag]);
   const run = (name,fn) => check('Stripe wallet - '+name, async()=>{
     sessions.clear();
+    records.clear();
     lookups.length=0;
-    await owner.query('truncate scanborn_payments.orders, private.stripe_test_orders');
+    await owner.query('truncate scanborn_payments.adjustments, scanborn_payments.orders, private.stripe_test_orders');
     await enabled(true);
     try { await fn(); } finally { await enabled(false); }
   });
@@ -78,7 +118,9 @@ export async function checkStripeWallet(ctx) {
       grant usage on schema scanborn_payments to wallet_fixture;
       grant execute on function scanborn_payments.reserve(uuid,uuid,text),
         scanborn_payments.bind_session(uuid,uuid,text,text,integer),
-        scanborn_payments.settle(uuid,text,text,integer,text,text) to wallet_fixture;`);
+        scanborn_payments.order_state(text,uuid),
+        scanborn_payments.recovery_page(uuid,integer,boolean),
+        scanborn_payments.reconcile(uuid,text,text,integer,text,text,bigint,jsonb) to wallet_fixture;`);
     await Promise.all([first,second].map(db=>db.query('set role wallet_fixture')));
 
     await check('Stripe wallet - closed by default and inaccessible to every API role',async()=>{
@@ -276,6 +318,80 @@ export async function checkStripeWallet(ctx) {
       assert.equal((await wallet()).balance,100);
     });
 
+    await run('altered, unrelated and test-mode adjustments cannot move ST',async()=>{
+      const s = pay(await open());
+      await a.reconcile(s.id);
+      const r = refund(s,15);
+      const adjustments = (obj,extra={}) => event(obj,{type:'refund.updated',...extra});
+      await assert.rejects(a.receive(...adjustments(r,{livemode:false})));
+      await assert.rejects(a.receive(...adjustments({...r,livemode:false})));
+      await assert.rejects(a.receive(...adjustments({...r,id:'re_unknown'})));
+      const history = records.get(r.charge);
+      for (const fields of [{currency:'usd'},{payment_intent:'pi_another'},{charge:'ch_another'},
+        {livemode:false},{id:['re_invalid']},{status:'unknown'},{amount:0},{amount:100},{amount:1.1}]) {
+        history[0] = {...r,...fields};
+        await assert.rejects(a.reconcile(s.id));
+        history[0] = r;
+      }
+      assert.equal((await wallet()).balance,100);
+      // The event can claim any amount. Only the canonical refund determines the debit.
+      await a.receive(...adjustments({...r,amount:99}));
+      assert.equal((await wallet()).balance,85);
+      history.pop();
+      await assert.rejects(b.reconcile(s.id),invalid);
+      assert.equal((await wallet()).balance,85);
+    });
+
+    await run('missing delivery reconciles multiple pages of refunds and rejects duplicates',async()=>{
+      const s = pay(await open('alice','st_7000'));
+      const entries = Array.from({length:101},()=>refund(s,1));
+      await a.receive(...event(entries[100],{type:'refund.created'}));
+      const expected = 7000 - Math.floor(7000*101/4999);
+      assert.equal((await wallet()).balance,expected);
+      entries[100].id=entries[0].id;
+      await assert.rejects(b.reconcile(s.id));
+      assert.equal((await wallet()).balance,expected);
+    });
+
+    await run('a delayed dispute snapshot cannot reinstate a hold after a verified win',async()=>{
+      const s = pay(await open());
+      await a.reconcile(s.id);
+      const d = dispute(s,99);
+      const delayed = createWalletBridge({db:first,signingSecret:secret,stripe:{...stripe,
+        disputes:{async list(query) {
+          const stale = await stripe.disputes.list(query);
+          if (d.status!=='won') {
+            d.status='won';
+            await b.receive(...event(d,{type:'charge.dispute.closed'}));
+          }
+          return stale;
+        }}
+      }});
+      await delayed.reconcile(s.id);
+      const w = await wallet();
+      assert.deepEqual([w.balance,w.version],[100,1]);
+      const {rows} = await owner.query('select facts from scanborn_payments.adjustments');
+      assert.deepEqual(rows.map(x=>x.facts[0].status),['won']);
+    });
+
+    await run('a concurrent refund and a shop purchase never overspend or duplicate the item',async()=>{
+      const s = pay(await open('alice','st_1200'));
+      await a.reconcile(s.id);
+      refund(s,999);
+      const [status,spend] = await Promise.all([b.receive(...notify(s)),
+        rpc('alice','scanborn_ascension_shop',[ids.alice,'spend','stone',randomUUID(),1,null])]);
+      const bought = spend.status==='spent';
+      assert.ok(bought || spend.status==='changed');
+      assert.equal(status,bought?'review':'adjusted');
+      assert.equal((await wallet()).balance,0);
+      assert.equal(Number(await rpc('alice','scanborn_radiant_stones',[ids.alice])),Number(bought));
+      assert.equal((await owner.query('select review_st from scanborn_payments.orders')).rows[0].review_st,
+        bought?1000:0);
+    });
+
+    const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions};
+    await checkAdjustments(fixtures);
+    await checkRecovery(fixtures);
     await checkWalletSpending({...ctx,check:run,purchase});
   } finally {
     await Promise.all([first.end(),second.end()]);

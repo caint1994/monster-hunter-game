@@ -1,6 +1,7 @@
 // Private server module. No HTTP route, Checkout creation, environment lookup
 // or database credentials. The host supplies a dedicated DB client and Stripe
 // SDK client for one account. Only the DB knows the recipient and pack price.
+import {adjustmentHint,chargeHistory} from './stripe-adjustments.mjs';
 import {Buffer} from 'node:buffer';
 import {createHmac, timingSafeEqual} from 'node:crypto';
 
@@ -68,7 +69,20 @@ export function createWalletBridge({db, stripe, signingSecret}) {
 
   // A signed event is a lookup hint. Re-fetch the complete session and payment,
   // including the captured charge, even on retries or recovery after a timeout.
+  async function state(sid,ref) {
+    const {rows} = await db.query('select scanborn_payments.order_state($1,$2) as state',[sid,ref]);
+    const current = rows[0].state;
+    requireMatch(current && Number.isSafeInteger(current.revision));
+    return current;
+  }
+
   async function reconcile(id) {
+    requireMatch(typeof id === 'string' && sessionId.test(id));
+    return verify(id,null);
+  }
+
+  async function verify(id,hint,attempt=0) {
+    const current = await state(id,null);
     const s = await session(id,true);
     if (s.status !== 'complete' || s.payment_status !== 'paid') return 'unpaid';
     const pi = s.payment_intent;
@@ -81,16 +95,54 @@ export function createWalletBridge({db, stripe, signingSecret}) {
       typeof charge.id === 'string' && /^ch_[a-zA-Z0-9]{1,200}$/.test(charge.id) && charge.payment_intent === pi.id &&
       charge.status === 'succeeded' && charge.paid === true && charge.captured === true &&
       charge.currency === 'gbp' && charge.amount === s.amount_total &&
-      charge.amount_captured === s.amount_total && charge.refunded === false &&
-      charge.amount_refunded === 0 && charge.disputed === false);
-    const {rows} = await db.query('select scanborn_payments.settle($1,$2,$3,$4,$5,$6) as receipt',
-      [...binding(s),pi.id,charge.id]);
-    return rows[0].receipt;
+      charge.amount_captured === s.amount_total &&
+      (!hint || (hint.id===charge.id && hint.payment===pi.id && hint.order===s.client_reference_id)));
+    const facts = await chargeHistory(stripe,charge,hint);
+    const {rows} = await db.query('select scanborn_payments.reconcile($1,$2,$3,$4,$5,$6,$7,$8) as receipt',
+      [...binding(s),pi.id,charge.id,current.revision,JSON.stringify(facts)]);
+    if (rows[0].receipt!=='refresh') return rows[0].receipt;
+    // A different observation committed while Stripe was being read. Never
+    // apply the old snapshot to a newer balance, even for out-of-order events.
+    if (attempt>=2) throw new Error('Concurrent payment update. Retry later.');
+    return verify(id,hint,attempt+1);
+  }
+
+  async function adjustment(hint) {
+    // A reversal can arrive before Checkout completion is delivered. Resolve
+    // the bound order via Stripe rather than requiring a prior wallet credit.
+    const c = await stripe.charges.retrieve(hint.id,{expand:['payment_intent']});
+    requireMatch(c?.object==='charge' && c.id===hint.id && c.livemode===true);
+    const pi = c.payment_intent;
+    if (pi?.metadata?.purpose!==purpose) return 'ignored';
+    const order = pi.metadata.order_id;
+    requireMatch(pi.object==='payment_intent' && pi.livemode===true &&
+      typeof order==='string' && orderId.test(order));
+    const {sessionId:id} = await state(null,order);
+    return verify(id,{...hint,payment:pi.id,order});
+  }
+
+  // Bounded server-only recovery. One bad lookup cannot prevent delivery to
+  // other accounts. Return no Stripe references, raw errors or player details.
+  async function recover({after=null,limit=25,includeSettled=false}={}) {
+    requireMatch((after===null || (typeof after==='string' && orderId.test(after))) &&
+      Number.isInteger(limit) && limit>=1 && limit<=100 && typeof includeSettled==='boolean');
+    const {rows} = await db.query('select * from scanborn_payments.recovery_page($1,$2,$3)',
+      [after,limit,includeSettled]);
+    const results = [];
+    for (const row of rows.slice(0,limit)) {
+      let status;
+      try { status = await reconcile(row.session_id); }
+      catch { status = 'error'; }
+      results.push({orderId:row.order_id,status});
+    }
+    return {results,next:rows.length>limit?results.at(-1).orderId:null};
   }
 
   async function receive(raw, signature) {
     const event = verifiedEvent(raw,signature,signingSecret);
     requireMatch(event?.object === 'event' && event.livemode === true && !event.account && !event.context);
+    const hint = adjustmentHint(event);
+    if (hint) return adjustment(hint);
     if (!paidEvents.has(event.type)) return 'ignored';
     const item = event.data?.object;
     if (item?.metadata?.purpose !== purpose) return 'ignored';
@@ -98,5 +150,5 @@ export function createWalletBridge({db, stripe, signingSecret}) {
     return reconcile(item.id);
   }
 
-  return Object.freeze({reserve,bind,receive,reconcile});
+  return Object.freeze({reserve,bind,receive,reconcile,recover});
 }
