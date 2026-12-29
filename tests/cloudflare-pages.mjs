@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {checkStripeSandbox} from './stripe-sandbox-browser.mjs';
 import {mkdtempSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -10,13 +13,18 @@ export async function checkCloudflarePages(page) {
   const output = join(temp,'dist');
   const read = name => readFileSync(join(output,name),'utf8');
   try {
+    execFileSync(process.execPath, ['--test',fileURLToPath(new URL('./stripe-sandbox.test.mjs',import.meta.url))],
+      {stdio:'inherit'});
     build(output);
     for (const file of ['.git/config','CNAME','.env','_worker.js','_routes.json','account-entry.test.mjs',
       'assets/.env.js','chart/secret.test.js','tests/account-flow-browser.mjs','supabase/save-protection.sql',
+      'sandbox/keys.mjs','sandbox/checkout.js','supabase/functions/scanborn-stripe-test/service.mjs',
+      'supabase/functions/scanborn-stripe-test/index.ts','docs/stripe-sandbox.md',
       'supabase/functions/scanborn-wild-battle/index.ts','balance/check.mjs','docs','node_modules']) {
       assert.ok(!isPublicFile(file) && !existsSync(join(output,file)),file);
     }
     for (const file of ['script.js','account-session.mjs','account-storage.mjs','cloud-save.mjs','story-save.mjs',
+      'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
       'seeker-tokens.js','scanner-encounter.js','chart/index.html','chart/host.js','balance/dashboard.mjs',
       'assets/beta/trailer.mp4','assets/seeker/end/OFL.txt','artwork/scanborn-wordmark.webp']) {
       assert.deepEqual(readFileSync(join(output,file)), readFileSync(new URL('../'+file,import.meta.url)), file);
@@ -27,6 +35,10 @@ export async function checkCloudflarePages(page) {
     assert.match(headers,/camera=\(self\)/);
     assert.match(headers,/X-Frame-Options: SAMEORIGIN/);
     assert.doesNotMatch(headers,/Clear-Site-Data/i);
+    assert.match(headers,/\/sandbox\/\*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
+    assert.match(headers,/frame-ancestors 'none'/);
+    assert.doesNotMatch(read('sandbox/checkout.mjs') + read('sandbox/checkout.html'),
+      /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_/);
     assert.equal(headers.match(/scanborn_guest_roll; form-action 'none'/g)?.length,2);
     assert.match(read('privacy.html'),/Cloudflare Pages delivers/);
     const home = read('index.html');
@@ -34,6 +46,8 @@ export async function checkCloudflarePages(page) {
     assert.match(home,/Buy as often as you like with Seeker Tokens/);
     assert.match(home,/Sales off/);
     assert.doesNotMatch(home + read('seeker-tokens.js'),/checkout\.stripe\.com|js\.stripe\.com|buy\.stripe\.com/i);
+    assert.doesNotMatch(home + read('seeker-tokens.js'),/sandbox\/checkout|scanborn-stripe-test/);
+    await checkStripeSandbox(page.context().browser());
 
     // Model Pages' extensionless URL. Reuse only the existing fake auth transport.
     const authRequests = [];

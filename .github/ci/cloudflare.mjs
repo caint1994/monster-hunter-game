@@ -9,11 +9,12 @@ const origin = 'https://scanbornmonsters.com';
 const pages = new Set(['index','account','balance','beta','beta-feedback','club-blocking',
   'families','gifts','player-blocking','player-safety','privacy'].map(name => name + '.html'));
 
-// Only tracked game files can enter the static upload. Never publish the checkout itself.
+// Only tracked static files can enter the upload. Never include a server function.
 export function isPublicFile(path) {
   if (!/^[\w-][\w./-]*$/.test(path) || path.split('/').some(p => !p || p.startsWith('.'))) return false;
   if (/(?:^|\/)(?:node_modules|tests?)\/|\.(?:test|spec)\.|^_/.test(path)) return false;
   return pages.has(path) || /^[\w-]+\.(?:m?js|css|svg|png)$/.test(path) ||
+    /^sandbox\/checkout\.(?:html|css|mjs)$/.test(path) ||
     /^(?:assets|artwork)\/.+\.(?:png|webp|jpg|mp3|mp4|svg|ttf|js)$/.test(path) ||
     path === 'assets/seeker/end/OFL.txt' ||
     /^chart\/.+\.(?:html|css|js|png)$/.test(path) ||
@@ -65,6 +66,11 @@ function headers(cloud) {
 /account
   Cache-Control: no-store
 
+/sandbox/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' ${service}; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
+
 https://:project.pages.dev/*
 ${preview}
 
@@ -82,6 +88,7 @@ export function build(output = join(root, 'dist')) {
   const paths = git('ls-files','-z').split('\0').filter(isPublicFile);
   const files = new Set(paths);
   for (const path of [...pages,'script.js','chart/index.html','chart/launcher.js','cloud-save.mjs',
+    'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
     'story-save.mjs','account-session.mjs','seeker-tokens.js','scanner-encounter.js','assets/beta/cover.jpg']) {
     assert.ok(files.has(path), 'Missing ' + path);
   }

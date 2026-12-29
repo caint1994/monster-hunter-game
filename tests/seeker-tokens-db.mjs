@@ -1,8 +1,10 @@
 // Disposable PostgreSQL only. No real customers, transactions or credentials.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {checkStripeSandboxDb} from './stripe-sandbox-db.mjs';
 
 export async function checkSeekerTokens({check,owner,ids,asUser,rpc,row,snapshot,send,newClient}) {
+  await checkStripeSandboxDb({check,owner,ids,row,newClient});
   const denied={code:'42501'}, invalid={code:'22023'};
   const wallet=(user='alice')=>rpc(user,'scanborn_seeker_wallet',[ids[user]]);
   const spend=(item,version,id=randomUUID(),user='alice')=>
