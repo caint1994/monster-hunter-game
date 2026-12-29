@@ -1,3 +1,4 @@
+import {checkCloudflarePages} from './cloudflare-pages.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
@@ -81,5 +82,6 @@ try {
   await page.waitForSelector('#confirmationHelp');
   assert.equal(await page.isVisible('#forgot'),false);
   assert.deepEqual(await page.evaluate(()=>window.actions),['signup']);
+  await checkCloudflarePages(page);
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }
