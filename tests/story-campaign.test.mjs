@@ -45,6 +45,13 @@ test('post-game objectives advance from relics to expeditions to guardians to to
  for(const f of s.mythicalFamilies)s.claimed.add('MYTHICAL-'+f.id);active(3);
  s.floor=24;active(3);s.floor=25;assert.ok(s.rows().every(x=>x.startsWith('✓')));
 });
+test('Upgrade Bundle relics can be crafted without completing scan discovery goals',()=>{
+ const s=frontier();
+ s.expansion.claims={a:{kind:'fragment'},b:{kind:'key'},'ST-order-1':{kind:'fragment'},'ST-order-21':{kind:'key'}};
+ assert.ok(s.rows()[0].startsWith('◆'));
+ s.expansion.claims.c={kind:'key'};
+ assert.ok(s.rows()[1].startsWith('◆'));
+});
 test('duplicate mythical species do not count as different guardians',()=>{
  const s=frontier();s.collection=Array(4).fill({familyId:'mythfire',rarity:'Mythical'});assert.ok(!s.rows()[2].startsWith('✓'));
 });

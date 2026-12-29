@@ -47,7 +47,7 @@
 }
 #stBoostLeft { letter-spacing:.05em; color:#fff4c9; white-space:nowrap }
 #stTabs {
-  display:grid; grid-template-columns:1fr 1fr 1fr 1.32fr; margin-bottom:12px; gap:4px;
+  display:grid; grid-template-columns:1fr 1.2fr 1fr 1fr 1.32fr; margin-bottom:12px; gap:4px;
   border-bottom:1px solid var(--st-line);
 }
 #stPanel #stTabs button {
@@ -76,7 +76,7 @@
 #stBoostOffers span { display:block; font-size:.8rem; font-weight:600; margin-top:3px }
 #stPanel h4 { font-size:.98rem; color:var(--st-ink); margin-bottom:3px }
 #stPanel .st-offer p { font-size:.8rem }
-#stPanel :is(.st-offer,.st-style,.st-reward) button, #stPanel #stAccept {
+#stPanel :is(.st-offer,.st-style,.st-reward) button, #stPanel #stAccept:enabled, #stPanel [data-st-bundle]:enabled {
   background:linear-gradient(130deg,#97ffdd,#56dbe9); color:#063448; border:none; min-width:85px;
 }
 #stPanel .st-free { margin:12px 2px 16px; font-size:.8rem }
@@ -166,12 +166,90 @@
 #stPanel #stShardGoals strong {color:#d5c4ff}
 #stPanel #stShardGoals progress {accent-color:#bf97fc}
 @media (max-width:365px) {
-  #stPanel #stTabs {grid-template-columns:1fr 1fr}
   #stPanel #stShardOffers .st-offer {grid-template-columns:1fr}
   #stPanel .st-shard-heading {gap:9px;padding:10px}
   #stPanel .st-shard-heading svg {width:35px}
 }
-.scanborn-large-text #stPanel #stTabs {grid-template-columns:1fr 1fr}
+@media (max-width:479px) {
+  #stTabs {grid-template-columns:repeat(6,minmax(0,1fr))}
+  #stTabs button {grid-column:span 2}
+  #stTabs :is(#stShowStyles,#stShowEarn) {grid-column:span 3}
+}
+.scanborn-large-text #stTabs {grid-template-columns:repeat(6,minmax(0,1fr))}
+.scanborn-large-text #stTabs button {grid-column:span 2}
+.scanborn-large-text #stTabs :is(#stShowStyles,#stShowEarn) {grid-column:span 3}
+
+/* Upgrade Bundles */
+#stPanel .st-bundle-heading {
+  position:relative; isolation:isolate; overflow:hidden; border:1px solid #44658a; border-radius:17px;
+  min-height:145px; padding:18px 38% 18px 17px; display:flex; flex-direction:column; justify-content:center;
+  background:repeating-linear-gradient(-55deg,#cbeaf00d 0 1px,transparent 1px 34px),
+    radial-gradient(ellipse at 80% 15%,#35649b,#183658 49%,#10233e 88%);
+}
+#stPanel .st-bundle-heading::before, #stPanel .st-bundle-heading img {
+  position:absolute; width:34%; right:2%; top:50%; transform:translateY(-50%); z-index:-1;
+}
+#stPanel .st-bundle-heading::before {
+  content:""; aspect-ratio:1; border-radius:50%; border:2px dashed #87d7ff55;
+  box-shadow:0 0 0 9px #6399ff20,0 0 0 22px #77fcfd1a,inset 0 0 45px #36bfff6b;
+}
+#stPanel .st-bundle-heading img { height:96%; object-fit:contain; filter:drop-shadow(1px 7px 10px #07182e90) }
+#stPanel .st-bundle-heading h3 { font-size:clamp(1.35rem,5.4vw,2rem); line-height:1.06; color:white; letter-spacing:-.035em }
+#stPanel .st-bundle-heading p { color:#d1e5ff; text-wrap:pretty; max-width:28em }
+#stPanel .st-bundle-grid {
+  margin:12px 0; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,306px),1fr));
+}
+#stPanel [data-st-family] {
+  display:flex; flex-direction:column; gap:12px; min-width:0; padding:15px; container-type:inline-size;
+  background:radial-gradient(circle at 15% 12%,var(--glow,#9872ff36),transparent 95px),linear-gradient(120deg,#142d47,#111e33);
+  border-radius:16px; border:1px solid var(--st-line);
+}
+#stPanel [data-st-family="stat"] { --glow:#4bf4d338 }
+#stPanel :is([data-st-family="xp"],[data-st-family="relic"]) { --glow:#ffba5438 }
+#stPanel .st-bundle-title { display:flex; align-items:center; gap:12px }
+#stPanel .st-bundle-title svg { width:49px; height:51px; flex:none; filter:drop-shadow(0 3px 7px #02081585) }
+#stPanel .st-bundle-title h4 { font-size:1.08rem; line-height:1.16; letter-spacing:-.02em }
+#stPanel .st-bundle-title p { font-size:.82rem }
+#stPanel .st-sizes { display:flex; flex-wrap:wrap; gap:5px }
+#stPanel .st-sizes button {
+  flex:1 1 auto; min-width:35px; padding:5px 7px; background:#0d1d33; border-color:#35516f; color:#c4d9ed;
+}
+#stPanel .st-sizes button[aria-pressed=true] { color:#fff; background:#245170; border-color:#7ddfee; box-shadow:inset 0 0 0 1px #7ddfee }
+@container (max-width:345px) {
+  #stPanel [data-st-family="xp"] .st-sizes button { flex-basis:42% }
+}
+@container (max-width:295px) {
+  #stPanel [data-st-family="shard"] .st-sizes button { flex-basis:20% }
+}
+#stPanel .st-pack-info { flex:1; min-height:5em }
+#stPanel .st-pack-info strong { display:block; margin-bottom:4px; font-size:.96rem; overflow-wrap:anywhere }
+#stPanel .st-shortfall { color:#ffda9c; margin-top:4px }
+#stPanel [data-st-bundle] { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap }
+#stPanel [data-st-bundle] span { font-weight:850 }
+#stConfirm:has(#stOptions:not([hidden])) { padding:15px; width:min(406px,94vw); overscroll-behavior:contain }
+#stPanel #stOptions { margin-top:12px; font-size:.86rem }
+#stPanel #stOptions label { display:block; margin-bottom:6px; font-weight:700 }
+#stPanel #stElement {
+  width:100%; margin:0 0 8px; padding:7px; border-radius:10px; border:1px solid #456585;
+  background:#10263c; color:#f1f8ff; min-height:44px; font-size:1rem;
+}
+#stPanel .st-allocation { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding-bottom:6px; border-bottom:1px solid var(--st-line) }
+#stPanel .st-allocation button { font-size:.81rem; padding:5px 8px }
+#stPanel .st-allocation strong { color:var(--st-mint); margin-right:auto }
+#stPanel .st-stat {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px 2em 44px; align-items:center; gap:4px; margin-top:6px; overflow-wrap:anywhere;
+}
+#stPanel .st-stat output { text-align:center; font-weight:700 }
+#stPanel .st-stat button { padding:0; font-size:1.2rem; touch-action:manipulation }
+#stPanel .st-stat button:disabled { color:#88a2be; background:#122034; border-color:var(--st-line) }
+.scanborn-high-contrast #stPanel :is([data-st-family],.st-bundle-heading) { border-color:white }
+.scanborn-large-text #stPanel :is(#stBundles,#stConfirm) :is(button,p,label,.st-stat) { font-size:1.06rem }
+@media (max-width:374px) {
+  #stPanel .st-bundle-heading { padding:14px 35% 14px 12px }
+  #stPanel [data-st-family] { padding:11px }
+  #stPanel .st-sizes button { min-width:32px; font-size:.8rem; padding:5px }
+  #stPanel .st-bundle-heading p { font-size:.79rem }
+}
 
 #battleArena #stBattleBoost:not([hidden]) {
   display:block; margin:2px 0; color:#ffe394; font:800 11px/1.18 system-ui;

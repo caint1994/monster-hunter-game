@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261228-curve1")
+          import("./cloud-save.mjs?v=20261229-bundles1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -143,13 +143,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       const [
         {createClient}, {connectCloud, SAVE_KEYS},
         {readAccountSession, rememberAccount, forgetAccount},
-        {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
+        {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261228-curve1"),
+        import("./cloud-save.mjs?v=20261229-bundles1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261228-curve1"),
-        import("./cloud-autosave.mjs?v=20261228-curve1")
+        import("./account-storage.mjs?v=20261229-bundles1"),
+        import("./cloud-autosave.mjs?v=20261229-bundles1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -305,8 +305,48 @@ document.addEventListener("DOMContentLoaded", async () => {
             scanProgressBaseline.set("monsterCollection",remote.payload.data.monsterCollection);
           }
         });
+        // Retain the original save revision on retry, including when the
+        // transaction committed but its first reply never reached this tab.
+        let bundleAttempt = null;
+        async function exchangeBundle(item,options,id,version) {
+          if(accountEnded) throw Error("Account changed");
+          if(/^(shard|stone)/.test(item)) return transport.shopBundle(userId,item,options,id,version);
+          if(bundleAttempt?.id!==id){
+            const ready = !testMode && scanProgressCurrent() &&
+              (item.startsWith("relic") ? expansionWritable : inventoryWritable) && await secureWildSync();
+            if(ready?.status!=="ready" || !scanProgressCurrent())
+              return {...await transport.shopWallet(userId),status:"save_conflict"};
+            bundleAttempt={id,before:ready.remote,local:new Map(scanProgressBaseline)};
+          }
+          const {before,local}=bundleAttempt;
+          const receipt=await transport.shopBundle(userId,item,options,id,version,before.revision);
+          if(accountEnded) throw Error("Account changed");
+          if(receipt.status==="spent" || receipt.status==="replayed"){
+            const remote=await secureWildRead();
+            if(accountEnded) throw Error("Account changed");
+            if(!remote || remote.revision<receipt.revision) throw Error("Waiting for bundle delivery");
+            // Only install the server save after checking the precise grant
+            // and ensuring no other tab or gameplay has moved on meanwhile.
+            try {
+              if(remote.revision!==receipt.revision || !scanProgressCurrent() ||
+                 !SAVE_KEYS.every(key=>local.get(key)===selectedStorage.getItem(key)) ||
+                 !sameSnapshotContent(expectedBundleSave(before.payload,item,options,id),remote.payload))
+                return {...receipt,needsReload:true};
+              replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
+              for(const key of SAVE_KEYS) scanProgressBaseline.set(key,remote.payload.data[key]);
+              if(item.startsWith("relic")) expansion=JSON.parse(remote.payload.data.monsterDiscoveryExpansion);
+              else Object.assign(inventory,JSON.parse(remote.payload.data.monsterInventory));
+              if(currentSection==="inventorySection")renderInventory();
+            } catch {
+              return {...receipt,needsReload:true};
+            } finally { bundleAttempt=null; }
+          }
+          bundleAttempt=null;
+          return receipt;
+        }
         tokenMarket?.connect({
           read: () => transport.shopWallet(userId),
+          bundle: exchangeBundle,
           spend: (...args) => transport.shopAction(userId, "spend", ...args),
           equip: (...args) => transport.shopAction(userId, "equip", ...args),
           claim: (...args) => transport.shopAction(userId, "claim", ...args),
@@ -495,7 +535,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261228-curve1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261229-bundles1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -2505,6 +2545,35 @@ document.addEventListener("DOMContentLoaded", async () => {
   const inventoryKey = "monsterInventory";
   const rewardLedgerKey = "monsterRewardBarcodes";
   const statCrystalKeys=["hp","attack","defence","specialAttack","specialDefence","speed"];
+  // Comparison only. The game installs the verified cloud response, never
+  // this prediction. Existing inventory, claims and unrelated progress must survive.
+  function expectedBundleSave(payload,item,options,id) {
+    const data={...payload.data};
+    if(item.startsWith("relic")){
+      const ex=JSON.parse(data.monsterDiscoveryExpansion || "{}");
+      for(const key of ["claims","equipped","eggs","skins"]) ex[key]??={};
+      const n=Number(item.slice(5));
+      for(let i=1;i<=n+(n===20?1:0);i++){
+        const code="ST-"+id+"-"+i;
+        if(Object.hasOwn(ex.claims,code)) throw Error("Duplicate relic delivery");
+        ex.claims[code]={kind:i>n?"key":"fragment",element:options.element};
+      }
+      data.monsterDiscoveryExpansion=JSON.stringify(ex);
+    }else{
+      const counts=JSON.parse(data.monsterInventory || "{}");
+      const add=(key,n)=>{
+        if(!n)return;
+        const total=(counts[key]??0)+n;
+        if(!Number.isSafeInteger(total)||total>9999)throw Error("Invalid bundle contents");
+        counts[key]=total;
+      };
+      if(item.startsWith("rare")) add("crystal",Number(item.slice(4)));
+      else if(item.startsWith("stat")) for(const key of statCrystalKeys) add("stat_"+key,options[key]);
+      else add(...({xp3000:["xp_superior",4],xp10000:["xp_primal",5],xp25000:["xp_genesis",5],xp50000:["xp_genesis",10]})[item]);
+      data.monsterInventory=JSON.stringify(counts);
+    }
+    return {...payload,data};
+  }
   const itemCatalog = {
     stat_hp: {name:"VITALITY CRYSTAL",emoji:"❤️",description:"Permanent +1% hp upgrade within training limits",battle:false,stat:"hp"},
     stat_attack: {name:"POWER CRYSTAL",emoji:"⚔️",description:"Permanent +1% attack upgrade within training limits",battle:false,stat:"attack"},
@@ -3922,7 +3991,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       gear:gear.length,gearTier:gear.reduce((n,g)=>Math.max(n,g.tier||0),0),
       legendary:collection.filter(m=>m.rarity==="Legendary").length,
       mythical:collection.filter(m=>m.familyId.startsWith("myth")).length,
-      relics:claims.filter(r=>!r.exchanged&&(r.kind==="fragment"||r.kind==="key")).length,champion:championshipWins};
+      relics:relicDiscoveryCount(),champion:championshipWins};
   }
   function researchPoints(){return new Set(Array.isArray(expansion.research)?expansion.research.filter(id=>researchIDs.includes(id)):[]).size*100;}
   function trainingCrystalXP(monster) {
@@ -7026,7 +7095,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const card=document.createElement("section");card.className="inventory-card";
     const title=document.createElement("h3");title.textContent="Post-game • The Mythical Awakening";card.append(title);
     const claims=Object.values(expansion.claims);
-    const relics=claims.filter(r=>!r.exchanged&&(r.kind==="fragment"||r.kind==="key")).length;
+    const relics=relicDiscoveryCount();
     const expeditions=expansion.expeditionHistory?.total||0;
     const awakened=mythicalFamilies.filter(f=>barcodeClaimed("MYTHICAL-"+f.id)||[...collection,...donatedMonsters].some(m=>m.familyId===f.id&&m.rarity==="Mythical")).length;
     const stages=[
@@ -7039,6 +7108,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     stages.forEach((s,i)=>{const row=document.createElement("div");const h=document.createElement("h4");h.textContent=(s.done?"✓ ":i===next?"◆ ":"🔒 ")+s.title;row.append(h);if(i===next){const p=document.createElement("p");p.textContent=s.goal+" • "+s.progress;row.append(storyDialogue(s.lines,"Frontier transmission"),p,storyButton(s.action,s.go));if(i===2)mythicalFamilies.forEach(f=>{const p=document.createElement("p");const n=claims.filter(r=>r.kind==="essence"&&r.family===f.id).length;p.textContent=f.forms[0].name+" • "+Math.min(50,n)+"/50 essence";row.append(p);});}card.append(row);});
     if(next<0)card.append(storyDialogue([["Dr. Lyra","All four guardians have returned and the frontier is secure. The eternal signal is yours to protect."]],"Final transmission"));
     return card;
+  }
+  function relicDiscoveryCount(){
+    // Token exchanges supply crafting material without completing discovery objectives.
+    return Object.entries(expansion.claims).filter(([code,r])=>!code.startsWith("ST-") &&
+      !r.exchanged && (r.kind==="fragment" || r.kind==="key")).length;
   }
   function renderStory(){
     const root=document.getElementById("adventureStoryBody");
@@ -10408,7 +10482,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261228-curve1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261229-bundles1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
