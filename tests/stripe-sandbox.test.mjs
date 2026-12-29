@@ -69,11 +69,16 @@ function fixture(t, config = {}) {
       if (result) return result;
     }
     if (origin === 'https://api.stripe.com' && req.headers.get('authorization') === 'Bearer '+key) {
+      if (req.headers.get('stripe-version') !== '2026-12-16.endive') unexpected.push('Incorrect Stripe version');
       if (failures.stripe) throw new Error('internal-only');
       if (pathname === '/v1/checkout/sessions' && req.method === 'POST') {
         const form = Object.fromEntries(new URLSearchParams(await req.text()));
         const idempotency = req.headers.get('idempotency-key');
         creates.push({form,idempotency});
+        // Endive rejects the legacy field before creating a session or storing an idempotent result.
+        if (failures.validation || Object.keys(form).some(k=>/^payment_method_types(\[|$)/.test(k))) {
+          return json({error:{code:'parameter_unknown',message:'internal-only'}},400);
+        }
         if (keys.has(idempotency)) return json(sessions.get(keys.get(idempotency)));
         const id = 'cs_test_'+randomUUID().replaceAll('-','');
         const session = {id,object:'checkout.session',mode:form.mode,
@@ -141,7 +146,8 @@ test('all five packs use fixed GBP amounts and deliver from a signed webhook wit
     const orderId = session.client_reference_id;
     assert.ok(idempotency?.includes(orderId));
     assert.equal(form.mode,'payment');
-    assert.equal(form['payment_method_types[0]'],'card');
+    assert.deepEqual(Object.entries(form).filter(([k])=>k.startsWith('allowed_payment_method_types')),
+      [['allowed_payment_method_types[0]','card']]);
     assert.equal(form['line_items[0][quantity]'],'1');
     assert.equal(session.amount_total,pence);
     assert.equal(session.currency,'gbp');
@@ -161,6 +167,26 @@ test('all five packs use fixed GBP amounts and deliver from a signed webhook wit
     assert.deepEqual(wallet.order,{orderId,pack:id,status:'paid'});
     assert.ok(!JSON.stringify(wallet).includes(session.id));
   }
+});
+
+test('an API validation error leaves an unpaid order that can retry with the same key',async t=>{
+  const f=fixture(t), orderId=randomUUID();
+  f.failures.validation=true;
+  const response=await f.checkout(orderId);
+  assert.equal(response.status,502);
+  assert.deepEqual(await response.json(),{error:'Sandbox request failed'});
+  assert.equal(f.orders.get(orderId).status,'pending');
+  assert.equal(f.orders.get(orderId).sessionId,null);
+  assert.equal(f.sessions.size,0);
+  assert.equal(f.balance(),0);
+  f.failures.validation=false;
+  assert.equal((await f.checkout(orderId)).status,200);
+  assert.equal(f.creates.length,2);
+  assert.equal(f.creates[0].idempotency,f.creates[1].idempotency);
+  assert.equal(f.orders.size,1);
+  assert.equal(f.sessions.size,1);
+  assert.ok(f.sessions.has(f.orders.get(orderId).sessionId));
+  assert.equal(f.balance(),0);
 });
 
 test('retries after a dropped attachment and concurrent checkouts reuse one session and credit',async t=>{

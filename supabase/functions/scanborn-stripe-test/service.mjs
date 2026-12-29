@@ -1,6 +1,7 @@
 const ORIGIN = 'https://scanbornmonsters.com';
 const RETURN = ORIGIN + '/sandbox/checkout';
 const PURPOSE = 'scanborn_st_test';
+const STRIPE_VERSION = '2026-12-16.endive';
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const SESSION = /^cs_test_[a-zA-Z0-9]{1,200}$/;
 const EVENTS = new Set(['checkout.session.completed', 'checkout.session.expired',
@@ -67,7 +68,7 @@ async function verifyStripe(raw, header, secret) {
 
 function checkoutForm(order, pack) {
   const form = new URLSearchParams({
-    mode:'payment', 'payment_method_types[0]':'card', client_reference_id:order,
+    mode:'payment', 'allowed_payment_method_types[0]':'card', client_reference_id:order,
     success_url:RETURN + '?result=success&order=' + order,
     cancel_url:RETURN + '?result=cancel&order=' + order,
     'line_items[0][price_data][currency]':'gbp',
@@ -106,6 +107,8 @@ export function createHandler({key,secret,testers,supabase,serviceKey,fetch}) {
   async function request(url, init, auth = false) {
     const r = await fetch(url, {...init, redirect:'error', signal:AbortSignal.timeout(8000)});
     if (!r.ok) {
+      // Keep upstream errors diagnosable without logging URLs, payloads or credentials.
+      if (url.startsWith('https://api.stripe.com/')) console.warn('Stripe sandbox API error', r.status);
       if (auth && [400,401,403].includes(r.status)) throw new Problem(401);
       if (url.startsWith(supabase + '/rest/')) {
         const {code} = await r.json().catch(() => ({}));
@@ -119,7 +122,7 @@ export function createHandler({key,secret,testers,supabase,serviceKey,fetch}) {
   const rpc = (name, params) => request(supabase + '/rest/v1/rpc/scanborn_test_' + name,
     {method:'POST',headers:{...backend,'Content-Type':'application/json'}, body:JSON.stringify(params)});
   function stripe(suffix, form, idempotency) {
-    const headers = {Authorization:'Bearer ' + key};
+    const headers = {Authorization:'Bearer ' + key, 'Stripe-Version':STRIPE_VERSION};
     if (form) headers['Content-Type'] = 'application/x-www-form-urlencoded';
     if (idempotency) headers['Idempotency-Key'] = 'scanborn-test-' + idempotency;
     return request('https://api.stripe.com/v1/checkout/sessions' + suffix,
