@@ -1,0 +1,283 @@
+// Only used by the embedded Postgres suite. The fake Stripe transport holds
+// synthetic production-shaped responses in memory. No network, API keys or URLs.
+import assert from 'node:assert/strict';
+import {randomUUID, createHmac} from 'node:crypto';
+import {createWalletBridge} from '../supabase/functions/_shared/stripe-wallet.mjs';
+import {checkWalletSpending} from './stripe-wallet-spend.mjs';
+
+const token = () => randomUUID().replaceAll('-','');
+const denied = {code:'42501'}, invalid = {code:'22023'};
+const packs = [[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]];
+
+export async function checkStripeWallet(ctx) {
+  const {check,owner,newClient,ids,rpc,row} = ctx;
+  const secret = 'whsec_' + token();
+  const sessions = new Map();
+  const lookups = [];
+  const stripe = {checkout:{sessions:{
+    async retrieve(id, options) {
+      lookups.push(id);
+      const s = sessions.get(id);
+      if (!s) throw new Error('Stripe unavailable');
+      if (s.status === 'complete') assert.deepEqual(options,{expand:['payment_intent.latest_charge']});
+      return structuredClone(s);
+    }
+  }}};
+  const [first,second] = await Promise.all([newClient(),newClient()]);
+  const bridge = db => createWalletBridge({db,stripe,signingSecret:secret});
+  const a = bridge(first), b = bridge(second);
+  const wallet = (user='alice') => rpc(user,'scanborn_ascension_wallet',[ids[user]]);
+  const enabled = flag => owner.query('update scanborn_payments.settings set accept_orders=$1',[flag]);
+  const run = (name,fn) => check('Stripe wallet - '+name, async()=>{
+    sessions.clear();
+    lookups.length=0;
+    await owner.query('truncate scanborn_payments.orders, private.stripe_test_orders');
+    await enabled(true);
+    try { await fn(); } finally { await enabled(false); }
+  });
+
+  async function open(user='alice', pack='st_100', bind=true) {
+    const id = randomUUID();
+    const r = await a.reserve(ids[user],id,pack);
+    const s = {object:'checkout.session',id:'cs_live_'+token(),client_reference_id:id,
+      livemode:true,mode:'payment',status:'open',payment_status:'unpaid',
+      currency:r.currency,amount_total:r.pence,metadata:r.metadata};
+    sessions.set(s.id,s);
+    if (bind) await a.bind(ids[user],id,s.id);
+    return s;
+  }
+
+  function pay(s) {
+    const id = 'pi_'+token();
+    const amount = s.amount_total;
+    const charge = {object:'charge',id:'ch_'+token(),livemode:true,payment_intent:id,
+      currency:'gbp',amount,amount_captured:amount,amount_refunded:0,paid:true,captured:true,
+      status:'succeeded',refunded:false,disputed:false};
+    const pi = {object:'payment_intent',livemode:true,id,status:'succeeded',currency:'gbp',
+      amount,amount_received:amount,metadata:{...s.metadata},latest_charge:charge};
+    return Object.assign(s,{status:'complete',payment_status:'paid',payment_intent:pi});
+  }
+  const sign = (body,time=Math.floor(Date.now()/1000)) =>
+    't='+time+',v1='+createHmac('sha256',secret).update(time+'.').update(body).digest('hex');
+  function event(s,changes={}) {
+    const body = Buffer.from(JSON.stringify({object:'event',id:'evt_'+token(),livemode:true,
+      type:'checkout.session.completed',data:{object:s},...changes},null,2));
+    return [body,sign(body)];
+  }
+  async function purchase(user,pack) {
+    const message = event(pay(await open(user,pack)));
+    assert.equal(await a.receive(...message),'credited');
+    return async()=>assert.equal(await b.receive(...message),'replayed');
+  }
+
+  try {
+    // Only this isolated cluster ever installs a caller. No permissions on
+    // tables, the underlying ledger helper, or configuration are required.
+    await owner.query(`
+      create role wallet_fixture nologin;
+      grant usage on schema scanborn_payments to wallet_fixture;
+      grant execute on function scanborn_payments.reserve(uuid,uuid,text),
+        scanborn_payments.bind_session(uuid,uuid,text,text,integer),
+        scanborn_payments.settle(uuid,text,text,integer,text,text) to wallet_fixture;`);
+    await Promise.all([first,second].map(db=>db.query('set role wallet_fixture')));
+
+    await check('Stripe wallet - closed by default and inaccessible to every API role',async()=>{
+      assert.throws(()=>createWalletBridge({db:first,stripe,signingSecret:''}));
+      await assert.rejects(open(),denied);
+      await assert.rejects(first.query('update scanborn_payments.settings set accept_orders=true'),denied);
+      await assert.rejects(first.query('select * from private.seeker_token_ledger'),denied);
+      assert.deepEqual((await owner.query(`
+        select rolname from pg_roles where rolname in ('anon','authenticated','service_role')
+        and (has_schema_privilege(rolname,'scanborn_payments','usage')
+          or exists (select 1 from pg_proc where pronamespace='scanborn_payments'::regnamespace
+            and has_function_privilege(rolname,oid,'execute'))
+          or exists (select 1 from pg_class where relnamespace='scanborn_payments'::regnamespace
+            and relkind='r' and (not relrowsecurity or
+              has_table_privilege(rolname,oid,'select,insert,update,delete,truncate'))))`)).rows,[]);
+      assert.equal((await wallet()).balance,0);
+    });
+
+    await run('all five purchases credit exactly once and leave sandbox receipts and saves untouched',async()=>{
+      const save = await row();
+      const testId = randomUUID(), sid = 'cs_test_'+token();
+      await owner.query('select public.scanborn_test_order($1,$2,$3)',[ids.alice,testId,'st_550']);
+      await owner.query('select public.scanborn_test_attach($1,$2,$3,$4)',[ids.alice,testId,'st_550',sid]);
+      await owner.query('select public.scanborn_test_event($1,$2,$3,$4,$5)',[testId,'st_550',sid,'paid',499]);
+      const sandbox = async()=> (await owner.query('select * from private.stripe_test_orders')).rows;
+      const before = await sandbox();
+      assert.equal(before[0].status,'paid');
+      assert.equal((await wallet()).balance,0);
+      await assert.rejects(a.reconcile(sid));
+      await assert.rejects(a.receive(...event({id:sid,livemode:false},{livemode:false})));
+      assert.equal(lookups.length,0);
+      let total=0;
+      for (const [units,pence] of packs) {
+        const s = pay(await open('alice','st_'+units));
+        assert.equal(s.amount_total,pence);
+        assert.equal(s.currency,'gbp');
+        const message = event(s);
+        const receipts = await Promise.all([a.receive(...message),b.receive(...message)]);
+        assert.deepEqual(receipts.sort(),['credited','replayed']);
+        assert.equal(await a.receive(...event(s,{type:'checkout.session.async_payment_succeeded'})),'replayed');
+        assert.equal(await b.reconcile(s.id),'replayed');
+        total+=units;
+        const w = await wallet();
+        assert.equal(w.balance,total);
+        assert.equal(w.fullHistory[0].amount,units);
+      }
+      assert.equal(total,11450);
+      assert.equal((await wallet()).version,5);
+      assert.equal((await wallet('bob')).balance,0);
+      assert.deepEqual(await row(),save);
+      assert.deepEqual(await sandbox(),before);
+    });
+
+    await run('two distinct purchases arriving together add to the same existing wallet',async()=>{
+      const replay = await purchase('alice','st_100');
+      const one = pay(await open('alice','st_550')), two = pay(await open('alice','st_2600'));
+      assert.deepEqual(await Promise.all([a.receive(...event(one)),b.receive(...event(two))]),
+        ['credited','credited']);
+      await replay();
+      const w = await wallet();
+      assert.deepEqual([w.balance,w.version],[3250,3]);
+      assert.deepEqual(w.fullHistory.map(h=>h.amount).sort((x,y)=>x-y),[100,550,2600]);
+    });
+
+    await run('a paused shop blocks binding and a pre-existing ledger credit cannot settle a new order',async()=>{
+      const s = await open('alice','st_100',false);
+      await enabled(false);
+      await assert.rejects(a.bind(ids.alice,s.client_reference_id,s.id),denied);
+      await enabled(true);
+      await a.bind(ids.alice,s.client_reference_id,s.id);
+      pay(s);
+      await owner.query('select private.scanborn_credit_seeker_pack($1,$2,$3)',
+        [ids.alice,'st_100','stripe:'+s.payment_intent.id]);
+      await assert.rejects(a.receive(...event(s)),invalid);
+      assert.equal((await wallet()).balance,100);
+      assert.equal((await owner.query('select credited_at from scanborn_payments.orders')).rows[0].credited_at,null);
+    });
+
+    await run('order, pack, owner and session bindings are immutable',async()=>{
+      for (const user of ['anonymous','unverified','banned','deleted']) await assert.rejects(open(user),denied);
+      await assert.rejects(open('alice','st_1'),{code:'23502'});
+      const s = await open(), id = s.client_reference_id;
+      assert.equal((await b.reserve(ids.alice,id,'st_100')).sessionId,s.id);
+      await assert.rejects(b.reserve(ids.bob,id,'st_100'),invalid);
+      await assert.rejects(b.reserve(ids.alice,id,'st_550'),invalid);
+      const other = await open('bob','st_100',false);
+      await assert.rejects(b.bind(ids.alice,id,other.id));
+      await assert.rejects(b.reconcile(pay(other).id),invalid);
+      const replacement = {...s,id:'cs_live_'+token()};
+      sessions.set(replacement.id,replacement);
+      await assert.rejects(b.bind(ids.alice,id,replacement.id),invalid);
+      await assert.rejects(b.bind(ids.alice,id,'cs_test_'+token()));
+      const x = await open('bob','st_100',false);
+      await assert.rejects(b.bind(ids.alice,x.client_reference_id,x.id),invalid);
+      x.amount_total=1;
+      await assert.rejects(b.bind(ids.bob,x.client_reference_id,x.id),invalid);
+      await assert.rejects(first.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5)',
+        [ids.bob,x.client_reference_id,'st_100',s.id,99]),{code:'23505'});
+      assert.equal((await wallet()).balance,0);
+      assert.equal((await wallet('bob')).balance,0);
+    });
+
+    await run('signatures cover the raw body, event mode and timestamp before any network lookup',async()=>{
+      const s = pay(await open());
+      assert.deepEqual(lookups,[s.id]); // Binding checked the open session.
+      lookups.length=0;
+      const [raw,signature] = event(s);
+      for (const sig of [null,'',sign(Buffer.concat([raw,Buffer.from(' ')])),sign(raw,1),
+        sign(raw,Math.floor(Date.now()/1000)+600),signature.replace('v1=','v0=')]) {
+        await assert.rejects(a.receive(raw,sig));
+      }
+      for (const changes of [{livemode:false},{account:'acct_other'},{context:'other'}])
+        await assert.rejects(a.receive(...event(s,changes)));
+      assert.equal(await a.receive(...event(s,{type:'checkout.session.expired'})),'ignored');
+      assert.equal(await a.receive(...event({...s,metadata:{purpose:'scanborn_st_test'}})),'ignored');
+      assert.equal(lookups.length,0);
+      assert.equal((await wallet()).balance,0);
+      assert.equal(await a.receive(raw,signature+',v1='+'0'.repeat(64)),'credited');
+    });
+
+    await run('only the current Stripe state can authorise a full, captured GBP payment',async()=>{
+      const s = await open('alice','st_1200');
+      const original = pay(structuredClone(s));
+      const message = event(original);
+      assert.equal(await a.receive(...message),'unpaid');
+      s.status='expired';
+      assert.equal(await a.receive(...message),'unpaid');
+      for (const [path,changes] of [
+        ['session',[{id:'cs_live_other'},{livemode:false},{mode:'subscription'},{currency:'usd'},
+          {client_reference_id:randomUUID()},{metadata:{...s.metadata,purpose:'scanborn_st_test'}}]],
+        ['intent',[{id:['pi_fake']},{livemode:false},{currency:'usd'},{amount_received:1},
+          {metadata:null},{status:'requires_payment_method'},{latest_charge:null}]],
+        ['charge',[{id:['ch_fake']},{livemode:false},{payment_intent:'pi_other'},{captured:false},
+          {amount_captured:1},{disputed:true},{refunded:true},{amount_refunded:10}]]
+      ]) for (const change of changes) {
+        const candidate = structuredClone(original);
+        const pi = candidate.payment_intent;
+        Object.assign({session:candidate,intent:pi,charge:pi.latest_charge}[path],change);
+        sessions.set(s.id,candidate);
+        await assert.rejects(a.receive(...message));
+      }
+      for (const change of [{amount_total:99},{metadata:{...s.metadata,pack_id:'st_100'}}]) {
+        sessions.set(s.id,pay({...s,...change}));
+        await assert.rejects(a.receive(...message),invalid);
+      }
+      sessions.delete(s.id);
+      await assert.rejects(a.receive(...message),/Stripe unavailable/);
+      assert.equal((await wallet()).balance,0);
+      sessions.set(s.id,original);
+      assert.equal(await b.reconcile(s.id),'credited');
+      assert.equal((await wallet()).balance,1200);
+    });
+
+    await run('a payment or charge cannot fund a second order, even across accounts',async()=>{
+      const s = pay(await open()), other = pay(await open('bob'));
+      const pi = other.payment_intent, charge = pi.latest_charge;
+      pi.id = charge.payment_intent = s.payment_intent.id;
+      assert.equal(await a.receive(...event(s)),'credited');
+      await assert.rejects(b.receive(...event(other)),{code:'23505'});
+      pi.id = charge.payment_intent = 'pi_'+token();
+      charge.id = s.payment_intent.latest_charge.id;
+      await assert.rejects(a.receive(...event(other)),{code:'23505'});
+      pay(s);
+      await assert.rejects(a.receive(...event(s)),invalid);
+      assert.equal((await wallet()).balance,100);
+      assert.equal((await wallet('bob')).balance,0);
+    });
+
+    await run('inactive or deleted buyers cannot redirect or claim an outstanding payment',async()=>{
+      const s = pay(await open());
+      await owner.query("update auth.users set banned_until=now()+interval '1 day' where id=$1",[ids.alice]);
+      await assert.rejects(a.receive(...event(s)),denied);
+      const retired = randomUUID();
+      await owner.query('insert into auth.users(id,email_confirmed_at) values ($1,now())',[retired]);
+      const id = randomUUID();
+      await a.reserve(retired,id,'st_100');
+      await owner.query('delete from auth.users where id=$1',[retired]);
+      await assert.rejects(b.reserve(ids.bob,id,'st_100'),invalid);
+      assert.equal((await owner.query('select * from private.seeker_token_ledger')).rowCount,0);
+    });
+
+    await run('a failed wallet insert rolls back the receipt and later retries credit once',async()=>{
+      const s = pay(await open());
+      await owner.query("alter table private.seeker_token_ledger add constraint simulate_outage check (kind <> 'credit') not valid");
+      try { await assert.rejects(a.receive(...event(s)),{code:'23514'}); }
+      finally { await owner.query('alter table private.seeker_token_ledger drop constraint simulate_outage'); }
+      assert.equal((await wallet()).balance,0);
+      assert.deepEqual((await owner.query(
+        'select credited_at,payment_id,charge_id from scanborn_payments.orders')).rows,
+        [{credited_at:null,payment_id:null,charge_id:null}]);
+      await enabled(false);
+      await assert.rejects(open(),denied);
+      assert.equal(await a.receive(...event(s)),'credited');
+      assert.equal(await b.receive(...event(s)),'replayed');
+      assert.equal((await wallet()).balance,100);
+    });
+
+    await checkWalletSpending({...ctx,check:run,purchase});
+  } finally {
+    await Promise.all([first.end(),second.end()]);
+  }
+}

@@ -16,6 +16,7 @@ import {checkEarning} from './earning-db.mjs';
 import {checkShards} from './shards-db.mjs';
 import {checkAscension} from './ascension-db.mjs';
 import {checkSeekerShop} from './seeker-shop-db.mjs';
+import {checkStripeWallet} from './stripe-wallet-db.mjs';
 import {checkSeekerTokens} from './seeker-tokens-db.mjs';
 import {checkUpgradeBundles} from './upgrade-bundles-db.mjs';
 
@@ -589,6 +590,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await checkRadiantForms({check, owner, asUser, ids, snapshot});
     await checkRadiantStones({check, owner, ids, asUser, rpc, row, snapshot, send});
     await checkSeekerTokens({check, owner, ids, asUser, rpc, row, snapshot, send, newClient});
+    await checkStripeWallet({check,owner,ids,asUser,rpc,row,snapshot,newClient});
     await checkEarning({check,owner,ids,asUser,rpc,snapshot});
     await checkShards({check,owner,ids,asUser,rpc,snapshot});
     await checkAscension({check,owner,ids,asUser,rpc,snapshot,row});
