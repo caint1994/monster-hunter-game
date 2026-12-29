@@ -1,6 +1,13 @@
 'use strict';
 // Route 13 · Someone Came Back. Each station is on the near side of its
 // checkpoint. The final passenger roll opens the existing Emberdeep lift.
+// The board host commits the station and its score together. Previews
+// advance the story without opening a scored attempt.
+function chimeChallenge(index,complete){
+ if(previewMode)return complete();
+ chimePuzzles.open(index,complete)
+}
+
 const cinderfallRift=(()=>{
  const here=()=>onRoad()&&progress.roads.active===12;
  const state=()=>progress.roads.rift;
@@ -18,6 +25,7 @@ const cinderfallRift=(()=>{
   ['Signal tower','tower','Send','Call the platform'],
   ['Emberdeep lift','roll','Restore','Read the last line']
  ].map(([name,page,action,goal],n)=>({...site('riftStop'+n,name,10+n*24,n%2?86:24,action,96),n,page,goal}));
+ const boards={riftStop1:0,riftStop3:1,riftStop7:2};
  const halts=stops.map((s,n)=>({...site('riftHalt'+n,'Halt '+(n+1),s.x-3,n%2?39:72,'Rest',72),n}));
  const rivals=[
   ['Diver Inez','mira','Those wet footprints lead out of the lock.'],
@@ -57,7 +65,15 @@ const cinderfallRift=(()=>{
  const arrive=()=>show('arrival',{n:10});
  const follow=()=>go(roadGoal().target);
  const entry=(n,replay=false)=>show('entry',{n,replay,done:true,dir:1,pressure:2,lights:[true,false,true],last:-1,notes:[]});
- const puzzle=(o,replay=false)=>show(o.page,{n:o.n,replay,notes:[],dir:0,pressure:5,lights:[false,true,false],last:-1,wrong:false});
+ function puzzle(o,replay=false){
+  const index=boards[o.kind];
+  if(index===undefined)return show(o.page,{n:o.n,replay,notes:[],pressure:5,lights:[false,true,false],last:-1,wrong:false});
+  if(replay)return chimePuzzles.practice(index);
+  return chimeChallenge(index,()=>{
+   if(!here()||o.n!==state().step||o.x>=nextGate())return;
+   state().step++;sound('glass');entry(o.n)
+  })
+ }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
   if(rivals.includes(o))return show('duel',{rival:o});
@@ -77,8 +93,8 @@ const cinderfallRift=(()=>{
  // The light and the shelter cable carry different messages. Neither
  // relies on hearing a sound or pressing a button under a time limit.
  function score(d){
-  return {span:d.bell?[0,2,1]:[2,0,1],post:[0,1,2],mould:[1,0,2,1],coach:[1,2,0],
-   rescue:[0,1,2],tower:d.bell?[0,0,1,2]:[1,0,0,2],roll:[2,0,1]}[d.page]
+  return {post:[0,1,2],mould:[1,0,2,1],coach:[1,2,0],
+   tower:d.bell?[0,0,1,2]:[1,0,0,2],roll:[2,0,1]}[d.page]
  }
  function choose(i){
   const d=modal;
@@ -90,10 +106,6 @@ const cinderfallRift=(()=>{
    case 'lock':
     if(i!==1){d.pressure=clamp(d.pressure+i-1,0,6);return}
     if(d.pressure!==2){d.wrong=true;return}
-    break;
-   case 'switch':
-    if(i!==1){d.dir=(d.dir+i+3)%4;return}
-    if(d.dir!==1){d.wrong=true;return}
     break;
    case 'mill':
     d.lights[i]=!d.lights[i];
@@ -224,30 +236,24 @@ const cinderfallRift=(()=>{
   }
   const bell=d.bell,notes=d.notes?.length||0;
   const log=()=>openPanel('map',{tab:3});
-  if(stops[d.n]?.page===d.page){
+  if(stops[d.n]?.page===d.page&&boards[stops[d.n].kind]===undefined){
    art(stops[d.n].name,(d.replay?'REPLAY':'SOMEONE CAME BACK')+'   /   '+(d.n+1)+' OF 10');
    const switches=d.lights.map(on=>on?'On':'Off').join('   ·   ');
-   const dir=['North','East','South','West'][d.dir];
-   const [lead,clue,hint,labels]=[
-    ['The pump dial is in the red.','Vent to 2, then seal the lock.','Pressure  ·  '+d.pressure+' / 6',['Vent','Seal','Fill']],
-    [bell?'Marina holds up the lighthouse glass.':'Riven touches the shelter cable.',
-     bell?'Follow three pools of light.':'Follow the glow under the rails.',
-     bell?'Left, right, then centre.':'Right, left, then centre.',['Left','Centre','Right']],
-    ['A postcard is stuck to the chute.','Brush off the ash, soften the glue,','then blot the paper dry.',['Brush','Steam','Blot']],
-    ['One rail bends towards the sea.','Turn east to reach the cooling mill.','Track points  ·  '+dir,['Turn left','Lock','Turn right']],
-    ['Steam fills the old casting shed.','Open both ends. Close the middle.',switches,['Left','Centre','Right']],
-    ['The Heartstone hums against the cast.','Match the four notes in the metal.','Middle, low, high, middle.',['Low','Middle','High']],
-    ['Something climbed into this carriage.','Follow a wet strap to a muddy seat,','then look up at the glass.',['Window','Strap','Seat']],
-    ['A sling is caught below the ledge.','Lower the hook, set the brake,','then haul it up.',['Lower','Brake','Haul']],
-    [bell?'The last beam reaches the tower.':'The shelter line still has power.',
+   const [lead,clue,hint,labels]={
+    lock:['The pump dial is in the red.','Vent to 2, then seal the lock.','Pressure  ·  '+d.pressure+' / 6',['Vent','Seal','Fill']],
+    post:['A postcard is stuck to the chute.','Brush off the ash, soften the glue,','then blot the paper dry.',['Brush','Steam','Blot']],
+    mill:['Steam fills the old casting shed.','Open both ends. Close the middle.',switches,['Left','Centre','Right']],
+    mould:['The Heartstone hums against the cast.','Match the four notes in the metal.','Middle, low, high, middle.',['Low','Middle','High']],
+    coach:['Something climbed into this carriage.','Follow a wet strap to a muddy seat,','then look up at the glass.',['Window','Strap','Seat']],
+    tower:[bell?'The last beam reaches the tower.':'The shelter line still has power.',
      bell?'Flash the beam, then listen.':'Pulse the cable, then listen.',
      bell?'Short, short, long.':'Long, short, short.',['Short','Long','Listen']],
-    ['Three marks are missing from the roll.','A child rang a bell. A little paw','pressed into the warm wax.',['Bell','Paw','Child']]
-   ][d.n];
+    roll:['Three marks are missing from the roll.','A child rang a bell. A little paw','pressed into the warm wax.',['Bell','Paw','Child']]
+   }[d.page];
    const order=score(d);
    const tip=d.wrong?(order?'Try again from the first mark.':'Check the setting and try again.'):
     order?notes+' / '+order.length+'   ·   '+(notes?d.notes.map(i=>labels[i]).join('  ›  '):'Choose in order'):
-    d.n===4?'Lit valves are open.':d.n===3?'Lock the points once aligned.':'Each turn changes the dial by 1.';
+    d.n===4?'Lit valves are open.':'Each turn changes the dial by 1.';
    lines(lead,clue,hint,tip);
    options(labels,d.n===4?d.lights:labels.map((_,i)=>d.last===i));
    return

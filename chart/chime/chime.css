@@ -1,0 +1,58 @@
+/* Brass inlaid in plum enamel. Expert uses the blue temper of steel. */
+:root{--mint:#91ffdf;--gold:#ffdc8b;--tan:#ffece2;background:#231635}
+body[data-mode=expert]{--mint:#87f5ff;--tan:#ecebff;--gold:#ffe195}
+.console,dialog,body[data-mode=expert] :is(.console,dialog){
+ background:radial-gradient(ellipse at 12% 0%,#6e374c,transparent 73%),linear-gradient(145deg,#412458,#281938 60%,#191632);
+ border-color:#170e21;
+ box-shadow:inset 0 0 0 2px #ffedb4,inset 0 0 0 5px #af593a,0 6px #21102b,0 15px 32px #1e071788
+}
+body[data-mode=expert] :is(.console,dialog){
+ background:radial-gradient(ellipse at 25% 0%,#453f87,transparent 68%),linear-gradient(145deg,#342863,#191937 70%,#181531);
+ box-shadow:inset 0 0 0 2px #ffe197,inset 0 0 0 5px #856090,0 6px #170c31,0 15px 40px #1710349a
+}
+.brand span{color:#fff5db;text-shadow:0 2px 4px #35112b}
+.speech{background:linear-gradient(155deg,#fffcf3,#ffebca);box-shadow:inset 0 0 0 2px #ecaa65,inset 0 0 0 5px #fff5d7,0 6px #351531a1}
+.speech b{background:#422047;border-color:#ffbe79}
+nav button,#list,footer button:not(#hint),.row{background:linear-gradient(#513963,#281d43);border-color:#bc90a4}
+.modes button[aria-pressed=true]:first-child{background:linear-gradient(#cdfff4,#75e1ca)}
+.mastery{background:#201632;border-color:#b97064}
+.row.active{background:linear-gradient(#954429,#672837);border-color:#ffcb7c}
+.mastery .prize{width:56px;height:56px}
+#master .prize{width:35px}
+#board{color:#fffafe}
+#pop[data-kind=menu] .row b{line-height:1.18}
+@media(max-width:440px){
+ #master .prize{width:28px}
+ .mastery b{font-size:15px}
+ .mastery span{font-size:13px}
+ .mastery{gap:7px;padding-inline:8px}
+ #pop[data-kind=menu] .row b{font-size:14px}
+ #pop[data-kind=menu] .row small{font-size:12px}
+ .ledger{grid-template-columns:minmax(0,1fr) 22% 22%;gap:5px;font-size:13px}
+ .ledger b{font-size:12px}
+}
+@media(max-width:354px){
+ #pop[data-kind=menu] .row b{font-size:13px}
+ #pop[data-kind=menu] .row{padding-inline:5px}
+ .mastery .prize{width:40px;height:41px}
+ .mastery b{font-size:14px}
+ .mastery span{font-size:12px}
+}
+/* Keep the controls and the puzzle side by side on small landscape phones. */
+@media(orientation:landscape) and (min-width:540px) and (max-width:599px) and (max-height:570px){
+ .brand img{height:38px;width:137px}
+ nav button,#story{height:38px;min-height:38px;font-size:13px}
+ main{display:block;width:calc(100% - 12px);padding:7px 0 12px}
+ .console{display:grid;grid-template-columns:minmax(0,1fr) 49%;column-gap:10px;align-items:center;padding:9px 10px 12px}
+ #title,#task,.location,#status,footer{grid-column:1}
+ #board{grid-row:1/6;grid-column:2;margin:0}
+ #title{font-size:21px;margin:3px 0}
+ #task{font-size:13px;line-height:1.25}
+ #status{font-size:12px;margin:6px 0}
+ .location .modes button{font-size:12px;padding-inline:4px}
+ .location #target,#target strong{font-size:12px;gap:3px;padding-inline:4px}
+ #target .flag{display:none}
+ footer{gap:5px}
+ footer button{font-size:13px;gap:4px;min-height:40px}
+ footer .ico{width:16px}
+}

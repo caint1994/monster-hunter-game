@@ -22,6 +22,7 @@ import './lotus-puzzles.test.cjs';
 import './beacon-puzzles.test.cjs';
 import './starlight-puzzles.test.cjs';
 import './pearl-puzzles.test.cjs';
+import './chime-puzzles.test.cjs';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);

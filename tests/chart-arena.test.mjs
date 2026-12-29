@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl'),chimePuzzles=puzzles('chime');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chimePuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -2802,19 +2802,31 @@ function riftWalk(wins=0,step=0,reply='map'){
 
 test('Someone Came Back follows both rescue signals, nine checkpoints and the passenger roll',()=>{
  for(const reply of ['map','warn']){
-  const {run,requests,settle}=riftWalk(0,0,reply);
+  const {run,requests,settle,writes,back,solve}=riftWalk(0,0,reply);
   const target=id=>assert.equal(run('roadGoal().target'),id);
   run("meetRoad(objectFor('roadRival'));challengeRoad(12);openPanel('roadBattle',{i:12,n:0});endRouteBattle(12,true)");
   assert.equal(requests.length,0);assert.equal(run('roadWins(12)'),0);
   // Include incorrect attempts, including a wrong final mark.
-  const attempts=[[1,0,0,0,1],reply==='map'?[1,0,2,1]:[1,2,0,1],[2,0,1,2],[0,1,2,2,1],
-   [0,1,2],[1,0,2,2,1,0,2,1],[0,1,2,0],[1,0,1,2],reply==='map'?[2,0,0,1,2]:[2,1,0,0,2],[2,0,2,2,0,1]];
+  const attempts=[[1,0,0,0,1],0,[2,0,1,2],1,[0,1,2],[1,0,2,2,1,0,2,1],[0,1,2,0],2,
+   reply==='map'?[2,0,0,1,2]:[2,1,0,0,2],[2,0,2,2,0,1]];
   for(const [n,keys] of attempts.entries()){
    target('riftStop'+n);
    if(n===9){run('leaveRoad(true)');assert.notEqual(run('modal?.type'),'riftLift')}
-   run("meetRoad(objectFor('riftStop"+n+"'))");
+   const meet=()=>run("meetRoad(objectFor('riftStop"+n+"'))");
+   const before=writes.length;
+   meet();
+   if(Array.isArray(keys)){
+    for(const i of keys)run('cinderfallRift.choose('+i+')')
+   }else{
+    back();target('riftStop'+n);
+    run("meetRoad(objectFor('roadRival"+n+"'));challengeRoad(12)");
+    assert.equal(requests.length,0);assert.equal(run('progress.roads.rift.step'),n);
+    meet();solve(keys,'chime');
+    assert.equal(run('modal.page'),'entry');assert.equal(writes.at(-1).roads.rift.step,n+1);
+    meet()
+   }
+   assert.equal(writes.length,before+1);
    assert.equal(run('modal.bell'),reply==='map');
-   for(const i of keys)run('cinderfallRift.choose('+i+')');
    assert.equal(run('modal.page'),'entry','station '+n);
    assert.equal(run('restoreRoads(progress).rift.step'),n+1);
    if(n===9)break;
@@ -2882,15 +2894,24 @@ function bellStory(reply='map'){
 
 test('The First Bell follows the lighthouse choice, saves repairs, allows a retry and commits one answer',()=>{
  for(const reply of ['map','warn']){
-  const {run,visit,play,target,restore,requests,settle}=bellStory(reply);
-  target('kilnCinder');visit('kilnCinder');
+  const {run,visit,play,target,restore,requests,settle,back,solve,writes}=bellStory(reply);
+  function board(site,index){
+   const before=writes.length,saved=run('JSON.stringify(progress.kiln)');
+   visit(site);back();assert.equal(run('JSON.stringify(progress.kiln)'),saved);
+   visit(site);solve(index,'chime');
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.bell'),reply==='map');
+   assert.deepEqual(JSON.parse(run('JSON.stringify(progress.kiln)')),writes.at(-1).kiln);
+   visit(site);assert.equal(run('modal.page'),'entry');assert.equal(writes.length,before+1)
+  }
+  target('kilnCinder');visit('glassBench');assert.equal(run('modal.type'),'dialogue');
+  visit('kilnCinder');
   visit('westTank');assert.notEqual(run('modal.type'),'tower');
   visit('kilnDoor');assert.equal(run('scene'),'emberdeep');
   for(const side of reply==='map'?['west','east']:['east','west']){
    const west=side==='west',shop=west?'glassBench':'cableBench',tune=west?'tuningFork':'testHammer';
-   target(shop);visit(shop);play(...(west?[0,1,1,2,2,2]:[0,2]));
+   target(shop);board(shop,west?3:4);
    assert.ok(restore().supply.includes(side));
-   target(side+'Tank');visit(side+'Tank');
+   target(side+'Tank');visit(tune);assert.equal(run('modal.type'),'dialogue');visit(side+'Tank');
    run('for(let j=0;j<24&&!modal.solved;j++){const [a,b]=nextTowerPour(modal);towerTap(a);towerTap(b)}');
    assert.ok(restore().cooled.includes(side));
    target(tune);visit(tune);play(west?1:2);assert.equal(run('modal.wrong'),true);
@@ -2901,8 +2922,11 @@ test('The First Bell follows the lighthouse choice, saves repairs, allows a retr
   assert.equal(restore().rung,true);
   target('kilnDoor');visit('kilnDoor');target('hullPrint');
   run('firstBell.battle()');assert.equal(requests.length,0);
-  visit('hullPrint');play(0,1,2);assert.deepEqual([...restore().echoes],['west']);
-  target('echoForge');visit('echoForge');play(0,0,0,1,2);
+  const westFirst=reply==='map';
+  board(westFirst?'hullPrint':'echoForge',westFirst?5:6);
+  assert.deepEqual([...restore().echoes],[westFirst?'west':'east']);
+  run('firstBell.battle()');assert.equal(requests.length,0);
+  target(westFirst?'echoForge':'hullPrint');board(westFirst?'echoForge':'hullPrint',westFirst?6:5);
   assert.deepEqual([...restore().echoes],['west','east']);target('bastion');
   run('firstBell.battle()');settle('kiln',{won:false});assert.equal(restore().won,false);
   run('firstBell.battle()');settle('kiln');assert.equal(restore().won,true);
@@ -2913,6 +2937,54 @@ test('The First Bell follows the lighthouse choice, saves repairs, allows a retr
   assert.equal(restore().call,call);assert.equal(restore().done,true);
   assert.equal(run('roadOpen(13)'),true)
  }
+});
+
+test('Cinderfall Rift and Emberdeep previews follow signals without writing scores or entering the Crucible early',()=>{
+ const {run,writes}=riftWalk(1,1);
+ run("previewMode=true;meetRoad(objectFor('riftStop1'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.rift.step'),2);
+ run("scene='emberdeep';Object.assign(progress.kiln,{arrived:true,met:true});firstBell.meet(objectFor('cableBench'))");
+ assert.equal(run('modal.page'),'entry');assert.deepEqual([...run('progress.kiln.supply')],['east']);
+ run("closePanel();scene='crucible';firstBell.meet(objectFor('hullPrint'))");
+ assert.equal(run('modal'),null);assert.deepEqual([...run('progress.kiln.echoes')],[]);
+ assert.equal(writes.length,0)
+});
+
+test('Cinderfall Rift and Emberdeep restore only earned boards on old passes, repairs and Crucible saves',()=>{
+ const {run,chartHost}=bellStory();
+ const base=JSON.parse(run('JSON.stringify(progress)')),tuned=['star','sun','moon'],both=['west','east'];
+ Object.assign(base.dusk,{met:true,clock:true,west:true,east:true,won:true,lit:true});
+ Object.assign(base.star,{met:true,keys:tuned,tuned,plate:true,projected:true,won:true});
+ Object.assign(base.deep,{met:true,primed:true,pumps:both,lyra:true,aid:true,ferry:true,record:true,seals:both,won:true});
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const chime={won:all,expert:scores,standard:scores,targets:false,boards:{1:'switch',5:'print'}};
+ for(const [step,count] of [[0,0],[1,0],[2,1],[3,1],[4,2],[7,2],[8,3],[10,3]]){
+  const saved=load({...base,chime,roads:{...base.roads,rift:{step}}});
+  assert.deepEqual(saved.chime.won,all.slice(0,count));
+  assert.deepEqual(saved.chime.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.chime.boards,step<4?chime.boards:{5:'print'})
+ }
+ const old={arrived:true,met:true,cooled:both,rung:true,won:true,done:true,call:'below'};
+ const prior=load({...base,kiln:old,roads:{...base.roads,rift:undefined}});
+ assert.equal(prior.roads.rift.legacy,true);
+ assert.deepEqual(prior.chime.standard,{won:[3,4,5,6],perfect:[]});
+ assert.deepEqual(prior.chime.expert,{won:[],perfect:[]});
+ assert.equal(prior.kiln.call,'below');assert.deepEqual(load(prior).chime,prior.chime);
+ const kiln={...base.kiln,met:true},rung={supply:both,cooled:both,tuning:both,rung:true};
+ for(const [extra,ids] of [[{supply:['west']},[3]],[{supply:['east']},[4]],[{supply:both,echoes:both},[3,4]],
+  [{...rung,echoes:['east']},[3,4,6]],[{...rung,echoes:['west']},[3,4,5]],[{...rung,echoes:both},[3,4,5,6]]]){
+  const saved=load({...base,chime,roads:{...base.roads,rift:{step:10}},kiln:{...kiln,...extra}});
+  assert.deepEqual(saved.chime.expert.perfect,[0,1,2,...ids]);
+  assert.deepEqual(saved.chime.boards,ids.includes(5)?{}:{5:'print'});
+  assert.equal(saved.kiln.won,false);assert.deepEqual(load(saved).chime,saved.chime)
+ }
+ const invalid=load({...base,chime,kiln:old,roads:{won:base.roads.won.slice(0,11),rift:{step:10}}});
+ assert.deepEqual(invalid.chime.won,[]);assert.equal(invalid.kiln.arrived,false);
+ assert.deepEqual(load({stage:0,chime}).chime.won,[])
 });
 
 test('The First Bell upgrades only earned milestones and filters invalid save records',()=>{

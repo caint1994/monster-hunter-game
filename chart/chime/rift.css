@@ -1,0 +1,53 @@
+/* Cinderfall · obsidian glass, hot brass and the mine rescue winch */
+.rf-case{
+ display:grid;width:min(100%,380px);align-items:center;gap:8px;padding:8px 8px 12px;
+ border-radius:18px;background:radial-gradient(ellipse at 50% -10%,#533c78,#2a1b47 72%,#281538);
+ border:2px solid #ac8ed0;box-shadow:inset 0 0 0 3px #1b102f,0 3px #100d26
+}
+.rf-case svg{width:100%;display:block;max-height:222px}
+.rf-controls{display:flex;gap:7px}
+.rf-control{min-height:44px;min-width:0;flex:1;background:linear-gradient(#665080,#422e65);border-color:#c2a5ed;color:#fffae1;padding:4px;font-size:clamp(14px,5cqw,18px)}
+.rf-control:disabled{opacity:.55;background:#261c42}
+.rf-control:is([data-k=step],[data-k=brake]):enabled{background:linear-gradient(#ffe397,#faae5b);border-color:#fff1b2;color:#482333}
+.rf-rescue .rf-control:not([data-k=back],[data-k=brake]){font-size:25px;color:#aeffed}
+.rf-rescue{background:linear-gradient(#432753,#322347 66%,#77374d)}
+.rf-yard{
+ --cell:clamp(48px,14.6cqw,66px);
+ width:calc(5 * var(--cell) + 20px);
+ grid-template-columns:repeat(5,var(--cell));grid-template-rows:repeat(var(--rows),var(--cell));
+ gap:0;padding:8px;align-items:stretch;
+ background-color:#2b183f;
+ background-image:linear-gradient(90deg,#67528066 1px,transparent 1px),linear-gradient(#67528066 1px,transparent 1px);
+ background-size:var(--cell) var(--cell);background-position:8px 8px
+}
+.rf-line{grid-column:1/6;align-self:center;height:60%;border-block:3px solid #f2a552;background:repeating-linear-gradient(90deg,#704251 0 6px,#291d37 6px 16px);position:relative}
+.rf-line:after{content:"";position:absolute;right:-8px;top:50%;transform:translateY(-50%);border-left:14px solid #ffdf69;border-block:12px solid transparent;z-index:2}
+.rf-car{
+ margin:2px;display:flex;position:relative;border-radius:10px;overflow:hidden;
+ background:linear-gradient(#88759f,#413360 60%,#5e4f86);
+ box-shadow:inset 0 0 0 2px #c6ade2,inset 0 0 0 5px #352248,0 2px #15102d
+}
+.rf-car.upright{flex-direction:column;background:linear-gradient(90deg,#668f9c,#2d5468 55%,#497582);box-shadow:inset 0 0 0 2px #a1eadd,inset 0 0 0 5px #20344e,0 2px #15102d}
+.rf-car.engine{background:linear-gradient(#fff0a1,#ffb44f 55%,#ea834a);box-shadow:inset 0 0 0 2px #ffed9b,inset 0 0 0 5px #9f542b,0 2px #1b1124}
+.rf-car:after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:6px;height:52%;border-radius:2px;background:#24154185;pointer-events:none}
+.rf-car.upright:after{height:6px;width:52%}
+.rf-motor{flex:1;min-width:0;min-height:0;box-shadow:none;border:none;background:none;color:#f5fffd;padding:3px}
+.rf-motor:disabled{opacity:.2}
+.rf-motor svg{height:100%;max-height:42px}
+.engine .rf-motor{color:#442445}
+.rf-motor:focus-visible{outline-offset:-4px}
+@media(max-height:735px){
+ .rf-yard{--cell:46px}
+ .rf-case>svg{max-height:153px}
+}
+@media(max-height:595px){
+ .rf-case>svg{max-height:133px}
+}
+.rf-control svg{height:28px}
+@media(max-height:735px){
+ .rf-car{margin:1px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ .rf-yard{--cell:44px;padding:1px;width:226px;background-position:1px 1px}
+ .rf-car{margin:0}
+}
