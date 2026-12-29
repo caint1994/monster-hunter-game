@@ -1,0 +1,28 @@
+.ct-food,.ct-ferry{display:grid;gap:9px;width:min(100%,405px)}
+.ct-food>svg,.ct-ferry>svg{display:block;width:100%;filter:drop-shadow(0 3px 2px #081c30)}
+.ct-food>svg{height:clamp(115px,19svh,166px)}
+.ct-ferry>svg{height:clamp(130px,22svh,190px)}
+.ct-keys{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+#board .ct-keys button{display:grid;justify-items:center;align-content:center;min-width:0;min-height:46px;font-size:clamp(14px,4.8cqw,18px);line-height:1.17;padding:4px 1px;background:linear-gradient(#38738a,#154466);box-shadow:inset 0 2px #b8fff934,0 3px #091930;border-color:#81bedb}
+#board .ct-keys button:disabled{opacity:.48}
+#board .ct-food button:is(:first-child,:last-child),#board .ct-keys button.ct-picked{background:linear-gradient(#98ffda,#5ac5c5);color:#062640;border-color:#aeffe3}
+#board .ct-ferry button{font-size:clamp(16px,5.2cqw,19px)}
+#board .ct-ferry button b{font-size:1.12em;color:#ffda91}
+#board .ct-ferry button.ct-picked b{color:#08515a}
+.ct-west{width:min(100%,390px);position:relative;padding-inline:11px}
+.ct-west>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ct-west>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;position:relative}
+#board .ct-west button{min-height:0;padding:1px;display:grid;place-items:center;height:clamp(47px,7svh,65px);background:#142744;box-shadow:inset 0 2px #f5ffff22,0 3px #04142c;border:2px solid var(--tone)}
+#board .ct-west .ct-tone0{--tone:#72f5cc}
+#board .ct-west .ct-tone1{--tone:#ffca63}
+#board .ct-west .ct-tone2{--tone:#ff94ad}
+#board .ct-west button:not(:disabled){background:linear-gradient(#3f6383,#1b3865);box-shadow:0 0 6px var(--tone),inset 0 2px #eefbff30}
+#board .ct-west button:disabled{opacity:1;border-color:#445979}
+#board .ct-west button svg{height:100%;width:100%;max-width:56px;max-height:55px;min-width:0;min-height:0}
+.ct-east{position:relative;width:min(100%,clamp(272px,43svh,380px));background:linear-gradient(#143658,#0b1d37);border-radius:12px;box-shadow:0 0 0 2px #56829b,0 4px #061b31}
+.ct-east>svg{display:block;width:100%;height:100%}
+#board .ct-east button{position:absolute;translate:-50% -50%;min-height:0;width:24%;padding:0;background:none;border:none;box-shadow:none;border-radius:10px}
+@media(max-height:595px){
+ .ct-ferry>svg{height:123px}
+ .ct-food>svg{height:115px}
+}

@@ -1,0 +1,58 @@
+/* Brass fittings and dark blue glass from the diving bell. */
+:root{--mint:#82ffda;--gold:#ffe096;--tan:#e1f3fc;background:#07253b}
+body[data-mode=expert]{--mint:#86f8ff;--tan:#e2eeff;--gold:#ffdc9c}
+.console,dialog,body[data-mode=expert] :is(.console,dialog){
+ background:radial-gradient(ellipse at top left,#226570,transparent 66%),linear-gradient(150deg,#12465c,#0b2b40 60%,#0c2132);
+ border-color:#03172c;
+ box-shadow:inset 0 0 0 2px #fff2bd,inset 0 0 0 5px #a8704f,0 6px #05172a,0 15px 32px #0312248c
+}
+body[data-mode=expert] :is(.console,dialog){
+ background:radial-gradient(ellipse at top left,#32537f,transparent 66%),linear-gradient(150deg,#103450,#112646 60%,#0e142f);
+ box-shadow:inset 0 0 0 2px #a6f8ff,inset 0 0 0 5px #376a94,0 6px #051832,0 15px 40px #0916349a
+}
+.brand span{color:#fff6d6;text-shadow:0 2px 4px #071c37}
+.speech{background:linear-gradient(140deg,#fffdf6,#ffefcd);box-shadow:inset 0 0 0 2px #de955c,inset 0 0 0 5px #fff5d7,0 6px #05253c99}
+.speech b{background:#153751;border-color:#ffcf8e}
+nav button,#list,footer button:not(#hint),.row{background:linear-gradient(#295776,#15324e);border-color:#8dc4d2}
+.modes button[aria-pressed=true]:first-child{background:linear-gradient(#cefff7,#75e4dc)}
+.mastery{background:#0a2036;border-color:#458798}
+.row.active{background:linear-gradient(#1a7582,#13505a);border-color:#93fcf4}
+.mastery .prize{width:56px;height:56px}
+#master .prize{width:35px}
+#board{color:#f7fdff}
+#pop[data-kind=menu] .row b{line-height:1.18}
+@media(max-width:440px){
+ #master .prize{width:28px}
+ .mastery b{font-size:15px}
+ .mastery span{font-size:13px}
+ .mastery{gap:7px;padding-inline:8px}
+ #pop[data-kind=menu] .row b{font-size:14px}
+ #pop[data-kind=menu] .row small{font-size:12px}
+ .ledger{grid-template-columns:minmax(0,1fr) 22% 22%;gap:5px;font-size:13px}
+ .ledger b{font-size:12px}
+}
+@media(max-width:354px){
+ #pop[data-kind=menu] .row b{font-size:13px}
+ #pop[data-kind=menu] .row{padding-inline:5px}
+ .mastery .prize{width:40px;height:41px}
+ .mastery b{font-size:14px}
+ .mastery span{font-size:12px}
+}
+/* Keep the controls and the puzzle side by side on small landscape phones. */
+@media(orientation:landscape) and (min-width:540px) and (max-width:599px) and (max-height:570px){
+ .brand img{height:38px;width:137px}
+ nav button,#story{height:38px;min-height:38px;font-size:13px}
+ main{display:block;width:calc(100% - 12px);padding:7px 0 12px}
+ .console{display:grid;grid-template-columns:minmax(0,1fr) 49%;column-gap:10px;align-items:center;padding:9px 10px 12px}
+ #title,#task,.location,#status,footer{grid-column:1}
+ #board{grid-row:1/6;grid-column:2;margin:0}
+ #title{font-size:21px;margin:3px 0}
+ #task{font-size:13px;line-height:1.25}
+ #status{font-size:12px;margin:6px 0}
+ .location .modes button{font-size:12px;padding-inline:4px}
+ .location #target,#target strong{font-size:12px;gap:3px;padding-inline:4px}
+ #target .flag{display:none}
+ footer{gap:5px}
+ footer button{font-size:13px;gap:4px;min-height:40px}
+ footer .ico{width:16px}
+}
