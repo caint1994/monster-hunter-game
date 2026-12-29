@@ -41,6 +41,7 @@ const fieldMenu=(()=>{
     ['ember','Ember Line','Seven puzzles from Cinder Cut and Emberfall. Earn Perfect Move flags on cleared puzzles.'],
     ['forest','Fernway & Verdant Hollow','Play seven forest puzzles and collect separate Perfect Move flags on Standard and Expert.'],
     ['voltage','Copper Heights & Stormspire','Play seven puzzles on Standard and Expert.'],
+    ['ghost','Aurora Spine & Frostlock Pass','Trace the Ghost Transmission on Standard and Expert.'],
     ['previous','Back','Return to more options.']
   ];
   const social=[
@@ -54,6 +55,7 @@ const fieldMenu=(()=>{
 
   // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
   const art={
+    ghost:['#398fc4','M7 0H9V4L13 2L14 4L10 7H16V9H10L14 12L13 14L9 12V16H7V12L3 14L2 12L6 9H0V7H6L2 4L3 2L7 4Z','M7 1H9V6L12 3L13 4L10 7H15V9H10L13 12L12 13L9 10V15H7V10L4 13L3 12L6 9H1V7H6L3 4L4 3L7 6Z','#b6fffc','M7 7H9V9H7Z'],
     voltage:['#2e668d','M9 1H14L10 7H14L4 16L6 10H2Z','M9 2H12L8 8H12L6 13L8 9H4Z','#ffda60',''],
     mastery:['#ad511c','M3 9H13V16L8 14L3 16ZM5 1H11V2H13V4H14V10H12V12H4V10H2V4H3V2H5Z','M5 2H11V3H12V4H13V9H11V11H5V10H4V9H3V4H4V3H5Z','#ffd34f','M8 3H11L8 6H11L6 10L7 7H5Z'],
     train:['#41c58f','M1 13V6L5 9V2L9 8L14 3V10L12 14H3Z','M3 12V9L7 12V7L9 11L12 8V12Z','#aff38c','M1 13H14V15H1Z'],
@@ -75,6 +77,10 @@ const fieldMenu=(()=>{
   };
   const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
+    if(key==='ghost'&&ghostPuzzles.mastered()){
+      const [,shape,inside]=art.mastery;
+      return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="'+shape+'" stroke="#432d25" stroke-width="1.5" fill="#dd7928"/><path d="'+inside+'" fill="#ffda5d"/><path d="M8 3V10M5 5L11 8M5 8L11 5" fill="none" stroke="#255078" stroke-width="1.4"/></svg>';
+    }
     if(key==='voltage'&&voltagePuzzles.mastered())key='mastery';
     const [outer,shape,inside,inner,mark]=art[aliases[key]||key];
     return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="'+outer+'" stroke="#24334a" stroke-width="1.6" d="'+shape+'"/><path fill="'+inner+'" d="'+inside+'"/><path fill="#263654" d="'+mark+'"/></svg>';
@@ -93,9 +99,10 @@ const fieldMenu=(()=>{
     byId('fieldIcon').innerHTML=glyph(key);
     byId('fieldLabel').textContent=label;
     let help=tip;
-    if(key==='voltage'){
-      help=voltagePuzzles.mastered()?'Gold Mastery earned! All 14 Perfect Move flags collected.':
-        voltagePuzzles.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn Gold Mastery.';
+    if(key==='voltage'||key==='ghost'){
+      const collection=key==='ghost'?ghostPuzzles:voltagePuzzles;
+      help=collection.mastered()?'Gold Mastery earned! All 14 Perfect Move flags collected.':
+        collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn Gold Mastery.';
     }
     if(key==='journal')help=objective().title+'. Follow this quest or check your map.';
     if(key==='scanner'&&info.firstHunt)help=progress.stage===0&&!previewMode?'Visit Dr. Lyra to scan your first partner, Tideclaw.':'Collect your First Hunt starter, then scan real barcodes to find more.';
@@ -200,6 +207,7 @@ const fieldMenu=(()=>{
     if(key==='ember')return emberPuzzles.practice();
     if(key==='forest')return forestPuzzles.practice();
     if(key==='voltage')return voltagePuzzles.practice();
+    if(key==='ghost')return ghostPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();

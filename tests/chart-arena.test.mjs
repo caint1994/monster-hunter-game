@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(section==='ember'||section==='forest'||section==='voltage')run('remember(true)');
+    if(['ember','forest','voltage','ghost'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -1048,7 +1048,7 @@ function spine(wins=0,step=0){
 }
 
 test('Aurora Spine alternates the investigation and the five gates, preserving a failed masked duel',()=>{
- const {run,requests,settle,writes}=spine();
+ const {run,requests,settle,writes,solve,back}=spine();
  const meet=k=>run("meetRoad(objectFor('"+k+"'))");
  const target=k=>assert.equal(run('roadGoal().target'),k);
  const select=(...steps)=>steps.forEach(n=>run('aurora.choose('+n+')'));
@@ -1060,15 +1060,23 @@ test('Aurora Spine alternates the investigation and the five gates, preserving a
  target('ghostRiven');meet('roadRival');run('challengeRoad(5)');
  assert.equal(requests.length,0);
  meet('ghostRiven');main(0);target('ghostStation');
- meet('ghostStation');select(0,2);target('ghostStation');
- select(1);target('ghostPrints');meet('ghostPrints');select(0,1,2);target('ghostTali');
- meet('ghostTali');select(2,0,1,1);target('ghostTali');select(2);
+ const challenge=(site,index,page)=>{
+  meet(site);back();target(site);
+  const before=writes.length;
+  meet(site);solve(index,'ghost');
+  assert.equal(writes.length,before+1);
+  assert.equal(run('modal.page'),page);
+  meet(site);assert.equal(run('modal.page'),page);
+  assert.equal(writes.length,before+1)
+ };
+ challenge('ghostStation',0,'radio');
+ target('ghostPrints');meet('ghostPrints');select(0,1);target('ghostPrints');select(2);target('ghostTali');
+ challenge('ghostTali',1,'tali');
  main(1);target('ghostWes');
- meet('ghostWes');select(2,2,1,0,1);main(2);target('ghostWreck');
- meet('ghostWreck');select(0,0,1);target('ghostWreck');select(2);main(3);
+ meet('ghostWes');assert.equal(run('modal.page'),'wes');main(2);target('ghostWreck');
+ challenge('ghostWreck',2,'box');main(3);
  target('ghostDoor');assert.equal(run('aurora.open()'),false);
- meet('ghostDoor');select(1,0);assert.equal(run('modal.code.length'),0);
- select(1,2,0);assert.equal(writes.at(-1).roads.aurora.step,7);
+ challenge('ghostDoor',3,'open');assert.equal(writes.at(-1).roads.aurora.step,7);
  run('progress.roads=restoreRoads(progress)');target('ghostMask');
  assert.equal(run('!!objectFor("ghostTape")'),false);
  meet('ghostMask');run('aurora.engage()');settle('aurora:mask',{won:false});target('ghostMask');
@@ -1132,6 +1140,75 @@ test('Frostlock keeps a pre-expansion bridge and accepts only reachable finds, w
  assert.deepEqual(restored({},bad).echo,{step:0,found:[0,3],rivals:['liv'],used:2});
  assert.deepEqual(restored({met:false},{...bad,step:3}).echo,{step:0,found:[0,3],rivals:['liv'],used:2});
  assert.deepEqual(restored(completed,{...bad,step:4}).echo,{step:4,found:[0,3,8,9],rivals:['liv','jem','sion'],used:4});
+});
+
+test('Icefall transmissions require all three puzzles and a separate send at the tuned beacon',()=>{
+ const {run,solve,back,writes}=world();
+ run("scene='icefall';progress.ice.echo={step:1,found:[],used:0,rivals:[]}");
+ const meet=id=>run("frostlock.meet(objectFor('"+id+"'))");
+ const target=id=>assert.equal(run('frostlock.goal().target'),id);
+ target('echoPost');meet('echoBeacon');target('echoPost');
+ for(const [i,[site,page]] of [['echoPost','pair'],['echoFalls','voices'],['echoBeacon','send']].entries()){
+  target(site);meet(site);back();target(site);
+  const before=writes.length;
+  meet(site);solve(4+i,'ghost');assert.equal(run('modal.page'),page);
+  assert.equal(writes.length,before+1);
+  assert.equal(writes.at(-1).ice.echo.step,Math.min(3,2+i));
+  run('closePanel()');meet(site);assert.equal(run('modal.page'),page);
+  assert.equal(writes.length,before+1)
+ }
+ target('echoBeacon');run('frostlock.send();frostlock.send()');target('snowLift');
+ assert.equal(writes.at(-1).ice.echo.step,4);
+ meet('echoBeacon');assert.equal(run('modal.page'),'sent')
+});
+
+test('Ghost Transmission chapter previews neither save nor wait on story frames',()=>{
+ const {run,writes}=spine(1,1);
+ run("previewMode=true;aurora.meet(objectFor('ghostStation'))");
+ assert.equal(run('modal.page'),'radio');
+ run("scene='icefall';progress.ice.echo={step:3,found:[],used:0,rivals:[]};frostlock.meet(objectFor('echoBeacon'));frostlock.send()");
+ assert.equal(run('modal.page'),'sent');
+ assert.equal(writes.length,0)
+});
+
+test('Ghost Transmission restores only reached milestones, including the gap between tuning and sending',()=>{
+ const {run,chartHost}=world();
+ const base=JSON.parse(run('JSON.stringify(previewCheckpoint())'));
+ const all=[0,1,2,3,4,5,6];
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ // A crossing that predates the investigation keeps its road and bridge.
+ const before=load(base);
+ assert.ok(before.roads.won.includes(5)&&before.ice.bridge&&before.ice.decoded);
+ assert.deepEqual(before.ghost.won,[]);
+ const roads={active:-1,won:[0,1,2,3,4,5],aurora:{step:9}};
+ const ice={arrived:true,met:true,echo:{step:3}};
+ const atTower={...base,area:'icefall',roads,ice};
+ const old=load({...atTower,ice:{...ice,echo:{step:4}}});
+ assert.deepEqual(old.ghost,{won:all,boards:{},targets:true,standard:{won:all,perfect:[]},expert:{won:[],perfect:[]}});
+ const scores={won:all,perfect:all};
+ const ghost={won:all,expert:scores,standard:scores,targets:false,boards:{2:'finished',6:'pending'}};
+ const tuned=load({...atTower,ghost});
+ assert.equal(tuned.area,'icefall');assert.equal(tuned.ice.echo.step,3);
+ assert.deepEqual(tuned.ghost,{won:all,boards:{},targets:false,standard:scores,expert:scores});
+ assert.deepEqual(load(tuned).ghost,tuned.ghost);
+ for(const broken of [{won:all},{standard:scores},{won:'6',expert:scores}]){
+  const pending=load({...atTower,ghost:{...broken,boards:ghost.boards}});
+  assert.deepEqual(pending.ghost.won,all.slice(0,6));
+  assert.deepEqual(pending.ghost.boards,{6:'pending'})
+ }
+ const earlier=load({...atTower,ice:{...ice,echo:{step:2}},ghost});
+ assert.deepEqual(earlier.ghost.won,[0,1,2,3,4]);
+ assert.deepEqual(earlier.ghost.expert.perfect,[0,1,2,3,4]);
+ for(const [step,n] of [[1,0],[2,1],[3,1],[4,2],[5,2],[6,3],[7,4]]){
+  const part=load({...atTower,roads:{...roads,aurora:{step}},ice:{arrived:true},ghost});
+  assert.deepEqual(part.ghost.won,all.slice(0,n));
+  assert.deepEqual(part.ghost.standard.perfect,all.slice(0,n))
+ }
+ const invalid=load({stage:0,roads,ice,ghost});
+ assert.deepEqual(invalid.ghost.won,[]);assert.deepEqual(invalid.ghost.expert.perfect,[])
 });
 
 test('Frostlock rivals only mark their three caches on a win and preserve rematches',()=>{

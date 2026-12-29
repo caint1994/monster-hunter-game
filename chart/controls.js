@@ -781,7 +781,6 @@ function keyHandle(e){
  if(modal?.type==='heartCard'&&/^[1-3]$/.test(k)){fenHeart.choose(Number(k)-1);draw();return}
  if(modal?.type==='ironCard'&&/^[1-3]$/.test(k)){ironRail.choose(Number(k)-1);draw();return}
  if(modal?.type==='skyCard'&&/^[1-3]$/.test(k)){skyreach.choose(Number(k)-1);draw();return}
- if(modal?.type==='frostCard'&&/^[1-3]$/.test(k)){frostlock.choose(Number(k)-1);draw();return}
  if(modal?.type==='shoalCard'&&mirrorShoals.key(k)){draw();return}
  if(modal?.type==='trenchCard'&&pearlTrench.key(k)){draw();return}
  if(modal?.type==='riftCard'&&cinderfallRift.key(k)){draw();return}
@@ -791,7 +790,7 @@ function keyHandle(e){
  if(modal?.type==='marshCard'&&lanternMarsh.key(k)){draw();return}
  if(modal?.type==='runCard'&&foundryRun.key(k)){draw();return}
  if(modal?.type==='flightCard'&&cloudwalk.key(k)){draw();return}
- if(modal?.type==='ghostCard'&&/^[1-4]$/.test(k)){aurora.choose(Number(k)-1);draw();return}
+ if(modal?.type==='ghostCard'&&/^[1-3]$/.test(k)){aurora.choose(Number(k)-1);draw();return}
  if(modal?.type==='spireCard'&&/^[1-3]$/.test(k)){spire.tap(Number(k)-1);draw();return}
  if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
