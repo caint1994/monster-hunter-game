@@ -2,6 +2,7 @@
 // or database credentials. The host supplies a dedicated DB client and Stripe
 // SDK client for one account. Only the DB knows the recipient and pack price.
 import {adjustmentHint,chargeHistory} from './stripe-adjustments.mjs';
+import {assessRisk,reviewHint} from './stripe-risk.mjs';
 import {Buffer} from 'node:buffer';
 import {createHmac, timingSafeEqual} from 'node:crypto';
 
@@ -60,10 +61,12 @@ export function createCheckoutIssuer({db,stripe}) {
       [buyer,order,pack]);
     const r = rows[0].receipt;
     const metadata = {purpose,order_id:r.orderId,pack_id:r.pack};
-    return {...r,currency:'gbp',metadata};
+    return {...r,units:Number(r.pack.slice(3)),currency:'gbp',metadata,
+      payment_method_options:{card:{request_three_d_secure:'automatic'}}};
   }
 
-  async function bind(buyer, order, id) {
+  async function bind(buyer, order, id, confirmation) {
+    requireMatch(confirmation?.confirmed===true && confirmation.orderId===order);
     const s = await session(stripe,id,false);
     requireMatch(s.client_reference_id === order && s.status === 'open' && s.payment_status === 'unpaid');
     const now = Math.floor(Date.now()/1000);
@@ -72,10 +75,11 @@ export function createCheckoutIssuer({db,stripe}) {
       s.created<=now+30 && s.expires_at>now && s.expires_at-s.created>=1800 &&
       s.expires_at-s.created<=3600 && s.recovered_from===null &&
       (s.after_expiration===null || s.after_expiration?.recovery?.enabled===false) &&
+      ['automatic','any','challenge'].includes(s.payment_method_options?.card?.request_three_d_secure) &&
       cardsOnly(s.payment_method_types ?? s.allowed_payment_method_types) &&
       (s.allowed_payment_method_types==null || cardsOnly(s.allowed_payment_method_types)));
-    await db.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6)',
-      [buyer,...binding(s),s.expires_at]);
+    await db.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6,$7)',
+      [buyer,...binding(s),s.expires_at,JSON.stringify(confirmation)]);
   }
 
   return Object.freeze({reserve,bind});
@@ -130,8 +134,15 @@ export function createWalletBridge({db, stripe, signingSecret}) {
       charge.amount_captured === s.amount_total &&
       (!hint || (hint.id===charge.id && hint.payment===pi.id && hint.order===s.client_reference_id)));
     const facts = await chargeHistory(stripe,charge,hint);
-    const {rows} = await db.query('select scanborn_payments.reconcile($1,$2,$3,$4,$5,$6,$7,$8) as receipt',
-      [...binding(s),pi.id,charge.id,current.revision,JSON.stringify(facts)]);
+    requireMatch(!hint?.reviewId || !current.reviewId || current.reviewId===hint.reviewId);
+    // Do not depend on the review service to process reversals after credit.
+    // A signed review notification still triggers a fresh provider lookup.
+    const risk = current.delivered && !hint?.reviewId
+      ? {flag:null,hold:false,reviewId:current.reviewId}
+      : await assessRisk(stripe,pi,charge,current.reviewId ?? hint?.reviewId);
+    const {rows} = await db.query(
+      'select scanborn_payments.reconcile_checked($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) as receipt',
+      [...binding(s),pi.id,charge.id,current.revision,JSON.stringify(facts),risk.flag,risk.hold,risk.reviewId]);
     if (rows[0].receipt!=='refresh') return rows[0].receipt;
     // A different observation committed while Stripe was being read. Never
     // apply the old snapshot to a newer balance, even for out-of-order events.
@@ -142,9 +153,18 @@ export function createWalletBridge({db, stripe, signingSecret}) {
   async function adjustment(hint) {
     // A reversal can arrive before Checkout completion is delivered. Resolve
     // the bound order via Stripe rather than requiring a prior wallet credit.
-    const c = await stripe.charges.retrieve(hint.id,{expand:['payment_intent']});
-    requireMatch(c?.object==='charge' && c.id===hint.id && c.livemode===true);
-    const pi = c.payment_intent;
+    let pi;
+    if (hint.id) {
+      const c = await stripe.charges.retrieve(hint.id,{expand:['payment_intent']});
+      requireMatch(c?.object==='charge' && c.id===hint.id && c.livemode===true);
+      pi = c.payment_intent;
+    } else {
+      pi = await stripe.paymentIntents.retrieve(hint.paymentId);
+      const id = typeof pi?.latest_charge==='string' ? pi.latest_charge : pi?.latest_charge?.id;
+      requireMatch(typeof id==='string' && /^ch_[a-zA-Z0-9]{1,200}$/.test(id));
+      hint = {...hint,id};
+    }
+    requireMatch(!hint.paymentId || pi?.id===hint.paymentId);
     if (pi?.metadata?.purpose!==purpose) return 'ignored';
     const order = pi.metadata.order_id;
     requireMatch(pi.object==='payment_intent' && pi.livemode===true &&
@@ -176,6 +196,8 @@ export function createWalletBridge({db, stripe, signingSecret}) {
   async function receive(raw, signature) {
     const event = verifiedEvent(raw,signature,signingSecret);
     requireMatch(event?.object === 'event' && event.livemode === true && !event.account && !event.context);
+    const review = reviewHint(event);
+    if (review) return adjustment({...review,kind:'charge',id:review.chargeId});
     const hint = adjustmentHint(event);
     if (hint) return adjustment(hint);
     if (!sessionEvents.has(event.type)) return 'ignored';

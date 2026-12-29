@@ -23,7 +23,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
       where pronamespace='scanborn_payments'::regnamespace
       and has_function_privilege($1::name,oid,'execute') order by proname`,[role])).rows.map(r=>r.proname);
     assert.deepEqual(await allowed('issuer_fixture'),['bind_session','reserve']);
-    assert.deepEqual(await allowed('wallet_fixture'),['mark_expired','order_state','reconcile','recovery_page','requested_page']);
+    assert.deepEqual(await allowed('wallet_fixture'),['mark_expired','order_state','reconcile_checked','recovery_page','requested_page']);
     for (const db of [first,issuerA]) {
       await assert.rejects(db.query('update scanborn_payments.purchase_grants set revoked_at=null'),denied);
       await assert.rejects(db.query('update scanborn_payments.settings set accept_orders=true'),denied);
@@ -34,19 +34,15 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     assert.equal((await owner.query("select to_regprocedure('scanborn_payments.bind_session(uuid,uuid,text,text,integer)') old")).rows[0].old,null);
   });
 
-  await check('switch alone, missing limits, expired reviews and infinite timestamps cannot authorise an order',async()=>{
-    for (const key of ['reviewed_until','daily_pence','monthly_pence','hourly_orders']) {
-      const initial=(await owner.query('select * from scanborn_payments.settings')).rows[0];
-      await owner.query('update scanborn_payments.settings set '+key+'=null');
-      await assert.rejects(open(),denied);
-      await owner.query('update scanborn_payments.settings set '+key+'=$1',[initial[key]]);
-    }
+  await check('switch alone, missing reviews, expired reviews and infinite timestamps cannot authorise an order',async()=>{
+    await owner.query('update scanborn_payments.settings set reviewed_until=null');
+    await assert.rejects(open(),denied);
     await assert.rejects(owner.query("update scanborn_payments.settings set reviewed_until='infinity'"),{code:'23514'});
     await assert.rejects(grant("adult_verified_until='infinity'"),{code:'23514'});
     await assert.rejects(grant('daily_pence=0'),{code:'23514'});
     await owner.query("update scanborn_payments.settings set reviewed_until=clock_timestamp()-interval '1 second'");
     await assert.rejects(open(),denied);
-    assert.equal((await report()).current_limits,false);
+    assert.equal((await report()).current_policy,false);
     assert.equal((await owner.query('select count(*)::int n from scanborn_payments.orders')).rows[0].n,0);
   });
 
@@ -96,6 +92,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
   await check('binding enforces card-only, non-recoverable sessions with short immutable deadlines',async()=>{
     const s=await open('alice','st_100',false), clean={...s};
     for (const bad of [
+      {payment_method_options:null},{payment_method_options:{card:{request_three_d_secure:'never'}}},
       {created:undefined},{expires_at:null},{expires_at:s.created+3601},{expires_at:s.created+1799},
       {created:s.created-4000,expires_at:s.created-400},{after_expiration:{recovery:{enabled:true}}},
       {recovered_from:s.id},{payment_method_types:[]},{payment_method_types:['card','paypal']},
@@ -177,14 +174,15 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     await enabled(false);
     await owner.query('begin read only');
     try {
-      assert.deepEqual(await report(),{accepting_orders:false,current_limits:true,unsafe_api_roles:0,
-        current_approvals:2,outstanding:0,overdue:0,requested:0,shortfalls:0});
+      assert.deepEqual(await report(),{accepting_orders:false,current_policy:true,unsafe_api_roles:0,
+        current_approvals:2,outstanding:0,overdue:0,requested:0,shortfalls:0,
+        payment_holds:0,risk_flags:0,rapid_orders:0,high_value_orders:0});
     } finally { await owner.query('rollback'); }
     await owner.query('begin');
     try {
       await owner.query('grant select on scanborn_payments.settings to authenticated');
       assert.equal((await report()).unsafe_api_roles,1);
-      await owner.query('grant select(daily_pence) on scanborn_payments.settings to anon');
+      await owner.query('grant select(reviewed_until) on scanborn_payments.settings to anon');
       assert.equal((await report()).unsafe_api_roles,2);
     } finally { await owner.query('rollback'); }
     await enabled(true);
@@ -192,5 +190,11 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     await queue(s);
     const current=await report();
     assert.deepEqual([current.outstanding,current.requested,current.accepting_orders],[1,1,true]);
+    pay(s).payment_intent.latest_charge.outcome.risk_level='highest';
+    assert.equal(await a.reconcile(s.id),'review');
+    for (let i=0;i<4;i++) await a.reconcile(pay(await open('bob','st_7000')).id);
+    const monitored=await report();
+    assert.deepEqual([monitored.risk_flags,monitored.payment_holds,monitored.rapid_orders,monitored.high_value_orders],
+      [1,1,1,2]);
   });
 }

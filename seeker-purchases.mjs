@@ -13,10 +13,34 @@ const validTime = t => typeof t==="string" && Number.isFinite(Date.parse(t));
 const count = n => Number.isSafeInteger(n) && n>=0;
 const formatDate = new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
 const tokens = n => n.toLocaleString("en-GB")+" ST";
-const price = p => "£"+(p/100).toFixed(2);
+const pounds = (p,group=false) => Math.floor(p/100).toLocaleString("en-GB",{useGrouping:group})+"."+String(p%100).padStart(2,"0");
+const price = p => "£"+pounds(p,true);
 const allowed = () => location.origin==="https://scanbornmonsters.com" && window.self===window.top;
 function ensure(ok) {
   if (!ok) throw Error("Invalid purchase response");
+}
+
+const fields=[
+  {key:"dailyPence",label:"Spend in 24 hours",money:true},
+  {key:"monthlyPence",label:"Spend in 30 days",money:true},
+  {key:"hourlyOrders",label:"Orders in 1 hour",money:false}
+];
+const maxLimit=2147483647;
+const validLimit=n=>Number.isInteger(n) && n>0 && n<=maxLimit;
+function checkedLimits(data) {
+  ensure(count(data?.version) && fields.every(({key})=>data[key]===null || validLimit(data[key])));
+  return data;
+}
+function parseLimit(text,money) {
+  if (text==="") return null;
+  if (!(money ? /^\d+(?:\.\d{1,2})?$/ : /^\d+$/).test(text)) return NaN;
+  const [whole,fraction=""]=text.split(".");
+  // Concatenate decimal digits so e.g. £0.29 is exactly 29 pence.
+  return Number(money ? whole+fraction.padEnd(2,"0") : whole);
+}
+function orderTitle(o,test) {
+  if (test) return testTitles[o.status];
+  return o.status==="pending" && o.paymentReview===true ? titles.review : titles[o.status];
 }
 
 function validOrder(o,test) {
@@ -27,8 +51,12 @@ function validOrder(o,test) {
     count(o.removed) && count(o.review) && o.removed+o.review<=pack.units &&
     count(o.refundedPence) && o.refundedPence<=pack.pence && typeof o.requested==="boolean" &&
     (o.status!=="expired" || !o.requested) &&
-    (["pending","expired"].includes(o.status) ? o.creditedAt===null && !o.removed && !o.review && !o.refundedPence :
-      validTime(o.creditedAt) && !o.requested) &&
+    (o.paymentReview===undefined || (o.paymentReview===true && o.status==="pending")) &&
+    (o.creditedAt===null ? !o.removed && !o.review && (
+      (o.status==="pending" && (!o.refundedPence || (o.paymentReview && o.refundedPence<o.pence))) ||
+      (o.status==="expired" && !o.refundedPence) ||
+      (o.status==="refunded" && o.refundedPence===o.pence && !o.requested)) :
+      !["pending","expired"].includes(o.status) && validTime(o.creditedAt) && !o.requested) &&
     (o.status!=="delivered" || (!o.removed && !o.refundedPence && !o.review));
 }
 
@@ -177,7 +205,7 @@ export function openPurchases(panel,api,refreshWallet) {
       row.dataset.order=o.orderId;
       const desc=node("span",tokens(pack.units)+" · "+price(pack.pence));
       desc.append(node("small",formatDate.format(new Date(o.createdAt))));
-      const label=node("b",(sandbox?testTitles:titles)[o.status]);
+      const label=node("b",orderTitle(o,sandbox));
       label.dataset.state=o.status;
       row.append(desc,label);
       list.append(row);
@@ -197,7 +225,7 @@ export function openPurchases(panel,api,refreshWallet) {
   function receipt(o) {
     const pack=packs.get(o.pack);
     const card=node("div",null,"sp-card");
-    const label=node("strong",(sandbox?testTitles:titles)[o.status]);
+    const label=node("strong",orderTitle(o,sandbox));
     label.dataset.state=o.status;
     card.append(mark(pack),label,node("h4",tokens(pack.units)));
     if (validTime(o.createdAt)) card.append(node("small",formatDate.format(new Date(o.createdAt))));
@@ -208,7 +236,8 @@ export function openPurchases(panel,api,refreshWallet) {
     const pack=packs.get(o.pack);
     const card=receipt(o);
     const copy={
-      pending:o.requested ? "Payment check requested. Refresh later to check for delivery." :
+      pending:o.paymentReview===true ? "Payment is being reviewed. Check status later. You don’t need to pay again." :
+        o.requested ? "Payment check requested. Refresh later to check for delivery." :
         "Waiting for verification. If you’ve paid, request a check before trying again.",
       expired:"Checkout expired without payment. No ST were delivered.",
       delivered:tokens(pack.units)+" delivered to your Seeker Token wallet.",
@@ -245,6 +274,9 @@ export function openPurchases(panel,api,refreshWallet) {
         return;
       }
       const items=[section("Purchase history",()=>gamePage())];
+      if (typeof api.limits==="function" && typeof api.saveLimits==="function") {
+        items.push(button("limits","Personal limits",()=>limitsPage()));
+      }
       if (page.orders.length) items.push(historyRows(page.orders));
       else items.push(node("p","No game purchases yet. You can still earn ST in the shop.","sp-empty"));
       if (page.next) items.push(button("older","Older purchases",()=>gamePage(page.next)));
@@ -252,6 +284,105 @@ export function openPurchases(panel,api,refreshWallet) {
       items.push(node("p","Real-money sales are disabled. Select a pending order to request a payment check.","sp-note"));
       render(...items);
     },()=>gamePage(before,id));
+  }
+
+  async function loadLimits(change) {
+    if (change) {
+      try {
+        const data=checkedLimits(await api.saveLimits(change));
+        ensure(data.version>change.version && fields.every(({key})=>data[key]===change[key]));
+        return [data,"Personal limits saved."];
+      } catch (e) {
+        if (e?.code!=="40001" || !alive) throw e;
+      }
+    }
+    return [checkedLimits(await api.limits()),change?
+      "Your limits changed elsewhere. We’ve loaded the latest settings. Please review them again.":""];
+  }
+  function limitsPage(change=null) {
+    // An uncertain save is followed by a read. Never silently retry a write.
+    return run(change?"Saving personal limits…":"Checking personal limits…",async()=>{
+      try {
+        const [data,notice]=await loadLimits(change);
+        if (alive) editLimits(data,data,notice);
+      } catch (e) {
+        if (e?.code!=="42501" && e?.context?.status!==403 && e?.status!==403) throw e;
+        if (alive) render(node("h4","Personal limits"),
+          node("p","Only verified adults can set personal limits. Real-money sales are disabled."),
+          button("back","Game receipts",()=>gamePage()));
+      }
+    },()=>limitsPage());
+  }
+  function editLimits(current,draft,notice="") {
+    const form=node("form",null,"sp-limits");
+    const inputs=[];
+    for (const {key,label,money} of fields) {
+      const field=node("label",label+(money?" (£)":""));
+      const input=node("input");
+      input.name=key;
+      input.id="sp-"+key;
+      field.htmlFor=input.id;
+      input.inputMode=money?"decimal":"numeric";
+      input.autocomplete="off";
+      input.placeholder="No limit";
+      input.value=draft[key]===null?"":money?pounds(draft[key]):String(draft[key]);
+      const error=node("span");
+      error.id="sp-error-"+key;
+      input.setAttribute("aria-describedby",error.id);
+      input.oninput=()=>{ input.removeAttribute("aria-invalid"); error.textContent=""; };
+      inputs.push({key,money,input,error});
+      const group=node("div");
+      group.append(field,input,error);
+      form.append(group);
+    }
+    const review=button("review-limits","Review changes",null,"sp-primary");
+    review.type="submit";
+    const feedback=node("p",notice,"sp-warning");
+    feedback.setAttribute("role","status");
+    form.append(review);
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const change={version:current.version};
+      let invalid;
+      for (const {key,money,input,error} of inputs) {
+        const value=parseLimit(input.value,money);
+        if (value!==null && !validLimit(value)) {
+          error.textContent=value>maxLimit ?
+            (money?"Enter £21,474,836.47 or less.":"Enter 2,147,483,647 or less.") :
+            (money?"Use a positive amount like 12.50 with up to two decimal places.":"Use a whole number of 1 or more.");
+          input.setAttribute("aria-invalid","true");
+          invalid??=input;
+        }
+        change[key]=value;
+      }
+      if (invalid) return invalid.focus();
+      if (fields.every(({key})=>current[key]===change[key])) {
+        feedback.textContent="No changes to save.";
+        feedback.scrollIntoView({block:"nearest"});
+        return;
+      }
+      reviewLimits(current,change);
+    };
+    render(node("h4","Personal limits"),feedback,
+      node("p","Verified adults have no default spending limit. Leave a field blank to remove that limit. Each period rolls forward continuously."),
+      form,button("back","Game receipts",()=>gamePage()),
+      node("p","Real-money sales are disabled. Test orders are separate.","sp-note"));
+  }
+  function reviewLimits(current,change) {
+    const card=node("div",null,"sp-card sp-limits-review");
+    let removing=false;
+    for (const {key,label,money} of fields) {
+      const display=n=>n===null?"No limit":money?price(n):n.toLocaleString("en-GB");
+      const updated=current[key]!==change[key];
+      if (updated && change[key]===null) removing=true;
+      card.append(valueRow(label,(updated?display(current[key])+" → ":"")+display(change[key])));
+    }
+    render(node("h4","Review personal limits"),card,
+      node("p","Limits include pending orders and gross spend before refunds. They apply to new checkouts. Existing checkout links can’t be cancelled here.","sp-note"),
+      node("p",removing?"Saving will remove the limits you cleared.":"Real-money sales are disabled.","sp-warning"),
+      button("save-limits",removing?"Confirm removal and save":"Confirm and save limits",()=>limitsPage(change),"sp-primary"),
+      button("edit-limits","Edit limits",()=>editLimits(current,change)),
+      button("back","Discard changes",()=>gamePage()));
   }
 
   function testNote() {
@@ -270,17 +401,19 @@ export function openPurchases(panel,api,refreshWallet) {
     const recent=data.history.length ? historyRows(data.history) : node("p","No test orders yet.");
     render(heading,testNote(),section("Choose a test pack",()=>testPage()),list,node("h4","Recent test orders"),recent);
   }
-  function review(pack) {
+  function review(pack,id=null) {
+    if (!alive || busy || !sandbox || !access) return;
+    status.textContent="";
     const card=node("div",null,"sp-card");
-    card.append(mark(pack),node("strong","Test order"),node("h4",tokens(pack.units)),
+    card.append(mark(pack),node("strong",id?"Resume test order":"New test order"),node("h4",tokens(pack.units)),
       valueRow("Test price",price(pack.pence)),valueRow("Real charge","£0.00"));
-    const id=crypto.randomUUID();
-    render(card,testNote(),button("prepare","Prepare test checkout",()=>prepare(pack,id),"sp-primary"),
+    const orderId=id??crypto.randomUUID();
+    render(card,testNote(),button("prepare","Confirm test checkout",()=>prepare(pack,orderId),"sp-primary"),
       button("back","Back to test packs",()=>testPage()));
   }
   function prepare(pack,id) {
-    if (!access || !allowed() || busy || !alive) return;
-    const retry=()=>prepare(pack,id);
+    if (!sandbox || !access || !allowed() || busy || !alive) return;
+    const retry=()=>review(pack,id);
     return run("Preparing test checkout…",async()=>{
       let result;
       try {
@@ -296,7 +429,10 @@ export function openPurchases(panel,api,refreshWallet) {
       link.dataset.action="launch";
       link.rel="noopener noreferrer";
       link.target="_blank";
-      link.onclick=()=>{ waiting=id; };
+      link.onclick=e=>{
+        if (waiting || busy || !alive || !sandbox || !access) return e.preventDefault();
+        waiting=id;
+      };
       render(node("h4",tokens(pack.units)+" · "+price(pack.pence)),testNote(),link,
         node("p","Stripe opens in a new tab. Return here to check delivery."),
         button("check","Check status",()=>testPage(id)));
@@ -309,7 +445,7 @@ export function openPurchases(panel,api,refreshWallet) {
     const detail=o.status==="paid" ? tokens(pack.units)+" delivered to your test balance." :
       pending ? "No delivery confirmed. Check again or resume this same test order." :
       "This test order is closed. No ST delivered.";
-    if (pending) actions.push(button("resume","Resume test checkout",()=>prepare(pack,o.orderId),"sp-primary"),
+    if (pending) actions.push(button("resume","Resume test checkout",()=>review(pack,o.orderId),"sp-primary"),
       button("check","Check status",()=>testPage(o.orderId)),
       button("cancel","Cancel test order",()=>testPage(o.orderId,true)));
     const card=receipt(o);

@@ -1,3 +1,4 @@
+import {checkMonitoring} from './stripe-monitor-db.mjs';
 import {checkControls} from './stripe-controls-db.mjs';
 // Only used by the embedded Postgres suite. The fake Stripe transport holds
 // synthetic production-shaped responses in memory. No network, API keys or URLs.
@@ -20,6 +21,7 @@ export async function checkStripeWallet(ctx) {
   const sessions = new Map();
   const lookups = [];
   const records = new Map();
+  const reviews = new Map();
   function record(s,amount,status,kind) {
     const pi = s.payment_intent, id = pi.latest_charge.id;
     const item = {object:kind,id:(kind==='refund'?'re_':'du_')+token(),charge:id,
@@ -48,7 +50,14 @@ export async function checkStripeWallet(ctx) {
     assert.equal(limit,100);
     return {object:'list',data:structuredClone(entries.slice(offset,offset+limit)),has_more:offset+limit<entries.length};
   }});
-  const stripe = {refunds:api('refund'),disputes:api('dispute'),charges:{
+  const stripe = {
+    paymentIntents:{async retrieve(id) {
+      const s = [...sessions.values()].find(s=>s.payment_intent?.id===id);
+      if (!s) throw new Error('Unknown payment');
+      return structuredClone(s.payment_intent);
+    }},
+    reviews:{async retrieve(id) { return structuredClone(reviews.get(id)); }},
+    refunds:api('refund'),disputes:api('dispute'),charges:{
     async retrieve(id, options) {
       assert.deepEqual(options,{expand:['payment_intent']});
       const s = [...sessions.values()].find(s=>s.payment_intent?.latest_charge?.id===id);
@@ -69,20 +78,28 @@ export async function checkStripeWallet(ctx) {
   const [first,second,issuerA,issuerB] = connections;
   // Convenience facade for synthetic orders only. Each half runs with its own
   // restricted role, including in the concurrent reservation and expiry tests.
-  const bridge = (db,issuer) => ({...createCheckoutIssuer({db:issuer,stripe}),
-    ...createWalletBridge({db,stripe,signingSecret:secret})});
+  const confirmation = s => ({confirmed:true,orderId:s.client_reference_id,pack:s.metadata.pack_id,
+    units:Number(s.metadata.pack_id.slice(3)),currency:s.currency,pence:s.amount_total});
+  const bridge = (db,issuer) => {
+    const checkout = createCheckoutIssuer({db:issuer,stripe});
+    return {...checkout, ...createWalletBridge({db,stripe,signingSecret:secret}),
+      bind(buyer,order,id) {
+        const s = sessions.get(id);
+        return checkout.bind(buyer,order,id,s && confirmation(s));
+      }};
+  };
   const a = bridge(first,issuerA), b = bridge(second,issuerB);
   const wallet = (user='alice') => rpc(user,'scanborn_ascension_wallet',[ids[user]]);
   const enabled = flag => owner.query('update scanborn_payments.settings set accept_orders=$1',[flag]);
   const run = (name,fn) => check('Stripe wallet - '+name, async()=>{
     sessions.clear();
     records.clear();
+    reviews.clear();
     lookups.length=0;
     await owner.query('truncate scanborn_payments.adjustments, scanborn_payments.orders, private.stripe_test_orders');
     await owner.query('truncate scanborn_payments.purchase_grants');
     await owner.query(`update scanborn_payments.settings set accept_orders=true,
-      reviewed_until=clock_timestamp()+interval '2 days',daily_pence=1000000,
-      monthly_pence=2000000,hourly_orders=200`);
+      reviewed_until=clock_timestamp()+interval '2 days'`);
     await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until)
       select id,clock_timestamp()+interval '1 day' from auth.users where id in ($1,$2)`,[ids.alice,ids.bob]);
     try { await fn(); } finally { await enabled(false); }
@@ -94,7 +111,7 @@ export async function checkStripeWallet(ctx) {
     const created = Math.floor(Date.now()/1000);
     const s = {object:'checkout.session',id:'cs_live_'+token(),client_reference_id:id,
       created,expires_at:created+2100,after_expiration:null,recovered_from:null,
-      payment_method_types:['card'],payment_intent:null,
+      payment_method_types:['card'],payment_method_options:r.payment_method_options,payment_intent:null,
       livemode:true,mode:'payment',status:'open',payment_status:'unpaid',
       currency:r.currency,amount_total:r.pence,metadata:r.metadata};
     sessions.set(s.id,s);
@@ -107,7 +124,7 @@ export async function checkStripeWallet(ctx) {
     const amount = s.amount_total;
     const charge = {object:'charge',id:'ch_'+token(),livemode:true,payment_intent:id,
       currency:'gbp',amount,amount_captured:amount,amount_refunded:0,paid:true,captured:true,
-      status:'succeeded',refunded:false,disputed:false};
+      status:'succeeded',refunded:false,disputed:false,outcome:{type:'authorized',risk_level:'normal'}};
     const pi = {object:'payment_intent',livemode:true,id,status:'succeeded',currency:'gbp',
       amount,amount_received:amount,metadata:{...s.metadata},latest_charge:charge};
     return Object.assign(s,{status:'complete',payment_status:'paid',payment_intent:pi});
@@ -133,12 +150,12 @@ export async function checkStripeWallet(ctx) {
       create role issuer_fixture nologin;
       grant usage on schema scanborn_payments to wallet_fixture,issuer_fixture;
       grant execute on function scanborn_payments.reserve(uuid,uuid,text),
-        scanborn_payments.bind_session(uuid,uuid,text,text,integer,bigint) to issuer_fixture;
+        scanborn_payments.bind_session(uuid,uuid,text,text,integer,bigint,jsonb) to issuer_fixture;
       grant execute on function scanborn_payments.order_state(text,uuid),
         scanborn_payments.mark_expired(uuid,text,text,integer,bigint),
         scanborn_payments.recovery_page(uuid,integer,boolean),
         scanborn_payments.requested_page(uuid,integer),
-        scanborn_payments.reconcile(uuid,text,text,integer,text,text,bigint,jsonb) to wallet_fixture;`);
+        scanborn_payments.reconcile_checked(uuid,text,text,integer,text,text,bigint,jsonb,text,boolean,text) to wallet_fixture;`);
     await Promise.all([first,second].map(db=>db.query('set role wallet_fixture')));
     await Promise.all([issuerA,issuerB].map(db=>db.query('set role issuer_fixture')));
 
@@ -218,6 +235,25 @@ export async function checkStripeWallet(ctx) {
       assert.equal((await owner.query('select credited_at from scanborn_payments.orders')).rows[0].credited_at,null);
     });
 
+    await run('a buyer must confirm the exact server quote on each new or resumed checkout',async()=>{
+      const issuer = createCheckoutIssuer({db:issuerA,stripe});
+      const s = await open('alice','st_550',false), id = s.client_reference_id;
+      const quote = await issuer.reserve(ids.alice,id,'st_550');
+      const bind = confirmation => issuer.bind(ids.alice,id,s.id,confirmation);
+      const correct = confirmation(s);
+      assert.deepEqual([quote.units,quote.currency,quote.pence],[550,'gbp',499]);
+      for (const wrong of [undefined,null,false,{},...[
+        {confirmed:false},{orderId:randomUUID()},{pack:'st_100'},{pence:99},{units:7000},{currency:'usd'}
+      ].map(change=>({...correct,...change}))]) await assert.rejects(bind(wrong));
+      assert.equal((await issuer.reserve(ids.alice,id,'st_550')).sessionId,null);
+      await bind(correct);
+      await assert.rejects(bind());
+      const next = await open('alice','st_550',false);
+      await assert.rejects(issuer.bind(ids.alice,next.client_reference_id,next.id,correct));
+      assert.equal((await owner.query('select count(*)::int n from scanborn_payments.orders where confirmed_at is not null')).rows[0].n,1);
+      assert.equal((await wallet()).balance,0);
+    });
+
     await run('order, pack, owner and session bindings are immutable',async()=>{
       for (const user of ['anonymous','unverified','banned','deleted']) await assert.rejects(open(user),denied);
       await assert.rejects(open('alice','st_1'),{code:'23502'});
@@ -236,8 +272,8 @@ export async function checkStripeWallet(ctx) {
       await assert.rejects(b.bind(ids.alice,x.client_reference_id,x.id),invalid);
       x.amount_total=1;
       await assert.rejects(b.bind(ids.bob,x.client_reference_id,x.id),invalid);
-      await assert.rejects(issuerA.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6)',
-        [ids.bob,x.client_reference_id,'st_100',s.id,99,s.expires_at]),{code:'23505'});
+      await assert.rejects(issuerA.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6,$7)',
+        [ids.bob,x.client_reference_id,'st_100',s.id,99,s.expires_at,{...confirmation(x),pence:99}]),{code:'23505'});
       assert.equal((await wallet()).balance,0);
       assert.equal((await wallet('bob')).balance,0);
     });
@@ -410,6 +446,7 @@ export async function checkStripeWallet(ctx) {
     });
 
     const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions,first,second,issuerA,issuerB};
+    await checkMonitoring({...fixtures,reviews});
     await checkPurchaseLimits(fixtures);
     await checkControls(fixtures);
     await checkAdjustments(fixtures);

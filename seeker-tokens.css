@@ -320,6 +320,19 @@
 #stPanel #stPurchasesDialog .sp-card h4 { font-size:1.6rem; line-height:1.1; letter-spacing:-.025em }
 #stPurchasesDialog :is(.sp-card small,.sp-line span,.sp-ref span) { color:#b5cde8 }
 #stPurchasesDialog .sp-line { padding-top:8px; margin-top:6px; width:100%; border-top:1px solid #7295bf50 }
+#stPurchasesDialog .sp-limits { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:0 }
+#stPurchasesDialog .sp-limits>div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:.86rem; font-weight:700 }
+#stPurchasesDialog .sp-limits input {
+  color:var(--st-ink); background:#081728; width:100%; min-height:44px; padding:9px 12px;
+  border:1px solid #5f7c9c; border-radius:10px; font:inherit; font-size:16px;
+}
+#stPurchasesDialog .sp-limits input::placeholder { color:var(--st-muted); font-weight:400 }
+#stPurchasesDialog .sp-limits input[aria-invalid=true] { border-color:#ffbe87 }
+#stPurchasesDialog .sp-limits span { color:#ffce9e; font-size:.8rem; line-height:1.45 }
+#stPurchasesDialog :is(.sp-limits span,.sp-warning):empty { display:none }
+#stPurchasesDialog .sp-limits-review .sp-line { text-align:left; flex-wrap:wrap; overflow-wrap:anywhere }
+#stPurchasesDialog .sp-limits-review .sp-line:first-child { margin:0; padding:0; border:0 }
+#stPurchasesDialog .sp-limits-review strong { margin-left:auto; text-align:right; color:var(--st-mint) }
 #stPurchasesDialog .sp-ref { color:#cce4f7; font-size:.8rem }
 #stPurchasesDialog .sp-ref code { display:block; padding-top:4px; user-select:all; font-size:.74rem; overflow-wrap:anywhere }
 #stPanel #stPurchasesDialog [data-state] { color:#ffda98 }

@@ -272,6 +272,24 @@ export function cloudTransport(client, bindToken) {
     // to the verified account, including lookups after returning from Checkout.
     purchaseAccess(userId) {
       return Object.freeze({
+        async limits() {
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_purchase_limits",{p_expected_user:userId});
+          if (error) throw error;
+          return data;
+        },
+        async saveLimits({dailyPence,monthlyPence,hourlyOrders,version}) {
+          if (!Number.isSafeInteger(version) || version < 0 ||
+              ![dailyPence,monthlyPence,hourlyOrders].every(n =>
+                n === null || (Number.isInteger(n) && n > 0 && n <= 2147483647)))
+            throw Error("Invalid personal limits");
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_set_purchase_limits",
+            {p_expected_user:userId,p_version:version,p_daily_pence:dailyPence,
+              p_monthly_pence:monthlyPence,p_hourly_orders:hourlyOrders});
+          if (error) throw error;
+          return data;
+        },
         async history(before=null,order=null) {
           const request = await verify(userId);
           const {data,error} = await request.rpc("scanborn_purchase_history",

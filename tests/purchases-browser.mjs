@@ -10,6 +10,7 @@ const createdAt = '2026-12-29T12:00:00Z';
 const pending = {orderId:randomUUID(),pack:'st_100',pence:99,createdAt,creditedAt:null,
   status:'pending',removed:0,review:0,refundedPence:0,requested:false};
 const expired = {...pending,orderId:randomUUID(),status:'expired'};
+const earlyRefund={...pending,orderId:randomUUID(),status:'refunded',refundedPence:99};
 const older = {...pending,orderId:randomUUID(),creditedAt:createdAt,status:'refunded',removed:100,refundedPence:99};
 const hosted = 'https://checkout.stripe.com/c/pay/cs_test_fixture#example';
 
@@ -23,6 +24,7 @@ export async function checkPurchases(browser) {
   assert.ok(market);
   const errors = [], requests = [], attempts = [], external = [];
   let inHistory = true, allowed = false, requested = false, delivered = false, testOrder = null, url = hosted, delay;
+  let paymentReview=false;
   const dialog = page.locator('#stPurchasesDialog');
   const open = page.locator('#stPurchases');
   const action = name => dialog.locator('[data-action="'+name+'"]');
@@ -30,7 +32,8 @@ export async function checkPurchases(browser) {
   const pack = dialog.locator('[data-pack="st_550"]');
   const fits = async()=>assert.ok(await dialog.evaluate(d=>{
     const box=d.getBoundingClientRect();
-    return box.left>=-1 && box.right<=innerWidth+1 && d.scrollWidth<=d.clientWidth+1;
+    const body=d.querySelector('.sp-body');
+    return box.left>=-1 && box.right<=innerWidth+1 && d.scrollWidth<=d.clientWidth+1 && body.scrollWidth<=body.clientWidth+1;
   }),'purchase screen must fit without horizontal scrolling');
   const twice = locator => locator.evaluate(b=>{b.click(); b.click();});
 
@@ -50,8 +53,8 @@ export async function checkPurchases(browser) {
         body:await readFile(new URL(file,root))});
     });
     await page.exposeFunction('getReceipts',(before,order)=>{
-      const first=delivered?{...pending,status:'delivered',creditedAt:createdAt}:{...pending,requested};
-      const orders=order ? [first,older,expired].filter(o=>o.orderId===order) : before?[older,expired]:[first];
+      const first=delivered?{...pending,status:'delivered',creditedAt:createdAt}:{...pending,requested,...(paymentReview?{paymentReview:true}:{})};
+      const orders=order ? [first,older,expired,earlyRefund].filter(o=>o.orderId===order) : before?[older,expired,earlyRefund]:[first];
       return {orders,next:before || order ? null : first.orderId};
     });
     await page.exposeFunction('requestCheck',id=>{
@@ -83,10 +86,28 @@ export async function checkPurchases(browser) {
         document.getElementById('marketplaceSection').style.display='block';
         window.shop=window.ScanbornTokens.mount();
         window.shop.open('tokens');
+        window.settings={dailyPence:null,monthlyPence:null,hourlyOrders:null,version:0};
+        window.limitReads=0;
+        window.limitSaves=[];
+        const limits={
+          async limits(){
+            window.limitReads++;
+            if (!window.adult) throw Object.assign(Error('Denied'),{code:'42501'});
+            return {...window.settings};
+          },
+          async saveLimits(change){
+            window.limitSaves.push(change);
+            if (!window.adult) throw Object.assign(Error('Denied'),{code:'42501'});
+            if (window.settings.version!==change.version) throw Object.assign(Error('Changed'),{code:'40001'});
+            window.settings={...change,version:change.version+1};
+            if (window.lostReply) throw Error('Connection lost');
+            return {...window.settings};
+          }
+        };
         window.signIn=()=>window.shop.connect({
           read:async()=>({balance:window.gameBalance??75,version:2,history:[],shards:0,feathers:0,rewards:[],shardRewards:[],
             owned:[],equipped:{},club:null,serverTime:new Date().toISOString()}),
-          purchases:{history:window.getReceipts,request:window.requestCheck,async sandbox(body) {
+          purchases:{...limits,history:window.getReceipts,request:window.requestCheck,async sandbox(body) {
             if (body.action==='checkout') window.preparing=true;
             const response=await window.testWallet(body);
             if (body.action==='checkout') window.preparing=false;
@@ -122,10 +143,17 @@ export async function checkPurchases(browser) {
       await api.history(null,order);
       await api.request(order);
       await api.sandbox({action:'wallet'});
+      const limits={dailyPence:99,monthlyPence:null,hourlyOrders:2,version:5};
+      await api.limits();
+      await api.saveLimits(limits);
       const rejects=async fn=>{try{await fn();return false;}catch{return true;}};
       const blocked=[await rejects(()=>api.sandbox({action:'grant'}))];
+      for (const dailyPence of [0,-1,2.5,2147483648,undefined,'99']) {
+        blocked.push(await rejects(()=>api.saveLimits({...limits,dailyPence})));
+      }
       account=crypto.randomUUID();
-      for (const fn of [()=>api.history(),()=>api.request(order),()=>api.sandbox({action:'wallet'})]) {
+      for (const fn of [()=>api.history(),()=>api.request(order),()=>api.sandbox({action:'wallet'}),
+        ()=>api.limits(),()=>api.saveLimits(limits)]) {
         blocked.push(await rejects(fn));
       }
       return {calls,blocked};
@@ -133,20 +161,142 @@ export async function checkPurchases(browser) {
     assert.deepEqual(calls,{calls:[
       ['fixture','scanborn_purchase_history',{p_expected_user:older.orderId,p_before:null,p_order:pending.orderId}],
       ['fixture','scanborn_request_payment_check',{p_expected_user:older.orderId,p_order:pending.orderId}],
-      ['fixture','scanborn-stripe-test',{body:{action:'wallet'}}]
-    ],blocked:[true,true,true,true]});
+      ['fixture','scanborn-stripe-test',{body:{action:'wallet'}}],
+      ['fixture','scanborn_purchase_limits',{p_expected_user:older.orderId}],
+      ['fixture','scanborn_set_purchase_limits',{p_expected_user:older.orderId,p_version:5,p_daily_pence:99,
+        p_monthly_pence:null,p_hourly_orders:2}]
+    ],blocked:Array(12).fill(true)});
     assert.equal(await action('test-tab').isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.limitReads),0);
+    await action('limits').click();
+    await dialog.getByText(/only verified adults/i).waitFor();
+    assert.equal(await dialog.locator('input').count(),0);
+    assert.equal(await action('save-limits').count(),0);
+    await action('back').click();
+    await page.evaluate(()=>{window.adult=true;});
+    await page.setViewportSize({width:320,height:568});
+    await action('limits').click();
+    const daily=dialog.getByLabel(/Spend in 24 hours/);
+    const monthly=dialog.getByLabel(/Spend in 30 days/);
+    const hourly=dialog.getByLabel(/Orders in 1 hour/);
+    assert.equal(await daily.inputValue(),'');
+    assert.equal(await monthly.inputValue(),'');
+    assert.equal(await hourly.inputValue(),'');
+    assert.match(await dialog.innerText(),/real-money sales are disabled/i);
+    await fits();
+    await action('review-limits').click();
+    await dialog.getByText(/no changes to save/i).waitFor();
+    for (const invalid of ['0','-1','1.001','1e5','£1','1,20','21474836.48',' ']) {
+      await daily.fill(invalid);
+      await hourly.fill('1.2');
+      await action('review-limits').click();
+      assert.equal(await daily.getAttribute('aria-invalid'),'true');
+      assert.equal(await hourly.getAttribute('aria-invalid'),'true');
+      assert.equal(await action('save-limits').count(),0);
+    }
+    await fits();
+    await daily.fill('0.29');
+    await monthly.fill('21474836.47');
+    await hourly.fill('2147483648');
+    await action('review-limits').click();
+    assert.equal(await hourly.getAttribute('aria-invalid'),'true');
+    await hourly.fill('3');
+    await hourly.press('Enter');
+    await action('save-limits').waitFor();
+    assert.match(await dialog.innerText(),/No limit → £0\.29/);
+    assert.match(await dialog.innerText(),/No limit → £21,474,836\.47/);
+    assert.match(await dialog.innerText(),/gross spend before refunds/);
+    assert.match(await dialog.innerText(),/links can’t be cancelled here/);
+    await fits();
+    await action('edit-limits').click();
+    assert.equal(await daily.inputValue(),'0.29');
+    await monthly.fill('100.5');
+    await action('review-limits').click();
+    assert.deepEqual(await page.evaluate(()=>window.limitSaves),[]);
+    await twice(action('save-limits'));
+    await dialog.getByText(/personal limits saved/i).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.limitSaves),
+      [{dailyPence:29,monthlyPence:10050,hourlyOrders:3,version:0}]);
+    assert.equal(await monthly.inputValue(),'100.50');
+    await daily.fill('');
+    await action('review-limits').click();
+    assert.match(await dialog.innerText(),/£0\.29 → No limit/);
+    assert.match(await action('save-limits').innerText(),/confirm removal/i);
+    await action('save-limits').click();
+    await dialog.getByText(/personal limits saved/i).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.settings),
+      {dailyPence:null,monthlyPence:10050,hourlyOrders:3,version:2});
+    // A concurrent update wins, and the old draft must never be auto-replayed.
+    await monthly.fill('');
+    await hourly.fill('');
+    await action('review-limits').click();
+    await page.evaluate(()=>{window.settings={dailyPence:999,monthlyPence:5000,hourlyOrders:2,version:3};});
+    await action('save-limits').click();
+    await dialog.getByText(/changed elsewhere/i).waitFor();
+    assert.equal(await daily.inputValue(),'9.99');
+    assert.equal(await monthly.inputValue(),'50.00');
+    assert.equal(await hourly.inputValue(),'2');
+    assert.equal(await page.evaluate(()=>window.limitReads),3);
+    assert.equal(await page.evaluate(()=>window.limitSaves.length),3);
+    await daily.fill('');
+    await monthly.fill('');
+    await hourly.fill('');
+    await action('review-limits').click();
+    await action('save-limits').click();
+    await dialog.getByText(/personal limits saved/i).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.settings),
+      {dailyPence:null,monthlyPence:null,hourlyOrders:null,version:4});
+    await hourly.fill('1');
+    await action('review-limits').click();
+    await page.evaluate(()=>{window.adult=false;});
+    await action('save-limits').click();
+    await dialog.getByText(/only verified adults/i).waitFor();
+    assert.equal(await page.evaluate(()=>window.settings.hourlyOrders),null);
+    assert.equal(attempts.length,0);
+    await action('back').click();
+    await page.evaluate(()=>{
+      window.adult=true;
+      delete window.settings.dailyPence;
+    });
+    await action('limits').click();
+    await action('retry').waitFor();
+    assert.equal(await dialog.locator('input').count(),0);
+    await page.evaluate(()=>{
+      window.settings.dailyPence=null;
+      window.lostReply=true;
+    });
+    await action('retry').click();
+    await daily.fill('20.50');
+    await action('review-limits').click();
+    await action('save-limits').click();
+    await action('retry').waitFor();
+    const saves=await page.evaluate(()=>window.limitSaves.length);
+    await action('retry').click();
+    assert.equal(await daily.inputValue(),'20.50');
+    assert.equal(await page.evaluate(()=>window.limitSaves.length),saves);
+    await action('back').click();
+    await page.setViewportSize({width:375,height:667});
     await action('older').click();
     await row(older.orderId).waitFor();
     assert.match(await row(older.orderId).innerText(),/refund/i);
+    await row(earlyRefund.orderId).click();
+    await dialog.getByText(/full pack price was refunded/).waitFor();
+    assert.equal(await action('recover').count(),0);
+    assert.equal(await dialog.getByText(/deducted or held/i).count(),0);
+    await action('back').click();
+    await action('older').click();
     await row(expired.orderId).click();
     await dialog.getByText(/expired without payment/).waitFor();
     assert.equal(await action('recover').count(),0);
     assert.equal(await page.locator('#stBalance').innerText(),'75 ST');
     await fits();
     await action('close').click();
+    paymentReview=true;
     await open.click();
+    assert.match(await row(pending.orderId).innerText(),/Under review/);
     await row(pending.orderId).click();
+    await dialog.getByText(/don’t need to pay again/).waitFor();
+    paymentReview=false;
     await twice(action('recover'));
     await page.waitForFunction(()=>/requested|queued|checking|submitted/i.test(document.getElementById('stPurchasesDialog').innerText));
     assert.deepEqual(requests,[pending.orderId]);
@@ -165,12 +315,26 @@ export async function checkPurchases(browser) {
     await mount();
     await action('test-tab').click();
     await pack.waitFor();
+    assert.equal(await action('limits').count(),0);
     assert.equal(await dialog.locator('[data-pack]').count(),5);
     await fits();
+    for (const {id,units,pence} of packs) {
+      await dialog.locator('[data-pack="'+id+'"]').click();
+      await action('prepare').waitFor();
+      const text=await dialog.innerText();
+      assert.ok(text.includes(units.toLocaleString('en-GB')+' ST'));
+      assert.ok(text.includes('£'+(pence/100).toFixed(2)));
+      assert.match(text,/Real charge\s*£0\.00/);
+      assert.equal(await action('launch').count(),0);
+      await action('back').click();
+    }
     await pack.click();
     await action('prepare').waitFor();
     assert.equal(attempts.length,0);
     assert.match(await dialog.innerText(),/£4\.99/);
+    assert.match(await dialog.innerText(),/550 ST/);
+    assert.match(await dialog.innerText(),/Real charge\s*£0\.00/);
+    assert.match(await action('prepare').innerText(),/confirm test checkout/i);
     await twice(action('prepare'));
     const link=action('launch');
     await link.waitFor();
@@ -188,6 +352,11 @@ export async function checkPurchases(browser) {
     await action('resume').waitFor();
     assert.match(await dialog.innerText(),/29 Dec 2026/);
     await action('resume').click();
+    await action('prepare').waitFor();
+    assert.equal(attempts.length,1);
+    assert.equal(await link.count(),0);
+    assert.match(await dialog.innerText(),/Real charge\s*£0\.00/);
+    await twice(action('prepare'));
     await link.waitFor();
     assert.deepEqual(attempts,[attempts[0],attempts[0]]);
     testOrder.status='paid';
@@ -216,6 +385,8 @@ export async function checkPurchases(browser) {
     await dialog.locator('[data-state="cancelled"]').waitFor();
     assert.equal(await action('resume').count(),0);
     assert.equal(await page.locator('#stBalance').innerText(),'75 ST');
+    assert.equal(await page.evaluate(()=>window.limitReads),0);
+    assert.deepEqual(await page.evaluate(()=>window.limitSaves),[]);
 
     for (const badLink of [hosted.replace('cs_test_','cs_live_'), 'blob:'+hosted,
       hosted.replace('.com/', '.com.example/')]) {
@@ -228,6 +399,16 @@ export async function checkPurchases(browser) {
       await dialog.getByText(/couldn’t verify|unexpected|invalid|unsafe|locked/i).first().waitFor();
       assert.equal(await link.count(),0);
       assert.equal(await page.locator('#stBalance').innerText(),'75 ST');
+      const count=attempts.length;
+      await action('retry').click();
+      await action('prepare').waitFor();
+      assert.match(await dialog.innerText(),/Real charge\s*£0\.00/);
+      assert.equal(attempts.length,count);
+      url=hosted;
+      await twice(action('prepare'));
+      await link.waitFor();
+      assert.equal(attempts.length,count+1);
+      assert.deepEqual(attempts.at(-1),attempts.at(-2));
     }
 
     testOrder=null;
@@ -253,6 +434,6 @@ export async function checkPurchases(browser) {
     assert.ok(!await open.isVisible() || await open.isDisabled());
     assert.deepEqual(external,[]);
     assert.deepEqual(errors,[]);
-    console.log('Seeker Token mobile receipts, account isolation, recovery and test checkout passed');
+    console.log('Seeker Token mobile receipts, personal limits, account isolation, recovery and test checkout passed');
   } finally { await page.close(); }
 }
