@@ -16,7 +16,12 @@ const roster = {
   Phantarc: ["Wraith Lash","Heartbolt","Shroud Scythe","Chain Lightning","Grave Dive","Deadstorm","Power Strike"],
   Spartant: ["Shield Bash","Chitin Pulse","Twin Shear","Breach Call","Shield Lock","Phalanx Rush","Fortify"],
   Ginkata:  ["Fan Slash","Razor Leaves","Whirl Kick","Fan Flurry","Healing Winds","Autumn Tempest","Team Heal"],
-  Wickid:   ["Hook Slash","Lantern Flash","Wing Rattle","Shadow Snare","False Beacon","Lights Out","Signal Jam"]
+  Wickid:   ["Hook Slash","Lantern Flash","Wing Rattle","Shadow Snare","False Beacon","Lights Out","Signal Jam"],
+  Tundrum:  ["Rime Knuckle","War Drum","One-Two Break","Glacier Roll","Icebound Heart","Avalanche Encore","Fortify"],
+  Maplance: ["Needle Pass","Maple Volley","Crosswind Cut","Slipstream","Snap Turn","Falling Crown","Power Strike"],
+  Galemur:  ["Gale Heel","Echo Palm","False Step","Ringtail Sweep","Vanishing Act","Cyclone Heist","Signal Jam"],
+  Solotl:   ["Cinder Tap","Halo Flare","Warm Current","Beacon Rush","Kindled Chorus","Solar Sanctuary","Team Heal"],
+  Brontide: ["Wake Slice","Volt Whistle","Crest Dash","Storm Siphon","Breaker Roll","Riptide Blitz","Power Strike"]
 };
 function dimensions(url){
   const b=read(url);
@@ -66,10 +71,11 @@ function arena(name){
       getBoundingClientRect:()=>({left:r?207:17,width:147,height:136})};
     return art.parentElement={querySelector:()=>art,style:{},offsetWidth:147,art,img};
   });
-  const voices=[],surges=[];
+  const voices=[],surges=[],reactions=[];
   const window={devicePixelRatio:2,
     ScanbornBattleAudio:{
       prepareVoice(name,radiant){voices.push([name,radiant])},
+      reaction(...args){reactions.push(args)},
       play({monster,radiant}){surges.push([monster,radiant])}
     },addEventListener(){},matchMedia:()=>({matches:false}),
     ScanbornNormalFX:{frame(){throw Error('Duplicate move effects')}},
@@ -89,8 +95,28 @@ function arena(name){
     clock+=ms;scheduled(clock);
     for(const a of actors)a.art.layer.getContext().check();
   }
-  return {actors,images,scripts,window,tick,voices,surges,stage,registration:()=>map,finish:()=>{timer();hidden()}};
+  return {actors,images,scripts,window,tick,voices,surges,reactions,stage,registration:()=>map,finish:()=>{timer();hidden()}};
 }
+
+test("reaction cues follow visible actions once and respect delayed or cancelled hits",async()=>{
+  const name='Brontide';
+  const {actors:[p,e],stage,window,tick,reactions}=arena(name);
+  await window.ScanbornArtwork.loadMotion(name);
+  tick(0); tick(300);
+  assert.deepEqual(reactions,[],'Leave the entrance clear for the cry');
+  stage.hit(p,350); tick(210);
+  assert.deepEqual(reactions,[]);
+  tick(141); tick(200); tick(600); tick(1000);
+  assert.deepEqual(reactions,[[name,false,17,'player'],[name,false,0,'player']]);
+  stage.hit(e,180); stage.move(e,e,'Healing'); tick(45); tick(240); tick(1620);
+  assert.deepEqual(reactions.slice(2),[[name,true,18,'enemy'],[name,true,0,'enemy']]);
+  stage.move(p,p,'Healing'); tick(50); tick(1500);
+  assert.deepEqual(reactions.slice(4),[[name,false,18,'player']],'Idle only plays on first return');
+  stage.finish(p.art,e.art); tick(600);
+  assert.equal(reactions.length,5);
+  tick(60); tick(500); tick(3000);
+  assert.deepEqual(reactions.slice(5),[[name,false,19,'player'],[name,true,20,'enemy']]);
+});
 for(const [name,titles] of Object.entries(roster)){
   const id=name.toLowerCase();
   test(name+" loads one rig, preserves portrait aspect ratios and samples both sheets",async()=>{

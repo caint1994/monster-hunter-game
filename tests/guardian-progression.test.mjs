@@ -19,7 +19,7 @@ function rewardsFixture(){
  c.saveExpansion=next=>{c.expansion=next;return true};
  return c;
 }
-test('new scanner receipts can award every Guardian, Epic gear type and all 58 ordinary egg species',()=>{
+test('new scanner receipts can award every Guardian, Epic gear type and all 63 ordinary egg species',()=>{
  const c=rewardsFixture(),guardians=new Set(),gear=new Set(),species=new Set(),pairs=new Set();
  let anomalies=0;
  // Use the actual reward prefix and EAN check digit. Arbitrary strings hide the parity bias.
@@ -34,7 +34,7 @@ test('new scanner receipts can award every Guardian, Epic gear type and all 58 o
      guardians.add(guardian);gear.add(item);pairs.add(guardian+'-'+item);
    }else if(reward.kind==='egg'){
      assert.equal(reward.rewardVersion,2);
-     assert.equal(reward.rosterVersion,4);
+     assert.equal(reward.rosterVersion,5);
      const hatch=c.mysteryEggMonster(code,reward);
      assert.ok(['Rare','Epic','Legendary'].includes(hatch.rarity));
      assert.ok(!hatch.familyId.startsWith('myth'));
@@ -42,8 +42,8 @@ test('new scanner receipts can award every Guardian, Epic gear type and all 58 o
    }
  }
  assert.ok(anomalies>0);
- assert.equal(guardians.size,4);assert.equal(gear.size,10);assert.equal(pairs.size,40);assert.equal(species.size,58);
- for(const name of ['Knockturn','Rimebell','Frillure','Wreckhelm','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid'])assert.ok(species.has(name),name);
+ assert.equal(guardians.size,4);assert.equal(gear.size,10);assert.equal(pairs.size,40);assert.equal(species.size,63);
+ for(const name of ['Knockturn','Rimebell','Frillure','Wreckhelm','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid','Tundrum','Maplance','Galemur','Solotl','Brontide'])assert.ok(species.has(name),name);
 });
 test('saved eggs and hidden signals retain their outcomes and repeat wins never duplicate gear or essence',()=>{
  const c=rewardsFixture(),egg='0299770000512';

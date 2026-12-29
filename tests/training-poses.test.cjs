@@ -51,7 +51,8 @@ function room() {
 }
 
 // Dedicated atlas, original roster, shared roster, custom Radiant and detail rigs.
-for (const name of ['Emberfang','Blazetail','Cindercub','Oaklord','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid']) {
+for (const name of ['Emberfang','Blazetail','Cindercub','Oaklord','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid',
+                    'Tundrum','Maplance','Galemur','Solotl','Brontide']) {
   for (const radiant of [false,true]) test(name+' training reactions, radiant='+radiant, async () => {
     const {training,canvas,images,tick,frames} = room();
     const actor = training(canvas,{name,radiant});

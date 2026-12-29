@@ -8,7 +8,8 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const sql = read('supabase/migrations/20261228181000_knockturn.sql')+'\n'+
   read('supabase/migrations/20261228211500_four_scanborn.sql')+'\n'+
-  read('supabase/migrations/20261229014000_five_scanborn.sql');
+  read('supabase/migrations/20261229014000_five_scanborn.sql')+'\n'+
+  read('supabase/migrations/20261229133000_species_063_067.sql');
 const js = read('script.js');
 const declarations = ['speciesBaseStats','specialAbilities','familyBattleTypes',
   'openingPower','maturePower','secondaryTypes','familyRoles','passivePool','speciesMovePowers','speciesMoves',
@@ -49,7 +50,9 @@ const singleStage = [
   ['Knockturn',['shadow','warrior']], ['Rimebell',['frost','psychic']],
   ['Frillure',['leaf','toxic']], ['Wreckhelm',['undead','metal']], ['Hypnook',['shadow','psychic']],
   ['Sicklecap',['frost','toxic']], ['Phantarc',['undead','electric']],
-  ['Spartant',['insect','warrior']], ['Ginkata',['warrior','leaf']], ['Wickid',['insect','shadow']]
+  ['Spartant',['insect','warrior']], ['Ginkata',['warrior','leaf']], ['Wickid',['insect','shadow']],
+  ['Tundrum',['frost','warrior']], ['Maplance',['insect','leaf']], ['Galemur',['wind','warrior']],
+  ['Solotl',['fire','light']], ['Brontide',['water','electric']]
 ];
 for(const [i, [species, expectedTypes]] of singleStage.entries()){
   test(species+' matches the private server catalogue',()=>{
@@ -91,24 +94,25 @@ test('All ordinary slots are reachable without rescanning into a Mythical',()=>{
   const wild = new Set(), ordinary = new Set();
   for (let i=0;i<3000;i++){
     const code=String(1000000000000+i), hash=game.discoveryHash(code+'family');
-    const old=hash%49, previous=hash%53, slot=hash%58;
+    const old=hash%49, previous=hash%53, fourth=hash%58, slot=hash%63;
     const index=slot<48?slot%16:20+(slot-48);
     assert.equal(game.scanFamily(hash,1),game.families[hash%16]);
     assert.equal(game.scanFamily(hash,2),game.families[old<48?old%16:20]);
     assert.equal(game.scanFamily(hash,3),game.families[previous<48?previous%16:20+(previous-48)]);
-    const picked=game.scanFamily(hash,4);
+    assert.equal(game.scanFamily(hash,4),game.families[fourth<48?fourth%16:20+(fourth-48)]);
+    const picked=game.scanFamily(hash,5);
     assert.equal(game.scanFamily(hash),picked);
     assert.equal(picked,game.families[index]);
     assert.ok(!picked.id.startsWith('myth'));
     const j=slot<48?game.rewardHash(code+':'+picked.id)%3:0;
     ordinary.add(picked.forms[j].name);
-    const k=(game.rewardHash(code)>>>9)%58;
+    const k=(game.rewardHash(code)>>>9)%63;
     const expected=game.families[k<48?k%16:20+(k-48)].forms[k<48?Math.floor(k/16):0];
     const enemy=game.generateWildEncounter(code);
     assert.equal(enemy.name,expected.name);
     assert.ok(!enemy.familyId.startsWith('myth'));
     wild.add(enemy.name);
   }
-  assert.equal(wild.size,58);
+  assert.equal(wild.size,63);
   assert.deepEqual(ordinary,wild);
 });

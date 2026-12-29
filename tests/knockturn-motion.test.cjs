@@ -23,7 +23,7 @@ test('Knockturn has separate thumbnails, portraits and lazy Standard and Radiant
  run('artwork-portraits.js',env);run('artwork-loading.js',env);
  const art=env.window.ScanbornArtwork;
  const playable=Object.keys(env.window.ScanbornMonsterPortraits).filter(n=>n!=='Luminox');
- assert.deepEqual([...art.names],[...playable,'Knockturn','Rimebell','Frillure','Wreckhelm','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid'].sort());
+ assert.deepEqual([...art.names],[...playable,'Knockturn','Rimebell','Frillure','Wreckhelm','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid','Tundrum','Maplance','Galemur','Solotl','Brontide'].sort());
  assert.equal(art.portrait('../Knockturn',true),null);
  const urls=new Set();
  for(const r of [false,true]){

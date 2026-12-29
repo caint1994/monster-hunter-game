@@ -531,14 +531,14 @@ test("arena milestone rewards are gated, saved once and retryable after failed s
  assert.equal(c.arenaMilestoneClaimed(250),true);assert.equal(c.arenaMilestoneClaimed(350),true);
 });
 
-test("all 62 species specialties have stable unlocks, bounded tradeoffs and compatible saved slots",()=>{
+test("all 67 species specialties have stable unlocks, bounded tradeoffs and compatible saved slots",()=>{
  const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
  const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
  const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
  vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.specialties=speciesMoveSpecializations;",c);
- assert.equal(roster.length,62);
+ assert.equal(roster.length,67);
  assert.deepEqual(Object.keys(c.specialties).sort(),roster.sort());
- assert.equal(new Set(Object.values(c.specialties).map(x=>x.name)).size,62);
+ assert.equal(new Set(Object.values(c.specialties).map(x=>x.name)).size,67);
  for(const name of roster){
   const m={name,level:100,barcode:name},key=c.specialties[name].key,base=c.base[key],move=c.moveDefinition(m,key);
   for(const field of ["level","energy","pierce","priority","effect"])assert.equal(move[field],base[field],name+" "+field);
@@ -586,14 +586,14 @@ test("species specialties use actual Signal cost, power, gain and stable animati
  assert.equal(missed,"");
 });
 
-test("all 62 second tactical specialties preserve saved slots and trade power for effects",()=>{
+test("all 67 second tactical specialties preserve saved slots and trade power for effects",()=>{
  const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
  const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
  const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
  vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.first=speciesMoveSpecializations;this.second=speciesTacticalMoves;",c);
- assert.equal(roster.length,62);
+ assert.equal(roster.length,67);
  assert.deepEqual(Object.keys(c.second).sort(),roster.slice().sort());
- assert.equal(new Set([...Object.values(c.first),...Object.values(c.second)].map(move=>move.name)).size,124);
+ assert.equal(new Set([...Object.values(c.first),...Object.values(c.second)].map(move=>move.name)).size,134);
  for(const name of roster){
   const m={name,level:100,barcode:name},key=c.second[name].key,base=c.base[key],move=c.moveDefinition(m,key);
   assert.equal(c.speciesSpecialties(m).length,2);

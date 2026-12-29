@@ -112,7 +112,7 @@ const terminal=i=>i===19||i===20;
 const attacking=i=>(i>0&&i<16)||i===21;
 function start(p,index,delay=0,from=0,cinema=false){
  if(!p||p.terminal||reduced()||d.hidden)return false;
- const at=now()+Math.max(0,delay),job={index,at,from,cinema};
+ const at=now()+Math.max(0,delay),job={index,at,from,cinema,reactionPending:index>=17&&index<=20};
  if(delay)p.pending=job;
  else {p.pending=null;Object.assign(p,job)}
  if(terminal(index))p.terminal=true;
@@ -145,8 +145,11 @@ function sample(p,ms){
  return w.ScanbornNormalFX.frame(r,p.index,t,p.g,p.draw,pose);
 }
 // Flight and recoil can pull these fighters behind their idle positions.
- // Reserve the maximum backward reach in arena units, including a wide field.
-const rearReach={Sicklecap:212,Phantarc:230,Spartant:242,Ginkata:234,Wickid:254};
+// Include the final afterimage of a dash on wide fields.
+const rearReach={
+ Sicklecap:212,Phantarc:230,Spartant:242,Ginkata:234,Wickid:254,
+ Tundrum:240,Maplance:296,Galemur:330,Solotl:306,Brontide:284
+};
 function paint(p,clock){
  if(p.pending&&clock>=p.pending.at){Object.assign(p,p.pending);p.pending=null}
  const {layer,g,art,rig,side}=p;
@@ -167,7 +170,18 @@ function paint(p,clock){
  layer.style.setProperty('width',width+'px','important');
  layer.style.setProperty('height',height+'px','important');
  layer.style.left='calc(50% + '+(side*gap/2)+'px)';
+ const previous=p.index;
  const frame=sample(p,Math.max(0,clock-p.at)),{k,x,y,ghost,fx,under}=frame;
+ // A delayed reaction only sounds if its first frame actually plays. Leave
+ // the entrance clear for the cry and play one idle sound on returning.
+ const firstRest=previous!==0&&p.index===0&&!p.playedRest;
+ if(firstRest||p.reactionPending){
+  p.reactionPending=false;
+  if(firstRest)p.playedRest=true;
+  if(p.index===previous||firstRest){
+   try{w.ScanbornBattleAudio?.reaction?.(rig.name,!!rig.radiant,p.index,side===1?'player':'enemy')}catch{}
+  }
+ }
  const dw=frame.width;
  g.resetTransform();g.clearRect(0,0,cw,ch);
  // Source poses face left. Mirror the entire player canvas, including attack trails.
@@ -316,7 +330,7 @@ async function closeUp(img,canvas){
   return {k,detail,x:f.x+(width/2-(f.rightInset??width/2)),y:f.y+146-height/2,width,height,sw,sh,
     sx:k%5*448+3,sy:Math.floor(k/5)*448+3};
  }
- const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx','Phantarc','Wickid'].includes(name);
+ const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx','Phantarc','Wickid','Maplance','Brontide'].includes(name);
  const size=512,scale=(name==="Zephyris"?380:411)/Math.max(ref.width,ref.height);
  // The impact accent is drawn only at contact. It leaves no trail in idle.
  const element=img.parentElement?.className.match(/type-([a-z]+)/)?.[1];
