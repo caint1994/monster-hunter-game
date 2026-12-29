@@ -1,0 +1,119 @@
+/* Use the top layer so battle chrome and the story menu cannot cover a drill. */
+html:has(#trainingChallenge[open]) {overflow:hidden; overscroll-behavior:none}
+#trainingChallenge {
+  --surf:#14263d; --well:#0a1628; --track:#283d57; --ink:#f3f9ff; --dim:#b2c7dc;
+  --line:#395773; --hot:#5ee3fa; --good:#69efb6; --bad:#ff9c9c; --gold:#ffd078;
+  --tint:#113446; --inverse:#062033;
+  box-sizing:border-box; width:min(96vw,460px); max-width:96vw;
+  max-height:96vh; max-height:96dvh; overflow:auto; overscroll-behavior:contain;
+  padding:14px; border:1px solid var(--line); border-radius:20px;
+  color:var(--ink); background:linear-gradient(160deg,#132c44,#091629 50%);
+  font:500 14px/1.4 system-ui,sans-serif; text-align:center; font-variant-numeric:tabular-nums;
+  user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
+}
+#trainingChallenge::backdrop {background:#020815e6}
+#trainingChallenge [hidden] {display:none!important}
+#trainingChallenge header, #trainingChallenge .sbhud {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left;
+}
+#trainingChallenge .sbtitle {min-width:0; flex:1}
+#trainingChallenge h2 {font:750 20px/1.2 system-ui,sans-serif; color:var(--ink); letter-spacing:-.4px; margin:4px 0}
+#trainingChallenge .sbwho {font-size:13px; overflow-wrap:anywhere; color:var(--dim)}
+#trainingChallenge .sbactor {
+  position:relative; flex:none; width:clamp(74px,24vw,110px); aspect-ratio:1;
+  background:radial-gradient(ellipse,#1a4a63,transparent 72%);
+}
+#trainingChallenge .sbactor :is(canvas,.creature-artwork,img) {
+  position:absolute; inset:0; width:100%!important; height:100%!important; object-fit:contain;
+  margin:0; padding:0; border:none; background:none; box-shadow:none;
+}
+#trainingChallenge .sbactor canvas:not([hidden]) + div {visibility:hidden}
+#trainingChallenge button {
+  display:flex; justify-content:center; align-items:center; gap:5px; width:100%; margin:0;
+  min-height:54px; min-width:0; padding:8px 4px; border:1px solid #397b92; border-radius:12px;
+  background:var(--tint); color:var(--hot); font:700 16px/1.2 system-ui,sans-serif;
+  letter-spacing:normal; text-transform:none; touch-action:manipulation; box-shadow:none;
+}
+#trainingChallenge button:active:not(:disabled) {filter:brightness(.88); transform:none}
+#trainingChallenge button:disabled {opacity:.52}
+#trainingChallenge button.sbclose {
+  flex:none; width:44px; min-height:44px; font-size:24px; color:var(--dim);
+  align-self:flex-start; background:var(--well); border-color:var(--line);
+}
+#trainingChallenge .sbhud {margin-top:8px; flex-wrap:wrap; color:var(--dim); font-size:13px}
+#trainingChallenge .sbdots {display:flex; gap:4px}
+#trainingChallenge .sbdots span {
+  display:grid; place-items:center; background:var(--track); border-radius:6px; width:23px; height:22px; font-weight:750;
+}
+#trainingChallenge [data-state="pass"], #trainingChallenge .sbrecord {color:var(--good)}
+#trainingChallenge [data-state="miss"], #trainingChallenge .sbwarning {color:var(--bad)}
+#trainingChallenge .sbdots [data-state="active"] {background:var(--hot); color:var(--inverse)}
+#trainingChallenge .sbtrack {background:var(--track); height:5px; margin:10px 0 5px; border-radius:6px; overflow:hidden}
+#trainingChallenge .sbfill {height:100%; background:var(--hot); transform-origin:left}
+#trainingChallenge .sbstage {display:grid; align-items:center; min-height:160px; margin:6px 0}
+#trainingChallenge .sbnote {min-height:44px; display:grid; place-content:center; margin-bottom:6px; text-wrap:pretty}
+#trainingChallenge .sbpad {display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:7px}
+#trainingChallenge .sbpad button:only-child:not(.sbsecondary) {background:var(--hot); color:var(--inverse)}
+#trainingChallenge .sbpad button.sbsecondary {background:var(--track); color:var(--ink); font-size:14px}
+#trainingChallenge .sbpad.sbtypes {grid-auto-flow:row; grid-template-columns:repeat(2,minmax(0,1fr))}
+#trainingChallenge .sbtypes button {flex-direction:column; gap:3px; font-size:15px}
+#trainingChallenge small {color:var(--dim); font-size:12px; font-weight:500}
+#trainingChallenge .sbeyebrow {text-transform:uppercase; font-size:11px; letter-spacing:1px; font-weight:750; color:var(--hot)}
+#trainingChallenge .sbchain {display:flex; gap:6px; justify-content:center; align-items:center; margin:13px 0 7px}
+#trainingChallenge .sbshield {
+  flex:1; max-width:100px; min-height:72px; display:grid; place-content:center; gap:6px;
+  border-radius:11px; background:var(--surf); font-size:15px; font-weight:700;
+}
+#trainingChallenge .sbshield.active {box-shadow:inset 0 0 0 2px var(--hot); background:var(--tint)}
+#trainingChallenge .sbshield.cleared, #trainingChallenge .sbshield.cleared small {color:var(--good)}
+#trainingChallenge .sbsymbols {display:flex; gap:5px; justify-content:center; align-items:center; margin:16px 0}
+#trainingChallenge .sbsymbols span {
+  font:700 24px/1 system-ui; display:grid; place-items:center; min-width:0; flex:1;
+  max-width:58px; height:54px; border-radius:10px; background:var(--tint); color:var(--hot);
+}
+#trainingChallenge .sbsympad button {font-size:22px}
+#trainingChallenge .sbgates {display:grid; grid-template-columns:repeat(3,1fr); gap:4px 8px}
+#trainingChallenge .sbgates div {
+  border-radius:5px; background:var(--track); display:grid; place-items:center;
+  color:var(--dim); font-weight:700; font-size:13px; min-height:21px;
+}
+#trainingChallenge .sbgates .gate {background:var(--tint); color:var(--hot)}
+#trainingChallenge .sbgates .next {background:var(--hot); color:var(--inverse)}
+#trainingChallenge .sbgates .crossed {opacity:.32}
+#trainingChallenge .sbtotal {font-size:42px; font-weight:800; letter-spacing:-2px}
+#trainingChallenge .sbsub {color:var(--dim); font-size:13px; margin-top:6px}
+#trainingChallenge .sbaward {color:var(--gold); font-size:20px; font-weight:700}
+#trainingChallenge .sbdetail {margin:6px 0}
+#trainingChallenge .sbinstructions {font-size:16px; padding:0 8px; text-wrap:pretty; margin-bottom:12px}
+#trainingSection .training-records {background:#102136; color:#dcebf8; border:1px solid #385878; border-radius:12px; padding:0 10px; text-align:left}
+#trainingSection .training-records summary {padding:14px 0; cursor:pointer; font-weight:700; color:#8ce8ff}
+#trainingSection .training-records strong {display:block; padding:12px 0 3px; color:#b7e7fc}
+#trainingSection .training-records div {display:flex; align-items:center; gap:6px; justify-content:space-between; border-top:1px solid #26415c; padding:6px 0}
+#trainingSection .training-records button {margin:0; min-height:44px; width:auto; background:#1d415e; padding:8px 10px}
+#trainingSection :is(.training-records,.training-credit-info,.training-best) {font-size:13px; line-height:1.4}
+#trainingSection .training-best {color:#a5e5f4; text-align:center; margin:4px 0}
+#trainingSection .stat-training-card button:last-of-type {background:#203f57; color:#d4edf9; font-size:12px}
+#trainingSection .stat-training-card button:disabled {opacity:.68}
+@media(max-width:365px) {
+  #trainingChallenge {padding:10px}
+  #trainingChallenge .sbchain {gap:4px}
+  #trainingChallenge .sbshield {font-size:13px}
+  #trainingChallenge .sbtypes small {font-size:11px}
+  #trainingChallenge h2 {font-size:17px}
+  #trainingChallenge .sbhud {font-size:12px}
+}
+@media(max-height:480px) and (min-width:520px) {
+  #trainingChallenge[open] {
+    width:min(96vw,760px); display:grid; gap:4px 14px; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas:"actor stage" "score stage" "clock stage" "note controls";
+  }
+  #trainingChallenge header {grid-area:actor}
+  #trainingChallenge .sbactor {width:70px}
+  #trainingChallenge .sbhud {grid-area:score}
+  #trainingChallenge .sbtrack {grid-area:clock}
+  #trainingChallenge .sbstage {grid-area:stage; margin:0}
+  #trainingChallenge .sbnote {grid-area:note}
+  #trainingChallenge .sbpad {grid-area:controls}
+  #trainingChallenge .sbshield {font-size:13px}
+  #trainingChallenge .sbchain {gap:3px}
+}

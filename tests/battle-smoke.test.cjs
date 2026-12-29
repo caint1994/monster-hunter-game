@@ -3021,19 +3021,28 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  const monster={level:90},inventory={stat_attack:2};let fail=false,busy=false;
  const ctx=vm.createContext({collection:[monster],monsterBusy:()=>busy,collectionWritable:true,inventoryWritable:true,statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],inventory,inventoryKey:"items",gameStorage:{setItem(){}},saveCollection:()=>!fail,useInventoryItem:id=>{if(!inventory[id])return false;inventory[id]--;return true;},alert(){}});
  vm.runInContext(script.slice(a,b)+script.slice(p,q),ctx);
- for(let i=0;i<2;i++)assert.equal(ctx.completeStatPractice(monster,"attack"),true);
+ Object.assign(ctx,{window:{},trainingStatNames:{attack:"Attack"},progressionMonster(){},renderCollection(){}});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,"..","training-centre.js"),"utf8"),ctx);
+ const centre=ctx.window.ScanbornTraining;
+ function complete(score){
+   const points=ctx.trainingAllocation(monster).attack,tier=centre.tierFor(points);
+   const rounds=[0,1,2,3,4].map(i=>i<score);
+   return ctx.completeStatPractice(monster,"attack",points,tier,false,centre.evaluate(monster,"attack",tier,rounds,9000),9000);
+ }
+ assert.ok(complete(3));
  assert.equal(monster.statPractice.attack,2);assert.equal(ctx.trainingAllocation(monster).attack,0);
- assert.equal(ctx.completeStatPractice(monster,"attack"),true);assert.equal(monster.statTraining.attack,1);assert.equal(monster.statPractice.attack,0);
+ assert.ok(complete(5));assert.equal(monster.statTraining.attack,1);assert.equal(monster.statPractice.attack,2);
+ assert.equal(monster.trainingBests.attack[0].score,5);
  fail=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,2);assert.equal(monster.statTraining.attack,1);
  fail=false;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),true);assert.equal(inventory.stat_attack,1);
  monster.statTraining={attack:10,hp:10,defence:10};assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.applyStatUpgrade(monster,"speed"),false);assert.equal(inventory.stat_attack,1);
  monster.statTraining={};monster.level=2;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,1);
- monster.level=90;busy=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.completeStatPractice(monster,"attack"),false);assert.equal(inventory.stat_attack,1);
- busy=false;monster.reserved=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.completeStatPractice(monster,"attack"),false);assert.equal(inventory.stat_attack,1);
+ monster.level=90;busy=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(complete(5),null);assert.equal(inventory.stat_attack,1);
+ busy=false;monster.reserved=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(complete(5),null);assert.equal(inventory.stat_attack,1);
  assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[3,5,8,12]);
  monster.reserved=false;monster.statTraining={attack:9};monster.statPractice={attack:48};
- assert.equal(ctx.completeStatPractice(monster,"attack"),true);
- assert.equal(monster.statTraining.attack,10);assert.equal(monster.statPractice.attack,37);
+ assert.ok(complete(4));
+ assert.equal(monster.statTraining.attack,10);assert.equal(monster.statPractice.attack,38);
 });
 
 test("Base move powers are stable across levels",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,25);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),0);assert.equal(ctx.standardMoveDamage(b,{},special),ctx.standardMoveDamage(a,{},special));}});

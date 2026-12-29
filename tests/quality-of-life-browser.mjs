@@ -2805,3 +2805,74 @@ test("battle effects decode on mobile, stay independent of music and follow real
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("Training Centre sets preserve practice, save medals once and isolate replays and cancelled sets",async()=>{
+ const {context,page,errors}=await fixture({count:2,width:320,height:568});
+ try{
+  await page.evaluate(()=>{
+    const monsters=JSON.parse(localStorage.getItem("monsterCollection"));
+    Object.assign(monsters[0],{level:39,statPractice:{speed:2,attack:1}});
+    localStorage.setItem("monsterCollection",JSON.stringify(monsters));
+  });
+  const train=async()=>{
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+    await page.evaluate(()=>showSection("trainingSection"));
+    await page.locator(".training-roster button").first().click();
+  };
+  await train();
+  const start=page.locator('[data-training-stat="speed"] button').first();
+  const dialog=page.locator("#trainingChallenge");
+  const before=await saved(page);
+  await start.click();
+  await dialog.getByText("Start set",{exact:true}).click();
+  await page.evaluate(()=>showSection("collectionSection"));
+  assert.equal(await dialog.count(),0);
+  assert.deepEqual(await saved(page),before);
+  await page.evaluate(()=>showSection("trainingSection"));
+
+  async function playSet(wins){
+    await dialog.evaluate((box,wins)=>{
+      for(let i=0;i<5;i++){
+        box.querySelector(".sbpad button").click();
+        for(let gate=0;gate<7;gate++){
+          const next=box.querySelector(".sbgates .next");
+          if(!next)break;
+          const lane=[...next.parentElement.children].indexOf(next)%3;
+          box.querySelectorAll(".sbpad button")[i<wins?lane:(lane+1)%3].click();
+          if(i>=wins)break;
+        }
+      }
+    },wins);
+    assert.equal(await dialog.locator(".sbtotal").textContent(),wins+" / 5");
+    assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+    await dialog.getByRole("button",{name:"Training Centre",exact:true}).click();
+  }
+
+  await start.click();
+  await playSet(3);
+  const state=await saved(page);
+  const [first,second]=JSON.parse(state.collection);
+  assert.equal(first.statTraining.speed,1);
+  assert.equal(first.statPractice.speed,1);
+  assert.equal(first.statPractice.attack,1);
+  assert.equal(first.trainingBests.speed[0].score,3);
+  assert.equal(second.trainingBests,undefined);
+  assert.equal(state.inventory,before.inventory);
+  await train();
+  await page.locator(".training-records summary").click();
+  assert.match(await page.locator(".training-records").textContent(),/Bronze · Best 3\/5/);
+  await page.getByRole("button",{name:/Replay Gate Rush/}).click();
+  await playSet(5);
+  const afterReplay=await saved(page);
+  const updated=JSON.parse(afterReplay.collection)[0];
+  assert.deepEqual(updated.statPractice,first.statPractice);
+  assert.deepEqual(updated.statTraining,first.statTraining);
+  assert.equal(updated.trainingBests.speed[0].score,5);
+  assert.ok(updated.trainingBests.speed[0].ms>0);
+  await start.click();
+  await playSet(2);
+  assert.deepEqual(await saved(page),afterReplay);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

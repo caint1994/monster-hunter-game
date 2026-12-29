@@ -275,9 +275,8 @@ function overlay(g,source,target,title){
  if(img?.alt!=='Emberfang'||img.dataset?.radiant==='true')return;
  return w.ScanbornNormalFX?.overlay(g,drawing(g),img.alt,title,source===target,source===hosts[0]?1:-1);
 }
-// Read the same held poses as combat, with a close-up camera of our own.
-// No battle slots, attack events, target simulations or battle timers are used.
-async function scanner(img,canvas){
+// The scanner and training share a close-up camera. Neither owns a battle slot.
+async function closeUp(img,canvas){
  const name=img.alt.replace(/^Radiant /,''),radiant=img.dataset.radiant==='true'||img.alt!==name;
  const ember=name==='Emberfang'&&!radiant;
  const atlas=new Image(),g=canvas.getContext('2d');
@@ -291,12 +290,20 @@ async function scanner(img,canvas){
  function pose(i,ms){
   if(ember){
    const k=i===0?[13,12,11,12][Math.floor(ms/128)%4]
+    :i===16?Math.min(10,6+Math.floor(ms/90),6+Math.max(0,Math.floor((1450-ms)/130)))
+    :i===19?ms<250?13:ms<1350?23:ms<1550?11:22
+    :i===20?ms<310?5:ms<1020?4:3
     :ms<145?24:ms<245?2:ms<360?14:ms<470?16:ms<600?1:ms<740?0:ms<885?18:ms<1060?19:21;
    return {k,x:300,y:360,width:410,height:410*427/560,sw:560,sh:427,sx:k%5*560,sy:Math.floor(k/5)*427};
   }
   const move=rig.moves[i];
-  const t=i===0?(ms/1000)%move.duration:
-    ms<600?move.contact*ms/600:move.contact+(move.duration-move.contact)*C((ms-600)/720);
+  let t;
+  if(i===0)t=(ms/1000)%move.duration;
+  else if(i===16)t=ms/505;
+  else if(i===19)t=ms/800;
+  else if(i===20)t=.68+ms/850;
+  else t=ms<600?move.contact*ms/600:move.contact+(move.duration-move.contact)*C((ms-600)/720);
+  if(i===16||terminal(i))t=Math.min(move.duration-.01,t);
   const f=rig.frame(move,t,g,draw,i,atlas),{k,width,detail}=f;
   if(radiant)return {k,detail,x:f.x,y:f.y,width,height:width,sw:296,sh:296,
     sx:k%rig.columns*300+2,sy:Math.floor(k/rig.columns)*300+2};
@@ -365,9 +372,9 @@ async function scanner(img,canvas){
   }
   g.restore();
  }
- return function play(ms,still=false){
-  const attack=!still&&ms<1320,elapsed=still?0:attack?ms:ms-1320;
-  const s=pose(attack?1:0,elapsed),wave=still||attack?0:Math.sin(elapsed*(air?.0039:.0032));
+ return function render(action,ms,still=false,effects=false){
+  const attack=action===1;
+  const s=pose(action,ms),wave=still||action!==0?0:Math.sin(ms*(air?.0039:.0032));
   const prep=attack?P(ms,55,290,325,485):0,hit=attack?P(ms,313,605,660,1075):0;
   const zoom=attack?1-.27*(1-R(ms,0,240))-.08*prep+.17*hit:1;
   const reach=s.detail?.reach||0;
@@ -382,7 +389,7 @@ async function scanner(img,canvas){
   g.setTransform(canvas.width/size,0,0,canvas.height/size,0,0);
   g.clearRect(0,0,size,size);
   g.save();g.imageSmoothingQuality='high';
-  if(attack)streaks(ms);
+  if(attack&&effects)streaks(ms);
   g.drawImage(atlas,s.sx,s.sy,s.sw,s.sh,x,y,width,height);
   // Reproject only the actor's details into the scanner camera. Keep
   // attack trails, opponents and all other battle effects off this canvas.
@@ -390,12 +397,83 @@ async function scanner(img,canvas){
    g.save();g.translate(x+width/2,y+height/2);g.scale(-z,z);g.translate(-s.x,-s.y);
    s.detail.draw(g,atlas);g.restore();
   }
-  if(attack)contact(ms);
+  if(attack&&effects)contact(ms);
   g.restore();
   canvas.dataset.pose=String(s.k);
  };
 }
-w.ScanbornStills=Object.freeze({register,move,hit,finish,surge,overlay,scanner});
+async function scanner(img,canvas){
+ const render=await closeUp(img,canvas);
+ if(!render)return null;
+ return function play(ms,still=false){
+  const attack=!still&&ms<1320;
+  render(attack?1:0,still?0:attack?ms:ms-1320,still,true);
+ };
+}
+// Training reactions are local and interruptible. A completed set holds its
+// final pose without continuing to request frames. Never wait on artwork to play.
+function training(canvas,{name,radiant}){
+ canvas.hidden=true;
+ if(!w.ScanbornArtwork?.names.includes(name))return null;
+ const actions={idle:0,attack:1,defend:16,victory:19,defeat:20};
+ const img={alt:name,dataset:{radiant:String(radiant===true)}};
+ let render,loading=false,disposed=false,request=0,index=0,startAt=0,next=0;
+ const observer=new MutationObserver(sync);
+ function destroy(){
+  disposed=true;
+  if(request)cancelAnimationFrame(request);
+  observer.disconnect();
+  d.removeEventListener('visibilitychange',sync);
+  media.removeEventListener?.('change',sync);
+  canvas.hidden=true;
+  render=null;
+ }
+ function tick(t){
+  request=0;
+  if(disposed||!canvas.isConnected)return destroy();
+  if(d.hidden||reduced()){canvas.hidden=true;return}
+  if(t>=next){
+   let ms=Math.max(0,t-startAt);
+   if((index===1&&ms>=1320)||(index===16&&ms>=1450)){
+    index=0;startAt=t;ms=0;
+   }
+   try{render(index,ms)}catch{return destroy()}
+   canvas.hidden=false;
+   next=t+(index===0?100:40);
+   if(terminal(index)&&ms>=3000)return;
+  }
+  request=requestAnimationFrame(tick);
+ }
+ function sync(){
+  if(disposed)return;
+  if(d.hidden||reduced()){
+   if(request)cancelAnimationFrame(request);
+   request=0;canvas.hidden=true;return;
+  }
+  if(render){
+   next=0;
+   if(!request)request=requestAnimationFrame(tick);
+  }else if(!loading){
+   loading=true;
+   canvas.width=canvas.height=256;
+   closeUp(img,canvas).then(draw=>{
+    if(disposed)return;
+    if(!draw)return destroy();
+    render=draw;startAt=now();sync();
+   }).catch(destroy);
+  }
+ }
+ function play(action){
+  if(disposed||!Object.hasOwn(actions,action))return;
+  index=actions[action];startAt=now();sync();
+ }
+ observer.observe(d.documentElement,{attributes:true,attributeFilter:['class']});
+ d.addEventListener('visibilitychange',sync);
+ media.addEventListener?.('change',sync);
+ sync();
+ return {play,destroy};
+}
+w.ScanbornStills=Object.freeze({register,move,hit,finish,surge,overlay,scanner,training});
 for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-radiant','alt']});
 new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
 media.addEventListener?.('change',preference);
