@@ -1323,15 +1323,16 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
+  if(section==='beacon'&&session.beam!==progress.roads.strait.beam)throw Error('Wrong rescue light '+puzzle);
   doc.getElementById(mode).click();
   if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+puzzle);
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||section==='ghost'||section==='wings'||section==='forge'||section==='lotus'){
+  if(section==='voltage'&&index<3||['ghost','wings','forge','lotus','beacon'].includes(section)){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1360,6 +1361,7 @@ const solveGhost=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'ghost');
 const solveFlight=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'wings');
 const solveForge=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'forge');
 const solveLotus=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'lotus');
+const solveBeacon=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'beacon');
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -3423,9 +3425,21 @@ test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and le
   await puzzle(1,'horn','High','Clear','Low','High','High','High');
   await visit('strait_keel','duel');await collect(3,6);await checkpoint(1);
   await puzzle(2,'tide','Lock','Drain −2','Drain −2','Fill +1','Lock');
-  await reload();await puzzle(3,'winch','Brake','Pull','Brake','Pull','Brake');
+  await reload();await target('straitStop3');await visit('straitStop3','harbour');
+  const winch=()=>frame.frameLocator('#harbourGame');
+  await press(winch().locator('#board button:enabled').first());
+  const attempt=await frame.evaluate(()=>progress.beacon.boards[0]);
+  assert.equal(JSON.parse(attempt).standard.run.moves.length,1);
+  await press(winch().locator('#list'));await target('straitStop3');
+  await reload();await target('straitStop3');await visit('straitStop3','harbour');
+  await winch().locator('#undo:enabled').waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>progress.beacon.boards[0]),attempt);
+  await press(winch().locator('#undo'));
+  assert.equal(await solveBeacon(frame,0,'standard'),'entry');
   await visit('strait_faye','duel');await collect(6,9);await checkpoint(2);
-  await puzzle(4,'flags','Left','Right');await visit('straitGalley','rest');await tap('Rest for free');
+  await target('straitStop4');await visit('straitStop4','harbour');
+  assert.equal(await solveBeacon(frame,1,'expert'),'entry');
+  await visit('straitGalley','rest');await tap('Rest for free');
   await visit('strait_will','duel');await collect(9,12);await checkpoint(3);
   await puzzle(5,'boat','Compass','Seat','Bow');
   await visit('strait_pia','duel');await collect(12,15);await close();
@@ -3434,13 +3448,16 @@ test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and le
   await reload();await checkpoint(4);
   await puzzle(6,'lens','Focus','Turn right','Focus');
   await visit('strait_hugo','duel');await collect(15,18);await checkpoint(5);
-  await puzzle(7,'buoys','Sail +2','Sail +1','Sail +2','Sail +2');
+  await target('straitStop7');await visit('straitStop7','harbour');
+  assert.equal(await solveBeacon(frame,2,'standard'),'entry');
   await visit('strait_sera','duel');await collect(18,21);
   const fork=await frame.evaluate(()=>JSON.parse(chartHost.read()));
   assert.equal(fork.roads.strait.found.length,21);assert.equal(fork.roads.strait.step,8);
   await finish('Amber');await restore(fork);await finish('Blue');
+  assert.deepEqual(await frame.evaluate(()=>[progress.beacon.standard.perfect,progress.beacon.expert.perfect,beaconPuzzles.flags()]),[[0,2],[1],3]);
   const old=await frame.evaluate(()=>JSON.parse(chartHost.read()));delete old.roads.strait;
   await restore(old);await visit('straitBack',undefined);await target('westRoad');
+  assert.deepEqual(await frame.evaluate(()=>progress.beacon.won),[]);
   await visit('westRoad',undefined);await visit('strait',undefined);await target('eastRoad');
   await visit('eastRoad',undefined);await target('clock');
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
@@ -3503,15 +3520,24 @@ test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11'
    draw();return modal?.type
   });
   const find=(first,end)=>Array.from({length:end-first},(_,i)=>['portFloat'+(first+i),'find']);
+  async function board(dest,index,mode){
+   assert.equal(await frame.evaluate(()=>objective().target),dest);
+   await traverse([[dest,'harbour']]);
+   assert.equal(await solveBeacon(frame,index,mode),'entry')
+  }
+  assert.deepEqual(await frame.evaluate(()=>[progress.beacon.won,beaconPuzzles.flags()]),[[0,1,2],0]);
   assert.deepEqual(await traverse([['portMarina','dialogue'],['clock','dialogue'],['portFlags','dialogue'],
-   ['port_bea','duel'],...find(0,12),['portBell','bell','Lift','Lift','Brake','Lift','Brake','Explore']]),['dusk','portFlags',12]);
+   ['port_bea','duel'],...find(0,12)]),['dusk','portBell',12]);
+  await board('portBell',3,'expert');await tap('Explore');
+  assert.equal(await frame.evaluate(()=>objective().target),'portFlags');
   await tap('Port map');await tap('Finds');await tap('Heal · Kit ×12');
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.equal(await frame.evaluate(()=>progress.dusk.used),1);
   assert.deepEqual(await traverse([['portFlags','flags','Star','Moon','Sun'],['west','buoys']]),['dusk','west',12]);
   assert.equal(await course(),'mooring');
-  assert.deepEqual(await traverse([['tower','clockworks'],['portUp','dialogue'],...find(12,16),
-   ['portWeight','weight','Add 3','Add 3','Remove 2','Lock'],['portPrism','prism','Turn left','Focus'],
+  assert.deepEqual(await traverse([['tower','clockworks'],['portUp','dialogue'],...find(12,16)]),['clockworks','portWeight',16]);
+  await board('portWeight',4,'standard');
+  assert.deepEqual(await traverse([['portPrism','prism','Turn left','Focus'],
    ['portUp','beacon'],['duel','guardian']]),['beacon','duel',16]);
   // Isolate the arena result, which has its own battle and EXP tests.
   await frame.evaluate(()=>{openPanel('trainingBattle',{dusk:true});endBeaconBattle(true)});
@@ -3519,7 +3545,17 @@ test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11'
   await tap('Go ashore');
   assert.deepEqual(await traverse([['ferryPier','nightferry'],['portTicket','dialogue'],...find(16,20)]),['nightferry','portLantern',20]);
   await tap('Hold them to the light');await tap('Back to Finds');await tap('Log');await tap('▷  Split prism');await tap('Back to log');
-  await traverse([['portLantern','lamp','Knock','Ring','Ring','Ring'],['portTicket','ticket','Warm','Peel','Mirror']]);
+  const fork=await frame.evaluate(()=>JSON.parse(chartHost.read()));
+  for(const beam of ['gold','blue']){
+   fork.roads.strait.beam=beam;
+   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),fork);
+   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+   assert.equal(await frame.evaluate(()=>progress.roads.strait.beam),beam);
+   await board('portLantern',5,'expert');
+   assert.equal(await frame.evaluate(()=>roadOpen(10)),false);
+   await board('portTicket',6,'standard');
+   assert.equal(await frame.evaluate(()=>roadOpen(10)),true)
+  }
   await tap('Turn it over');await tap('Explore port');
   assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y,progress.dusk.done]),['dusk',84,18,true]);
   await traverse([['ferryPier','board','Explore deck'],['portTicket','duskEnd']]);
@@ -3528,6 +3564,7 @@ test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11'
   await traverse([['westRoad','dusk'],['ferryPier','board','Explore deck']]);
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.dusk.done,progress.dusk.found.length]),['nightferry',true,20]);
+  assert.deepEqual(await frame.evaluate(()=>[progress.beacon.standard.perfect,progress.beacon.expert.perfect,beaconPuzzles.flags()]),[[4,6],[3,5],4]);
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
   assert.deepEqual(errors,[])
  }finally{await context.close()}

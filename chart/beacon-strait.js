@@ -1,6 +1,12 @@
 'use strict';
 // Route 10 · The Missing Minute. Seven checkpoints retain their old IDs.
 // Clues, eight optional crews and token ownership travel with the story save.
+// The board host checkpoints the clue and score together. Previews only follow the story.
+function beaconChallenge(index,complete){
+ if(previewMode)return complete();
+ beaconPuzzles.open(index,complete)
+}
+
 const beaconStrait=(()=>{
  const here=()=>onRoad()&&progress.roads.active===9;
  const state=()=>progress.roads.strait;
@@ -17,6 +23,7 @@ const beaconStrait=(()=>{
   ['Buoy field',146,90,'Pilot',76,'buoys','Trace the channel'],
   ['Watch light',153,21,'Send',139,'signal','Send the signal']
  ].map(([name,x,y,action,roof,page,goal],n)=>({...site('straitStop'+n,name,x,y,action,roof),n,page,goal}));
+ const boards={straitStop3:0,straitStop4:1,straitStop7:2};
  const galley=site('straitGalley','Warm galley',80,87,'Rest',86);
  const lookout=site('straitVista','Harbour view',168,25,'Look',66);
  const rivals=[
@@ -62,8 +69,12 @@ const beaconStrait=(()=>{
   if(stops[o.n]===o){
    if(o.n<state().step)return entry(o.n);
    if(o.n!==state().step)return follow();
-   return show(o.page,{n:o.n,notes:[],level:5,lift:0,flags:[false,false,false],dir:0,pad:0,
-    checked:0,flashes:[],last:-1,wrong:false})
+   const index=boards[o.kind];
+   if(index!==undefined)return beaconChallenge(index,()=>{
+    if(!here()||o.n!==state().step||o.x>=nextGate())return;
+    state().step++;sound('glass');entry(o.n)
+   });
+   return show(o.page,{n:o.n,notes:[],level:5,dir:0,checked:0,flashes:[],last:-1,wrong:false})
   }
   if(caches[o.n]!==o||found(o))return;
   state().found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
@@ -90,15 +101,6 @@ const beaconStrait=(()=>{
     if(i!==1){d.level=clamp(d.level+(i===0?-2:1),0,5);return}
     if(d.level!==2){d.wrong=true;return}
     break;
-   case 'winch':
-    if(i===2){d.lift=0;return}
-    if(i!==d.lift%2){d.wrong=true;return}
-    if(++d.lift<4)return;
-    break;
-   case 'flags':
-    d.flags[i]=!d.flags[i];
-    if(!d.flags[0]||d.flags[1]||!d.flags[2])return;
-    break;
    case 'boat':
     d.checked|=1<<i;
     if(d.checked!==7)return;
@@ -107,14 +109,6 @@ const beaconStrait=(()=>{
     if(i!==1){d.dir=(d.dir+(i===0?3:1))%4;return}
     if(d.dir!==(west()?3:1)){d.wrong=true;return}
     break;
-   case 'buoys':{
-    if(i===2){d.pad=0;return}
-    const dest=d.pad+i+1;
-    if(dest===2||dest===4||dest>5){d.wrong=true;return}
-    d.pad=dest;
-    if(dest<5)return;
-    break
-   }
    case 'signal':
     if(d.flashes.length===2){
      if(i===2){d.flashes=[];return}
@@ -263,17 +257,6 @@ const beaconStrait=(()=>{
     lines('Set the tide gauge to level 2.','Drain two marks or fill one.','Water level   ·   '+d.level+' / 5',
      d.wrong?'The brake slips. Set it at level 2.':'Lock the brake at the white line.');
     options(['Drain −2','Lock','Fill +1']);break;
-   case 'winch':
-    art('winch','A bag of letters',clue);
-    lines('A mailbag hangs from the crane.','Pull the chain. Set the brake. Repeat.',
-     d.lift%2?'Hold the load with the brake.':'The next link is within reach.',
-     d.wrong?'The chain catches. Try the other lever.':'Crane   ·   '+d.lift+' / 4');
-    options(['Pull','Brake','Reset']);break;
-   case 'flags':
-    art('flags','The pilot’s signal',clue);
-    lines('“Two peaks with a valley between.”','Raise the outer flags and lower the middle.',
-     'Tap each rope to change its flag.',d.flags.map(f=>f?'Raised':'Lowered').join('   ·   '));
-    options(['Left','Middle','Right'],d.flags);break;
    case 'boat':
     art('boat','An empty lifeboat',clue);
     lines('Search the three parts of the boat.','Iona steadies the bow.',
@@ -287,11 +270,6 @@ const beaconStrait=(()=>{
      'Facing   ·   '+['North','East','South','West'][d.dir],
      d.wrong?'Only a reflection. Try another direction.':'A quarter turn with each tap.');
     options(['Turn left','Focus','Turn right']);break;
-   case 'buoys':
-    art('buoys','The safe channel',clue);
-    lines('Pilot the light to buoy 5.','Skip the dark buoys at 2 and 4.',
-     'Move one or two spaces at a time.',d.wrong?'Dark water. Try the other distance.':'Position   ·   '+d.pad+' / 5');
-    options(['Sail +1','Sail +2','Reset']);break;
    case 'signal':
     art('signal','The watch light',clue);
     if(d.flashes.length===2){

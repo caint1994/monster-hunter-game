@@ -40,6 +40,7 @@ const lastFerry=(()=>{
  const kits=()=>state().found.length-state().used;
  const people=()=>[...(scene==='dusk'?portFolk:[]),...rivals.filter(local)];
  const items=()=>[...stops.filter(local),...floats.filter(o=>local(o)&&!found(o)),...(local(galley)?[galley]:[])];
+ const boards={portBell:3,portWeight:4,portLantern:5,portTicket:6};
  const pages=['bell','flags','weight','prism','lamp','ticket'];
  const step=()=>state().rescue+state().gears+Number(state().lantern)+Number(state().done);
  const available=n=>n===step()&&local(stops[n])&&(n<2?state().clock:n<4?state().west&&state().east:state().lit);
@@ -51,6 +52,13 @@ const lastFerry=(()=>{
   if(Array.isArray(d.found))s.found=floats.filter(o=>access(o)&&d.found.includes(o.n)).map(o=>o.n);
   if(Number.isInteger(d.used))s.used=Math.min(s.found.length,Math.max(0,d.used))
  }
+ function complete(n,save=true){
+  if(!inDusk()||!available(n))return;
+  const s=state();
+  if(n<2)s.rescue++;else if(n<4)s.gears++;else if(n===4)s.lantern=true;else s.done=true;
+  if(save)remember(true);
+  sound('glass');show('entry',{n})
+ }
  function meet(o){
   if(!inDusk()||!o||!local(o))return;
   const rival=rivals.find(a=>a.kind===o.kind&&local(a));
@@ -61,7 +69,9 @@ const lastFerry=(()=>{
    if(n<step())return n===5?openPanel('duskEnd'):show('entry',{n});
    if(!available(n))return portHint(['Wind the tide clock to release the brake.','Fetch the pennant caught on the diving bell first.',
     'The staircase is still locked.','The prism needs a steady platform.','The cabin is locked.','A little girl next door has the key.'][n]);
-   return show(pages[n],{n,seq:[],wrong:false,load:0,dir:0})
+   const index=boards[o.kind];
+   if(index!==undefined)return beaconChallenge(index,()=>complete(n,false));
+   return show(pages[n],{n,seq:[],wrong:false,dir:0})
   }
   if(floats[o.n]!==o||found(o))return;
   state().found.push(o.n);remember(true);sound('glass');show('find',{float:o});
@@ -74,38 +84,20 @@ const lastFerry=(()=>{
   if(!inDusk()||d?.type!=='portCard'||!Number.isInteger(i)||i<0||i>2)return;
   const n=pages.indexOf(d.page);
   if(n<0||!available(n))return;
-  const s=state();d.wrong=false;sound('small');
+  d.wrong=false;sound('small');
   switch(n){
-   case 0:
-    if(i===2){d.seq=[];return}
-    if(i!==[0,0,1,0,1][d.seq.length]){d.wrong=true;d.seq=[];return}
-    if(d.seq.push(i)<5)return;
-    break;
    case 1:
     if(d.seq.includes(i)){d.seq=[];d.wrong=true;return}
     if(d.seq.push(i)<3)return;
     if(d.seq.join('')!==signal()){d.seq=[];d.wrong=true;return}
     break;
-   case 2:
-    if(i!==1){d.load=clamp(d.load+(i===0?3:-2),0,9);return}
-    if(d.load!==4){d.wrong=true;return}
-    break;
    case 3:
     if(i!==1){d.dir=(d.dir+(i===0?3:1))%4;return}
     if(d.dir!==(blue()?3:1)){d.wrong=true;return}
     break;
-   case 4:
-    if(i===2){d.seq=[];return}
-    if(d.seq.push(i)<4)return;
-    if(d.seq.join('')!=='0111'){d.wrong=true;d.seq=[];return}
-    break;
-   case 5:
-    if(i!==[1,2,0][d.seq.length]){d.wrong=true;return}
-    if(d.seq.push(i)<3)return;
-    break
+   default:return
   }
-  if(n<2)s.rescue++;else if(n<4)s.gears++;else if(n===4)s.lantern=true;else s.done=true;
-  remember(true);sound('glass');show('entry',{n})
+  complete(n)
  }
  function engage(){
   const d=modal,a=d?.rival;
@@ -203,35 +195,16 @@ const lastFerry=(()=>{
   const action=(title,fn)=>actions([title],[fn]);
   const row=keys=>d.seq.map(i=>keys[i]).join('   ·   ');
   switch(d.page){
-   case 'bell':
-    art('bell','Voices under the pier');
-    lines('The winch drum is slipping.','Lift twice and latch the brake.','Lift once more, then brake again.',d.wrong?'The chain slipped. Try again.':row(['Lift','Brake'])||'Listen for the voices.');
-    actions(['Lift','Brake','Reset']);break;
    case 'flags':
     art('flags','A flag for each lifeboat');
     lines(cyan?'Your blue beam lit the wake.':'Amber light caught the cabin glass.','The pennant reads Sun, Moon, Star.',cyan?'Send the colours in reverse.':'Send the symbols in that order.',
      d.wrong?'The lifeboats turn back. Try again.':row(['Moon','Sun','Star'])||'Hoist all three flags.');
     actions(['Moon','Sun','Star']);break;
-   case 'weight':
-    art('weight','A ton of brass');
-    lines('The lens is tilting towards the sea.','Match the brass weight on the left.','Left   4      /      Right   '+d.load,d.wrong?'Add three twice, then remove two.':'Balance the pans, then lock.');
-    actions(['Add 3','Lock','Remove 2']);break;
    case 'prism':
     art('prism','Two ships in the glass');
     lines('Only one reflection casts a shadow.',cyan?'Follow the wake towards the west.':'Follow the lamp towards the east.',
      'Lens pointing  ·  '+['North','East','South','West'][d.dir],d.wrong?'Only fog. Turn the prism.':'Aim the beam and focus.');
     actions(['Turn left','Focus','Turn right']);break;
-   case 'lamp':
-    art('lamp','The girl at the window');
-    lines('“I can see you! Do you know our call?”','Knock once, then ring three times.','It’s the signal from Beacon Strait.',
-     d.wrong?'“Once on the door, three on the bell!”':row(['Knock','Ring'])||'One, then three.');
-    actions(['Knock','Ring','Reset']);break;
-   case 'ticket':
-    art('ticket','The empty cabin');
-    lines('A folded ticket is stuck to the pane.','The ink runs backwards in the glass.',
-     ['Warm the frost on the window.','Lift the dry ticket off the glass.','Now read its reflection.'][d.seq.length],
-     d.wrong?'Try the next step in order.':'Dr. Lyra  ·  Seat 01');
-    actions(['Mirror','Warm','Peel']);break;
    case 'entry':{
     const [title,...copy]=[
      ['A dry pennant','A child’s voice rises from the bell.','“Can you see my lamp?” The line goes dead.','The rope holds a flag, perfectly dry.','Take it to the lifeboat station.'],

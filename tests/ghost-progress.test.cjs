@@ -6,7 +6,8 @@ for(const [folder,section,chapter,badge] of [
  ['ghost','ghost','Ghost Transmission','Gold Mastery'],
  ['flight','wings','The Missing Flight','Gold Wings Mastery'],
  ['forge','forge','The Last Carriage','Gold Forge Mastery'],
- ['lotus','lotus','The Borrowed Lights','Gold Lotus Mastery']
+ ['lotus','lotus','The Borrowed Lights','Gold Lotus Mastery'],
+ ['beacon','beacon','The Missing Minute','Gold Beacon Mastery']
 ]){
 const dir=path.join(__dirname,'../chart',folder);
 const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
@@ -191,10 +192,13 @@ test(chapter+' · duplicate, invalid and stale replay credits cannot grant maste
 });
 
 test(chapter+' · finishing over target advances the quest, and a later perfect replay improves only the flag',()=>{
- const id={ghost:0,flight:3,forge:2,lotus:4}[folder];
+ const [id,detour]={
+  ghost:[0,['p0','m0']],flight:[3,['p0','m0']],forge:[2,['j0','j0']],
+  lotus:[4,['m0','m0']],beacon:[0,['port','ease']]
+ }[folder];
  const a=journey(),g=a.open(id);
  const start=g.state;
- for(const key of folder==='lotus'?['m0','m0']:folder==='forge'?['j0','j0']:['p0','m0'])g.click(key);
+ for(const key of detour)g.click(key);
  assert.equal(g.state,start);assert.equal(g.used,2);
  assert.ok(g.solve());assert.equal(g.used,g.here().target+2);
  g.choose('return');assert.equal(a.advances,1);assert.equal(a.host.done(id),true);
