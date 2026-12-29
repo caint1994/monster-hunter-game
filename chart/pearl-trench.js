@@ -1,6 +1,12 @@
 'use strict';
 // Route 12 · The Fourth Knock. Eight relays open the checkpoints. The
 // last bell answers the distress call before the descent to the city.
+// Save each clue with its board result. Previews only follow the story.
+function pearlChallenge(index,complete){
+ if(previewMode)return complete();
+ pearlPuzzles.open(index,complete)
+}
+
 const pearlTrench=(()=>{
  const here=()=>onRoad()&&progress.roads.active===11;
  const state=()=>progress.roads.trench;
@@ -17,6 +23,7 @@ const pearlTrench=(()=>{
   ['Rescue buoy','buoy','Light','Relight the buoy'],
   ['Last bell','fourth','Knock','Answer the call']
  ].map(([name,page,action,goal],n)=>({...site('trenchStop'+n,name,10+n*24,n%2?86:24,action,96),n,page,goal}));
+ const boards={trenchStop3:0,trenchStop4:1,trenchStop7:2};
  const docks=stops.map((s,n)=>({...site('trenchDock'+n,'Dock '+(n+1),s.x-3,n%2?39:72,'Rest',72),n}));
  const rivals=[
   ['Diver Ada','mira','My gauge says we’re above sea level.'],
@@ -67,7 +74,12 @@ const pearlTrench=(()=>{
   if(stops[o.n]===o){
    if(o.n<state().step)return entry(o.n);
    if(o.n!==state().step)return follow();
-   return show(o.page,{n:o.n,notes:[],dir:0,channel:1,last:-1,wrong:false,pressure:5,lights:[false,true,false]})
+   const index=boards[o.kind];
+   if(index!==undefined)return pearlChallenge(index,()=>{
+    if(!here()||o.n!==state().step||o.x>=nextGate())return;
+    state().step++;sound('glass');entry(o.n)
+   });
+   return show(o.page,{n:o.n,notes:[],dir:0,channel:1,last:-1,wrong:false})
   }
   if(caches[o.n]!==o||found(o))return;
   state().found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
@@ -95,18 +107,6 @@ const pearlTrench=(()=>{
    case 'wreck':
     d.dir=i+1;
     if(i!==(d.bell?2:0)){d.wrong=true;return}
-    break;
-   case 'current':
-    if(i!==1){d.dir=(d.dir+i+3)%4;return}
-    if(d.dir!==2){d.wrong=true;return}
-    break;
-   case 'vents':
-    if(i!==1){d.pressure=clamp(d.pressure+i-1,0,6);return}
-    if(d.pressure!==2){d.wrong=true;return}
-    break;
-   case 'buoy':
-    d.lights[i]=!d.lights[i];
-    if(!d.lights[0]||d.lights[1]||!d.lights[2])return;
     break;
    default:return
   }
@@ -260,16 +260,6 @@ const pearlTrench=(()=>{
     lines('A brass telegraph still has power.',bell?'The bell cable runs to the stern.':'A service pipe leads to the bow.',
      bell?'Open the aft hatch.':'Open the forward hatch.',d.wrong?'That hatch is buried in sand.':'Choose an exit from the wreck.');
     options(['Bow','Midship','Stern']);break;
-   case 'current':
-    art('current','The tide turns');
-    lines('The jet has pinned the cable.','Turn the vane south to free it.',
-     'Vane facing '+['north','east','south','west'][d.dir],d.wrong?'The cable is still taut.':'Turn the wheel, then lock it.');
-    options(['Left','Lock','Right'],[false,true,false]);break;
-   case 'vents':
-    art('vents','Black smokers');
-    lines('Steam shakes the relay housing.','Bleed the line down to 2 bar.',
-     'Pressure  ·  '+d.pressure+' bar',d.wrong?'The safety catch won’t release.':'Seal the valve at the safe pressure.');
-    options(['Bleed','Seal','Pump'],[false,true,false]);break;
    case 'cave':
     art('cave','A voice in the rock');
     lines('The cave plays the reef call backwards.','Send the three notes in reverse.','Gold, then mint, then pink.',count);
@@ -279,11 +269,6 @@ const pearlTrench=(()=>{
     lines('The dive station is empty.','Someone left a tape in the recorder.',
      'Rewind, play, then save the call.',d.wrong?'Tape jammed. Start again.':['At the end','Rewound','Playing  ·  11:59'][notes]);
     options(['Rewind','Play','Save']);break;
-   case 'buoy':
-    art('buoy','A light for the boats');
-    lines('The evacuation channel is dark.','Light the two outer lamps only.',
-     'Tap a switch to toggle its lamp.',d.lights.map(lit=>lit?'ON':'OFF').join('     ·     '));
-    options(['Red','Gold','Mint'],d.lights);break;
    case 'fourth':
     art('fourth','The last bell');
     lines('The line to Genesis is open.','Send three knocks. Then listen.',
@@ -305,7 +290,11 @@ const pearlTrench=(()=>{
      ['A fourth knock rocks the hull.',bell?'Marina points to the western pump.':'Riven spots the eastern service pipe.',
       'The city clock reads 11:59.','The second hand is perfectly still.']
     ][d.n]);
-    if(d.replay)action('Back to log',()=>openPanel('map',{tab:3}),'');
+    if(d.replay){
+     const index=boards[o.kind],back=()=>openPanel('map',{tab:3});
+     if(index===undefined)action('Back to log',back,'');
+     else action('Replay puzzle',()=>pearlPuzzles.practice(index),'Back to log',back)
+    }
     else if(d.n===3)action('Ride the current',ride,'Next',follow);
     else if(d.n===2)action('Use the passage',passage,'Next',follow);
     else action(roadGoal().title,follow);

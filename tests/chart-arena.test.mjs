@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -2551,18 +2551,30 @@ function trenchWalk(wins=0,step=0,reply='map'){
 
 test('The Fourth Knock follows both Starfall answers and requires one relay per checkpoint and the final call',()=>{
  for(const reply of ['map','warn']){
-  const {run,requests,settle}=trenchWalk(0,0,reply);
+  const {run,requests,settle,writes,back,solve}=trenchWalk(0,0,reply);
   const target=id=>assert.equal(run('roadGoal().target'),id);
   run("meetRoad(objectFor('roadRival'));challengeRoad(11);openPanel('roadBattle',{i:11,n:0});endRouteBattle(11,true)");
   assert.equal(requests.length,0);assert.equal(run('roadWins(11)'),0);
-  const attempts=[[1,reply==='map'?0:2,1],[2,0,2,1],[1,reply==='map'?2:0],[1,2,2,1],
-   [1,0,0,0,1],[0,1,2,0],[1,0,1,2],[0,1,2],[0,0,0,0,0,0,0,1]];
+  const attempts=[[1,reply==='map'?0:2,1],[2,0,2,1],[1,reply==='map'?2:0],0,
+   1,[0,1,2,0],[1,0,1,2],2,[0,0,0,0,0,0,0,1]];
   for(const [n,keys] of attempts.entries()){
    target('trenchStop'+n);
    if(n===8){run('leaveRoad(true)');assert.notEqual(run('modal?.type'),'dive')}
-   run("meetRoad(objectFor('trenchStop"+n+"'))");
+   const meet=()=>run("meetRoad(objectFor('trenchStop"+n+"'))");
+   const before=writes.length;
+   meet();
+   if(Array.isArray(keys)){
+    for(const i of keys)run('pearlTrench.choose('+i+')')
+   }else{
+    back();target('trenchStop'+n);
+    run("meetRoad(objectFor('roadRival"+n+"'));challengeRoad(11)");
+    assert.equal(requests.length,0);assert.equal(run('progress.roads.trench.step'),n);
+    meet();solve(keys,'pearl');
+    assert.equal(run('modal.page'),'entry');assert.equal(writes.at(-1).roads.trench.step,n+1);
+    meet()
+   }
+   assert.equal(writes.length,before+1);
    assert.equal(run('modal.bell'),reply==='map');
-   for(const i of keys)run('pearlTrench.choose('+i+')');
    assert.equal(run('modal.page'),'entry','signal '+n);
    assert.equal(run('restoreRoads(progress).trench.step'),n+1);
    if(n===8)break;
@@ -2641,19 +2653,31 @@ function quietStory(reply='map'){
 
 test('The Quiet Minute links each Starfall reply to its pump, rescue, archive recordings and guardian',()=>{
  for(const reply of ['map','warn']){
-  const {run,visit,target,play,pipe,restore,settle,requests}=quietStory(reply);
+  const {run,visit,target,play,pipe,restore,settle,requests,back,solve,writes}=quietStory(reply);
+  function board(site,index){
+   const before=writes.length,saved=run('JSON.stringify(progress.deep)');
+   visit(site);back();assert.equal(run('JSON.stringify(progress.deep)'),saved);
+   visit(site);solve(index,'pearl');
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),index-1);
+   assert.deepEqual(JSON.parse(run('JSON.stringify(progress.deep)')),writes.at(-1).deep);
+   visit(site);assert.equal(run('modal.page'),'entry');assert.equal(writes.length,before+1)
+  }
   const m=reply==='map',first=m?'west':'east',other=m?'east':'west';
   const contact=m?'deepMarina':'deepRiven',job=m?'launchSlip':'gridCabin';
   target(contact);visit('signalLab');assert.equal(run('scene'),'undersea');
   visit(contact);target(job);visit(first+'Pump');assert.equal(run('modal.type'),'dialogue');
+  visit(m?'gridCabin':'launchSlip');play(0,1,2);assert.equal(restore().reserve,true);target(job);
   visit(job);play(...(m?[2,0,1,2]:[0,1,2]));
   assert.equal(restore().primed,true);target(first+'Pump');
   visit('oldKey');assert.equal(pipe(first),1);target('timeBell');
-  visit('timeBell');run('finishJump()');target('memoryLyra');visit('memoryLyra');
+  visit('timeBell');run('finishJump()');target('memoryLyra');
+  visit(m?'aidDesk':'lastFerry');assert.equal(run('modal.type'),'dialogue');visit('memoryLyra');
   target(m?'aidDesk':'lastFerry');visit(m?'oldBeacon':'oldArena');
   assert.equal(restore().record,false);
-  visit('aidDesk');play(1,0,2,1);assert.equal(restore().aid,true);
-  visit('lastFerry');play(0,1,0,2);assert.equal(restore().ferry,true);
+  board(m?'aidDesk':'lastFerry',m?3:4);target(m?'lastFerry':'aidDesk');
+  visit(m?'oldBeacon':'oldArena');assert.equal(restore().record,false);
+  board(m?'lastFerry':'aidDesk',m?4:3);
+  assert.equal(restore().aid&&restore().ferry,true);
   visit(m?'oldArena':'oldBeacon');assert.equal(restore().record,false);
   target(m?'oldBeacon':'oldArena');visit(m?'oldBeacon':'oldArena');play(1,0,0,0,1);
   assert.equal(restore().record,true);target('oldHome');visit('oldHome');
@@ -2661,8 +2685,9 @@ test('The Quiet Minute links each Starfall reply to its pump, rescue, archive re
   target(other+'Pump');assert.equal(pipe(other),2);target('signalLab');
   visit('signalLab');target('tapeWest');
   visit('abyss');run('quietMinute.battle()');assert.equal(requests.length,0);
-  visit('tapeWest');play(1,0,1,2);assert.deepEqual([...restore().seals],['west']);
-  target('tapeEast');visit('tapeEast');play(2,1,0,1);
+  board(m?'tapeWest':'tapeEast',m?5:6);assert.deepEqual([...restore().seals],[m?'west':'east']);
+  visit('abyss');run('quietMinute.battle()');assert.equal(requests.length,0);
+  target(m?'tapeEast':'tapeWest');board(m?'tapeEast':'tapeWest',m?6:5);
   assert.deepEqual([...restore().seals],['west','east']);target('abyss');
   visit('abyss');run('while(modal?.type==="dialogue")advance()');
   settle('deep',{won:false});assert.equal(restore().won,false);
@@ -2673,6 +2698,55 @@ test('The Quiet Minute links each Starfall reply to its pump, rescue, archive re
   assert.equal(run('modal.type'),'deepEnd');assert.equal(restore().done,true);
   assert.equal(run('roadOpen(12)'),true);assert.equal(run('progress.star.reply'),reply)
  }
+});
+
+test('Pearl Trench and Undersea previews follow clues without writing scores or unlocking the reels early',()=>{
+ const {run,writes}=trenchWalk(3,3);
+ run("previewMode=true;meetRoad(objectFor('trenchStop3'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.trench.step'),4);
+ run("scene='oldtown';Object.assign(progress.deep,{met:true,pumps:['west'],lyra:true});quietMinute.meet(objectFor('aidDesk'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.deep.aid'),true);
+ run("closePanel();scene='archive';quietMinute.meet(objectFor('tapeEast'))");
+ assert.equal(run('modal'),null);assert.deepEqual([...run('progress.deep.seals')],[]);
+ assert.equal(writes.length,0)
+});
+
+test('Pearl Trench and Undersea restore each board from story evidence, including legacy passes and rescues',()=>{
+ const {run,chartHost}=quietStory();
+ const base=JSON.parse(run('JSON.stringify(progress)')),tuned=['star','sun','moon'];
+ Object.assign(base.dusk,{met:true,clock:true,west:true,east:true,won:true,lit:true});
+ Object.assign(base.star,{met:true,keys:tuned,tuned,plate:true,projected:true,won:true});
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const pearl={won:all,expert:scores,standard:scores,targets:false,boards:{1:'vents',5:'west'}};
+ for(const [step,count] of [[0,0],[3,0],[4,1],[5,2],[7,2],[8,3],[9,3]]){
+  const saved=load({...base,pearl,roads:{...base.roads,trench:{step}}});
+  assert.deepEqual(saved.pearl.won,all.slice(0,count));
+  assert.deepEqual(saved.pearl.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.pearl.boards,step<5?pearl.boards:{5:'west'})
+ }
+ const pumps=['west','east'],old={arrived:true,met:true,pumps,lyra:true,record:true,won:true,done:true};
+ const prior=load({...base,deep:old,roads:{...base.roads,trench:undefined}});
+ assert.equal(prior.roads.trench.legacy,true);
+ assert.deepEqual(prior.pearl.standard,{won:[3,4,5,6],perfect:[]});
+ assert.deepEqual(prior.pearl.expert,{won:[],perfect:[]});
+ assert.equal(prior.deep.done,true);assert.deepEqual(load(prior).pearl,prior.pearl);
+ const deep={...base.deep,met:true,primed:true,pumps:['west'],lyra:true};
+ const rescue={aid:true,ferry:true,record:true};
+ for(const [extra,ids] of [[{aid:true},[3]],[{ferry:true},[4]],[{...rescue,seals:pumps},[3,4]],
+  [{...rescue,pumps,seals:['east']},[3,4,6]],[{...rescue,pumps,seals:['west']},[3,4,5]],
+  [{...rescue,pumps,seals:pumps},[3,4,5,6]]]){
+  const saved=load({...base,pearl,roads:{...base.roads,trench:{step:9}},deep:{...deep,...extra}});
+  assert.deepEqual(saved.pearl.expert.perfect,[0,1,2,...ids]);
+  assert.deepEqual(saved.pearl.boards,ids.includes(5)?{}:{5:'west'});
+  assert.equal(saved.deep.won,false);assert.deepEqual(load(saved).pearl,saved.pearl)
+ }
+ const invalid=load({...base,pearl,deep:old,roads:{won:base.roads.won.slice(0,10),trench:{step:9}}});
+ assert.deepEqual(invalid.pearl.won,[]);assert.equal(invalid.deep.arrived,false);
+ assert.deepEqual(load({stage:0,pearl}).pearl.won,[])
 });
 
 test('Old Undersea passes and rescues migrate once, while reordered and inaccessible progress is discarded',()=>{

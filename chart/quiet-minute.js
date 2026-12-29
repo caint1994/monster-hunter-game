@@ -32,6 +32,7 @@ const quietMinute=(()=>{
   ['oldBeacon','Lighthouse','oldtown',55,14,'light'],
   ['oldArena','Arena shelter','oldtown',49,15,'shelter']
  ].map(([kind,name,area,x,y,page],n)=>({...site(kind,name,area,x,y,'Inspect'),page,n}));
+ const boards={aidDesk:3,lastFerry:4,tapeWest:5,tapeEast:6};
  const restStops={
   undersea:site('diveInn','Diver’s inn','undersea',23,37,'Rest'),
   oldtown:site('soupHouse','Soup house','oldtown',10,32,'Rest'),
@@ -77,7 +78,15 @@ const quietMinute=(()=>{
  const follow=()=>go(objective().target);
  const entry=(n,replay=false)=>show('entry',{n,replay,done:true,lights:[true,false,true],last:-1,notes:[0,1,2]});
  function puzzle(o,replay=false){
-  show(o.page,{n:o.n,replay,lights:[false,true,false],last:-1,notes:[],wrong:false})
+  const index=boards[o.kind];
+  if(index===undefined)return show(o.page,{n:o.n,replay,lights:[false,true,false],last:-1,notes:[],wrong:false});
+  if(replay)return pearlPuzzles.practice(index);
+  return pearlChallenge(index,()=>{
+   if(!inDeep()||!local(o)||!ready(o)||clear(o))return;
+   if(o.n<4)state()[o.page]=true;
+   else state().seals.push(o.page);
+   sound('glass');entry(o.n)
+  })
  }
  function signal(light){
   const o=stations[light?6:7];
@@ -102,11 +111,11 @@ const quietMinute=(()=>{
  }
  // A failed sequence can be retried immediately. Replaying a recording
  // from the log never mutates the active chapter or switches timelines.
- const scores={launch:[0,1,2],aid:[0,2,1],ferry:[1,0,2],west:[0,1,2],east:[2,1,0,1],
-  light:[0,0,0,1],shelter:[0,0,0,1]};
+ const scores={launch:[0,1,2],light:[0,0,0,1],shelter:[0,0,0,1]};
  function choose(i){
   const d=modal,s=state(),o=stations[d?.n];
   if(!inDeep()||d?.type!=='quietCard'||!o||d.page!==o.page||!Number.isInteger(i)||i<0||i>2)return;
+  if(boards[o.kind]!==undefined)return;
   if(d.replay?!clear(o):!local(o)||!ready(o)||clear(o))return;
   d.last=i;d.wrong=false;sound('small');
   if(o.page==='grid'){
@@ -120,8 +129,6 @@ const quietMinute=(()=>{
   }
   if(!d.replay){
    if(o.n<2)s[primary(o)?'primed':'reserve']=true;
-   else if(o.n<4)s[o.page]=true;
-   else if(o.n<6)s.seals.push(o.page);
    else s.record=true;
    remember(true)
   }
@@ -234,16 +241,6 @@ const quietMinute=(()=>{
     lines('Grid cabin  ·  Backup circuit','A note is taped to the fuse box.','“Leave the middle socket dark.”',
      d.lights.map(lit=>lit?'ON':'OFF').join('     ·     '));
     actions(['Left','Middle','Right']);break;
-   case 'aid':
-    art('aid','One last parcel');
-    lines('11:59  ·  The relief kitchen','Wrap the soup in a blanket.','Lay the bread on top.',
-     d.wrong?'The soup spills. Repack the basket.':['Basket empty','Blanket ready','Soup packed'][d.notes.length]);
-    actions(['Blanket','Bread','Soup']);break;
-   case 'ferry':
-    art('ferry','The names on the list');
-    lines('A child waves a boarding card.','“Let the families off the pier first.”','Board groups 2, 1, then 3.',
-     d.wrong?'That group is waiting. Start again.':d.notes.length+' / 3 groups aboard');
-    actions(['Group 1','Group 2','Group 3']);break;
    case 'light':case 'shelter':{
     const beam=d.page==='light';
     art(d.page,beam?'A path through the fog':'Hold the doors');
@@ -251,15 +248,6 @@ const quietMinute=(()=>{
      beam?'Three flashes will guide the boats.':'Three pulses will open the shelter.',
      'Send all three, then listen.',d.wrong?'Signal lost. Try again.':d.notes.length+' / 3 sent');
     actions([beam?'Flash':'Pulse','Listen','Reset']);break
-   }
-   case 'west':case 'east':{
-    const west=d.page==='west';
-    art(d.page,west?'What the city sent':'What the water heard');
-    lines(west?'West reel  ·  Harbour radio':'East reel  ·  Underwater microphone',
-     west?'Pick out the three coloured waves.':'Reverse the call. A gold wave follows.',
-     west?'Mint, gold, rose.':'Rose, gold, mint, gold.',
-     d.wrong?'The reel slipped. Start again.':d.notes.length+' / '+(west?3:4)+' waves isolated');
-    actions(['Mint','Gold','Rose']);break
    }
    case 'entry':{
     const o=stations[d.n],q=objective();

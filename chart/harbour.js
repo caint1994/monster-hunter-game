@@ -4,7 +4,7 @@
 // the story board may write a checkpoint or continue its own quest.
 function puzzleCollection(section,name,version,firstSeed=0,folder=section){
  const hasTargets=firstSeed>0;
- const modes=['forest','voltage','ghost','wings','forge','lotus','beacon','starlight'].includes(section)?['standard','expert']:null;
+ const modes=['forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl'].includes(section)?['standard','expert']:null;
  function earn(record,n,mode,perfect){
   const result=record[mode];
   let changed=false;
@@ -83,13 +83,12 @@ function puzzleCollection(section,name,version,firstSeed=0,folder=section){
   // practice seed. Keep the colour Terra recorded when the story began.
   if(section==='lotus')session.glow=journey.fen?.heart?.glow||journey.roads?.marsh?.glow||'gold';
   if(section==='beacon')session.beam=journey.roads?.strait?.beam??null;
-  if(section==='starlight'){
-   session.letter=journey.roads?.shoals?.letter||'sea';
-   // Enter a cleared journal entry directly, without invoking its quest.
-   if(practice&&Number.isInteger(replay)&&replay>=0&&replay<7&&(previewMode||done(replay))){
-    session.direct=true;
-    session.page=replay
-   }
+  if(section==='starlight')session.letter=journey.roads?.shoals?.letter||'sea';
+  if(section==='pearl')session.reply=journey.star?.reply||'warn';
+  // Enter a cleared journal entry directly, without invoking its quest.
+  if(practice&&modes&&Number.isInteger(replay)&&replay>=0&&replay<7&&(previewMode||done(replay))){
+   session.direct=true;
+   session.page=replay
   }
   if(hasTargets){
    // Mix the saved field seed separately for each board. Retries, re-entry
@@ -144,3 +143,4 @@ const forgePuzzles=puzzleCollection('forge','Foundry Run & Ironveil','20261229-f
 const lotusPuzzles=puzzleCollection('lotus','Lantern Marsh & Glassfen','20261229-lotus1',50);
 const beaconPuzzles=puzzleCollection('beacon','Beacon Strait & Duskport','20261229-beacon2',57);
 const starlightPuzzles=puzzleCollection('starlight','Mirror Shoals & Starfall Isles','20261229-starlight1',64);
+const pearlPuzzles=puzzleCollection('pearl','Pearl Trench & The Undersea','20261229-pearl1',71);
