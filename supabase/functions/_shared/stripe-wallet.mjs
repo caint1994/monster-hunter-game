@@ -8,7 +8,8 @@ import {createHmac, timingSafeEqual} from 'node:crypto';
 const purpose = 'scanborn_st_wallet';
 const orderId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const sessionId = /^cs_live_[a-zA-Z0-9]{1,200}$/;
-const paidEvents = new Set(['checkout.session.completed','checkout.session.async_payment_succeeded']);
+const sessionEvents = new Set(['checkout.session.completed','checkout.session.async_payment_succeeded',
+  'checkout.session.expired']);
 
 function requireMatch(ok) {
   if (!ok) throw new Error('Unverified wallet payment');
@@ -35,22 +36,23 @@ function matches(metadata, order, pack) {
   return metadata?.purpose === purpose && metadata.order_id === order && metadata.pack_id === pack;
 }
 
-export function createWalletBridge({db, stripe, signingSecret}) {
-  requireMatch(typeof db?.query === 'function' && typeof stripe?.checkout?.sessions?.retrieve === 'function' &&
-    typeof signingSecret === 'string' && /^whsec_[a-zA-Z0-9]{16,}$/.test(signingSecret));
-  async function session(id, expand) {
-    requireMatch(typeof id === 'string' && sessionId.test(id));
-    const s = await stripe.checkout.sessions.retrieve(id,
-      expand ? {expand:['payment_intent.latest_charge']} : {});
-    requireMatch(s?.object === 'checkout.session' && s.id === id && s.livemode === true &&
-      s.mode === 'payment' && s.currency === 'gbp' && Number.isSafeInteger(s.amount_total) &&
-      s.amount_total > 0 && typeof s.client_reference_id === 'string' &&
-      orderId.test(s.client_reference_id) && typeof s.metadata?.pack_id === 'string' &&
-      matches(s.metadata,s.client_reference_id,s.metadata.pack_id));
-    return s;
-  }
-  const binding = s => [s.client_reference_id,s.metadata.pack_id,s.id,s.amount_total];
+async function session(stripe, id, expand) {
+  requireMatch(typeof id === 'string' && sessionId.test(id));
+  const s = await stripe.checkout.sessions.retrieve(id,
+    expand ? {expand:['payment_intent.latest_charge']} : {});
+  requireMatch(s?.object === 'checkout.session' && s.id === id && s.livemode === true &&
+    s.mode === 'payment' && s.currency === 'gbp' && Number.isSafeInteger(s.amount_total) &&
+    s.amount_total > 0 && typeof s.client_reference_id === 'string' &&
+    orderId.test(s.client_reference_id) && typeof s.metadata?.pack_id === 'string' &&
+    matches(s.metadata,s.client_reference_id,s.metadata.pack_id));
+  return s;
+}
+const binding = s => [s.client_reference_id,s.metadata.pack_id,s.id,s.amount_total];
 
+// The issuer has no webhook signing secret or permission to credit a wallet.
+// A future host must re-bind before it releases any new or resumed link.
+export function createCheckoutIssuer({db,stripe}) {
+  requireMatch(typeof db?.query==='function' && typeof stripe?.checkout?.sessions?.retrieve==='function');
   // Only the trusted server can supply buyer from its verified account session.
   // Never accept the recipient from a success URL, webhook, or editable metadata.
   async function reserve(buyer, order, pack) {
@@ -62,11 +64,26 @@ export function createWalletBridge({db, stripe, signingSecret}) {
   }
 
   async function bind(buyer, order, id) {
-    const s = await session(id,false);
+    const s = await session(stripe,id,false);
     requireMatch(s.client_reference_id === order && s.status === 'open' && s.payment_status === 'unpaid');
-    await db.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5)', [buyer,...binding(s)]);
+    const now = Math.floor(Date.now()/1000);
+    const cardsOnly = list => Array.isArray(list) && list.length===1 && list[0]==='card';
+    requireMatch(Number.isSafeInteger(s.created) && Number.isSafeInteger(s.expires_at) &&
+      s.created<=now+30 && s.expires_at>now && s.expires_at-s.created>=1800 &&
+      s.expires_at-s.created<=3600 && s.recovered_from===null &&
+      (s.after_expiration===null || s.after_expiration?.recovery?.enabled===false) &&
+      cardsOnly(s.payment_method_types ?? s.allowed_payment_method_types) &&
+      (s.allowed_payment_method_types==null || cardsOnly(s.allowed_payment_method_types)));
+    await db.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6)',
+      [buyer,...binding(s),s.expires_at]);
   }
 
+  return Object.freeze({reserve,bind});
+}
+
+export function createWalletBridge({db, stripe, signingSecret}) {
+  requireMatch(typeof db?.query === 'function' && typeof stripe?.checkout?.sessions?.retrieve === 'function' &&
+    typeof signingSecret === 'string' && /^whsec_[a-zA-Z0-9]{16,}$/.test(signingSecret));
   // A signed event is a lookup hint. Re-fetch the complete session and payment,
   // including the captured charge, even on retries or recovery after a timeout.
   async function state(sid,ref) {
@@ -83,7 +100,22 @@ export function createWalletBridge({db, stripe, signingSecret}) {
 
   async function verify(id,hint,attempt=0) {
     const current = await state(id,null);
-    const s = await session(id,true);
+    const s = await session(stripe,id,true);
+    if (!hint && s.status==='expired' && s.payment_status==='unpaid') {
+      // The verifier accepts no contradictory payment evidence. Anything
+      // ambiguous stays reserved for investigation instead of freeing spend.
+      const intent=s.payment_intent;
+      requireMatch(intent===null || (intent?.object==='payment_intent' &&
+        typeof intent.id==='string' && /^pi_[a-zA-Z0-9]{1,200}$/.test(intent.id) &&
+        intent.livemode===true && intent.status==='canceled' && intent.currency==='gbp' &&
+        intent.amount===s.amount_total && intent.amount_received===0 && intent.latest_charge===null &&
+        matches(intent.metadata,s.client_reference_id,s.metadata.pack_id)));
+      const {rows} = await db.query('select scanborn_payments.mark_expired($1,$2,$3,$4,$5) as receipt',
+        [...binding(s),current.revision]);
+      if (rows[0].receipt!=='refresh') return rows[0].receipt;
+      if (attempt>=2) throw new Error('Concurrent payment update. Retry later.');
+      return verify(id,hint,attempt+1);
+    }
     if (s.status !== 'complete' || s.payment_status !== 'paid') return 'unpaid';
     const pi = s.payment_intent;
     const charge = pi?.latest_charge;
@@ -146,12 +178,12 @@ export function createWalletBridge({db, stripe, signingSecret}) {
     requireMatch(event?.object === 'event' && event.livemode === true && !event.account && !event.context);
     const hint = adjustmentHint(event);
     if (hint) return adjustment(hint);
-    if (!paidEvents.has(event.type)) return 'ignored';
+    if (!sessionEvents.has(event.type)) return 'ignored';
     const item = event.data?.object;
     if (item?.metadata?.purpose !== purpose) return 'ignored';
     requireMatch(item.object === 'checkout.session' && item.livemode === true);
     return reconcile(item.id);
   }
 
-  return Object.freeze({reserve,bind,receive,reconcile,recover,recoverRequested});
+  return Object.freeze({receive,reconcile,recover,recoverRequested});
 }

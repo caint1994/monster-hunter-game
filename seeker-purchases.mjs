@@ -4,7 +4,7 @@ const catalog = [[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]]
   .map(([units,pence])=>({id:"st_"+units,units,pence}));
 const packs = new Map(catalog.map(p=>[p.id,p]));
 const titles = {
-  pending:"Pending", delivered:"Delivered", refunded:"Refunded", partial:"Part refunded",
+  pending:"Pending", expired:"Expired", delivered:"Delivered", refunded:"Refunded", partial:"Part refunded",
   held:"On hold", lost:"Chargeback", review:"Under review"
 };
 const testTitles = {pending:"Pending",paid:"Delivered",cancelled:"Cancelled",expired:"Expired",failed:"Failed"};
@@ -26,7 +26,8 @@ function validOrder(o,test) {
   return Object.hasOwn(titles,o.status) && o.pence===pack.pence &&
     count(o.removed) && count(o.review) && o.removed+o.review<=pack.units &&
     count(o.refundedPence) && o.refundedPence<=pack.pence && typeof o.requested==="boolean" &&
-    (o.status==="pending" ? o.creditedAt===null && !o.removed && !o.review && !o.refundedPence :
+    (o.status!=="expired" || !o.requested) &&
+    (["pending","expired"].includes(o.status) ? o.creditedAt===null && !o.removed && !o.review && !o.refundedPence :
       validTime(o.creditedAt) && !o.requested) &&
     (o.status!=="delivered" || (!o.removed && !o.refundedPence && !o.review));
 }
@@ -209,6 +210,7 @@ export function openPurchases(panel,api,refreshWallet) {
     const copy={
       pending:o.requested ? "Payment check requested. Refresh later to check for delivery." :
         "Waiting for verification. If you’ve paid, request a check before trying again.",
+      expired:"Checkout expired without payment. No ST were delivered.",
       delivered:tokens(pack.units)+" delivered to your Seeker Token wallet.",
       refunded:"The full pack price was refunded.",
       partial:"Part of this payment was refunded.",
@@ -239,7 +241,7 @@ export function openPurchases(panel,api,refreshWallet) {
       if (id) {
         ensure(page.orders.length===1 && page.orders[0].orderId===id);
         gameReceipt(page.orders[0]);
-        if (page.orders[0].status!=="pending") void refreshWallet();
+        if (page.orders[0].creditedAt) void refreshWallet();
         return;
       }
       const items=[section("Purchase history",()=>gamePage())];

@@ -1,8 +1,10 @@
+import {checkControls} from './stripe-controls-db.mjs';
 // Only used by the embedded Postgres suite. The fake Stripe transport holds
 // synthetic production-shaped responses in memory. No network, API keys or URLs.
 import assert from 'node:assert/strict';
 import {randomUUID, createHmac} from 'node:crypto';
-import {createWalletBridge} from '../supabase/functions/_shared/stripe-wallet.mjs';
+import {checkPurchaseLimits} from './stripe-limits-db.mjs';
+import {createCheckoutIssuer,createWalletBridge} from '../supabase/functions/_shared/stripe-wallet.mjs';
 import {checkAdjustments} from './stripe-adjustments-db.mjs';
 import {checkPurchaseHistory} from './purchase-history-db.mjs';
 import {checkRecovery} from './stripe-recovery-db.mjs';
@@ -63,9 +65,13 @@ export async function checkStripeWallet(ctx) {
       return structuredClone(s);
     }
   }}};
-  const [first,second] = await Promise.all([newClient(),newClient()]);
-  const bridge = db => createWalletBridge({db,stripe,signingSecret:secret});
-  const a = bridge(first), b = bridge(second);
+  const connections = await Promise.all([newClient(),newClient(),newClient(),newClient()]);
+  const [first,second,issuerA,issuerB] = connections;
+  // Convenience facade for synthetic orders only. Each half runs with its own
+  // restricted role, including in the concurrent reservation and expiry tests.
+  const bridge = (db,issuer) => ({...createCheckoutIssuer({db:issuer,stripe}),
+    ...createWalletBridge({db,stripe,signingSecret:secret})});
+  const a = bridge(first,issuerA), b = bridge(second,issuerB);
   const wallet = (user='alice') => rpc(user,'scanborn_ascension_wallet',[ids[user]]);
   const enabled = flag => owner.query('update scanborn_payments.settings set accept_orders=$1',[flag]);
   const run = (name,fn) => check('Stripe wallet - '+name, async()=>{
@@ -73,14 +79,22 @@ export async function checkStripeWallet(ctx) {
     records.clear();
     lookups.length=0;
     await owner.query('truncate scanborn_payments.adjustments, scanborn_payments.orders, private.stripe_test_orders');
-    await enabled(true);
+    await owner.query('truncate scanborn_payments.purchase_grants');
+    await owner.query(`update scanborn_payments.settings set accept_orders=true,
+      reviewed_until=clock_timestamp()+interval '2 days',daily_pence=1000000,
+      monthly_pence=2000000,hourly_orders=200`);
+    await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until)
+      select id,clock_timestamp()+interval '1 day' from auth.users where id in ($1,$2)`,[ids.alice,ids.bob]);
     try { await fn(); } finally { await enabled(false); }
   });
 
   async function open(user='alice', pack='st_100', bind=true) {
     const id = randomUUID();
     const r = await a.reserve(ids[user],id,pack);
+    const created = Math.floor(Date.now()/1000);
     const s = {object:'checkout.session',id:'cs_live_'+token(),client_reference_id:id,
+      created,expires_at:created+2100,after_expiration:null,recovered_from:null,
+      payment_method_types:['card'],payment_intent:null,
       livemode:true,mode:'payment',status:'open',payment_status:'unpaid',
       currency:r.currency,amount_total:r.pence,metadata:r.metadata};
     sessions.set(s.id,s);
@@ -116,14 +130,17 @@ export async function checkStripeWallet(ctx) {
     // tables, the underlying ledger helper, or configuration are required.
     await owner.query(`
       create role wallet_fixture nologin;
-      grant usage on schema scanborn_payments to wallet_fixture;
+      create role issuer_fixture nologin;
+      grant usage on schema scanborn_payments to wallet_fixture,issuer_fixture;
       grant execute on function scanborn_payments.reserve(uuid,uuid,text),
-        scanborn_payments.bind_session(uuid,uuid,text,text,integer),
-        scanborn_payments.order_state(text,uuid),
+        scanborn_payments.bind_session(uuid,uuid,text,text,integer,bigint) to issuer_fixture;
+      grant execute on function scanborn_payments.order_state(text,uuid),
+        scanborn_payments.mark_expired(uuid,text,text,integer,bigint),
         scanborn_payments.recovery_page(uuid,integer,boolean),
         scanborn_payments.requested_page(uuid,integer),
         scanborn_payments.reconcile(uuid,text,text,integer,text,text,bigint,jsonb) to wallet_fixture;`);
     await Promise.all([first,second].map(db=>db.query('set role wallet_fixture')));
+    await Promise.all([issuerA,issuerB].map(db=>db.query('set role issuer_fixture')));
 
     await check('Stripe wallet - closed by default and inaccessible to every API role',async()=>{
       assert.throws(()=>createWalletBridge({db:first,stripe,signingSecret:''}));
@@ -219,8 +236,8 @@ export async function checkStripeWallet(ctx) {
       await assert.rejects(b.bind(ids.alice,x.client_reference_id,x.id),invalid);
       x.amount_total=1;
       await assert.rejects(b.bind(ids.bob,x.client_reference_id,x.id),invalid);
-      await assert.rejects(first.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5)',
-        [ids.bob,x.client_reference_id,'st_100',s.id,99]),{code:'23505'});
+      await assert.rejects(issuerA.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6)',
+        [ids.bob,x.client_reference_id,'st_100',s.id,99,s.expires_at]),{code:'23505'});
       assert.equal((await wallet()).balance,0);
       assert.equal((await wallet('bob')).balance,0);
     });
@@ -236,7 +253,7 @@ export async function checkStripeWallet(ctx) {
       }
       for (const changes of [{livemode:false},{account:'acct_other'},{context:'other'}])
         await assert.rejects(a.receive(...event(s,changes)));
-      assert.equal(await a.receive(...event(s,{type:'checkout.session.expired'})),'ignored');
+      assert.equal(await a.receive(...event(s,{type:'checkout.session.async_payment_failed'})),'ignored');
       assert.equal(await a.receive(...event({...s,metadata:{purpose:'scanborn_st_test'}})),'ignored');
       assert.equal(lookups.length,0);
       assert.equal((await wallet()).balance,0);
@@ -248,7 +265,7 @@ export async function checkStripeWallet(ctx) {
       const original = pay(structuredClone(s));
       const message = event(original);
       assert.equal(await a.receive(...message),'unpaid');
-      s.status='expired';
+      s.status='complete';
       assert.equal(await a.receive(...message),'unpaid');
       for (const [path,changes] of [
         ['session',[{id:'cs_live_other'},{livemode:false},{mode:'subscription'},{currency:'usd'},
@@ -298,6 +315,7 @@ export async function checkStripeWallet(ctx) {
       const retired = randomUUID();
       await owner.query('insert into auth.users(id,email_confirmed_at) values ($1,now())',[retired]);
       const id = randomUUID();
+      await owner.query("insert into scanborn_payments.purchase_grants(user_id,adult_verified_until) values($1,now()+interval '1 day')",[retired]);
       await a.reserve(retired,id,'st_100');
       await owner.query('delete from auth.users where id=$1',[retired]);
       await assert.rejects(b.reserve(ids.bob,id,'st_100'),invalid);
@@ -391,12 +409,14 @@ export async function checkStripeWallet(ctx) {
         bought?1000:0);
     });
 
-    const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions};
+    const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions,first,second,issuerA,issuerB};
+    await checkPurchaseLimits(fixtures);
+    await checkControls(fixtures);
     await checkAdjustments(fixtures);
     await checkRecovery(fixtures);
     await checkPurchaseHistory(fixtures);
     await checkWalletSpending({...ctx,check:run,purchase});
   } finally {
-    await Promise.all([first.end(),second.end()]);
+    await Promise.all(connections.map(db=>db.end()));
   }
 }

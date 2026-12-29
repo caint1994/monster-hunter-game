@@ -9,6 +9,7 @@ const packs = [[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]]
 const createdAt = '2026-12-29T12:00:00Z';
 const pending = {orderId:randomUUID(),pack:'st_100',pence:99,createdAt,creditedAt:null,
   status:'pending',removed:0,review:0,refundedPence:0,requested:false};
+const expired = {...pending,orderId:randomUUID(),status:'expired'};
 const older = {...pending,orderId:randomUUID(),creditedAt:createdAt,status:'refunded',removed:100,refundedPence:99};
 const hosted = 'https://checkout.stripe.com/c/pay/cs_test_fixture#example';
 
@@ -50,7 +51,7 @@ export async function checkPurchases(browser) {
     });
     await page.exposeFunction('getReceipts',(before,order)=>{
       const first=delivered?{...pending,status:'delivered',creditedAt:createdAt}:{...pending,requested};
-      const orders=order ? [first,older].filter(o=>o.orderId===order) : [before?older:first];
+      const orders=order ? [first,older,expired].filter(o=>o.orderId===order) : before?[older,expired]:[first];
       return {orders,next:before || order ? null : first.orderId};
     });
     await page.exposeFunction('requestCheck',id=>{
@@ -138,6 +139,10 @@ export async function checkPurchases(browser) {
     await action('older').click();
     await row(older.orderId).waitFor();
     assert.match(await row(older.orderId).innerText(),/refund/i);
+    await row(expired.orderId).click();
+    await dialog.getByText(/expired without payment/).waitFor();
+    assert.equal(await action('recover').count(),0);
+    assert.equal(await page.locator('#stBalance').innerText(),'75 ST');
     await fits();
     await action('close').click();
     await open.click();

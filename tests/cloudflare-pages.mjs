@@ -23,6 +23,7 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/scanborn-stripe-test/index.ts','docs/stripe-sandbox.md',
       'supabase/functions/_shared/stripe-wallet.mjs','supabase/functions/_shared/stripe-adjustments.mjs',
       'supabase/migrations/20261229225000_purchase_history.sql','docs/stripe-wallet.md',
+      'supabase/migrations/20261229231500_purchase_controls.sql','supabase/checks/stripe-readiness.sql',
       'supabase/functions/scanborn-wild-battle/index.ts','balance/check.mjs','docs','node_modules']) {
       assert.ok(!isPublicFile(file) && !existsSync(join(output,file)),file);
     }
