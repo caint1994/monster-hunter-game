@@ -25,8 +25,8 @@ function withPassive(name,id){
   }
   throw Error(name+" missing "+id);
 }
-test("57 species each have three reachable passives, one hidden and stable on reload",()=>{
-  assert.equal(c.roster.length,57);
+test("62 species each have three reachable passives, one hidden and stable on reload",()=>{
+  assert.equal(c.roster.length,62);
   for(const m of c.roster){
     const opts=c.passiveOptions(m);
     assert.equal(new Set(opts.map(o=>o.id)).size,3);

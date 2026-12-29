@@ -23,6 +23,10 @@ const next = await readFile(new URL("supabase/migrations/20261228211500_four_sca
 const entries = JSON.parse(next.match(/entries jsonb := '(\[[^'\n]+\])';/)[1]);
 assert.deepEqual(entries.map(entry=>entry.id),["rimebell","frillure","wreckhelm","hypnook"]);
 catalog.families.push(...entries);
+const five = await readFile(new URL("supabase/migrations/20261229014000_five_scanborn.sql",root),"utf8");
+const additions = JSON.parse(five.match(/entries jsonb := '(\[[^'\n]+\])';/)[1]);
+assert.deepEqual(additions.map(entry=>entry.id),["sicklecap","phantarc","spartant","ginkata","wickid"]);
+catalog.families.push(...additions);
 const game = await readFile(new URL("script.js",root), "utf8");
 const expectedSpecies = Object.keys(JSON.parse(game.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
 const fixture = `
@@ -258,13 +262,13 @@ test("mobile inbox and developer preview fit without horizontal scrolling", asyn
 });
 
 
-test("all 57 canonical species appear by name on mobile and choice survives review", async () => {
+test("all 62 canonical species appear by name on mobile and choice survives review", async () => {
   const {page,context} = await visit("", true);
   try {
     await page.click("#giftDeveloperTab");
     assert.equal(await page.locator("#giftSpecies").isVisible(), true);
     const names = await page.locator("#giftSpecies option").evaluateAll(options => options.map(o=>o.value).filter(Boolean));
-    assert.equal(names.length, 57);
+    assert.equal(names.length, 62);
     assert.deepEqual([...names].sort(), expectedSpecies);
     await page.fill("#giftRecipient","player@example.test");
     await page.selectOption("#giftSpecies","Thundoraptor");
