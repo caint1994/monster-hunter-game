@@ -2086,7 +2086,7 @@ function rootFx(t,l,b,w,h){
 
 // ── grove-ui.js ──
 'use strict';
-// Stones, root-weaving puzzle and the hidden machine.
+// Stones, living bridge and the hidden machine.
 function woodMark(k,x,y,r){
  g.save();g.translate(x,y);g.scale(r/20,r/20);
  if(k==='dew'){
@@ -2137,52 +2137,6 @@ function imprintScreen(d){
  text(clue[d.kind],cx,b-108,15,cream,'center',700,w-33);
  text(count===3?'All three marks are ready.':'The ink sinks into the paper.',cx,b-84,14,dim,'center',600,w-28);
  button(x+16,b-63,w-32,46,count===3?'Go to the seal':'Find next stone',()=>go(treeGoal().target))
-}
-function vineScreen(d){
- const wide=H<494&&W>=500;
- const {x,y,w,h,b,cx}=centered(wide?669:434,578);
- const size=Math.floor(Math.min((wide?w*.48:w-28)/5,(h-(wide?24:218))/5,67));
- const left=wide?x+13:cx-size*2.5,top=wide?y+(h-5*size)/2:y+107;
- const u=wide?left+size*5+14:x+15,ww=x+w-u-15,mid=u+ww/2;
- text('Root seal',u+3,y+29,21,cream);closeButton(x+w-28,y+27);
- text('Grow from the seed. No crossing.',mid,y+57,14,aqua,'center',700,ww);
- const keys=['dew','fern','sun','bloom'];
- const label=['Dew','Fern','Sun','Bloom'];
- const next=vineGoal.find(v=>!d.path.includes(v));
- keys.forEach((k,i)=>{
-  const xx=u+ww*(i+.5)/4,yy=y+(wide?104:82),done=d.path.includes(vineGoal[i]);
-  woodMark(k,xx-(wide?0:ww*.090),yy,wide?15:8);
-  text(done?'✓':label[i],xx+(wide?0:10),yy+(wide?28:0),13,done?aqua:next===vineGoal[i]?gold:cream,'center',800,ww/4-(wide?12:26))
- });
- const xx=n=>left+(n%5+.5)*size,yy=n=>top+(Math.floor(n/5)+.5)*size,options=vineChoices(d.path);
- for(let n=0;n<25;n++){
-  const a=xx(n),v=yy(n),used=d.path.includes(n),rock=vineRocks.includes(n),legal=options.includes(n),hint=d.hint===n;
-  box(a-size*.46,v-size*.46,size*.92,size*.92,8,rock?'#152339':used?'#215c4d':hint?'#76733a':legal?'#295a65':'#193147',hint?gold:legal?'#7ee7da':used?'#4d9473':'#334d5c',hint?3:1.4);
-  if(rock){
-   shape([[a-size*.28,v+size*.18],[a-size*.19,v-size*.15],[a+size*.04,v-size*.22],[a+size*.24,v-size*.10],[a+size*.3,v+size*.18]],'#40556a','#243347',2);
-   shape([[a-size*.24,v+size*.11],[a-size*.19,v-size*.15],[a+size*.04,v-size*.22],[a+size*.1,v-size*.15],[a-size*.08,v-size*.08]],'#6d8690')
-  }else if(legal)disk(a,v,4,hint?gold:'#7fd6bf');
-  hit(a-size/2,v-size/2,size,size,'Cell '+n,()=>vineStep(n))
- }
- for(let i=1;i<d.path.length;i++){
-  const a=d.path[i],z=d.path[i-1];
-  for(const [width,color] of [[10,'#0c4442'],[7,'#92d848'],[2,'#e3ff9a']]){
-   g.beginPath();g.moveTo(xx(z),yy(z));g.lineTo(xx(a),yy(a));g.lineWidth=width;g.strokeStyle=color;g.lineCap='round';g.stroke()
-  }
- }
- vineGoal.forEach((n,i)=>{
-  const a=xx(n),v=yy(n);disk(a,v,size*.33,'#173642',d.path.includes(n)?aqua:n===next?gold:border,2);
-  woodMark(keys[i],a,v,size*.235)
- });
- disk(xx(22),yy(22),size*.18,'#9c5b36','#ffd990',2);
- const end=d.path.at(-1);
- disk(xx(end),yy(end),size*.34,'#dbff9629','#f2ffca',2);
- if(!vineGoal.includes(end))disk(xx(end),yy(end),size*.14,'#f8f2a6');
- const by=b-61;
- text(d.note,mid,by-24,14,d.hint!==null?gold:cream,'center',700,ww);
- if(wide&&h>=340)text('Tap the previous square to undo.',mid,y+168,14,dim,'center',600,ww);
- button(u,by,(ww-9)/2,45,'Undo',()=>vineStep(-1),d.path.length===1?'off':d.hint===-1?'gold':'subtle');
- button(mid+4.5,by,(ww-9)/2,45,'Hint',()=>vineStep('hint'),'sea')
 }
 function sproutScreen(d){
  const {x,y,w,h,cx,b}=centered(430,525);

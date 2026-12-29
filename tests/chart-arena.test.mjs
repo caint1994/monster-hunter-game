@@ -33,18 +33,21 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest');
+  function back(){
+    assert.equal(run('modal?.type'),'harbour');
+    pending=undefined;
+    run('closePanel()');
+  }
   function solve(index,section='harbour'){
     assert.equal(requests.length,0,'Battle started before solving puzzle '+index);
     assert.equal(pending?.index,index);
-    assert.equal(run('modal?.type'),'harbour');
     assert.equal(pending.section,section);
     const {onSolved,completed}=pending;
-    pending=undefined;
     completed.add(index);
-    run('closePanel()');
+    back();
     onSolved();
-    if(section==='ember')run('remember(true)');
+    if(section==='ember'||section==='forest')run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -54,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -76,7 +79,7 @@ function world(){
     run('resumeArenaScene()');
     return writes.at(-1);
   }
-  return {run,chartHost,settle,requests,writes,solve};
+  return {run,chartHost,settle,requests,writes,solve,back};
 }
 
 test('all 90 rival battles use the advertised squads and open each road only on the final win',()=>{
@@ -110,7 +113,9 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('cut:blazetail').roads.cut.clear,true);
       }
       if(i===3&&n===3){
-        run("meetRoad(objectFor('fernGuide'));meetRoad(objectFor('fernTag'));meetRoad(objectFor('fernBeast'));fern.engage()");
+        run("meetRoad(objectFor('fernGuide'));meetRoad(objectFor('fernTag'))");
+        solve(3,'forest');
+        run("meetRoad(objectFor('fernBeast'));fern.engage()");
         assert.equal(settle('fern:briarhorn').roads.fern.clear,true);
       }
       if(i===4&&n===3){
@@ -628,7 +633,7 @@ test('fireglass caches stay unique and healing spends a kit only when the party 
 });
 
 test('Fernway gates require the four main duels and rescuing Briarhorn, never optional wins',()=>{
- const {run,settle,requests}=world();
+ const {run,settle,requests,solve,back}=world();
  run("scene='trail';world={post:{x:11,y:23}};progress.roads=restoreRoads({stage:4,roads:{active:3,won:[0,1,2]}})");
  const meet=kind=>run("meetRoad(objectFor('"+kind+"'))");
  const fight=kind=>{meet(kind);run('fern.engage()')};
@@ -637,6 +642,7 @@ test('Fernway gates require the four main duels and rescuing Briarhorn, never op
   meet(n?'roadRival'+n:'roadRival');run('challengeRoad(3)');settle('route:3'+(n?':'+n:''))
  };
  check(18,'roadRival');
+ meet('fernAltar0');assert.notEqual(run('modal?.type'),'harbour');
  fight('fernLyle');assert.equal(requests.length,0);
  main(0);check(40,'roadRival1');
  fight('fernLyle');settle('fern:lyle',{won:false});
@@ -650,7 +656,10 @@ test('Fernway gates require the four main duels and rescuing Briarhorn, never op
  assert.equal(run("!!objectFor('fernBeast')"),false);
  meet('fernTag');check(73,'fernGuide');
  meet('fernGuide');check(73,'fernTag');
- meet('fernTag');check(73,'fernBeast');
+ meet('fernTag');back();check(73,'fernTag');
+ assert.equal(run("!!objectFor('fernBeast')"),false);
+ meet('fernTag');solve(3,'forest');check(73,'fernBeast');
+ meet('fernTag');assert.equal(run('modal.page'),'tag');
  fight('fernSyl');settle('fern:syl');check(73,'fernBeast');
  fight('fernBeast');settle('fern:briarhorn',{won:false});check(73,'fernBeast');
  fight('fernBeast');const save=settle('fern:briarhorn');
@@ -664,7 +673,7 @@ test('Fernway gates require the four main duels and rescuing Briarhorn, never op
 });
 
 test('Fernway restores completed roads, rejects inaccessible finds and spends each field kit once',()=>{
- const {run,writes,chartHost}=world();
+ const {run,writes,chartHost,solve,back}=world();
  run("scene='trail';world={post:{x:11,y:23}};progress.roads=restoreRoads({stage:4,roads:{active:3,won:[0,1,2,3],back:true}})");
  assert.equal(run("roadGoal().target"),'westRoad');
  assert.equal(run('progress.roads.fern.clear'),true);
@@ -676,8 +685,13 @@ test('Fernway restores completed roads, rejects inaccessible finds and spends ea
  chartHost.party=action=>action==='centre'?++healed:{order:['A'],roster:[{code:'A',hp:2,max:50}]};
  run('const towns={refreshAfterBattle(){}};fern.heal();fern.heal()');
  assert.equal(healed,1);
- for(const n of [1,0,2,0]){
-  run("meetRoad(objectFor('fernAltar"+n+"'));for(let i=0;i<3;i++)for(let j=0;j<3&&modal.dials[i];j++)fern.turn(i);fern.turn(1)")
+ const altar=n=>run("meetRoad(objectFor('fernAltar"+n+"'))");
+ altar(1);back();
+ assert.equal(run('progress.roads.fern.lit.length'),0);
+ for(const n of [1,0,2]){
+  altar(n);solve(n,'forest');
+  assert.ok(writes.at(-1).roads.fern.lit.includes(n));
+  altar(n);assert.equal(run('modal.type'),'fernAltar');
  }
  assert.deepEqual([...run('progress.roads=restoreRoads(progress);progress.roads.fern.lit')],[0,1,2]);
  assert.equal(run('fern.kits()'),0);
@@ -702,8 +716,37 @@ function forest(){
  return w
 }
 
+test('forest saves recover older story clears and keep each difficulty’s Perfect flags independent',()=>{
+ const {run,chartHost}=world();
+ const base=JSON.parse(run('JSON.stringify(previewCheckpoint())'));
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6];
+ const roads={active:-1,won:[0,1,2,3],fern:{lit:[0,1,2]}};
+ const old=load({...base,area:'root',roads,wood:{...base.wood,hollow:{chimes:true}},field:{cleared:[4]}});
+ assert.equal(old.area,'root');assert.ok(old.wood.sigil);
+ assert.deepEqual(old.forest,{won:all,boards:{},targets:true,standard:{won:all,perfect:[]},expert:{won:[],perfect:[]}});
+ assert.deepEqual(load(old).forest,old.forest);
+ const partial=load({...base,area:'wood',roads:{...roads,fern:{lit:[0,2]}},
+  field:{seed:111,cleared:[0,1,2,3]},wood:{...base.wood,runes:['dew','sun'],hollow:{trace:2,water:true}},
+  forest:{won:all,targets:false,boards:{0:'finished',1:'pending',5:'x'.repeat(4097),6:{}},
+   standard:{won:[0,2,4,5],perfect:[0,0,1,3,5,9]},expert:{won:[2,3,6],perfect:[0,2,2,3,6]}}});
+ assert.equal(partial.wood.open,false);
+ assert.deepEqual(partial.forest,{won:[0,2,3,4],boards:{1:'pending'},targets:false,
+  standard:{won:[0,2,4],perfect:[0]},expert:{won:[2,3],perfect:[2,3]}});
+ assert.deepEqual(load(partial).forest,partial.forest);
+ const firstGate=load({...base,area:'trail',wood:{},roads:{active:3,won:[0,1,2],beaten:[2,3,3,1],
+  fern:{lit:[0,1,2],trace:2,clear:true}},forest:{won:all,expert:{won:all,perfect:all}}});
+ assert.deepEqual(firstGate.forest.won,[0]);assert.deepEqual(firstGate.forest.expert.perfect,[0]);
+ assert.equal(firstGate.roads.fern.clear,false);
+ const start=load({stage:0,field:{cleared:[4]},forest:{won:all,expert:{won:all,perfect:all}}});
+ assert.deepEqual(start.forest,{won:[],boards:{},targets:true,standard:{won:[],perfect:[]},expert:{won:[],perfect:[]}})
+});
+
 test('Verdant Hollow requires the nursery sluice and Blazetail before growing a new bridge',()=>{
- const {run,writes}=forest();
+ const {run,writes,solve,back}=forest();
  const meet=k=>run("interact(objectFor('"+k+"'))");
  const next=()=>run('objective().target');
  run("progress.wood.runes=['dew','fern','sun']");
@@ -714,17 +757,28 @@ test('Verdant Hollow requires the nursery sluice and Blazetail before growing a 
  assert.equal(writes.length,0);
  meet('nursery');assert.equal(next(),'seedBag');
  meet('seedBag');assert.equal(next(),'gardenGate');
- meet('gardenGate');
- run('for(const n of [0,0,1,2,2])hollow.tap(n)');
+ meet('gardenGate');back();
  assert.equal(run('hollow.water()'),false);
- run('hollow.tap(2)');
+ assert.equal(next(),'gardenGate');
+ meet('gardenGate');solve(4,'forest');
+ assert.equal(run('modal.page'),'flood');
  assert.equal(writes.at(-1).wood.hollow.water,true);
  assert.equal(next(),'escapee');
  meet('seal');assert.equal(run('progress.wood.open'),false);
  run('progress.field.cleared.push(4)');
  assert.equal(next(),'seal');
  assert.equal(run("!!(objectFor('seedBag')||objectFor('gardenGate'))"),false);
- meet('seal');assert.equal(run('modal.type'),'vine');
+ run("chart=()=>({});progress.wood.runes.pop()");
+ meet('seal');assert.equal(run('modal.type'),'dialogue');
+ meet('sun');meet('seal');back();
+ assert.equal(run('progress.wood.open'),false);assert.equal(next(),'seal');
+ meet('seal');solve(6,'forest');
+ assert.equal(run('modal.type'),'sprout');assert.equal(next(),'grove');
+ assert.equal(writes.at(-1).wood.open,true);
+ assert.equal(writes.at(-1).wood.victory,false);
+ const count=writes.length;
+ run('closePanel()');meet('seal');
+ assert.equal(run('modal'),null);assert.equal(writes.length,count);
  const legacy=run("restoreWood({sightings:['Mossback'],wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true}},true,[])");
  assert.ok(legacy.open&&legacy.sigil);
  assert.equal(legacy.hollow.found.length,0)
@@ -746,11 +800,13 @@ test('Verdant Hollow side duels grant one checkpoint per first victory and no st
 });
 
 test('Forest chimes, amber, travel posts and healing survive a reload without duplicate rewards',()=>{
- const {run,chartHost}=forest();
- run(`scene='canopy';hollow.meet(objectFor('windChimes'));hollow.tap(0);hollow.tap(1)`);
- assert.equal(run('modal.steps'),0);
- run('for(const i of [0,2,1,2,0])hollow.tap(i)');
+ const {run,chartHost,solve,back,writes}=forest();
+ const bells=()=>run("scene='canopy';hollow.meet(objectFor('windChimes'))");
+ bells();back();assert.equal(run('progress.wood.hollow.chimes'),false);
+ bells();solve(5,'forest');
  assert.equal(run('progress.wood.hollow.chimes'),true);
+ bells();assert.equal(run('modal.page'),'chimes');assert.equal(writes.length,1);
+ assert.equal(run('progress.wood.open||hollow.water()'),false);
  run(`for(const a of ['wood','canopy','root']){
    scene=a;progress.wood.open=a==='root';
    for(const o of hollow.items().filter(o=>o.kind.startsWith('post')||o.kind.startsWith('amber'))){

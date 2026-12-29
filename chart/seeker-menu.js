@@ -39,6 +39,7 @@ const fieldMenu=(()=>{
     ['harbour','Harbour','Seven puzzles from Genesis City, Sunwake Pier and Brinebell Cove.'],
     ['moonwake','Moonwake','Seven puzzles from Coral Steps and Moonwake Reef. Earn Perfect Move flags on cleared puzzles.'],
     ['ember','Ember Line','Seven puzzles from Cinder Cut and Emberfall. Earn Perfect Move flags on cleared puzzles.'],
+    ['forest','Fernway & Verdant Hollow','Play seven forest puzzles and collect separate Perfect Move flags on Standard and Expert.'],
     ['previous','Back','Return to more options.']
   ];
   const social=[
@@ -69,7 +70,7 @@ const fieldMenu=(()=>{
     breeding:['#f0e9bf','M6 1H10V3H12V6H14V12H12V14H10V15H6V14H4V12H2V6H4V3H6Z','M6 4H9V7H6Z M9 9H13V12H9Z M4 10H6V12H4Z','#33b99c',''],
     dashboard:['#f4835e','M1 7L8 1L15 7V9H13V14H3V9H1Z','M4 8L8 5L12 8V13H4Z','#ffd48c','M7 10H9V14H7Z']
   };
-  const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
+  const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
     const [outer,shape,inside,inner,mark]=art[aliases[key]||key];
     return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="'+outer+'" stroke="#24334a" stroke-width="1.6" d="'+shape+'"/><path fill="'+inner+'" d="'+inside+'"/><path fill="#263654" d="'+mark+'"/></svg>';
@@ -189,6 +190,7 @@ const fieldMenu=(()=>{
     if(key==='harbour')return harbourPuzzles.practice();
     if(key==='moonwake')return reefPuzzles.practice();
     if(key==='ember')return emberPuzzles.practice();
+    if(key==='forest')return forestPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();

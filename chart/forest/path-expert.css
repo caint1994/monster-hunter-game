@@ -1,0 +1,13 @@
+.tag-grid.split-print {
+ grid-template:14% repeat(5,minmax(0,1fr))/14% repeat(5,minmax(0,1fr));
+ gap:.8%;padding:1.25%
+}
+.split-print .tag-count {
+ display:flex;align-items:center;justify-content:center;gap:2px;
+ line-height:1;font-size:clamp(14px,calc(var(--size)*.056),18px)
+}
+.split-print .across-top{flex-direction:column}
+.split-print .along-side{gap:5px}
+.split-print .tag-count b{font-weight:850}
+.root-cell.amber .tile-art{width:80%;height:80%;filter:drop-shadow(0 0 3px #ffbb4880)}
+.root-cell.amber.goal{background:#754025}

@@ -520,7 +520,6 @@ function overlay(d){
   case 'radio':radioScreen();break;
   case 'panorama':lookoutScreen();break;
   case 'imprint':imprintScreen(d);break;
-  case 'vine':vineScreen(d);break;
   case 'sprout':sproutScreen(d);break;
   case 'sigil':sigilScreen(d);break;
   case 'roots':rootsScreen(d);break;
@@ -795,9 +794,7 @@ function keyHandle(e){
  if(modal?.type==='flightCard'&&cloudwalk.key(k)){draw();return}
  if(modal?.type==='ghostCard'&&/^[1-4]$/.test(k)){aurora.choose(Number(k)-1);draw();return}
  if(modal?.type==='spireCard'&&/^[1-3]$/.test(k)){spire.tap(Number(k)-1);draw();return}
- if(modal?.type==='hollowCard'&&/^[1-3]$/.test(k)){hollow.tap(Number(k)-1);draw();return}
  if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
- if(modal?.type==='fernAltar'&&/^[1-3]$/.test(k)){fern.turn(Number(k)-1);draw();return}
  if(modal?.type==='copperRelay'&&/^[0-9]$/.test(k)){copper.turn((Number(k)+9)%10);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
  if(modal?.type==='brineTune'&&k!=='escape'){brine.key(k);draw();return}
@@ -812,15 +809,6 @@ function keyHandle(e){
   draw();return
  }
  if(modal?.type==='pass'){if(['escape','enter',' ','e'].includes(k)){passEnd();draw()}return}
- if(modal?.type==='vine'&&k!=='escape'){
-  if(dir){
-   const [dx,dy]=dirs[dir],p=modal.path.at(-1);
-   if(p%5+dx>=0&&p%5+dx<5&&p+dy*5>=0&&p+dy*5<25)vineStep(p+dx+dy*5)
-  }else if(k==='h')vineStep('hint');
-  else if(k==='1')vineStep(-1);
-  else if(['e','enter',' '].includes(k))vineStep(modal.hint??'hint');
-  draw();return
- }
  if(modal?.type==='lift'){if(['escape','enter',' ','e'].includes(k)){alight();draw()}return}
  if(modal?.type==='coolant'&&k!=='escape'){
   if(/^[1-7]$/.test(k))coolant(Number(k)-1);
