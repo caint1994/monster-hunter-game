@@ -1205,6 +1205,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "researchSection") renderResearch();
     if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "trainingSection") renderTrainingCentre();
+    else window.ScanbornTraining?.close();
     if (sectionId === "marketplaceSection") {
       renderMarketplace();
       tokenMarket?.open(initialTab);
@@ -5570,20 +5571,50 @@ document.addEventListener("DOMContentLoaded", async () => {
   function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
   let trainingMonsterCode=null;
   function statPracticeRequired(points){return points<3?3:points<6?5:points<9?8:12;}
-  function completeStatPractice(monster,key){
-    if(!statCrystalKeys.includes(key)||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||!collectionWritable)return false;
+  function trainingProgress(monster,key){
+    const value=monster.statPractice?.[key];
+    return Number.isInteger(value)?Math.min(49,Math.max(0,value)):0;
+  }
+  function canTrain(monster,key,allocation,replay){
+    return statCrystalKeys.includes(key)&&collection.includes(monster)&&!monster.reserved&&
+      !monsterBusy(monster)&&collectionWritable&&
+      (replay||(allocation[key]<10&&Object.values(allocation).reduce((a,b)=>a+b,0)<Math.min(30,Math.floor(monster.level/3))));
+  }
+
+  function completeStatPractice(monster,key,points,tier,replay,result,ms){
     const current=trainingAllocation(monster);
-    if(current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return false;
-    const previous=monster.statPractice;
-    const required=statPracticeRequired(current[key]);
-    // Old sessions may already exceed the new threshold. Carry the excess
-    // forward, awarding at most one point per win under the same level cap.
-    const raw=previous?.[key],progress=Number.isInteger(raw)?Math.max(0,Math.min(49,raw)):0;
-    const earned=progress+1>=required;
-    monster.statPractice={...previous,[key]:progress+1-(earned?required:0)};
-    const ok=earned?applyStatUpgrade(monster,key):saveCollection();
-    if(!ok){if(previous===undefined)delete monster.statPractice;else monster.statPractice=previous;}
-    return ok;
+    if(current[key]!==points||!canTrain(monster,key,current,replay))return null;
+
+    // Save the record, credits and optional stat increase together. Even legacy
+    // surplus practice can only buy a single upgrade per successful set.
+    const credits=replay?0:result.credits;
+    const required=statPracticeRequired(points);
+    const total=trainingProgress(monster,key)+credits;
+    const earned=credits>0&&total>=required;
+    const remaining=earned?total-required:total;
+    const changes={};
+    if(credits)changes.statPractice={...monster.statPractice,[key]:remaining};
+    if(earned)changes.statTraining={...current,[key]:points+1};
+    if(result.newBest){
+      const best=result.score===5?{score:5,ms}:{score:result.score};
+      const records=monster.trainingBests;
+      changes.trainingBests={...records,[key]:{...records?.[key],[tier]:best}};
+    }
+    if(Object.keys(changes).length){
+      const updated={...monster,...changes};
+      if(!saveCollection(collection.map(m=>m===monster?updated:m)))return null;
+      const before={...monster};
+      Object.assign(monster,changes);
+      if(earned){
+        progressionMonster(before,monster,{stat:key,from:points,to:points+1});
+        renderCollection();
+      }
+    }
+    const allocation=trainingAllocation(monster);
+    const detail=replay?"Record attempt · No credits spent or earned":
+      earned?"+"+credits+" credits · "+trainingStatNames[key]+" +"+points+"% → +"+(points+1)+"%":
+      credits?"+"+credits+" credits · "+remaining+"/"+required+" toward +1%":"Practice unchanged · "+remaining+"/"+required+" credits";
+    return {detail,canRetry:canTrain(monster,key,allocation,replay)};
   }
   function applyStatUpgrade(monster,key,item=null){
     if(!statCrystalKeys.includes(key)||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||!collectionWritable)return false;
@@ -5600,71 +5631,38 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(item){try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[item]:inventory[item]+1}));inventory[item]++;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}}
     return false;
   }
-  function startStatChallenge(monster,key){
-    const panel=document.getElementById("trainingCentreContent");
-    if(!panel||!statCrystalKeys.includes(key)||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||!collectionWritable)return;
-    const allocation=trainingAllocation(monster),points=allocation[key];
-    if(points>=10||Object.values(allocation).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return;
-    panel.replaceChildren();
-    const heading=document.createElement("h3");heading.textContent="TRAINING CHALLENGE";
-    const prompt=document.createElement("p"),controls=document.createElement("div"),cancel=document.createElement("button");
-    cancel.textContent="CANCEL";cancel.onclick=()=>{finished=true;renderTrainingCentre();};
-    panel.append(heading,prompt,controls,cancel);
-    let finished=false,round=0;
-    const rounds=points<3?3:points<6?4:points<9?5:7;
-    const symbols=["▲","●","■","◆","★","✚"];
-    function finish(success){
-      if(finished)return;finished=true;
-      const saved=success&&completeStatPractice(monster,key);
-      renderCollection();renderTrainingCentre();
-      const notice=document.createElement("p");notice.textContent=saved?"Challenge completed! Training progress saved.":success?"Progress could not be saved.":"Challenge failed. Try again.";
-      panel.prepend(notice);
-    }
-    function next(){
-      if(finished)return;
-      controls.replaceChildren();
-      const limit=points<3?2500:points<6?2000:points<9?1500:1000;
-      const prefix="Round "+(round+1)+"/"+rounds+" • ";
-      let answered=false;
-      function answer(ok){if(finished||answered)return;answered=true;if(!ok){finish(false);return;}round++;if(round>=rounds)finish(true);else next();}
-      function choice(label,fn){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{if(!finished&&!answered)fn();};controls.append(b);return b;}
-      if(["hp","attack","defence"].includes(key)){
-        const meter=document.createElement("progress");meter.max=100;meter.value=0;controls.append(meter);
-        const target=key==="hp"?45+Math.floor(Math.random()*11):key==="attack"?85:25+Math.floor(Math.random()*51);
-        const tolerance=points<3?12:points<6?9:points<9?6:4;
-        const start=Date.now(),period=key==="defence"?1800:2400;
-        const value=()=>{const phase=((Date.now()-start)%period)/period;return Math.round(100*(1-Math.abs(2*phase-1)));};
-        prompt.textContent=prefix+(key==="hp"?"Stabilise stamina":key==="attack"?"Strike at peak power":"Block incoming strike")+" at "+target+" ± "+tolerance;
-        choice(key==="hp"?"STABILISE":key==="attack"?"STRIKE":"BLOCK",()=>answer(Math.abs(value()-target)<=tolerance&&Date.now()-start<=period*2));
-        function tick(){if(finished||answered)return;meter.value=value();if(Date.now()-start>period*2){answer(false);return;}window.requestAnimationFrame?.(tick);}
-        tick();return;
-      }
-      if(key==="specialAttack"){
-        const enemy=standardTypes[Math.floor(Math.random()*standardTypes.length)],start=Date.now();
-        const correct=weakTo[enemy][Math.floor(Math.random()*2)];
-        const choices=standardTypes.filter(t=>!weakTo[enemy].includes(t));
-        for(let i=0;i<3;i++){const j=i+Math.floor(Math.random()*(choices.length-i));[choices[i],choices[j]]=[choices[j],choices[i]];}
-        const answers=choices.slice(0,3);
-        answers.splice(Math.floor(Math.random()*4),0,correct);
-        prompt.textContent=prefix+"Which type beats "+battleTypeNames[enemy]+"?";
-        for(const type of answers)choice(battleTypeNames[type],()=>answer(type===correct&&Date.now()-start<=limit+1000));
-        return;
-      }
-      if(key==="specialDefence"){
-        const length=points<3?3:points<6?4:points<9?5:6;
-        const sequence=Array.from({length},()=>Math.floor(Math.random()*symbols.length));
-        prompt.textContent=prefix+"Memorise "+sequence.map(i=>symbols[i]).join(" ");
-        choice("READY",()=>{controls.replaceChildren();prompt.textContent=prefix+"Repeat the sequence";let index=0;const start=Date.now();for(let i=0;i<symbols.length;i++)choice(symbols[i],()=>{if(sequence[index]!==i||Date.now()-start>limit*length){answer(false);return;}index++;if(index===length)answer(true);});});
-        return;
-      }
-      prompt.textContent=prefix+"Wait for the target";
-      const b=choice("WAIT…",()=>answer(false));
-      const delay=500+Math.floor(Math.random()*1500);
-      setTimeout(()=>{if(finished||answered)return;const start=Date.now();b.textContent="TAP NOW!";prompt.textContent=prefix+"React!";b.onclick=()=>answer(Date.now()-start<=(points<3?900:points<6?700:points<9?500:350));},delay);
-    }
-    next();
+  function startStatChallenge(monster,key,replayTier=null){
+    const centre=window.ScanbornTraining;
+    const allocation=trainingAllocation(monster);
+    const replay=replayTier!==null,points=allocation[key];
+    if(!centre||!window.ScanbornTrainingDrills||currentSection!=="trainingSection"||
+      !canTrain(monster,key,allocation,replay))return;
+    const tier=replay?replayTier:centre.tierFor(points);
+    const beats=Object.fromEntries(standardTypes.map(type=>[
+      battleTypeNames[type],battleTypeBeats[type].map(target=>battleTypeNames[target])
+    ]));
+    let settled=false;
+    centre.open({
+      key,monster,tier,replay,beats,stat:trainingStatNames[key],
+      progress:trainingProgress(monster,key),required:statPracticeRequired(points),
+      portrait:createArtwork(monster,true),
+      settle(result,ms){
+        if(settled||currentSection!=="trainingSection"||trainingMonsterCode!==monster.barcode)return null;
+        settled=true;
+        return completeStatPractice(monster,key,points,tier,replay,result,ms);
+      },
+      leave(){
+        renderTrainingCentre();
+        const row=document.querySelector('.stat-training-card[data-training-stat="'+key+'"]');
+        row?.scrollIntoView?.({block:"center"});
+        row?.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+      },
+      again:()=>startStatChallenge(monster,key,replayTier)
+    });
   }
   function renderTrainingCentre(){
+    const centre=window.ScanbornTraining;
+    centre?.close();
     const panel=document.getElementById("trainingCentreContent");if(!panel)return;
     panel.replaceChildren();
     const available = activeMonsters();
@@ -5731,6 +5729,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const trainingHelp=document.createElement("p");trainingHelp.className="unlock-requirement";
     trainingHelp.textContent=busy?"Finish the battle or expedition before training this Scanborn.":!collectionWritable?"Collection storage unavailable.":spent>=30?"All 30 lifetime training points used.":spent>=budget?"Next training point unlocks at Level "+((spent+1)*3)+".":"You have "+(budget-spent)+" training point"+(budget-spent===1?"":"s")+" available. Each stat is capped at 10%.";
     trainingPanel.append(trainingHelp);
+    if(centre&&window.ScanbornTrainingDrills){
+      trainingPanel.append(centre.records(monster,allocation,busy||!collectionWritable,
+        (key,tier)=>startStatChallenge(monster,key,tier)));
+    }else{
+      const warning=document.createElement("p");
+      warning.textContent="Training games could not load. Reload to try again. Crystals still work.";
+      trainingPanel.append(warning);
+    }
     if(spent===30){
       const medal=document.createElement("strong");medal.textContent="🏅 MASTER TRAINED";
       const chip=document.createElement("button");chip.type="button";
@@ -5741,17 +5747,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
       const button=document.createElement("button");
       const required=statPracticeRequired(allocation[key]);
-      const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(49,monster.statPractice[key])):0;
-      button.textContent=label+" +"+allocation[key]+"% / 10% • Potential +"+individualPotential(monster,key)+"% • SESSION "+Math.min(required,progress)+"/"+required+(progress>=required?" · Win to use saved practice ("+progress+")":"");
+      const progress=trainingProgress(monster,key);
+      const tier=centre?.tierFor(allocation[key]);
+      const drill=centre?centre.nameFor(key)+" · "+centre.tierName(tier):label;
+      button.textContent=drill+" · "+label+" +"+allocation[key]+"%";
       button.disabled=busy||spent>=budget||allocation[key]>=10||!collectionWritable;
       button.addEventListener("click",()=>startStatChallenge(monster,key));
       const id="stat_"+key;
       const crystal=document.createElement("button");
       crystal.textContent="USE "+itemCatalog[id].name+" • OWNED "+inventory[id];
       crystal.disabled=button.disabled||!inventoryWritable||inventory[id]<=0;
+      button.disabled=button.disabled||!centre||!window.ScanbornTrainingDrills;
       if(allocation[key]>=10){button.textContent+=" · STAT MAX";crystal.textContent+=" · STAT MAX";}
       else if(!inventory[id])crystal.textContent+=" · Scan for crystals";
       const row=document.createElement("div");row.className="stat-training-card";
+      row.dataset.trainingStat=key;
       const statPreview=document.createElement("p");statPreview.className="stat-training-preview";
       const statNames={hp:"HP",attack:"Attack",defence:"Defence",specialAttack:"Special Attack",specialDefence:"Special Defence",speed:"Speed"};
       const name=statNames[key];
@@ -5772,7 +5782,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           const success=document.createElement("p");success.setAttribute("role","status");success.textContent=name+" training saved. "+inventory[id]+" matching crystals remain.";panel.prepend(success);
         }else notice.textContent="Training could not be saved. Check available points and Save & Recovery.";
       });
-      row.append(statPreview,practice,button,crystal,notice);trainingPanel.append(row);
+      const info=document.createElement("div");info.className="training-credit-info";
+      info.textContent="Potential +"+individualPotential(monster,key)+"% · "+
+        (allocation[key]>=10?"Fully trained":progress+"/"+required+" credits"+(progress>=required?" · Pass to use saved credits":""));
+      const record=document.createElement("div");record.className="training-best";
+      record.textContent=centre?.recordLabel(monster,key,tier)||"";
+      row.append(statPreview,info,practice,button,record,crystal,notice);
+      trainingPanel.append(row);
 
     }
     panel.append(trainingPanel);
