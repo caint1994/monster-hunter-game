@@ -161,6 +161,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   const battle=el("div","battle",boss,stageBox,bar,comment,actions,controls,squad,foot);
   let view="Battle",element="aqua",live=null,practice=null,lastAction="",closed=false;
   let serial=0,showingSeeker=false,enteredRaid=null;
+  let score="";
   let sending=false,reading=false,offline=false,interval,pending,lastActive=Date.now();
   const entries=new Map(),abort=new AbortController();
   const signal=abort.signal;
@@ -176,9 +177,23 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   root.append(head,nav,content);
   document.body.append(root);
   let stage;
+  function syncMusic(keepResult=true){
+    const inBattle=!closed&&root.open&&view==="Battle"&&!offline&&live;
+    // Keep the result cue through redraws. A new fight or leaving Battle ends it.
+    const playing=inBattle&&active(practice||live);
+    if(keepResult&&inBattle&&!playing&&score==="result")return;
+    const next=playing?"boss":"";
+    if(score===next)return;
+    score=next;
+    try{
+      if(shell.getClientRects().length)window.ScanbornMusic?.scene?.(next||"home",true);
+    }catch{/* Audio is optional. */}
+  }
   function close(reason){
     if(closed)return;
     closed=true;
+    syncMusic();
+    shell.removeAttribute("data-club-raid");
     stopCries();
     if(showingSeeker)seekerEnding.cancel();
     clearTimeout(interval);pending?.abort();abort.abort();observer.disconnect();stage?.destroy();
@@ -209,6 +224,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   function endPractice(paint=true){
     stopCries();
     practice=null;lastAction="";element=live.weak;
+    if(paint)syncMusic(false);
     if(paint){render();content.scrollTop=0;void update()}
   }
   function enable(){
@@ -225,6 +241,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   }
   function render(){
     if(closed)return;
+    syncMusic();
     enable();clock();
     for(const [tab,b] of tabs)b.setAttribute("aria-pressed",String(tab===view));
     if(!live||offline){
@@ -317,12 +334,22 @@ export function openRaid({shell,request,onClose,seekerEnding}){
     }
     try{
       await stage.play({move:key,element,phase:prior.phase,hit:s.hit,taken:s.taken,won,lost});
-      if((won||lost)&&seekerEnding&&current()){
+    }catch{/* The confirmed turn still stands if the animation is interrupted. */}
+    if(!(won||lost)||!current())return;
+    // A knockout can roll directly into a fresh attempt. Keep the boss loop
+    // queued in that case, even if the server redraws us during the cue.
+    const resume=active(s);
+    score=resume?"boss":"result";
+    try{
+      window.ScanbornMusic?.cue?.(won?"victory":"defeat",s.practice?null:"raid-"+s.event+"-"+s.me.step,resume?"boss":"home");
+    }catch{/* Audio is optional. */}
+    if(seekerEnding){
+      try{
         showingSeeker=true;
         await seekerEnding.play(won,current);
-      }
-    }catch{/* The confirmed turn still stands if the animation is interrupted. */}
-    finally{showingSeeker=false}
+      }catch{/* Optional art. */}
+      finally{showingSeeker=false}
+    }
   }
   async function update(){
     if(closed||sending||reading)return;
@@ -399,6 +426,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   }
   try{
     root.showModal();
+    shell.setAttribute("data-club-raid","");
     stage=createRaidStage(stageBox);
     render();
     observer.observe(shell,{attributes:true,attributeFilter:["style","hidden"]});

@@ -7,6 +7,28 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
   const max=beta?3:16;
   const back=byId('storyReturn');
   let active=null,sessionOnly=false,slot=null,timer,parked=false,ready=false,resumeWorld,storyLocation;
+  // Rooms inherit their entrance region. All 15 roads share the 'trail' scene,
+  // so use their stable journey IDs in either direction.
+  const regionMusic={
+    city:'town',coast:'coast',cove:'coast',reef:'deep',shrine:'deep',
+    ember:'forge',mine:'forge',heart:'forge',wood:'grove',canopy:'grove',root:'grove',
+    spire:'sky',grid:'forge',summit:'sky',pass:'sky',icefall:'sky',glacier:'sky',icevault:'sky',
+    reach:'sky',aerie:'sky',eye:'sky',iron:'forge',tunnels:'forge',foundry:'forge',
+    fen:'grove',ruins:'deep',sanctum:'deep',dusk:'deep',clockworks:'deep',beacon:'deep',nightferry:'deep',
+    starfall:'sky',starGallery:'sky',orrery:'sky',undersea:'deep',oldtown:'deep',archive:'deep',
+    emberdeep:'forge',crucible:'forge',wellspring:'grove',sourcehall:'grove',awakening:'vault',skyvault:'vault'
+  };
+  const roadMusic=[
+    'coast','coast','forge','grove','sky',  // Sunwake Pier to Copper Heights
+    'sky','sky','forge','grove','coast',    // Aurora Spine to Beacon Strait
+    'coast','deep','forge','grove','vault'  // Mirror Shoals to Dawn Ascent
+  ];
+  let storyTrack,playingTrack;
+  function syncMusic(){
+    if(!ready||parked||!storyTrack||storyTrack===playingTrack)return;
+    playingTrack=storyTrack;
+    window.ScanbornMusic?.scene?.(storyTrack,true);
+  }
   const warning=byId('guardianPrompt');
   let prepare,decision=null;
   function choose(action){
@@ -75,7 +97,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     try{if(ready)label=storyLocation?.()}catch{}
     const context=typeof label==='string'&&label.length<=80&&
       /^(?:Chapter \d{2}|Route \d{2}|Preview) · [^\r\n]+$/.test(label)?' · '+label:'';
-    parked=true;
+    parked=true;playingTrack=null;
     document.documentElement.classList.add('story-away');
     hide();
     back.hidden=false;
@@ -88,6 +110,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     document.documentElement.classList.add('chart-playing');
     if(ready){
       resumeWorld?.();
+      syncMusic();
       active.focus({preventScroll:true});
     }
   }
@@ -118,6 +141,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     clearTimeout(timer);
     child.remove();
     parked=false;ready=false;resumeWorld=null;storyLocation=null;
+    if(playingTrack)window.ScanbornMusic?.scene?.('home',true);
+    storyTrack=playingTrack=null;
     document.documentElement.classList.remove('story-away');
     back.hidden=false;
     back.textContent='Open story';
@@ -627,6 +652,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     }
     const bridge=Object.freeze({
       beta,storyFirst:true,
+      unlockMusic(){if(active===frame&&ready&&!parked)window.ScanbornMusic?.unlock?.()},
+      musicLocation(area,road){
+        if(active!==frame)return;
+        // Restore may visit a checkpoint, its road and a bookmark before ready().
+        // Battles can also move the player while the results are still visible.
+        const track=area==='trail'&&Number.isInteger(road)?roadMusic[road]:
+          Object.hasOwn(regionMusic,area)?regionMusic[area]:null;
+        if(!track)return;
+        storyTrack=track;
+        syncMusic();
+      },
       coveSound(kind){if(active===frame&&ready&&!parked)coveSound?.(kind)},
       get reduceMotion(){return reducedMotion()},
       get paused(){return active!==frame||parked||!!decision},
@@ -718,12 +754,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         if(active!==frame)return;
         clearTimeout(timer);loading.hidden=true;frame.style.visibility='visible';
         ready=true;
+        syncMusic();
         dialog.classList?.add('story-ready');
         if(!parked)frame.focus({preventScroll:true});
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261228-forest1';
+    frame.src='chart/index.html?v=20261228-score1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

@@ -474,6 +474,7 @@
           else gain.connect(output);
           source.start(at,offset,length);
         }
+        if(event.kind==="surge")win.ScanbornMusic?.duck?.(Math.max(...parts.map(p=>p.time))+.38);
         return group;
       }catch{group.stop();return null;}
     }

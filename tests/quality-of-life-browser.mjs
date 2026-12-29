@@ -1736,8 +1736,8 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   await page.locator("#musicToggle").click();
   assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().playing),null);
   const requests=await page.evaluate(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("/assets/music/")).map(e=>e.name));
-  assert.ok(requests.some(x=>x.includes("V2-06-Discovery")));assert.ok(requests.some(x=>x.includes("V2-04-Standard")));
-  assert.ok(!requests.some(x=>x.includes("V2-05-Rival")||x.includes("V2-08-Defeat")));
+  assert.ok(requests.some(x=>x.includes("score-discovery.mp3")));assert.ok(requests.some(x=>x.includes("score-arena.mp3")));
+  assert.ok(!requests.some(x=>x.includes("score-rival.mp3")||x.includes("score-defeat.mp3")));
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
   await page.evaluate(()=>window.showSection("settingsSection"));
   assert.equal(await page.locator("#musicToggle").getAttribute("aria-pressed"),"false");
