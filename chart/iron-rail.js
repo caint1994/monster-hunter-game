@@ -84,37 +84,14 @@ const ironRail=(()=>{
    if(n>0&&!lineClear(n-1))return talk('sora',[
     ['','The relay needs a battery from the west cart.','The winch needs the east cart’s cable.','Open the Midnight line first.'][n]
    ],'Follow the rails',follow);
-   return show(challenges[n],{hour:5,signal:[],left:1,right:5,braces:[false,false,false],wrong:false})
+   return forgeChallenge(3+n,()=>{
+    if(!local(o)||p!==record()||p.step!==n||!iron().met||n>0&&!lineClear(n-1))return;
+    p.step++;sound('glass');entry(n)
+   })
   }
   if(caches[o.n]!==o||found(o))return;
   p.found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
   sayLive(o.name+'. Found a luggage tag and a field kit.')
- }
- function choose(i){
-  const d=modal;
-  if(!inIron()||d?.type!=='ironCard'||!Number.isInteger(i)||i<0||i>2)return;
-  const p=record(),n=challenges.indexOf(d.page);
-  if(n<0||n!==p.step||!local(stations[n])||!iron().met||n>0&&!lineClear(n-1))return;
-  sound('small');d.wrong=false;
-  if(n===0){
-   if(i!==1){d.hour=(d.hour-1+(i===0?11:1))%12+1;return}
-   if(d.hour!==7){d.wrong=true;return}
-  }else if(n===1){
-   if(i===2){d.signal=[];return}
-   d.signal.push(i);
-   if(d.signal.length<3)return;
-   if(d.signal.join('')!=='001'){d.signal=[];d.wrong=true;return}
-  }else if(n===2){
-   if(i===0)d.left=Math.min(6,d.left+1);
-   if(i===1)d.right=Math.min(6,d.right+1);
-   if(i===2){d.left=Math.max(0,d.left-1);d.right=Math.max(0,d.right-1)}
-   if(d.left!==3||d.right!==3)return
-  }else{
-   if(i===1&&!(d.braces[0]&&d.braces[2])){d.wrong=true;return}
-   d.braces[i]=true;
-   if(!d.braces.every(Boolean))return
-  }
-  p.step++;remember(true);sound('glass');entry(n)
  }
  function guardian(){
   if(scene!=='foundry'||!lineClear(2))return;
@@ -216,33 +193,7 @@ const ironRail=(()=>{
   }
   const action=(label,fn)=>button(l,by,S,bh,replay?'Back to Flight 07':label,replay?()=>openPanel('map',{tab:3}):fn);
   const next=()=>action(objective().title,follow);
-  function options(labels){
-   const size=(S-12)/3;
-   labels.forEach((label,i)=>button(l+i*(size+6),by,size,bh,label,()=>choose(i),d.braces?.[i]?'sea':'subtle'))
-  }
   switch(d.page){
-   case 'clock':
-    art('clock','The silent clock','IRONVEIL   /   TICKET CLOCK');
-    lines('Set the hour to Iona’s flight number.','Sora reaches into the ticket slot.','“It only opens when the bell rings.”',
-     d.wrong?'Flight 07. Try seven o’clock.':'Hour  ·  '+d.hour+' o’clock');
-    options(['− 1 hour','Ring bell','+ 1 hour']);break;
-   case 'relay':
-    art('relay','A voice in the rails','WEST CART   /   SIGNAL RELAY');
-    lines('Answer with the family knock.','Two short taps, then one long tap.',
-     'Sent  ·  '+(d.signal.map(i=>i?'Long':'Short').join('   ')||'Waiting'),
-     d.wrong?'Only static. Tap the pattern again.':'Sora presses her ear to the speaker.');
-    options(['Short','Long','Clear']);break;
-   case 'winch':
-    art('winch','Counterweights','EAST CART   /   CABLE WINCH');
-    lines('Raise both weights to mark 3.','Each drum raises one weight by one.','Lowering drops both, down to zero.',
-     'Left  '+d.left+' / 6     ·     Right  '+d.right+' / 6');
-    options(['Left +1','Right +1','Lower both']);break;
-   case 'cradle':
-    art('cradle','Beneath the last coach','OLD FOUNDRY   /   RESCUE CRADLE');
-    lines('Fit the braces under the carriage.','Both ends have to bear the load.',
-     d.wrong?'The centre pin slipped. Fit both ends first.':'Slide the centre pin in last.',
-     'Braces locked  ·  '+d.braces.filter(Boolean).length+' / 3');
-    options(['Left','Centre','Right']);break;
    case 'entry':{
     const [title,...body]=[
      ['One unclaimed ticket','A return ticket falls into Sora’s hand.','On the back is a message in pencil.','“One wing for you. One for me.”','Below it, a sketch of the west relay.'],
@@ -380,5 +331,5 @@ const ironRail=(()=>{
   }
   pair(9,'Heal · Kit ×'+kits(),()=>heal(),!previewMode&&kits()?'sea':'off')
  }
- return {people,items,record,restore,goal,ready,meet,choose,guardian,family,finish,engage,heal,paint,label,card,map}
+ return {people,items,record,restore,goal,ready,meet,guardian,family,finish,engage,heal,paint,label,card,map}
 })();

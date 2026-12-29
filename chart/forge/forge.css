@@ -1,0 +1,37 @@
+/* Brass rims and enamel instrument panels on the Ironveil line. */
+:root{--mint:#91ffe3;--gold:#ffdb8d;--tan:#cde5e6;background:#102c34}
+body[data-mode=expert]{--mint:#a7f7ee;--tan:#dfedf2;--gold:#ffda8a}
+.console,dialog,body[data-mode=expert] :is(.console,dialog){
+ background:linear-gradient(150deg,#335e62,#16333e 40%,#0b212b);
+ border-color:#211c22;
+ box-shadow:inset 0 0 0 2px #ffdb8a,inset 0 0 0 5px #94552f,0 6px #211c22,0 14px 30px #0a161e75
+}
+body[data-mode=expert] :is(.console,dialog){background:linear-gradient(145deg,#49445a,#1a3042 42%,#101e2d)}
+.brand span{color:#ffefc6;text-shadow:0 2px 2px #321a20}
+.speech{background:linear-gradient(145deg,#fffdf1,#ffedba);box-shadow:inset 0 0 0 2px #dc9e4d,inset 0 0 0 4px #fff6da,0 6px #1a192a80}
+.speech b{background:#163d46;border-color:#ffd585}
+nav button,#list,footer button:not(#hint){background:linear-gradient(#335f65,#16333e);border-color:#9bc9c4}
+.modes button[aria-pressed=true]:first-child{background:linear-gradient(#b3fff2,#53dfcc)}
+.mastery{background:#0b2930;border-color:#40747a}
+.mastery .prize{width:56px;height:56px}
+#master .prize{width:35px}
+.row.active{background:linear-gradient(#32666d,#1c4756);border-color:#90ffe1}
+#board{color:#f7fdff}
+#pop[data-kind=menu] .row b{line-height:1.18}
+@media(max-width:440px){
+ #master .prize{width:28px}
+ .mastery b{font-size:15px}
+ .mastery span{font-size:13px}
+ .mastery{gap:7px;padding-inline:8px}
+ #pop[data-kind=menu] .row b{font-size:14px}
+ #pop[data-kind=menu] .row small{font-size:12px}
+ .ledger{grid-template-columns:minmax(0,1fr) 22% 22%;gap:5px;font-size:13px}
+ .ledger b{font-size:12px}
+}
+@media(max-width:354px){
+ #pop[data-kind=menu] .row b{font-size:13px}
+ #pop[data-kind=menu] .row{padding-inline:5px}
+ .mastery .prize{width:40px;height:41px}
+ .mastery b{font-size:14px}
+ .mastery span{font-size:12px}
+}

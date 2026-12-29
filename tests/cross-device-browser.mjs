@@ -1323,7 +1323,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   doc.getElementById(mode).click();
@@ -1331,7 +1331,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||section==='ghost'||section==='wings'){
+  if(section==='voltage'&&index<3||section==='ghost'||section==='wings'||section==='forge'){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1358,6 +1358,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
 const solveVoltage=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'voltage');
 const solveGhost=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'ghost');
 const solveFlight=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'wings');
+const solveForge=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'forge');
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -2914,13 +2915,25 @@ test(engineName+' / Foundry Run, eight flight clues, mail crane, trolley and the
   await visit('roadNote','chartNote');await visit('run_ada','duel');await collect(0,3);
   await close();await sequence('Run map','Rivals','Finds','Flight 07','Route','Heal · Kit ×3');
   await reload();await checkpoint(0);
-  await visit('runTicket','ticket');await sequence('—  •  •','•  •  —');
+  // A partial ticket must survive a reload without opening the crossing.
+  await visit('runTicket','harbour');
+  const ticket=()=>frame.frameLocator('#harbourGame');
+  await press(ticket().locator('#board button:enabled').first());
+  const attempt=await frame.evaluate(()=>progress.forge.boards[0]);
+  assert.equal(JSON.parse(attempt).standard.run.moves.length,1);
+  await press(ticket().locator('#list'));await target('runTicket');
+  await reload();await target('runTicket');await visit('runTicket','harbour');
+  await ticket().locator('#undo:enabled').waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>progress.forge.boards[0]),attempt);
+  await press(ticket().locator('#undo'));
+  assert.equal(await solveForge(frame,0,'standard'),'entry');
   await visit('run_hugo','duel');await visit('runSpring','spring');await tap('Rest for free');
   await collect(3,6);await checkpoint(1);
-  await visit('runBoiler','boiler');await sequence('Release','Coal  +2','Coal  +2','Coal  +2','Vent  −1','Release');
+  await visit('runBoiler','harbour');assert.equal(await solveForge(frame,1,'expert'),'entry');
   await visit('runMail','mail');await sequence('Bell','Wings');await visit('run_mei','duel');
   await collect(6,10);await reload();await checkpoint(2);
-  await visit('runSwitch','switch');await sequence('Left','Centre','Right');await visit('run_kit','duel');
+  await visit('runSwitch','harbour');assert.equal(await solveForge(frame,2,'standard'),'entry');
+  await visit('run_kit','duel');
   await collect(10,14);await checkpoint(3);
   await sequence('Run map','Finds','‹  Previous','✓  Hill Spur');
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[69,13]);
@@ -2931,11 +2944,13 @@ test(engineName+' / Foundry Run, eight flight clues, mail crane, trolley and the
   await tap('Open the letter');assert.equal(await frame.evaluate(()=>modal.page),'keepsake');
   await sequence('Back to Finds','Flight 07','▷  Pine Hollow','Back to Flight 07');await reload();
   assert.deepEqual(await frame.evaluate(()=>progress.roads.foundry),{step:8,found:Array.from({length:20},(_,i)=>i),used:1,rivals:[]});
+  assert.deepEqual(await frame.evaluate(()=>[progress.forge.standard.perfect,progress.forge.expert.perfect]),[[0,2],[1]]);
   await checkpoint(5);await visit('runVista','vista');await visit('eastRoad','shaftRide');
   assert.equal(await frame.evaluate(()=>{leaveShaft();return scene}),'iron');await target('railSora');
   const legacy=await frame.evaluate(()=>JSON.parse(chartHost.read()));delete legacy.roads.foundry;
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);
   await reload();await frame.evaluate(()=>shaftRide(false));await target('westRoad');
+  assert.deepEqual(await frame.evaluate(()=>progress.forge.won),[]);
   await sequence('Run map','Flight 07','Pine Hollow');await glider();
   await visit('westRoad','shaftRide');assert.equal(await frame.evaluate(()=>{leaveShaft();return scene}),'reach');
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('monsterCollection')).map(m=>m.barcode)),['FIRST-HUNT']);
@@ -3006,8 +3021,9 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
    }),'lineWon')
   }
   await target('railSora');await visit('railSora','dialogue');await dialogue();
-  await target('ironClock');await visit('ironClock','clock');
-  await sequence('Ring bell','+ 1 hour','+ 1 hour','Ring bell');
+  assert.deepEqual(await frame.evaluate(()=>[progress.forge.won,forgePuzzles.flags()]),[[0,1,2],0]);
+  await target('ironClock');await visit('ironClock','harbour');
+  assert.equal(await solveForge(frame,3,'expert'),'entry');
   await reload();await target('Ferravex');
   for(const [wild,wheel] of [['Ferravex','westWheel'],['Gearmantis','eastWheel']]){
    await visit(wild,'wild');await tap('Match signal');await frame.evaluate(()=>modal.seq.forEach(markChoice));
@@ -3017,19 +3033,20 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
   await close();await sequence('Rail map','Rivals','Finds','Flight 07','▷  Ticket clock','Back to Flight 07','Heal · Kit ×8');
   await visit('ironTea','spring');await tap('Rest for free');
   await visit('railStation','cartRide');await frame.waitForFunction(()=>scene==='tunnels');
-  await siding('railWest');await target('ironRelay');await visit('ironRelay','relay');
-  await sequence('Long','Long','Short','Short','Short','Long');
-  await reload();await siding('railEast');await target('ironWinch');await visit('ironWinch','winch');
-  await sequence('Lower both','Lower both','Left +1','Left +1','Left +1');
+  await siding('railWest');await target('ironRelay');await visit('ironRelay','harbour');
+  assert.equal(await solveForge(frame,4,'standard'),'entry');
+  await reload();await siding('railEast');await target('ironWinch');await visit('ironWinch','harbour');
+  assert.equal(await solveForge(frame,5,'expert'),'entry');
   await siding('railMid');await visit('toolbox','dialogue');await dialogue();
   await visit('rail_jin','duel');await collect(8,15);await close();
   await sequence('Rail map','Finds','✓  Split Crystal');
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[46,11]);
   await visit('forgeGate',undefined);await target('ironCradle');
-  await visit('ironCradle','cradle');await sequence('Centre','Right','Left','Centre');
+  await visit('ironCradle','harbour');assert.equal(await solveForge(frame,6,'standard'),'entry');
   await visit('rail_uma','duel');await collect(15,20);await tap('Open the album');
   assert.equal(await frame.evaluate(()=>modal.page),'keepsake');await reload();
   assert.deepEqual(await frame.evaluate(()=>progress.iron.rescue),{step:4,legacy:false,rivals:[],found:Array.from({length:20},(_,i)=>i),used:1});
+  assert.deepEqual(await frame.evaluate(()=>[progress.forge.standard.perfect,progress.forge.expert.perfect]),[[4,6],[3,5]]);
   await target('steelBoss');await visit('steelBoss','guardian');await tap('Battle Steelarchon');
   await confirmGuardian(page,press,43);
   const arena=page.locator('#battleArena'),pulse=page.locator('#archonBattlePulse'),result=page.locator('#battleResult');
@@ -3062,6 +3079,7 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
   delete legacy.iron.rescue;
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);
   await reload();await visit('steelBoss','guardian');
+  assert.deepEqual(await frame.evaluate(()=>[progress.forge.won,forgePuzzles.flags()]),[[0,1,2],0]);
   assert.ok(await frame.evaluate(()=>buttons.some(b=>b.label==='Rematch Steelarchon')));
   await visit('toTunnel',undefined);await visit('cartBack','cartRide');await frame.waitForFunction(()=>scene==='iron');
   await target('escapee');assert.ok(await frame.evaluate(()=>objectFor('fenPlatform')&&progress.iron.home));

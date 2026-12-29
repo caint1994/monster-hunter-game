@@ -17,6 +17,7 @@ import './voltage-progress.test.cjs';
 import './ghost-targets.test.cjs';
 import './ghost-progress.test.cjs';
 import './flight-puzzles.test.cjs';
+import './forge-puzzles.test.cjs';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);

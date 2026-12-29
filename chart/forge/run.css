@@ -1,0 +1,52 @@
+/* Route 08 · West Platform, boiler house and North Junction */
+body[data-board="0"] .fr-ticket{
+ width:min(100%,385px);padding:5px 10px 12px;border-radius:13px;
+ background:linear-gradient(137deg,#ffe9aa,#d9a457);
+ box-shadow:inset 0 0 0 2px #ffe4a6,0 4px #663e29,0 7px 9px #03172870
+}
+.fr-stub{display:flex;justify-content:space-around;align-items:center;height:34px;margin:0 0 9px;
+ color:#533120;fill:currentColor;font-size:14px;letter-spacing:.1em;border-bottom:2px dashed #8a5739}
+.fr-stub svg{width:19%;height:20px}
+.fr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;
+ background:#4e372d;border-radius:10px;box-shadow:inset 0 2px 4px #1f1512}
+.fr-die,.fr-lamp,.fr-valve{padding:0;min-height:44px}
+.fr-die{background:linear-gradient(135deg,#ffedb8,#d69242);border-color:#ffe3a4;box-shadow:0 3px #784629,inset 0 -3px #ac663d}
+.fr-die svg{width:100%;height:clamp(44px,17cqw,65px)}
+.fr-die.fr-match{background:linear-gradient(140deg,#b6ffdb,#40bba0);border-color:#b3ffe9;box-shadow:0 3px #225252,inset 0 -3px #238580}
+.fr-die:disabled{opacity:1}
+.fr-die.fr-gap{background:#102a37;border:2px dashed #f4cb88;box-shadow:inset 0 3px 5px #081f29}
+.fr-gap svg{opacity:.92}
+.fr-gap.fr-match{border-color:#80ffce}
+body[data-board="1"] .fr-boiler{width:min(100%,372px);display:grid;gap:12px}
+.fr-tanks{display:flex;justify-content:center;gap:clamp(5px,2.6cqw,13px)}
+.fr-cylinder{flex:0 1 110px;position:relative;display:grid;justify-items:center;min-width:0}
+.fr-cylinder::before{content:"";position:absolute;top:37%;height:10px;background:linear-gradient(#fcdba5,#ae6336);
+ z-index:-1;left:50%;width:calc(100% + 16px);border-block:2px solid #603822}
+.fr-cylinder:last-child::before{display:none}
+.fr-cylinder svg{width:100%;height:clamp(95px,34cqw,125px)}
+.fr-cylinder b{width:100%;padding:4px 0;border-radius:7px;background:#071f2a;border:1px solid #54838c;
+ color:#92f4ed;font-size:clamp(14px,4.4cqw,16px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fr-cylinder b span{margin-left:3px;color:#eaffff}
+.fr-cylinder:first-child b{border-color:#edb85f;color:#ffcf78}
+.fr-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fr-valve{background:linear-gradient(#27667a,#163841);border-color:#60c6cd;font-size:clamp(15px,5cqw,18px);color:#effffc}
+.fr-valve:disabled{opacity:.56}
+body[data-board="2"] .fr-junction{width:min(100%,324px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:6px 8px;background:linear-gradient(145deg,#10323a,#172938);
+ padding:5px 9px 11px;border-radius:15px;border:2px solid #c6935a;box-shadow:inset 0 0 0 3px #051822,0 3px #5b3b2a}
+.fr-junction b{font-size:14px;letter-spacing:.09em;color:#8efdd4;line-height:1.4}
+.fr-junction b:nth-child(2){color:#ffbba0}
+.fr-lamp{background:linear-gradient(#5c4b3e,#3d2e29);border-color:#d4a870;box-shadow:0 2px #061923}
+.fr-lamp.fr-match{border-color:#8ae6cc;background:linear-gradient(#276367,#17444a)}
+.fr-lamp svg{width:100%;height:clamp(42px,17cqw,60px)}
+@media(max-height:735px){
+ .fr-die svg,.fr-lamp svg{height:45px}
+ .fr-cylinder svg{height:92px}
+ .fr-junction b{font-size:13px}
+ body[data-board="1"] .fr-boiler{gap:8px}
+}
+@media(max-height:595px){
+ .fr-die svg,.fr-lamp svg{height:42px}
+ .fr-cylinder svg{height:84px}
+ .fr-stub{height:28px;margin-bottom:6px}
+}

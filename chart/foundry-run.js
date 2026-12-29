@@ -1,6 +1,13 @@
 'use strict';
 // Route 08 · The Missing Flight, part III. The signal trail and the
 // original six rival victories are independent on older crossings.
+// The board host saves the clue and its score together on return.
+// Preview chapters have no puzzle records and never write progress.
+function forgeChallenge(index,complete){
+ if(previewMode)return complete();
+ forgePuzzles.open(index,complete)
+}
+
 const foundryRun=(()=>{
  const here=()=>onRoad()&&progress.roads.active===7;
  const state=()=>progress.roads.foundry;
@@ -18,6 +25,7 @@ const foundryRun=(()=>{
   stop('runTrain','Signal bluff',118,64,'Look')
  ];
  const artKeys=['glider','ticket','boiler','mail','switch','radio','crane','train'];
+ const boards={runTicket:0,runBoiler:1,runSwitch:2};
  const goals=['Search the glider','Match the ticket','Start the boiler','Find Iona’s post',
   'Set the signals','Call the train','Move the mail van','Spot the carriage'];
  const spring=stop('runSpring','Steam baths',32,62,'Rest');
@@ -53,9 +61,9 @@ const foundryRun=(()=>{
  function arrive(){show('arrival')}
  function next(){go(roadGoal().target)}
  function entry(n,replay=false){show('entry',{n,replay})}
- function solve(n){
+ function solve(n,save=true){
   if(!here()||n!==state().step||sites[n].x>=nextGate())return;
-  state().step++;remember(true);sound('glass');entry(n)
+  state().step++;if(save)remember(true);sound('glass');entry(n)
  }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
@@ -66,7 +74,9 @@ const foundryRun=(()=>{
   if(n>=0){
    if(n<state().step)return entry(n);
    if(n>state().step)return next();
-   return show(artKeys[n],{n,last:-1,checked:0,heat:2,lamps:[false,true,false],
+   const index=boards[o.kind];
+   if(index!==undefined)return forgeChallenge(index,()=>solve(n,false));
+   return show(artKeys[n],{n,last:-1,checked:0,
     signal:[],hook:2,from:2,loaded:false,wrong:false})
   }
   if(!caches.includes(o)||found(o))return;
@@ -83,22 +93,9 @@ const foundryRun=(()=>{
     d.last=i;d.checked|=1<<i;
     if(d.checked===7)solve(0);
     break;
-   case 'ticket':
-    if(i===2)solve(1);else d.wrong=true;
-    break;
-   case 'boiler':
-    if(i!==1)d.heat=clamp(d.heat+(i===0?-1:2),0,9);
-    else if(d.heat===7)solve(2);else d.wrong=true;
-    break;
    case 'mail':
     d.last=i;
     if(i===1)solve(3);
-    break;
-   case 'switch':
-    // The outer levers also move the central semaphore.
-    d.lamps[1]=!d.lamps[1];
-    if(i!==1)d.lamps[i]=!d.lamps[i];
-    if(d.lamps[0]&&!d.lamps[1]&&d.lamps[2])solve(4);
     break;
    case 'radio':
     if(i===2){d.signal=[];break}
@@ -272,26 +269,11 @@ const foundryRun=(()=>{
      ['A clean cut. The pilot walked away.','Goggles tucked under the spare harness.','A ticket stub with two holes and a slot.'][d.last]||'A branch has caught the left wing.',
      'A trail of boot prints leads towards the rails.','Checked  ·  '+[1,2,4].filter(bit=>d.checked&bit).length+' / 3');
     options(['Sail','Harness','Seat'],[1,2,4].map(bit=>d.checked&bit));break;
-   case 'ticket':
-    art('ticket','The conductor’s punch','WEST PLATFORM   /   TICKET OFFICE');
-    lines('Match the marks on the ticket stub.','The clerk slides three punches to Sora.','A dot cuts a hole. A dash cuts a slot.',
-     d.wrong?'Holes first, then the long slot.':'Two round holes, then one long slot.');
-    options(['—  •  •','•  —  •','•  •  —']);break;
-   case 'boiler':
-    art('boiler','Raise steam','BOILER HOUSE   /   POST LINE');
-    lines('Pressure  ·  '+d.heat+' of 9    /    Target 7','Coal raises the needle by two marks.','The vent lowers it by one.',
-     d.wrong?d.heat<7?'More heat needed.':'Too hot. Open the vent.':'Release at exactly seven.');
-    options(['Vent  −1','Release','Coal  +2'],[false,d.heat===7,false]);break;
    case 'mail':
     art('mail','The undelivered post','MAIL DEPOT   /   LOST LETTERS');
     lines('Find the letter for Sora.','The clerk used a stamp instead of a name.','“For the girl with brass wings.”',
      d.last===0?'The bell belongs to the harbour.':d.last===2?'This star is bound for the islands.':'Which stamp did Iona choose?');
     options(['Bell','Wings','Star']);break;
-   case 'switch':
-    art('switch','Make way for the post','NORTH JUNCTION   /   SIGNALS');
-    lines('Set green  ·  red  ·  green.','Each outer lever also flips the centre.','The middle lever only changes itself.',
-     'Now  ·  '+d.lamps.map(v=>v?'Green':'Red').join('   /   '));
-    options(['Left','Centre','Right'],d.lamps);break;
    case 'radio':
     art('radio','The family knock','TELEGRAPH HUT   /   IRONVEIL');
     lines('Repeat the signal from the wreck.','Two short knocks, then a long one.',
