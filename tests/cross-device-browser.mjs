@@ -4492,6 +4492,8 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   const home=call==='home',save=emberdeepCheckpoint(home?'map':'warn');
   save.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call};
   save.roads.won.push(13);save.roads.petal={step:10};save.area='wellspring';save.origin={arrived:true};
+  // Cover both possible states of the district incident at departure.
+  if(home)save.field.cleared.push(14);
   delete save.bookmark;
   const {page,errors,tap,visit,reload,run,frame}=await startBellStory(context,options,save);
   const goal=()=>run(()=>objective().target);
@@ -4569,7 +4571,15 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   await visit('sourceExit','wellspring');await visit('moonstone','trail');
   await visit('eastRoad','moonWay');await tap('Step ashore');await visit('springLyra','originEnd');
   await tap('Start Route 15');
-  assert.deepEqual(await run(()=>[scene,progress.roads.active,progress.origin.done,progress.kiln.call]),['trail',14,true,call]);
+  if(home){
+   assert.deepEqual(await run(()=>[scene,progress.roads.active,progress.origin.done,progress.kiln.call]),['trail',14,true,call]);
+  }else{
+   assert.deepEqual(await run(()=>{
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    return [scene,progress.roads.active,progress.origin.done,progress.kiln.call,modal?.type,distance(player,objectFor('escapee'))<=1]
+   }),['wellspring',-1,true,call,'town',true]);
+   assert.equal(await frame().locator('#townPanel h2').textContent(),'Scorpionyx')
+  }
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
