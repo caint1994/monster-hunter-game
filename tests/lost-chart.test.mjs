@@ -37,8 +37,89 @@ function fixture(beta=false,options={}){
     reducedMotion:()=>true,canPlay:()=>slot.allowed,...options});
   const start=()=>get('lostChartLaunch').click();
   const frame=()=>get('lostChartViewport').frame;
-  return {get,slot,game,start,frame};
+  return {get,slot,game,start,frame,window};
 }
+
+test('exploration scores every district, interior and route without restarting the same track',()=>{
+  const {game,frame,slot,window}=fixture();
+  const calls=[];
+  window.ScanbornMusic={scene:(track,interrupt)=>calls.push([track,interrupt])};
+  game.start();
+  const chartHost=frame().scanbornChart;
+  const ctx=vm.createContext({chartHost,chartBeta:false,now:0,progress:{roads:{active:-1},moon:{}},
+    flameMap:()=>false,onMountain:()=>false,inWood:()=>false,moon:{init(){}},pause(){},resize(){}});
+  const evaluate=code=>vm.runInContext(code,ctx);
+  evaluate(source('chart/genesis.js'));
+  evaluate(source('chart/roads.js'));
+  evaluate("chart=()=>({});place('city',22,18,'down')");
+  assert.deepEqual(calls,[]);
+  chartHost.ready();
+  assert.deepEqual(calls,[['town',true]]);
+  function check(area,track,road=-1){
+    const before=calls.length;
+    ctx.progress.roads.active=road;
+    ctx.area=area;
+    evaluate("place(area,1,1,'up');place(area,2,2,'left')");
+    assert.equal(calls.length,before+Number(calls[before-1][0]!==track),area);
+    assert.deepEqual(calls.at(-1),[track,true],area+' '+road);
+  }
+  const districts=evaluate('districts');
+  const regions='town coast deep forge grove sky sky sky forge grove deep sky deep forge grove vault'.split(' ');
+  for(const [i,district] of districts.entries()){
+    for(const area of district.areas){
+      const special={grid:'forge',ruins:'deep',sanctum:'deep'};
+      check(area,special[area]||regions[i]);
+    }
+  }
+  const roads='coast coast forge grove sky sky sky forge grove coast coast deep forge grove vault'.split(' ');
+  assert.equal(roads.length,evaluate('crossings.length'));
+  for(const [i,track] of roads.entries())check('trail',track,i);
+  assert.equal(slot.writes,0);
+});
+
+test('only the foreground story can unlock or change music, including restored journeys and battle returns',()=>{
+  let finish,unlocks=0;
+  const {window,slot,game,frame}=fixture(false,{visit:()=>true,battle:(id,done)=>{finish=done;return true}});
+  const tracks=[];
+  window.ScanbornMusic={scene:key=>tracks.push(key),unlock:()=>unlocks++};
+  slot.value=JSON.stringify({stage:4,area:'reef',roads:{active:2}});
+  game.start();
+  const host=frame().scanbornChart;
+  const events={};
+  run('host',{window:{frameElement:frame(),addEventListener:(type,fn)=>{events[type]=fn}},
+    document:{head:{append(){}},createElement:()=>({})}});
+  host.musicLocation('reef',-1);
+  host.musicLocation('trail',2);
+  assert.deepEqual(tracks,[]);
+  host.ready();
+  assert.deepEqual(tracks,['forge']);
+  events.pointerdown({isTrusted:false});
+  events.keydown({isTrusted:true});
+  assert.equal(unlocks,1);
+  assert.ok(host.visit('scanner'));
+  events.touchend({isTrusted:true});
+  assert.equal(unlocks,1);
+  assert.deepEqual(tracks,['forge']);
+  game.start();
+  assert.deepEqual(tracks,['forge','forge']);
+  assert.ok(host.battle('riven',()=>host.musicLocation('wood',-1)));
+  finish(true);
+  assert.deepEqual(tracks,['forge','forge']);
+  game.start();
+  assert.deepEqual(tracks,['forge','forge','grove']);
+  game.close();
+  assert.equal(tracks.at(-1),'home');
+  game.start();
+  const current=frame().scanbornChart;
+  current.musicLocation('skyvault',-1);
+  current.ready();
+  host.musicLocation('city',-1);
+  assert.equal(tracks.at(-1),'vault');
+  game.suspend();
+  game.close();
+  assert.equal(tracks.at(-1),'vault','closing a parked frame leaves foreground music alone');
+  assert.equal(slot.writes,0);
+});
 
 function renderer(chartHost){
   const context=chartHost?{chartHost}:{};

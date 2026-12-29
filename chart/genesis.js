@@ -1985,7 +1985,8 @@ function place(id,x,y,dir){
   moon.init()
  }
  scene=id;world=chart(id);step=null;pause();until=0;
- player={x,y,dir};follower={...player};stageFade=now;resize()
+ player={x,y,dir};follower={...player};stageFade=now;resize();
+ chartHost.musicLocation?.(region(id),progress.roads.active)
 }
 function enterRegion(id,x,y,dir){
  if(!chartAllowsArea(id))return;

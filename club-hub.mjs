@@ -402,7 +402,7 @@ export function createHub({find,request,requestHQ,requestRaid,seekerEnding,reque
     opening=true;
     try{
       notify("Opening the Raid Portal…");
-      const {openRaid}=await import("./club-raid.mjs?v=20261228-cries1");
+      const {openRaid}=await import("./club-raid.mjs?v=20261228-score1");
       if(before!==version||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
       raid=openRaid({shell,seekerEnding,request:(event,signal)=>requestRaid(club,event,signal),onClose(reason){
