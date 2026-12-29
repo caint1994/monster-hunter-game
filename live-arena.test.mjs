@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+// Include the native result and progression checks in the Live Arena CI run.
+import './progression-hooks.test.cjs';
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const source=[...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function renderArenaMatch'));
 assert.ok(source);
@@ -9,7 +11,8 @@ function harness(){
  const elements=new Map(),calls=[];
  const make=()=>({disabled:false,hidden:false,value:'',textContent:'',children:[],options:[],listeners:{},
   addEventListener(type,listener){this.listeners[type]=listener;},replaceChildren(...children){this.children=[...children];this.options=[...children];this.value=children[0]?.value||'';},
-  append(child){this.children.push(child);},add(option){this.options.push(option);},showModal(){this.open=true;}});
+  style:{setProperty(name,value){this[name]=value;}},
+  append(...children){this.children.push(...children);},add(option){this.options.push(option);},showModal(){this.open=true;}});
  const moves=['Quick Strike','Guard','Elemental Strike'].map(move=>({...make(),dataset:{arenaMove:move}}));
  const mock={user:{id:'a',email_confirmed_at:'2026-12-11'},response:{mode:'casual',rating:1000,leaders:[],match:null},save:{payload:{data:{monsterCollection:JSON.stringify([{barcode:'a',familyId:'fire',name:'Emberfang',level:15},{barcode:'b',familyId:'electric',name:'Stormvex',level:83},{barcode:'c',familyId:'water',reserved:true},{barcode:'d',familyId:'water',donated:true},{barcode:'e',familyId:'water'}]),monsterDiscoveryExpansion:JSON.stringify({expedition:{barcode:'e'}})}}}};
  const client={auth:{getUser:async()=>({data:{user:mock.user},error:null})},rpc:async(name,args)=>{calls.push({name,args});if(mock.failure)throw mock.failure;return {data:mock.response,error:null};}};
@@ -19,6 +22,40 @@ function harness(){
  return {elements,moves,calls,mock,run:s=>vm.runInContext(s,context),get:id=>elements.get(id)};
 }
 const active={id:'room',mode:'competitive',channel:'online',phase:'active',turn:1,hp:100,maxHp:200,enemyHp:80,enemyMaxHp:160,team:[{name:'Emberfang',hp:100,maxHp:200},{name:'Stormvex',hp:150,maxHp:150}],enemyTeam:[],active:0};
+test('Founders standings refresh from the server on return to the competitive lobby',()=>{
+ const h=harness();
+ const before={tier:'Gold',rating:1189,rank:12}, after={tier:'Platinum',rating:1201,rank:9};
+ const season={mode:'competitive',rankingEnabled:true,season:'Founders',standing:before,match:null};
+ const render=changes=>h.run('renderArenaResponse('+JSON.stringify({...season,...changes})+')');
+ render({});
+ assert.equal(h.get('foundersSummary').hidden,false);
+ assert.equal(h.get('arenaLeaderboard').hidden,false);
+ assert.equal(h.get('foundersPosition').textContent,'Global #12');
+ assert.equal(h.get('foundersRating').textContent,'1,189');
+
+ const match={...active,ranked:true,season:'Founders'};
+ const done={...match,phase:'done',result:'Victory',...after,ratingDelta:12};
+ for(const snapshot of [match,done,done]){
+  render({standing:after,match:snapshot});
+  assert.equal(h.get('foundersPosition').textContent,'Global #12');
+  assert.equal(h.get('foundersRating').textContent,'1,189');
+ }
+ render({standing:after});
+ assert.equal(h.get('foundersPosition').textContent,'Global #9');
+ assert.equal(h.get('foundersRating').textContent,'1,201');
+ assert.equal(h.get('foundersTier').textContent,'Platinum');
+ assert.equal(h.get('foundersProgress').textContent,'199 to Diamond');
+ const tierCount=h.get('foundersTiers').children.length;
+ assert.equal(tierCount,16); // Eight tier names and their rating thresholds.
+ render({standing:after});
+ assert.equal(h.get('foundersTiers').children.length,tierCount);
+
+ for(const changes of [{mode:'casual'},{rankingEnabled:false}]){
+  render(changes);
+  assert.ok(h.get('foundersSummary').hidden);
+  assert.ok(h.get('arenaLeaderboard').hidden);
+ }
+});
 test('opening automatically loads eligible owned monsters and enables invitation',async()=>{const h=harness();assert.ok(h.get('arenaFriend').disabled);await h.run("run('open')");assert.equal(h.get('arenaMonster').value,'a');assert.equal(h.get('arenaMonster').options.length,3);assert.match(h.get('arenaMonster').options[1].textContent,/Lv. 50/);assert.equal(h.get('arenaFriend').disabled,false);assert.equal(h.calls[0].name,'seeker_squad_arena')});
 test('competitive shows actual levels and duplicate team members are disabled',async()=>{const h=harness();await h.run("run('open')");h.run("arenaMode='competitive';renderArenaMode();renderCollection();arenaControls()");assert.match(h.get('arenaMonster').options[1].textContent,/Lv. 15/);h.get('arenaMonster2').value='a';h.run('arenaControls()');assert.ok(h.get('arenaFriend').disabled);h.get('arenaMonster2').value='b';h.run('arenaControls()');assert.equal(h.get('arenaFriend').disabled,false)});
 for(const mode of ['casual','competitive'])for(const action of ['friend','join','online'])test(mode+' '+action+' sends mode and owned team only',async()=>{const h=harness();h.mock.response.mode=mode;await h.run("run('open')");h.get('arenaMonster2').value='b';h.get('arenaCode').value='ABCDEF123456';await h.run("run('"+action+"')");const {name,args}=h.calls.at(-1);assert.equal(name,'seeker_squad_arena');assert.equal(args.p_action,action);assert.equal(args.p_arg.mode,mode);assert.deepEqual([...args.p_arg.team],['a','b']);assert.equal(args.p_arg.stats,undefined);assert.equal(args.p_arg.level,undefined)});
