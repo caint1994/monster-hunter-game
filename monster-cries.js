@@ -2,6 +2,15 @@
 // for the Standard and Radiant recordings. The guard gaps are never played.
 (function(root){
   "use strict";
+  // New species share a short bank containing both forms. Keep the original
+  // two recordings intact so players can reuse their cached files.
+  const additions={
+    Sicklecap:[[0.185,1.53],[1.9,1.762]],
+    Phantarc:[[3.847,1.68],[5.712,1.84]],
+    Spartant:[[7.737,1.627],[9.549,1.801]],
+    Ginkata:[[11.535,1.669],[13.389,1.865]],
+    Wickid:[[15.439,1.763],[17.387,1.925]],
+  };
   const clips={
     Emberfang:[[0.16,1.355625],[0.16,1.412625]],
     Blazetail:[[1.700625,1.6659792],[1.757625,1.675]],
@@ -59,9 +68,18 @@
     Rimebell:[[93.0111458,1.8061875],[97.7698333,1.7566875]],
     Frillure:[[95.0023333,1.2748958],[99.7115208,1.7542292]],
     Wreckhelm:[[96.4622292,1.6985833],[101.65075,1.5879375]],
-    Hypnook:[[98.3458125,1.520625],[103.4236875,1.6400208]]
+    Hypnook:[[98.3458125,1.520625],[103.4236875,1.6400208]],
+    ...additions
   };
-  const files=["assets/sfx/monster-cries-standard-v1.mp3","assets/sfx/monster-cries-radiant-v1.mp3"];
+  const files=["assets/sfx/monster-cries-standard-v1.mp3","assets/sfx/monster-cries-radiant-v1.mp3","assets/sfx/monster-cries-five-v1.mp3"];
+  const bankFor=(name,form)=>Object.hasOwn(additions,name)?2:form;
+  const ends=files.map(()=>0);
+  for(const [name,pair] of Object.entries(clips)){
+    pair.forEach(([offset,length],form)=>{
+      const i=bankFor(name,form);
+      ends[i]=Math.max(ends[i],offset+length);
+    });
+  }
   function createCries(win){
     const banks=files.map(file=>({file,retry:0}));
     const channels=new Map();
@@ -76,11 +94,11 @@
       const name=species==="Luminox"?"Luminala":species;
       if(!Object.hasOwn(clips,name))return;
       const form=monster?.radiant===true?1:0;
-      return {form,segment:clips[name][form]};
+      return {bank:bankFor(name,form),segment:clips[name][form]};
     }
     // Share in-flight downloads. Keep Radiant data off the initial network path.
-    function load(ctx,form){
-      const bank=banks[form];
+    function load(ctx,index){
+      const bank=banks[index];
       if(bank.buffer)return bank.buffer;
       if(bank.pending)return bank.pending;
       if(!win.fetch||Date.now()<bank.retry)return;
@@ -89,7 +107,7 @@
           const response=await win.fetch(bank.file);
           if(!response.ok)throw Error("Unavailable cries");
           const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
-          if(!Object.values(clips).every(pair=>pair[form][0]+pair[form][1]<=buffer.duration))
+          if(!(buffer.duration>=ends[index]))
             throw Error("Incomplete cries");
           bank.buffer=buffer;
           return buffer;
@@ -100,8 +118,8 @@
     function prepare(monster){
       const bus=mixer();
       if(!bus)return;
-      const form=monster===undefined?0:recording(monster)?.form;
-      if(form!==undefined)return load(bus.ctx,form);
+      const index=monster===undefined?0:recording(monster)?.bank;
+      if(index!==undefined)return load(bus.ctx,index);
     }
     function cancel(key){
       const channel=channels.get(key);
@@ -130,7 +148,7 @@
       const ticket={ctx},started=Date.now();
       channels.set(key,ticket);
       try{
-        const buffer=await load(ctx,take.form);
+        const buffer=await load(ctx,take.bank);
         // Never resurrect a dismissed dialog, a switched fighter or a muted context.
         const elapsed=(Date.now()-started)/1000;
         if(!buffer||channels.get(key)!==ticket||mixer()?.ctx!==ctx||ctx.state!=="running"||
@@ -179,5 +197,5 @@
     };
   }
   if(root)root.ScanbornCries=createCries(root);
-  if(typeof module==="object"&&module.exports)module.exports={clips,files,createCries};
+  if(typeof module==="object"&&module.exports)module.exports={clips,files,bankFor,createCries};
 })(typeof window!=="undefined"?window:null);

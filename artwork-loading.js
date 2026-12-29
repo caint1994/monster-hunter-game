@@ -6,7 +6,9 @@
   // Use a fixed allowlist, not a player-supplied filename.
   const additions=Object.freeze({
     Knockturn:'knockturn', Rimebell:'rimebell', Frillure:'frillure',
-    Wreckhelm:'wreckhelm', Hypnook:'hypnook'
+    Wreckhelm:'wreckhelm', Hypnook:'hypnook',
+    Sicklecap:'sicklecap', Phantarc:'phantarc', Spartant:'spartant',
+    Ginkata:'ginkata', Wickid:'wickid'
   });
   const stem=id=>"artwork/"+id+"/"+id;
   const rigs = Object.freeze({

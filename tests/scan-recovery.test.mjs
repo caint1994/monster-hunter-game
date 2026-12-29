@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 const source=await readFile(new URL('../script.js',import.meta.url),'utf8');
 const extract=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start);assert.ok(start>=0&&end>start);return source.slice(start,end);};
-const code=extract('function normalizeBarcode','  const energyDisplay')+'\n'+extract('const dailyScanKey','  function showScanRejection')+'\n'+extract('async function processDailyScanLocked','  function makeScanner')+'\n;globalThis.api={processDailyScanLocked,readScanJournal,readScanReceipt,writeScanReceipt,registerGuestScan,storedScanClaimed};';
+const code=extract('function savedRosterVersion(','function scanFamily(')+'\n'+
+  extract('function normalizeBarcode','  const energyDisplay')+'\n'+extract('const dailyScanKey','  function showScanRejection')+'\n'+extract('async function processDailyScanLocked','  function makeScanner')+'\n;globalThis.api={processDailyScanLocked,readScanJournal,readScanReceipt,writeScanReceipt,registerGuestScan,storedScanClaimed};';
 const barcode='4006381333931',other='0036000291452',id='01234567-0123-4123-8123-0123456789ab';
 const receiptCode='029977123456'+((10-[...'029977123456'].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10)%10);
 function fixture({storage=new Map(),rpc=null,clock={day:'2026-12-19'},save=null,locking=true,current=true}={}){

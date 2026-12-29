@@ -47,6 +47,7 @@ const battleTypeNames = Object.freeze({
     undead:["fire","warrior"], insect:["leaf","psychic"], warrior:["metal","shadow"]
   });
   const secondaryTypes=Object.freeze({
+    Sicklecap:"toxic",Phantarc:"electric",Spartant:"warrior",Ginkata:"leaf",Wickid:"shadow",
     Gearmantis:"insect",Prismwing:"insect",Knockturn:"warrior",
     Rimebell:"psychic",Frillure:"toxic",Wreckhelm:"metal",Hypnook:"psychic",
     Blazetail:"shadow",Infernodrake:"earth",Riptalon:"wind",Abyssalord:"shadow",

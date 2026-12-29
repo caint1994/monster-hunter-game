@@ -53,7 +53,7 @@ export async function checkBattleTypes({check, owner, ids}) {
         private.scanborn_balanced_core_power(family,form_index,species,level,energy) power
       from private.wild_species_identity cross join unnest(array[1,5,10,25,50,75,100]) level
       cross join (values(false),(true)) kind(energy) where rules_version='138.10.1'`);
-    assert.equal(powers.length,57*7*2);
+    assert.equal(powers.length,62*7*2);
     for (const {family,species,elements,level,energy,power} of powers) {
       const m = {name:game.legacySpeciesNames[species]||species,familyId:family,level};
       assert.deepEqual(elements,[...game.battleElements(m)],species);

@@ -279,8 +279,8 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
   const {context,page,errors}=await fixture();
   try{
     await page.evaluate(()=>window.showSection("scannerSection"));
-    // 0299770000352 rolls a Common Infernodrake in roster v3, matching Fixture-0.
-    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[35,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+    // 0299770000628 rolls a Common Infernodrake in roster v4, matching Fixture-0.
+    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
     async function scan(){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
@@ -395,7 +395,7 @@ test("locked game mode, region and expedition explain real remaining requirement
   await page.locator("#trainingCentreContent button").first().click();
   assert.match(await page.locator("#trainingCentreContent").textContent(),/Next training point unlocks at Level 3/);
   await page.evaluate(()=>window.showSection("bestiarySection"));
-  assert.match(await page.locator(".bestiary-intro").textContent(),/57 Scanborn across 15 types/);
+  assert.match(await page.locator(".bestiary-intro").textContent(),/62 Scanborn across 15 types/);
   assert.doesNotMatch(await page.locator(".bestiary-intro").textContent(),/evolv|baby|standalone species|standalone Scanborn/i);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -489,7 +489,7 @@ test("home long-term objectives show actual discovery, species, ladders, rank an
   const rows=dashboard.locator(".home-objective-row");
   assert.equal(await rows.count(),6);
   assert.match(await rows.filter({hasText:"Lifetime discoveries"}).textContent(),/3 \/ 25/);
-  assert.match(await rows.filter({hasText:"BornDex completion"}).textContent(),/\d+ \/ 57/);
+  assert.match(await rows.filter({hasText:"BornDex completion"}).textContent(),/\d+ \/ 62/);
   assert.match(await rows.filter({hasText:"Mythical guardians"}).textContent(),/0 \/ 4/);
   for(const bar of await rows.locator("progress").all())assert.ok(await bar.evaluate(el=>el.max>0&&el.value<=el.max));
   await rows.filter({hasText:"Mythical guardians"}).getByRole("button").click();
@@ -1641,7 +1641,7 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
   const {context,page,errors}=await fixture({width:320,reducedMotion:"no-preference"});
   try{
     await page.evaluate(()=>{
-      window.__qolRewardSeeds=[35,37,2,14];
+      window.__qolRewardSeeds=[62,37,2,14];
       window.cries=[];
       window.ScanbornCries={discovery:m=>window.cries.push([m.name,document.getElementById("scannerRevealDialog").dataset.scanPhase])};
       showSection("scannerSection");
@@ -1756,7 +1756,7 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   assert.equal(await page.evaluate(()=>window.ScanbornSound.context()),null);
   assert.deepEqual(await saved(page),before);
   await page.evaluate(()=>window.showSection("scannerSection"));await waitTrack("scanner");
-  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[35,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
   await page.locator("#startButton").click();
   await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
   await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
@@ -2799,10 +2799,17 @@ test("battle effects decode on mobile, stay independent of music and follow real
  const {context,page,errors}=await fixture({reducedMotion:"no-preference"});
  try{
   const savedBefore=await saved(page);
-  await page.evaluate(()=>window.showSection("settingsSection"));
+  // Use the real navigation gestures so the music status above Sound settles
+  // before a touch. The first tap also unlocks music, but must not load effects.
+  await page.locator("#mainGameNav").getByRole("button",{name:"MORE",exact:true}).tap();
+  await page.waitForFunction(()=>window.ScanbornMusic?.status()?.playing==="home");
+  await page.getByRole("button",{name:/Settings/}).tap();
+  const toggle=page.locator("#soundToggle");
+  assert.equal(await toggle.getAttribute("aria-pressed"),"false");
   assert.equal(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/assets/sfx/"))),false);
-  await page.locator("#soundToggle").tap();
+  await toggle.tap();
   await page.waitForFunction(()=>window.ScanbornSound.context()?.state==="running");
+  assert.equal(await toggle.getAttribute("aria-pressed"),"true");
   await page.evaluate(async()=>{
    await Promise.all([window.ScanbornBattleAudio.prepare(),window.ScanbornCries.prepare()]);
    const ctx=window.ScanbornSound.context(),create=ctx.createBufferSource.bind(ctx);
@@ -2821,8 +2828,8 @@ test("battle effects decode on mobile, stay independent of music and follow real
   await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().tap();
   await page.locator("#startBattleButton").tap();
   await page.locator("#battleArena").waitFor({state:"visible"});
-  await page.waitForFunction(()=>window.battleSamples.filter(s=>s.duration>90).length===2);
-  const calls=await page.evaluate(()=>window.battleSamples.filter(s=>s.duration>90));
+  await page.waitForFunction(()=>window.battleSamples.filter(s=>s.duration>90||Math.abs(s.duration-19.497)<0.05).length===2);
+  const calls=await page.evaluate(()=>window.battleSamples.filter(s=>s.duration>90||Math.abs(s.duration-19.497)<0.05));
   assert.ok(calls[0].delay<.02&&calls[1].delay>.4,"Both fighters call in sequence");
   const turn=await page.locator("#battleTurnText").textContent();
   await page.evaluate(()=>{window.battleSamples.length=0;});

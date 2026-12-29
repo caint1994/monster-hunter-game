@@ -32,7 +32,12 @@ const kits = [
     physical:'SKIP STRIKE', energy:'MIND BURST', powers:[85,95],
     surge:{name:'Borrowed Second',effect:'slow',power:2.05,energy:true},
     specialties:[['Mirror Pounce',15,15,1.2],['Backecho',60,55,1.23]]
-  }
+  },
+  {"name":"Sicklecap","types":["Frost","Toxic"],"role":"attacker","stats":[92,118,86,87,90,124],"passives":["fleet","fang","cold"],"physical":"FROST CARVE","energy":"SPORE BURST","powers":[85,75],"surge":{"name":"Whiteout Waltz","effect":"break","power":2.05,"energy":false},"specialties":[["Crosscut",15,15,1.2],["Venom Hook",60,55,1.23]]},
+  {"name":"Phantarc","types":["Undead","Thunder"],"role":"attacker","stats":[98,106,88,118,90,114],"passives":["fleet","pulse","charge"],"physical":"WRAITH LASH","energy":"HEARTBOLT","powers":[85,95],"surge":{"name":"Deadstorm","effect":"slow","power":2.05,"energy":true},"specialties":[["Shroud Scythe",15,15,1.2],["Chain Lightning",60,55,1.23]]},
+  {"name":"Spartant","types":["Insect","Warrior"],"role":"tank","stats":[101,95,112,64,81,72],"passives":["shell","fang","steady"],"physical":"SHIELD BASH","energy":"CHITIN PULSE","powers":[80,65],"surge":{"name":"Phalanx Rush","effect":"guard","power":2,"energy":false},"specialties":[["Twin Shear",15,15,1.2],["Breach Call",60,55,1.23]]},
+  {"name":"Ginkata","types":["Warrior","Leaf"],"role":"support","stats":[96,95,93,99,105,108],"passives":["fleet","veil","clear"],"physical":"FAN SLASH","energy":"RAZOR LEAVES","powers":[75,80],"surge":{"name":"Autumn Tempest","effect":"heal","power":1.8,"energy":true},"specialties":[["Whirl Kick",15,15,1.2],["Fan Flurry",60,55,1.16]]},
+  {"name":"Wickid","types":["Insect","Shadow"],"role":"disruptor","stats":[99,102,92,121,104,117],"passives":["fleet","pulse","clear"],"physical":"HOOK SLASH","energy":"LANTERN FLASH","powers":[75,85],"surge":{"name":"Lights Out","effect":"siphon","power":1.9,"energy":true},"specialties":[["Wing Rattle",15,15,1.2],["Shadow Snare",60,55,1.23]]}
 ];
 
 for(const [offset,kit] of kits.entries()){
@@ -59,8 +64,8 @@ for(const [offset,kit] of kits.entries()){
     }
   });
 
-  test(kit.name+' competes from either side against all 56 other species',t=>{
-    assert.equal(game.roster.length,57);
+  test(kit.name+' competes from either side against all 61 other species',t=>{
+    assert.equal(game.roster.length,62);
     // Match form, rarity and level. Swap sides with the same seed to share AI advantages.
     for(const radiant of [false,true]){
       let wins=0,losses=0,draws=0;
@@ -80,7 +85,7 @@ for(const [offset,kit] of kits.entries()){
       }
       const total=wins+losses+draws,rate=(wins+draws/2)/total;
       t.diagnostic(kit.name+(radiant?' Radiant':' Standard')+' '+wins+' wins, '+losses+' losses, '+draws+' draws');
-      assert.equal(total,672);
+      assert.equal(total,732);
       assert.ok(rate>=0.4 && rate<=0.6,'Mirrored solo score '+rate);
     }
   });
@@ -88,7 +93,7 @@ for(const [offset,kit] of kits.entries()){
   test(kit.name+' can lead a squad alongside Knockturn and a Guardian',()=>{
     for(const radiant of [false,true]){
       const team=ids=>ids.map(i=>build(i,50,radiant));
-      const a=team([index,52,48]),b=team([53+(offset+1)%4,12,8]);
+      const a=team([index,52,48]),b=team([53+(offset+1)%kits.length,12,8]);
       for(const [left,right] of [[a,b],[b,a]]){
         const result=game.squadFight(left,right,'competitive',20261228+index);
         assert.equal(result.winner==='player',result.rivals===0);

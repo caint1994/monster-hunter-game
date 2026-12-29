@@ -33,6 +33,21 @@
   // Each Surge has a fixed choreography. Positive offsets follow the opening
   // animation. Zero and negative offsets track the final contact frame.
   const surges={
+    Sicklecap:['Whiteout Waltz','frost',
+      ['frost',31,.35,1.57,-1],['toxic',474,.42,1.24,-.6],['gust',939,.37,.89,.35],
+      ['slice',-493,.53,1.26,.6],['slice',-344,.51,1.06,-.8],['slice',0,.69,.89,1],['frost',0,.48,1.3,.78]],
+    Phantarc:['Deadstorm','electric',
+      ['undead',63,.41,.72,-1],['spark',230,.49,1.21,-.84],['thunder',714,.41,.92,-.21],
+      ['wing',-706,.45,.81,-.51],['dash',-326,.45,1.08,.2],['electric',0,.64,1.01,1],['thunder',0,.51,.82,.74]],
+    Spartant:['Phalanx Rush','insect',
+      ['guard',45,.47,.83,-1],['metal',281,.49,.97,-.92],['guard',498,.35,1.03,-.64],
+      ['wing',-740,.43,1.18,.16],['dash',-377,.59,.82,.5],['slam',0,.65,.89,1],['metal',0,.44,1.19,.88]],
+    Ginkata:['Autumn Tempest','leaf',
+      ['leaf',81,.47,.87,-1],['wind',230,.39,1.02,-.87],['swipe',618,.31,1.13,-.29],
+      ['gust',-790,.37,.91,-.7],['slice',-375,.46,1.19,.17],['leaf',0,.51,1.12,.8],['slice',0,.58,1.38,1]],
+    Wickid:['Lights Out','shadow',
+      ['wing',63,.24,1.56,-1],['shadow',281,.46,.89,-.76],['whisper',835,.33,.69,-.48],
+      ['light',-784,.51,1.04,-.11],['slice',-351,.45,1.37,.49],['shadow',0,.59,1.01,1],['suction',0,.43,.76,-1]],
     Knockturn:['Midnight Counter','shadow',
       ['guard',205,.39,.83,-1],['shadow',455,.45,.91,-.8],['swipe',930,.36,1.12,-.5],['swipe',1070,.34,1.4,-.1],
       ['dash',-358,.52,.94,.2],['strike',0,.76,.85,1],['guard',0,.4,1.09,-.9]],
@@ -265,6 +280,8 @@
   // Family special abilities have their own lead and follow-through, including
   // support skills that don't damage anyone or change the active monster's HP.
   const specials={
+    "Switchback":["slice","frost"],"Grave Dive":["wing","thunder"],"Shield Lock":["metal","guard"],
+    "Healing Winds":["gust","heal"],"False Beacon":["light","suction"],
     "Inferno Burst":["ember","burst"],"Healing Wave":["wave","heal"],"Lightning Surge":["spark","thunder"],
     "Nature's Guard":["leaf","guard"],"Earth Siphon":["earth","suction"],"Frozen Fang":["bite","frost"],
     "Fortress Slam":["slam","metal"],"Cyclone Feint":["wind","slice"],"Solar Flare":["light","ember"],
@@ -403,6 +420,76 @@
     return parts;
   }
 
+  // One form-specific recording per fighter, requested on mount. Offsets and
+  // lengths are in seconds. Both forms use the same cuts, so a hit always
+  // lands at 340 ms (2050 ms for cinematic Surges). Shared preview tracks
+  // for Sicklecap and Phantarc need only one download per species.
+  const performances={
+    Sicklecap:{split:false,slots:{
+      physical:["Frost Carve",0.15,1.33],energy:["Spore Burst",1.63,0.93],jab:["Quick Jab",2.71,0.97],
+      slam:["Surge Slam",3.83,0.97],breaker:["Rift Breaker",4.95,0.72],spark:["Signal Tap",5.82,0.97],
+      wave:["Energy Ripple",6.94,0.92],cleave:["Crosscut",8.01,1.17],dash:["Flash Strike",9.33,0.97],
+      breach:["Guard Split",10.45,0.97],rush:["Pulse Rush",11.57,0.94],special:["Switchback",12.66,1.5],
+      burst:["Venom Hook",14.31,1.12],crash:["Titan Crash",15.58,1.45],surge:["Whiteout Waltz",17.18,3.16],
+      guard:["Guard",20.49,1.07],role:["Power Strike",21.71,0.97]
+    }},
+    Phantarc:{split:false,slots:{
+      physical:["Wraith Lash",0.15,1.11],energy:["Heartbolt",1.41,1.11],jab:["Quick Jab",2.67,0.85],
+      slam:["Surge Slam",3.67,1.09],breaker:["Rift Breaker",4.91,0.99],spark:["Signal Tap",6.05,0.87],
+      wave:["Energy Ripple",7.07,0.84],cleave:["Shroud Scythe",8.06,1.12],dash:["Flash Strike",9.33,0.89],
+      breach:["Guard Split",10.37,1.12],rush:["Pulse Rush",11.64,1.08],special:["Grave Dive",12.87,1.61],
+      burst:["Chain Lightning",14.63,1.46],crash:["Titan Crash",16.24,1.17],surge:["Deadstorm",17.56,3.53],
+      guard:["Guard",21.24,1.11],role:["Power Strike",22.5,1.09]
+    }},
+    Spartant:{split:true,slots:{
+      physical:["Shield Bash",0.15,1.12],energy:["Chitin Pulse",1.42,0.97],jab:["Quick Jab",2.54,0.79],
+      slam:["Surge Slam",3.48,1.18],breaker:["Rift Breaker",4.81,1.07],spark:["Signal Tap",6.03,1.02],
+      wave:["Energy Ripple",7.2,0.79],cleave:["Twin Shear",8.14,1.29],dash:["Flash Strike",9.58,1.09],
+      breach:["Guard Split",10.82,1.06],rush:["Pulse Rush",12.03,1.17],special:["Shield Lock",13.35,1.26],
+      burst:["Breach Call",14.76,1.03],crash:["Titan Crash",15.94,1.4],surge:["Phalanx Rush",17.49,3.56],
+      guard:["Guard",21.2,1.38],role:["Fortify",22.73,1.53]
+    }},
+    Ginkata:{split:true,slots:{
+      physical:["Fan Slash",0.15,1.1],energy:["Razor Leaves",1.4,1.01],jab:["Quick Jab",2.56,0.75],
+      slam:["Surge Slam",3.46,1.03],breaker:["Rift Breaker",4.64,1.09],spark:["Signal Tap",5.88,0.91],
+      wave:["Energy Ripple",6.94,0.81],cleave:["Whirl Kick",7.9,1.2],dash:["Flash Strike",9.25,0.99],
+      breach:["Guard Split",10.39,1.01],rush:["Pulse Rush",11.55,1.06],special:["Healing Winds",12.76,1.55],
+      burst:["Fan Flurry",14.46,1.67],crash:["Titan Crash",16.28,1.28],surge:["Autumn Tempest",17.71,3.64],
+      guard:["Guard",21.5,1.34],role:["Team Heal",22.99,1.26]
+    }},
+    Wickid:{split:true,slots:{
+      physical:["Hook Slash",0.15,1.34],energy:["Lantern Flash",1.64,1.24],jab:["Quick Jab",3.03,0.78],
+      slam:["Surge Slam",3.96,1.1],breaker:["Rift Breaker",5.21,0.84],spark:["Signal Tap",6.2,0.84],
+      wave:["Energy Ripple",7.19,0.95],cleave:["Wing Rattle",8.29,1.17],dash:["Flash Strike",9.61,0.89],
+      breach:["Guard Split",10.65,1.0],rush:["Pulse Rush",11.8,1.13],special:["False Beacon",13.08,1.51],
+      burst:["Shadow Snare",14.74,1.69],crash:["Titan Crash",16.58,1.44],surge:["Lights Out",18.17,3.76],
+      guard:["Guard",22.08,1.29],role:["Signal Jam",23.52,1.32]
+    }}
+  };
+  function performancePath(monster,radiant){
+    if(!Object.hasOwn(performances,monster))return;
+    const suffix=radiant&&performances[monster].split?"-radiant":"";
+    return "assets/sfx/"+monster.toLowerCase()+"-moves"+suffix+"-v1.mp3";
+  }
+  function recordedMove({monster,kind,key,move,compact,delay}){
+    if(!Object.hasOwn(performances,monster)||compact||!delay)return;
+    const {slots}=performances[monster];
+    if(kind==="surge")return delay===2050?slots.surge:undefined;
+    if(!["hit","move","special","guard","heal"].includes(kind)||key==="surge")return;
+    // Confirmed moves use their titles locally and stable slot keys online.
+    // Avoid turning a blocked or missed move into a strike.
+    if(kind==="guard"||kind==="heal"){
+      if(move===slots.special[0])return slots.special;
+      if(move===slots.role[0])return slots.role;
+      if(kind==="guard"&&move==="Guard")return slots.guard;
+      return;
+    }
+    if(kind==="special")return slots.special;
+    const named=Object.values(slots).find(a=>a[0]===move);
+    if(named===slots.surge)return;
+    return named||(Object.hasOwn(slots,key)?slots[key]:undefined);
+  }
+
   function createPlayer(win){
     let bank=null,loading=null,retryAt=0,index=0;
     const active=new Set(),recent=new Map();
@@ -411,6 +498,34 @@
       if(!sound||win.document.hidden||!(sound.status().volume>0))return;
       const ctx=sound.context(),output=ctx&&sound.output(ctx);
       if(ctx&&ctx.state!=="closed"&&output)return {ctx,output};
+    }
+    // Retain at most three decoded tracks for the two active fighters and a
+    // recent switch. Loading never holds a turn or replays a missed cue.
+    const voicesByPath=new Map();
+    function prepareVoice(monster,radiant){
+      const file=performancePath(monster,radiant);
+      if(!file||!win.fetch)return;
+      const bus=mixer();
+      if(!bus)return;
+      const cached=voicesByPath.get(file);
+      if(cached){
+        voicesByPath.delete(file);voicesByPath.set(file,cached);
+        if(cached.buffer||cached.pending||Date.now()<cached.retry)return cached.pending;
+      }
+      if(voicesByPath.size>=3&&!cached)voicesByPath.delete(voicesByPath.keys().next().value);
+      const entry={};
+      voicesByPath.set(file,entry);
+      entry.pending=(async()=>{
+        try{
+          const response=await win.fetch(file);
+          if(!response.ok)throw Error("Move recording unavailable");
+          const buffer=await bus.ctx.decodeAudioData(await response.arrayBuffer());
+          if(!Object.values(performances[monster].slots).every(([,start,length])=>start+length<=buffer.duration))
+            throw Error("Incomplete move recording");
+          entry.buffer=buffer;
+        }catch{entry.retry=Date.now()+5000;}
+      })().finally(()=>{entry.pending=null;});
+      return entry.pending;
     }
     function prepare(){
       if(bank||loading||Date.now()<retryAt)return loading;
@@ -443,16 +558,29 @@
         const key=event.kind+"/"+event.side+"/"+(event.key||"");
         // A redraw can repeat a transition in the same frame. Distinct actions still layer.
         if(now-(recent.get(key)??-1)<.06)return group;
-        const parts=layers(event,[1,.965,1.032,.982,1.018][index%5]);
+        const motion=recordedMove(event);
+        const file=motion&&performancePath(event.monster,event.radiant);
+        const take=file&&voicesByPath.get(file)?.buffer;
+        let parts;
+        if(take){
+          group.recording=true;
+          const pan=event.side==="enemy"?.13:event.side==="player"?-.13:0;
+          const gain=event.resisted?.48:event.strong?.89:.78;
+          parts=[{time:0,rate:1,pan,gain,segment:motion.slice(1),buffer:take}];
+          if(event.critical)parts.push({name:"critical",time:event.delay/1000,rate:1,pan,gain:.33});
+        }else{
+          if(file)prepareVoice(event.monster,event.radiant);
+          parts=layers(event,[1,.965,1.032,.982,1.018][index%5]);
+        }
         if(!parts.length)return null;
         // Reclaim the oldest tail first. A busy frame must never swallow a new attack.
         while(active.size+parts.length>16)active.values().next().value.stop();
         recent.set(key,now);index++;
         for(const part of parts){
-          const [offset,length]=clips[part.name],at=now+part.time;
+          const [offset,length]=part.segment||clips[part.name],at=now+part.time;
           const source=ctx.createBufferSource(),gain=ctx.createGain();
           const panner=part.pan&&ctx.createStereoPanner?ctx.createStereoPanner():null;
-          source.buffer=bank;source.playbackRate.value=part.rate;
+          source.buffer=part.buffer||bank;source.playbackRate.value=part.rate;
           gain.gain.value=part.gain;
           const release=()=>{
             active.delete(voice);
@@ -474,12 +602,12 @@
           else gain.connect(output);
           source.start(at,offset,length);
         }
-        if(event.kind==="surge")win.ScanbornMusic?.duck?.(Math.max(...parts.map(p=>p.time))+.38);
+        if(event.kind==="surge")win.ScanbornMusic?.duck?.(take?motion[2]:Math.max(...parts.map(p=>p.time))+.38);
         return group;
       }catch{group.stop();return null;}
     }
-    return {prepare,play,stop};
+    return {prepare,prepareVoice,play,stop};
   }
   if(root)root.ScanbornBattleAudio=createPlayer(root);
-  if(typeof module==="object"&&module.exports)module.exports={createPlayer,layers,clips,surges,tactics,field,conditions,passive,specials};
+  if(typeof module==="object"&&module.exports)module.exports={createPlayer,layers,clips,surges,tactics,field,conditions,passive,specials,performances,performancePath,recordedMove};
 })(typeof window!=="undefined"?window:null);

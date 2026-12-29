@@ -272,16 +272,16 @@ test("every species has a Standard and a Radiant call with separate, non-overlap
  const script=fs.readFileSync(path.join(__dirname,"../script.js"),"utf8");
  const profiles=JSON.parse(script.match(/const speciesProfiles=Object.freeze\((.*)\);/)[1]);
  assert.deepEqual(Object.keys(cries.clips).sort(),Object.keys(profiles).sort());
- for(const [form,file] of cries.files.entries()){
+ for(const [bank,file] of cries.files.entries()){
   const bytes=fs.statSync(path.join(__dirname,"..",file)).size;
   assert.ok(bytes<1600000);
   let last=0;
-  for(const pair of Object.values(cries.clips)){
-   const [start,length]=pair[form];
+  for(const [name,pair] of Object.entries(cries.clips))for(const [form,[start,length]] of pair.entries()){
+   if(cries.bankFor(name,form)!==bank)continue;
    assert.ok(start-last>.15&&length>.75&&length<2.1);
    last=start+length;
   }
-  assert.ok(last<bytes*8/112000);
+  assert.ok(last>0&&last<bytes*8/112000);
  }
 });
 function cryRig(){
@@ -314,7 +314,7 @@ test("cries share both downloads, play the selected form, stagger entrances and 
  player.stop("battle");
  assert.ok(sources.every(x=>x.stopped));
  assert.equal(await player.dex({name:"Rimebell",radiant:true}),true);
- assert.deepEqual(requests,cries.files);
+ assert.deepEqual(requests,cries.files.slice(0,2));
  player.stop("discovery");
  assert.ok(!sources.at(-1).stopped);
  player.stop("dex");
@@ -390,4 +390,104 @@ test("a missed fanfare returns to the intended scene and never replays on a late
  assert.match(pending[2].url,/score-town/);pending[2].resolve();await tick();
  doc.dispatchEvent(new Event("pointerdown"));await tick();assert.equal(pending.length,3);
  assert.equal(player.status().playing,"town");player.destroy();
+});
+
+
+test("new cries use the correct form on discovery, entry, switches and BornDex taps without loading the legacy banks",async()=>{
+ const {ctx,requests,player,sources}=cryRig();
+ await ctx.resume();
+ const roster=["Sicklecap","Phantarc","Spartant","Ginkata","Wickid"];
+ await Promise.all(roster.map(name=>player.prepare({name,radiant:true})));
+ assert.deepEqual(requests,[cries.files[2]]);
+ for(const name of roster){
+  const radiant={name,radiant:true};
+  assert.equal(await player.discovery(name),true);
+  assert.equal(sources.at(-1).offset,cries.clips[name][0][0]);
+  assert.deepEqual(await player.entrance(name,radiant),[true,true]);
+  assert.equal(sources.at(-2).offset,cries.clips[name][0][0]);
+  assert.equal(sources.at(-1).offset,cries.clips[name][1][0]);
+  assert.ok(await player.switchIn(radiant,"player"));
+  assert.equal(sources.at(-1).offset,cries.clips[name][1][0]);
+  assert.ok(await player.dex(radiant));
+  assert.equal(sources.at(-1).offset,cries.clips[name][1][0]);
+ }
+ assert.equal(requests.length,1);
+ assert.ok(sources.every(s=>s.buffer.data===cries.files[2]));
+ player.stop();
+});
+test("every new move recording covers its own form, shared battle slots and individual special and Surge",async()=>{
+ const {performances,performancePath,recordedMove}=battleAudio;
+ const moves=gameTable("speciesMoves"),specials=gameTable("specialAbilities");
+ const {ctx,win,sources,requests}=cryRig();
+ const player=createPlayer(win);
+ const orig=ctx.createBufferSource.bind(ctx);
+ ctx.createBufferSource=()=>Object.assign(orig(),{playbackRate:{value:1}});
+ await ctx.resume();
+ await player.prepare();
+ assert.equal(requests.length,1);
+ await player.prepareVoice("Knockturn",true);
+ assert.equal(requests.length,1);
+ const paths=new Set();
+ for(const [monster,{slots,split}] of Object.entries(performances)){
+  const id=monster.toLowerCase();
+  assert.equal(slots.physical[0],moves[id][0]);
+  assert.equal(slots.energy[0],moves[id][3]);
+  assert.equal(slots.special[0],specials[id].name);
+  assert.equal(slots.surge[0],battleAudio.surges[monster][0]);
+  assert.equal(slots.cleave[0],gameTable("speciesMoveSpecializations")[monster].name);
+  assert.equal(slots.burst[0],gameTable("speciesTacticalMoves")[monster].name);
+  assert.equal(Object.keys(slots).length,17);
+  assert.equal(split,["Spartant","Ginkata","Wickid"].includes(monster));
+  for(const radiant of [false,true]){
+   const file=performancePath(monster,radiant);
+   assert.equal(file.includes("-radiant-"),radiant&&split);
+   paths.add(file);
+   const bytes=fs.statSync(path.join(__dirname,"..",file)).size;
+   assert.ok(bytes<320000&&bytes>240000);
+   await Promise.all([player.prepareVoice(monster,radiant),player.prepareVoice(monster,radiant)]);
+   let end=0;
+   for(const [key,[move,start,length]] of Object.entries(slots)){
+    assert.ok(start-end>.14&&length>.4&&start+length<bytes*8/96000);
+    end=start+length;
+    const kind=key==="surge"?"surge":key==="guard"||move==="Fortify"?"guard":
+      ["Healing Winds","Shield Lock","Team Heal"].includes(move)?"heal":"hit";
+    const event={monster,radiant,move,key,kind,delay:key==="surge"?2050:340};
+    assert.equal(recordedMove(event),slots[key]);
+    assert.equal(recordedMove({...event,kind:"miss"}),undefined);
+    assert.equal(recordedMove({...event,compact:true}),undefined);
+    assert.equal(recordedMove({...event,delay:0}),undefined);
+    ctx.currentTime+=4;
+    const group=player.play(event),source=sources.at(-1);
+    assert.equal(group.recording,true);
+    assert.equal(source.buffer.data,file);
+    assert.equal(source.offset,start);
+    assert.equal(source.startAt,ctx.currentTime);
+    group.stop();
+    assert.ok(source.stopped);
+   }
+  }
+ }
+ assert.equal(paths.size,8);
+ assert.equal(requests.length,9);
+ assert.equal(recordedMove({monster:"Wickid",kind:"guard",move:"Wing Rattle",key:"cleave",delay:340}),undefined);
+});
+test("slow form downloads play existing fallback sounds once and never start a late recording",async()=>{
+ const {ctx,win,sources}=cryRig(),player=createPlayer(win),orig=ctx.createBufferSource.bind(ctx);
+ ctx.createBufferSource=()=>Object.assign(orig(),{playbackRate:{value:1}});
+ await ctx.resume();await player.prepare();
+ let finish;
+ win.fetch=file=>new Promise(resolve=>{finish=()=>resolve({ok:true,arrayBuffer:async()=>file});});
+ const cue={monster:"Wickid",kind:"hit",move:"Wing Rattle",key:"cleave",delay:340};
+ const pending=player.prepareVoice(cue.monster);
+ const first=player.play(cue);
+ assert.ok(first&&!first.recording);
+ const count=sources.length;
+ assert.ok(count>0&&sources.every(s=>s.buffer.data==="assets/sfx/battle-v2.mp3"));
+ finish();await pending;
+ assert.equal(sources.length,count);
+ ctx.currentTime=4;
+ assert.equal(player.play(cue).recording,true);
+ assert.equal(sources.length,count+1);
+ player.stop();
+ assert.ok(sources.every(s=>s.stopped));
 });

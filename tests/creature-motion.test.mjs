@@ -12,7 +12,7 @@ const roster = Array.from(runInNewContext(source.slice(begin, end) +
   ';families.flatMap(f => f.forms.map(form => form.name))')).sort();
 
 // Exercise the public scanner and training cameras with the real lazy-loaded
-// scripts. Record crop geometry without decoding 114 large WebPs in memory.
+// scripts. Record crop geometry without decoding every large WebP in memory.
 function fixture() {
   const frames = new Map(), scripts = [];
   const media = new EventTarget();
@@ -57,6 +57,7 @@ function recorder() {
   let depth = 0;
   const ctx = new Proxy({
     clearRect() { stamps.length = 0; },
+    createLinearGradient: () => ({addColorStop: noop}),
     createRadialGradient: () => ({addColorStop: noop}),
     save() { depth++; },
     restore() { assert.ok(--depth >= 0); },

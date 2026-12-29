@@ -1057,9 +1057,9 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
 });
 
 
-// This receipt draws a Common Psionyx in both roster v2 and v3. Reproduce the three slots
+// This receipt draws a Common Psionyx in both roster v3 and v4. Reproduce the three slots
 // from the mobile squad screen with the real account and encounter clients.
-const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299770425490',status:'pending'};
+const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299770498869',status:'pending'};
 const wildRoster=[
   {...monster,name:'Smokewraith',familyId:'smoke',level:63},
   {...monster,barcode:'MYTHICAL-mythfire',name:'Lavathan',familyId:'mythfire',rarity:'Mythical',level:67},
