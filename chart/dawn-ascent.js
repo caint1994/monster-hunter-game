@@ -1,6 +1,14 @@
 'use strict';
 // Dawn Ascent · The Fourth Knock. Each relay opens one checkpoint.
 // The six sky crews and Riven are entirely optional.
+// Only the story board can advance a checkpoint. A replay can earn a
+// flag, while a chapter preview continues with no writes or score.
+function dawnChallenge(index,replay,complete){
+ if(replay)return dawnPuzzles.practice(index);
+ if(previewMode)return complete();
+ dawnPuzzles.open(index,complete)
+}
+
 const dawnAscent=(()=>{
  const here=()=>onRoad()&&progress.roads.active===14;
  const state=()=>progress.roads.dawn,home=()=>progress.kiln.call==='home';
@@ -18,6 +26,7 @@ const dawnAscent=(()=>{
   ['Sun tower','sun','Light','Restore Sun tower'],
   ['Sky span','bridge','Raise','Raise the bridge']
  ].map(([name,page,action,goal],n)=>({...site('dawnStop'+n,name,base(n),28,action,[1,4,8].includes(n)?136:106),n,page,goal}));
+ const towers={storm:0,water:1,sun:2};
  const halts=stops.map((o,n)=>({...site('dawnHalt'+n,'Sky dock '+(n+1),o.x-4,roadY(14,o.x)-7,'Rest',76),n}));
  const rivals=[
   ['Glider Lux','mira','You can see stars below the rain.'],
@@ -58,8 +67,12 @@ const dawnAscent=(()=>{
  const follow=()=>go(roadGoal().target);
  const entry=(n,replay=false)=>show('entry',{n,replay,done:true,lights:[true,true,true],notes:[],last:-1});
  function puzzle(o,replay=false){
-  show(o.page,{n:o.n,replay,notes:[],last:-1,wrong:false,level:[0,0,1,1,5,0,6,0,0,0][o.n],
-   lights:o.n===1?[false,true,false]:[true,false,true]})
+  const index=towers[o.page];
+  if(index===undefined)return show(o.page,{n:o.n,replay,notes:[],last:-1,wrong:false,level:o.page==='voice'?6:1});
+  return dawnChallenge(index,replay,()=>{
+   if(!here()||o.n!==state().step||o.x>=nextGate())return;
+   state().step++;sound('glass');entry(o.n)
+  })
  }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
@@ -85,27 +98,19 @@ const dawnAscent=(()=>{
   if(d.page==='bridge')return [0,1,2];
   return []
  }
- const goalLevel=d=>[0,0,d.home?3:4,4,2,0,9][d.n];
+ const goalLevel=d=>d.page==='voice'?9:d.page==='cable'?4:d.home?3:4;
  function choose(i){
   const d=modal;
   if(!here()||d?.type!=='dawnCard'||!Number.isInteger(i)||i<0||i>2)return;
   const p=state(),o=stops[d.n];
-  if(!o||d.page!==o.page||o.x>=nextGate()||(d.replay?d.n>=p.step:d.n!==p.step))return;
+  if(!o||towers[o.page]!==undefined||d.page!==o.page||o.x>=nextGate()||(d.replay?d.n>=p.step:d.n!==p.step))return;
   d.last=i;d.wrong=false;sound('small');
   switch(d.page){
-   case 'storm':
-   case 'sun':{
-    const shift=d.home?1:-1;
-    d.lights=d.lights.map((v,j)=>(i===j||(d.page==='storm'?j===i+shift:Math.abs(i-j)===1))?!v:v);
-    if(!d.lights.every(Boolean))return;
-    break
-   }
    case 'focus':
    case 'cable':
-   case 'water':
    case 'voice':{
     if(i!==1){
-     const delta=i===0?(d.page==='water'?-2:-1):d.page==='cable'?2:1;
+     const delta=i===0?-1:d.page==='cable'?2:1;
      d.level=clamp(d.level+delta,0,d.page==='voice'?12:6);
      return
     }
@@ -260,7 +265,7 @@ const dawnAscent=(()=>{
    return
   }
   const home=d.home,log=()=>openPanel('map',{tab:3});
-  if(stops[d.n]?.page===d.page){
+  if(stops[d.n]?.page===d.page&&towers[d.page]===undefined){
    art(stops[d.n].name,(d.replay?'REPLAY':'THE FOURTH KNOCK')+'   /   '+(d.n+1)+' OF 10');
    const seq=score(d);
    if(seq.length){
@@ -273,16 +278,9 @@ const dawnAscent=(()=>{
     lines(title,line,hint,d.wrong?'Try again  ·  Start with '+keys[seq[0]]:seq.map((k,j)=>j<d.notes.length?'✓':keys[k]).join('  ›  '));
     options(keys);return
    }
-   if(d.lights&&['storm','sun'].includes(d.page)){
-    lines(d.page==='storm'?'Signal tower 1 of 3':'Signal tower 3 of 3','Light all three lamps. Each switch',
-     d.page==='sun'?'flips its lamp and both neighbours.':'flips its lamp and the next to its '+(home?'right.':'left.'),
-     d.lights.map(v=>v?'Lit':'Dark').join('   ·   '));
-    options(['West','Centre','East'],d.lights);return
-   }
    const [title,line,unit,keys]={
     focus:['Two children on the lab roof.',home?'The lens is three clicks out.':'Read the fourth mark from below.','Lens',['−1','Focus','+1']],
     cable:['The car is drifting away.','Catch the rope at platform 4.','Platform',['Down 1','Catch','Up 2']],
-    water:['Signal tower 2 of 3','Divert the falls to waterline 2.','Waterline',['Drain 2','Divert','Fill 1']],
     voice:['A child scratched his age in the wax.','“Veyr, age nine.” Tune to that track.','Track',['Back','Play','Next']]
    }[d.page];
    lines(title,line,unit+'   '+d.level+'  /  '+(d.page==='voice'?12:6),

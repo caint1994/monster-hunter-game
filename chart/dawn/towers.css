@@ -1,0 +1,28 @@
+/* Dawn Ascent • brass, sea glass and three working signal towers. */
+.dt-tray{
+ display:grid;gap:8px;width:min(100%,375px);padding:8px 8px 12px;border-radius:16px;
+ background:radial-gradient(ellipse at 50% 48%,#215476,#142546 72%);border:2px solid #dba275;
+ box-shadow:inset 0 0 0 3px #0c1735,0 3px #060e26
+}
+.dt-tray svg{display:block;width:100%;height:clamp(135px,50cqw,196px)}
+.dt-keys,.dt-shutters{display:flex;gap:4px}
+.dt-key,.dt-door{flex:1;min-width:0;min-height:44px;padding:4px 0;font-size:clamp(14px,4.6cqw,18px);background:linear-gradient(#396987,#143a5b);border-color:#8ad9e5;color:#ebffff}
+.dt-key.dt-gold{background:linear-gradient(#ffeb9c,#ffb057);border-color:#fff0bb;color:#412448}
+.dt-key:disabled{opacity:.57}
+.dt-pools{background:linear-gradient(#21365f,#125270)}
+.dt-pools .dt-key{font-size:clamp(18px,6cqw,24px);font-weight:900}
+.dt-pools .dt-key:not(.dt-gold){font-size:clamp(23px,7cqw,27px)}
+.dt-shutters{background:radial-gradient(ellipse at 50% 32%,#955974,#23274b 78%)}
+.dt-door{display:flex;flex-direction:column;gap:3px;padding:4px 2px;background:linear-gradient(#5c436c,#282449);border-color:#b29cc9}
+.dt-door.aligned{background:linear-gradient(#175456,#103441);border-color:#91fbe2;color:#91fbe2}
+.dt-door svg{height:clamp(82px,31cqw,133px)}
+.dt-door b{font-size:clamp(16px,5.7cqw,22px)}
+.dt-door span{font-size:22px;line-height:1}
+@media(max-height:735px){
+ .dt-tray svg{height:146px}
+ .dt-door svg{height:95px}
+}
+@media(max-height:595px){
+ .dt-tray svg{height:131px}
+ .dt-door svg{height:84px}
+}

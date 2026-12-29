@@ -11,7 +11,8 @@ for(const [folder,section,chapter,badge] of [
  ['starlight','starlight','The Sky Below','Gold Starlight Mastery'],
  ['pearl','pearl','The Quiet Minute','Gold Pearl Mastery'],
  ['chime','chime','The First Bell','Gold Bell Mastery'],
- ['petal','petal','The Unsent Letter','Gold Petal Mastery']
+ ['petal','petal','The Unsent Letter','Gold Petal Mastery'],
+ ['dawn','dawn','The Fourth Knock','Gold Dawn Mastery']
 ]){
 const dir=path.join(__dirname,'../chart',folder);
 const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
@@ -71,7 +72,7 @@ function journey(data={},previewMode=false){
   }}
 }
 
-if(['starlight','pearl','chime','petal'].includes(section))test(chapter+' · journal replays go straight to a cleared puzzle without advancing the quest',()=>{
+if(['starlight','pearl','chime','petal','dawn'].includes(section))test(chapter+' · journal replays go straight to a cleared puzzle without advancing the quest',()=>{
  const a=journey({won:[4]});
  const g=a.open(undefined,4);
  assert.equal(g.page,4);
@@ -217,7 +218,7 @@ test(chapter+' · duplicate, invalid and stale replay credits cannot grant maste
 test(chapter+' · finishing over target advances the quest, and a later perfect replay improves only the flag',()=>{
  const [id,detour]={
   ghost:[0,['p0','m0']],flight:[3,['p0','m0']],forge:[2,['j0','j0']],
-  lotus:[4,['m0','m0']],beacon:[0,['port','ease']],starlight:[1,['right','left']],pearl:[0,['port','starboard']],chime:[0,['left','right']],petal:[0,['wind','unwind']]
+  lotus:[4,['m0','m0']],beacon:[0,['port','ease']],starlight:[1,['right','left']],pearl:[0,['port','starboard']],chime:[0,['left','right']],petal:[0,['wind','unwind']],dawn:[0,['left','right']]
  }[folder];
  const a=journey(),g=a.open(id);
  const start=g.state;

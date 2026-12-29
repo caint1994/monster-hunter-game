@@ -26,6 +26,9 @@ function world(){
    const completed=new Set();
    return {
     done:index=>completed.has(index),
+    practice(index){
+      run("openPanel('harbour',{practice:"+index+"})")
+    },
     open(index,onSolved){
       assert.equal(pending,undefined);
       run("openPanel('harbour')");
@@ -33,7 +36,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl'),chimePuzzles=puzzles('chime'),petalPuzzles=puzzles('petal');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl'),chimePuzzles=puzzles('chime'),petalPuzzles=puzzles('petal'),dawnPuzzles=puzzles('dawn');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +50,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal','dawn'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +60,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chimePuzzles,petalPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chimePuzzles,petalPuzzles,dawnPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -3308,20 +3311,29 @@ function dawnWalk(wins=0,call='home'){
 
 test('Dawn Ascent needs ten restored memories and ten wins on either signal path, with Riven optional',()=>{
  for(const call of ['home','below']){
-  const {run,requests,settle}=dawnWalk(0,call),home=call==='home';
+  const {run,requests,settle,solve,back,writes}=dawnWalk(0,call),home=call==='home';
   const target=id=>assert.equal(run('roadGoal().target'),id);
   const a=home?0:2,b=2-a;
-  const attempts=[[1,a,a,a,b],[a,1],home?[1,2,2,1]:[1,2,2,2,1],[2,1,2,0,1],[0,0,2,1],
-   [a,b,a,1,b,1],[1,2,2,2,1],[0,1,a,1,b],[0,1,2],[2,0,1,2]];
+  const attempts=[[1,a,a,a,b],0,home?[1,2,2,1]:[1,2,2,2,1],[2,1,2,0,1],1,
+   [a,b,a,1,b,1],[1,2,2,2,1],[0,1,a,1,b],2,[2,0,1,2]];
   for(const [n,keys] of attempts.entries()){
    target('dawnStop'+n);
    run(`meetRoad(roadRivals()[${n}]);challengeRoad(14);openPanel('roadBattle',{i:14,n:${n}});endRouteBattle(14,true)`);
    run("meetRoad(objectFor('dawn_riven'));dawnAscent.engage();leaveRoad(true)");
    assert.equal(requests.length,0);assert.equal(run('roadWins(14)'),n);
    assert.notEqual(run('modal?.type'),'ascentFilm');
-   run("meetRoad(objectFor('dawnStop"+n+"'))");
+   const meet=()=>run("meetRoad(objectFor('dawnStop"+n+"'))");
+   const before=writes.length;
+   meet();
+   if(Array.isArray(keys))run('['+keys+'].forEach(dawnAscent.choose)');
+   else{
+    back();target('dawnStop'+n);assert.equal(run('progress.roads.dawn.step'),n);
+    meet();solve(keys,'dawn');assert.equal(writes.at(-1).roads.dawn.step,n+1);
+    assert.equal(run('modal.page'),'entry');
+    meet();assert.equal(run('modal.replay'),true)
+   }
+   assert.equal(writes.length,before+1);
    assert.equal(run('modal.home'),home);
-   run('['+keys+'].forEach(dawnAscent.choose)');
    assert.equal(run('modal.page'),'entry','stop '+n);
    assert.equal(run('restoreRoads(progress).dawn.step'),n+1);
    const id='roadRival'+(n||''),battle='route:14'+(n?':'+n:'');
@@ -3401,27 +3413,34 @@ function citadelWalk(call='home'){
 
 test('The Fourth Knock follows both signals through five clues, three anchors and both homecomings',()=>{
  for(const call of ['home','below']){
-  const {run,visit,target,select,reload,settle,writes,requests,chartHost}=citadelWalk(call);
+  const {run,visit,target,select,reload,settle,writes,requests,chartHost,solve,back}=citadelWalk(call);
   const home=call==='home',guide=home?'skyLyra':'skyRiven';
   const anchors=home?['reef','crater','hollow']:['hollow','crater','reef'];
-  const choices=[['Ring','Ring','Ring',home?'Home':'Below'],['+1 min','+1 min','Set'],
-   home?['Reef','Crater','Hollow']:['Hollow','Crater','Reef'],home?['Right','Right','Focus']:['Left','Left','Focus'],
-   ['Listen','Listen','Listen','Guard']];
+  const bell=['Ring','Ring','Ring',home?'Home':'Below'];
   target(guide);visit(home?'skyRiven':'skyLyra');target(guide);
   visit('knockSite0');assert.equal(run('modal.type'),'dialogue');
   visit(guide);visit('knockSite2');assert.equal(run('modal.type'),'dialogue');
-  for(const [n,keys] of choices.entries()){
+  for(let n=0;n<5;n++){
    const id='knockSite'+n;
    target(id);visit(n<3?'skyDoor':'skyKeeper');
    assert.equal(run('modal.type'),'dialogue');assert.equal(requests.length,0);
    visit(id);const before=writes.length;
    run('[-1,3,1.5,"1"].forEach(lastKnock.tap)');
-   select(['Home','Set','Crater','Focus','Strike'][n]);
-   assert.equal(run('modal.miss'),true);assert.equal(writes.length,before);target(id);
-   keys.forEach(select);assert.equal(run('modal.page'),'memory');
+   if(n===0){
+    select('Home');assert.equal(run('modal.miss'),true);target(id);
+    assert.equal(writes.length,before);
+    bell.forEach(select)
+   }else{
+    back();target(id);
+    assert.equal(run('progress.finale.echoes'),n);assert.equal(writes.length,before);
+    visit(id);solve(n+2,'dawn')
+   }
+   assert.equal(run('modal.page'),'memory');
    assert.equal(writes.length,before+1);assert.equal(reload().echoes,n+1);
    visit(id);assert.equal(run('modal.replay'),true);
-   select('Play again');keys.forEach(select);
+   select('Play again');
+   if(n===0)bell.forEach(select);
+   else{assert.equal(run('modal.practice'),n+2);back()}
    assert.equal(writes.length,before+1,'replay cannot duplicate an echo');
    if(n<3){
     const anchor=anchors[n]+'Anchor';
@@ -3487,6 +3506,54 @@ test('All 12 Citadel and Vault squads can be retried and 24 keepsakes give one k
  chartHost.party=op=>op?op==='centre':team;
  run("openPanel('map',{tab:4})");select('Rest in vault');assert.equal(run('progress.finale.used'),0);
  heal();assert.equal(reload().used,1);assert.equal(run('progress.finale.echoes'),3)
+});
+
+test('Dawn clears follow the tower memories and vault clues, without granting mastery on old saves',()=>{
+ const {run,chartHost}=citadelWalk();
+ const base=JSON.parse(run('JSON.stringify(progress)'));
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const dawn={won:all,expert:scores,standard:scores,targets:false,boards:{1:'falls',6:'chain'}};
+ for(let step=0;step<=10;step++){
+  const roads={...base.roads,won:base.roads.won.slice(0,14),beaten:{14:Math.max(0,step-1)},dawn:{step}};
+  const restored=load({...base,dawn,roads}),count=[2,5,9].filter(at=>step>=at).length;
+  assert.equal(restored.roads.dawn.step,step);
+  assert.deepEqual(restored.dawn.won,all.slice(0,count));
+  assert.deepEqual(restored.dawn.expert.perfect,all.slice(0,count));
+  assert.deepEqual(restored.dawn.boards,step<5?dawn.boards:{6:'chain'})
+ }
+ const old={arrived:true,met:true,seals:['reef','crater','hollow'],open:true,choice:'sky',won:true,done:true};
+ const prior=load({...base,dawn:undefined,finale:old});
+ assert.equal(prior.finale.done,true);assert.equal(prior.finale.choice,'sky');
+ assert.deepEqual(prior.dawn.standard,{won:all,perfect:[]});
+ assert.deepEqual(prior.dawn.expert,{won:[],perfect:[]});
+ assert.deepEqual(load(prior).dawn,prior.dawn);
+ for(let echoes=0;echoes<=5;echoes++){
+  const finale={...old,knockVersion:1,echoes};
+  const restored=load({...base,dawn,finale});
+  const ids=all.slice(0,Math.max(3,echoes+2));
+  assert.deepEqual(restored.dawn.standard.perfect,ids);
+  assert.deepEqual(restored.dawn.boards,echoes<5?{6:'chain'}:{});
+  assert.equal(restored.finale.done,echoes===5);
+  assert.deepEqual(load(restored).dawn,restored.dawn)
+ }
+ assert.deepEqual(load({stage:0,dawn}).dawn.won,[])
+});
+
+test('Dawn previews advance the current tower or signal without writing a quest clear',()=>{
+ const road=dawnWalk(1,'below');
+ road.run("previewMode=true;meetRoad(objectFor('dawnStop1'))");
+ assert.equal(road.run('modal.page'),'entry');assert.equal(road.run('progress.roads.dawn.step'),2);
+ assert.equal(road.writes.length,0);
+ const {run,visit,writes}=citadelWalk();
+ const before=writes.length;
+ run("previewMode=true;Object.assign(progress.finale,{met:true,seals:['reef'],echoes:1})");
+ visit('knockSite2');assert.equal(run('modal.type'),'dialogue');
+ visit('knockSite1');assert.equal(run('modal.page'),'memory');
+ assert.equal(run('progress.finale.echoes'),2);assert.equal(writes.length,before)
 });
 
 test('Old and untrusted Sky Vault checkpoints cannot invent a clear or import locked finds',()=>{
