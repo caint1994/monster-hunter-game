@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {randomUUID, createHmac} from 'node:crypto';
 import {createWalletBridge} from '../supabase/functions/_shared/stripe-wallet.mjs';
 import {checkAdjustments} from './stripe-adjustments-db.mjs';
+import {checkPurchaseHistory} from './purchase-history-db.mjs';
 import {checkRecovery} from './stripe-recovery-db.mjs';
 import {checkWalletSpending} from './stripe-wallet-spend.mjs';
 
@@ -120,6 +121,7 @@ export async function checkStripeWallet(ctx) {
         scanborn_payments.bind_session(uuid,uuid,text,text,integer),
         scanborn_payments.order_state(text,uuid),
         scanborn_payments.recovery_page(uuid,integer,boolean),
+        scanborn_payments.requested_page(uuid,integer),
         scanborn_payments.reconcile(uuid,text,text,integer,text,text,bigint,jsonb) to wallet_fixture;`);
     await Promise.all([first,second].map(db=>db.query('set role wallet_fixture')));
 
@@ -392,6 +394,7 @@ export async function checkStripeWallet(ctx) {
     const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions};
     await checkAdjustments(fixtures);
     await checkRecovery(fixtures);
+    await checkPurchaseHistory(fixtures);
     await checkWalletSpending({...ctx,check:run,purchase});
   } finally {
     await Promise.all([first.end(),second.end()]);

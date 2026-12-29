@@ -123,11 +123,14 @@ export function createWalletBridge({db, stripe, signingSecret}) {
 
   // Bounded server-only recovery. One bad lookup cannot prevent delivery to
   // other accounts. Return no Stripe references, raw errors or player details.
-  async function recover({after=null,limit=25,includeSettled=false}={}) {
+  const recover = options => sweep(options,false);
+  const recoverRequested = options => sweep(options,true);
+  async function sweep({after=null,limit=25,includeSettled=false}={},requested) {
     requireMatch((after===null || (typeof after==='string' && orderId.test(after))) &&
       Number.isInteger(limit) && limit>=1 && limit<=100 && typeof includeSettled==='boolean');
-    const {rows} = await db.query('select * from scanborn_payments.recovery_page($1,$2,$3)',
-      [after,limit,includeSettled]);
+    const {rows} = requested
+      ? await db.query('select * from scanborn_payments.requested_page($1,$2)',[after,limit])
+      : await db.query('select * from scanborn_payments.recovery_page($1,$2,$3)',[after,limit,includeSettled]);
     const results = [];
     for (const row of rows.slice(0,limit)) {
       let status;
@@ -150,5 +153,5 @@ export function createWalletBridge({db, stripe, signingSecret}) {
     return reconcile(item.id);
   }
 
-  return Object.freeze({reserve,bind,receive,reconcile,recover});
+  return Object.freeze({reserve,bind,receive,reconcile,recover,recoverRequested});
 }

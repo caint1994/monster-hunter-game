@@ -268,6 +268,35 @@ export function cloudTransport(client, bindToken) {
       validateSnapshot(data.payload);
       return data;
     },
+    // No client-supplied buyer, balance or delivery action. Pin every request
+    // to the verified account, including lookups after returning from Checkout.
+    purchaseAccess(userId) {
+      return Object.freeze({
+        async history(before=null,order=null) {
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_purchase_history",
+            {p_expected_user:userId,p_before:before,p_order:order});
+          if (error) throw error;
+          return data;
+        },
+        async request(order) {
+          if (!shopUUID(order)) throw Error("Invalid receipt");
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_request_payment_check",
+            {p_expected_user:userId,p_order:order});
+          if (error || typeof data !== "boolean") throw Error("Request unavailable");
+          return data;
+        },
+        async sandbox(body) {
+          if (location.origin !== "https://scanbornmonsters.com" || window.top !== window.self ||
+              !["wallet","checkout","cancel"].includes(body.action)) throw Error("Test checkout unavailable");
+          const request = await verify(userId);
+          const {data,error} = await request.functions.invoke("scanborn-stripe-test",{body});
+          if (error) throw error;
+          return data;
+        }
+      });
+    },
     async shopWallet(userId) {
       const request = await verify(userId);
       const {data,error} = await request.rpc("scanborn_ascension_wallet",{p_expected_user:userId});

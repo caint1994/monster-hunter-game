@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {checkStripeSandbox} from './stripe-sandbox-browser.mjs';
+import {checkPurchases} from './purchases-browser.mjs';
 import {mkdtempSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -20,12 +21,14 @@ export async function checkCloudflarePages(page) {
       'assets/.env.js','chart/secret.test.js','tests/account-flow-browser.mjs','supabase/save-protection.sql',
       'sandbox/keys.mjs','sandbox/checkout.js','supabase/functions/scanborn-stripe-test/service.mjs',
       'supabase/functions/scanborn-stripe-test/index.ts','docs/stripe-sandbox.md',
+      'supabase/functions/_shared/stripe-wallet.mjs','supabase/functions/_shared/stripe-adjustments.mjs',
+      'supabase/migrations/20261229225000_purchase_history.sql','docs/stripe-wallet.md',
       'supabase/functions/scanborn-wild-battle/index.ts','balance/check.mjs','docs','node_modules']) {
       assert.ok(!isPublicFile(file) && !existsSync(join(output,file)),file);
     }
     for (const file of ['script.js','account-session.mjs','account-storage.mjs','cloud-save.mjs','story-save.mjs',
       'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
-      'seeker-tokens.js','scanner-encounter.js','chart/index.html','chart/host.js','balance/dashboard.mjs',
+      'seeker-tokens.js','seeker-purchases.mjs','scanner-encounter.js','chart/index.html','chart/host.js','balance/dashboard.mjs',
       'assets/beta/trailer.mp4','assets/seeker/end/OFL.txt','artwork/scanborn-wordmark.webp']) {
       assert.deepEqual(readFileSync(join(output,file)), readFileSync(new URL('../'+file,import.meta.url)), file);
     }
@@ -47,7 +50,10 @@ export async function checkCloudflarePages(page) {
     assert.match(home,/Sales off/);
     assert.doesNotMatch(home + read('seeker-tokens.js'),/checkout\.stripe\.com|js\.stripe\.com|buy\.stripe\.com/i);
     assert.doesNotMatch(home + read('seeker-tokens.js'),/sandbox\/checkout|scanborn-stripe-test/);
+    assert.doesNotMatch(read('seeker-purchases.mjs') + read('cloud-save.mjs'),
+      /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_|scanborn-stripe-live/i);
     await checkStripeSandbox(page.context().browser());
+    await checkPurchases(page.context().browser());
 
     // Model Pages' extensionless URL. Reuse only the existing fake auth transport.
     const authRequests = [];

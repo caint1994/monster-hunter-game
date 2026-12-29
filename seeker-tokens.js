@@ -104,6 +104,27 @@
     const toggle = el("Switch");
     if (!toggle) return;
     const supplies = document.getElementById("marketSupplies");
+    const purchases = el("Purchases");
+    let receipts = null, opening = 0;
+    function closeReceipts() {
+      opening++;
+      receipts?.close();
+      receipts = null;
+    }
+    if (purchases) purchases.onclick = async () => {
+      if (!account?.purchases || !showing() || locked() || dialog.open) return;
+      const token = ++opening;
+      purchases.disabled = true;
+      try {
+        const {openPurchases} = await import("./seeker-purchases.mjs?v=20261229-receipts1");
+        if (token !== opening || !showing() || locked() || dialog.open) return;
+        receipts = openPurchases(el("Panel"),account.purchases,refresh);
+      } catch {
+        if (token === opening) report("Couldn’t open purchases. Please try again.");
+      } finally {
+        controls();
+      }
+    };
     const dialog = el("Confirm");
     let account = null, wallet = null, draft = null, order = null;
     let active = false, busy = false, needsReload = false, generation = 0, reviewId = 0;
@@ -342,6 +363,10 @@
     }
     function controls() {
       const unavailable = locked();
+      if (purchases) {
+        purchases.hidden = !account?.purchases;
+        purchases.disabled = unavailable;
+      }
       el("Refresh").hidden = !account;
       el("Refresh").disabled = busy || needsReload || navigator.onLine === false;
       el("Reload").hidden = !needsReload;
@@ -425,6 +450,7 @@
       if (value) account.apply?.(value);
     }
     function dismiss() {
+      closeReceipts();
       reviewId++;
       draft = null;
       if (dialog.open) dialog.close();
