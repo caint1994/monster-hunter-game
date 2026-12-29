@@ -23,25 +23,27 @@ test("all Phase 9H species load at every historical benchmark level",()=>{
 // The routine check still plays every ordered pairing, on both forms and at all six levels.
 test("15-type solo balance across the full roster and both forms",t=>{
   const extended=process.env.SCANBORN_FULL_CHART==="1";
-  const trials=extended?12:2,levels=[1,10,25,50,75,100];
+  // Six builds per pairing reduce passive sampling noise as the roster grows.
+  const trials=extended?12:6,levels=[1,10,25,50,75,100];
   const game=engine(null,{fullRoster:true}),names=game.roster.map(m=>m.name),size=names.length;
-  assert.equal(size,57);
+  assert.equal(size,62);
   assert.equal(new Set(game.roster.flatMap(m=>m.types)).size,15);
-  assert.equal(game.roster.filter(m=>m.types.length===2).length,31);
+  assert.equal(game.roster.filter(m=>m.types.length===2).length,36);
   const types=name=>game.roster.find(m=>m.name===name).types;
   assert.deepEqual(types("Gearmantis"),["Metal","Insect"]);
   assert.deepEqual(types("Prismwing"),["Light","Insect"]);
   assert.deepEqual(types("Knockturn"),["Shadow","Warrior"]);
-  function screen(sim){
-    assert.deepEqual(sim.roster.map(m=>m.name),names);
+  function screen(sim,size=names.length){
+    const entrants=names.slice(0,size);
+    assert.deepEqual(sim.roster.slice(0,size).map(m=>m.name),entrants);
     let battles=0;
-    const points=names.map(()=>[0,0]);
+    const points=entrants.map(()=>[0,0]);
     for(const level of levels)for(const form of [0,1]){
       const pool=Array.from({length:12},(_,trial)=>
-        names.map((_,i)=>sim.build(i,level,trial,"Common",null,{radiant:!!form})));
+        entrants.map((_,i)=>sim.build(i,level,trial,"Common",null,{radiant:!!form})));
       for(let i=0;i<size;i++)for(let j=i+1;j<size;j++)for(let round=0;round<trials;round++){
         // Spread the quick screen over the same twelve builds instead of fixing one passive.
-        const trial=extended?round:(i+j+level+round*6)%pool.length;
+        const trial=extended?round:(i+j+level+round*(pool.length/trials))%pool.length;
         const builds=pool[trial];
         // Swap player and enemy with identical initial rolls to cancel AI side bias.
         const seed=(9001^Math.imul(((level*size+i)*size+j)*10000+trial,0x9e3779b1))>>>0;
@@ -60,10 +62,16 @@ test("15-type solo balance across the full roster and both forms",t=>{
     return points.map(([a,b])=>[a,b,(a+b)/2].map(n=>100*n/matchesPerForm));
   }
   const live=screen(game);
-  const before=extended?screen(engine(null,{fullRoster:true,priorChart:true})):null;
+  const previous=engine(null,{fullRoster:true,priorChart:true});
+  assert.deepEqual(previous.roster.map(m=>m.name),names.slice(0,57));
+  assert.equal(new Set(previous.roster.flatMap(m=>m.types)).size,13);
+  // Compare the same 57 opponents and seeds on each chart, then report the
+  // live 62-species result separately. The five newcomers have no old typing.
+  const before=extended?screen(previous,57):null;
+  const after=extended?screen(game,57):null;
   for(const [i,[standard,radiant,average]] of live.entries()){
     if(extended||types(names[i]).some(type=>type==="Insect"||type==="Warrior")){
-      const old=before?before[i][2].toFixed(2)+"% → ":"";
+      const old=before?.[i]?"(57 species "+before[i][2].toFixed(2)+"% → "+after[i][2].toFixed(2)+"%)  ":"";
       t.diagnostic(names[i]+" "+old+average.toFixed(2)+"% (Standard "+standard.toFixed(2)+"%, Radiant "+radiant.toFixed(2)+"%)");
     }
     for(const rate of [standard,radiant])

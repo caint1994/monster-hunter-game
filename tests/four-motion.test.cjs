@@ -11,7 +11,12 @@ const roster = {
   Rimebell: ["Ice Claw","Echo Chime","Rime Rake","Mind Prism","Psychic Bastion","Winter Requiem","Fortify"],
   Frillure: ["Leaf Slash","Poison Pollen","Briar Snare","Venom Bite","Nectar Fang","Closing Time","Signal Jam"],
   Wreckhelm:["Anchor Strike","Phantom Pulse","Breakwater","Lifeline","Harbour Guard","Safe Harbour","Team Heal"],
-  Hypnook:  ["Skip Strike","Mind Burst","Mirror Pounce","Backecho","Spiral Stare","Borrowed Second","Power Strike"]
+  Hypnook:  ["Skip Strike","Mind Burst","Mirror Pounce","Backecho","Spiral Stare","Borrowed Second","Power Strike"],
+  Sicklecap:["Frost Carve","Spore Burst","Crosscut","Venom Hook","Switchback","Whiteout Waltz","Power Strike"],
+  Phantarc: ["Wraith Lash","Heartbolt","Shroud Scythe","Chain Lightning","Grave Dive","Deadstorm","Power Strike"],
+  Spartant: ["Shield Bash","Chitin Pulse","Twin Shear","Breach Call","Shield Lock","Phalanx Rush","Fortify"],
+  Ginkata:  ["Fan Slash","Razor Leaves","Whirl Kick","Fan Flurry","Healing Winds","Autumn Tempest","Team Heal"],
+  Wickid:   ["Hook Slash","Lantern Flash","Wing Rattle","Shadow Snare","False Beacon","Lights Out","Signal Jam"]
 };
 function dimensions(url){
   const b=read(url);
@@ -37,7 +42,7 @@ function canvas(){
       assert.ok(x>=0&&y>=0&&x+w<=sheet.naturalWidth&&y+h<=sheet.naturalHeight,sheet.src);
       this.stamps.push([sheet.src,x,y]);
     },
-    createLinearGradient:gradient,createRadialGradient:gradient,
+    createLinearGradient(...args){this.gradients++;return gradient(...args)},gradients:0,createRadialGradient:gradient,
     setTransform(a,b,c,d,e,f){check(a,b,c,d,e,f);this.transform={a,d}},
     getTransform(){return this.transform}
   };
@@ -61,7 +66,12 @@ function arena(name){
       getBoundingClientRect:()=>({left:r?207:17,width:147,height:136})};
     return art.parentElement={querySelector:()=>art,style:{},offsetWidth:147,art,img};
   });
-  const window={devicePixelRatio:2,addEventListener(){},matchMedia:()=>({matches:false}),
+  const voices=[],surges=[];
+  const window={devicePixelRatio:2,
+    ScanbornBattleAudio:{
+      prepareVoice(name,radiant){voices.push([name,radiant])},
+      play({monster,radiant}){surges.push([monster,radiant])}
+    },addEventListener(){},matchMedia:()=>({matches:false}),
     ScanbornNormalFX:{frame(){throw Error('Duplicate move effects')}},
     scanbornSurges:{play(){throw Error('Expected a custom Surge')}}};
   const env={window,Image,MutationObserver:class{observe(){}},performance:{now:()=>clock},
@@ -79,7 +89,7 @@ function arena(name){
     clock+=ms;scheduled(clock);
     for(const a of actors)a.art.layer.getContext().check();
   }
-  return {actors,images,scripts,window,tick,stage,registration:()=>map,finish:()=>{timer();hidden()}};
+  return {actors,images,scripts,window,tick,voices,surges,stage,registration:()=>map,finish:()=>{timer();hidden()}};
 }
 for(const [name,titles] of Object.entries(roster)){
   const id=name.toLowerCase();
@@ -115,6 +125,11 @@ for(const [name,titles] of Object.entries(roster)){
       play(600);assert.notEqual(out.dataset.pose,'0');
       assert.equal(g.stamps[0][0],images[i]);
       if(name==='Wreckhelm')assert.equal(g.stamps.length,2,'scanner must draw the tethered anchor');
+      if(name==='Wickid'&&i===1){
+        const before=g.gradients;
+        play(750);
+        assert.ok(g.gradients>before,'the extended Radiant claw must be present in close-ups');
+      }
       play(1560);play(600,true);assert.equal(out.dataset.pose,'0');g.check();
     }
   });
@@ -123,6 +138,7 @@ for(const [name,titles] of Object.entries(roster)){
     const a=arena(name),{window,actors,stage,tick}=a;
     await window.ScanbornArtwork.loadMotion(name);
     const [,moves,poses]=a.registration();
+    assert.deepEqual(a.voices,[[name,false],[name,true]]);
     tick(0);
     for(const [side,actor] of actors.entries()){
       const other=actors[1-side],state=actor.art.layer.dataset,g=actor.art.layer.getContext();
@@ -153,6 +169,7 @@ for(const [name,titles] of Object.entries(roster)){
       }
       stage.hit(actor,0);tick(100);assert.equal(state.move,'Taking damage');
     }
+    assert.deepEqual(a.surges,[[name,false],[name,true]]);
     stage.finish(actors[0].art,actors[1].art);tick(651);tick(3000);
     assert.deepEqual(actors.map(a=>a.art.layer.dataset.move),['Victory','Defeat']);
   });

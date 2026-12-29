@@ -87,6 +87,7 @@ function mount(host){
  art.append(layer);
  const p={host,art,img,layer,g,side,rig,baseZ:host.style.zIndex,draw:drawing(g,rig.dims),at:now(),index:0,guardUntil:0,signatureUntil:0};
  slots.set(host,p);
+ try{w.ScanbornBattleAudio?.prepareVoice?.(rig.name,!!rig.radiant)}catch{}
  if(!reduced())p.sheet=load(rig);
  return p;
 }
@@ -127,7 +128,7 @@ function sample(p,ms){
  else if(i===19)t=ms/800;
  else if(i===16||i===18||spec.self===true||/^(Healing Wave|Nature's Guard|Starfall Shift)$/.test(spec.name)){
   t=from+ms/505;
-  if(i===12&&t>=1.98)t=end;
+  if(i===12&&!spec.self&&t>=1.98)t=end;
  }else{
   const contact=spec.contact,impact=p.cinema?2050:340;
   t=ms<impact?contact*ms/impact:contact+(ms-impact)/(p.cinema?740:410);
@@ -143,6 +144,9 @@ function sample(p,ms){
  if(pose.ownEffects||r.radiant||!w.ScanbornNormalFX)return pose;
  return w.ScanbornNormalFX.frame(r,p.index,t,p.g,p.draw,pose);
 }
+// Flight and recoil can pull these fighters behind their idle positions.
+ // Reserve the maximum backward reach in arena units, including a wide field.
+const rearReach={Sicklecap:212,Phantarc:230,Spartant:242,Ginkata:234,Wickid:254};
 function paint(p,clock){
  if(p.pending&&clock>=p.pending.at){Object.assign(p,p.pending);p.pending=null}
  const {layer,g,art,rig,side}=p;
@@ -155,7 +159,7 @@ function paint(p,clock){
  const gap=Math.min(distance,scale*700);
  // Oaklord's flowering arch surrounds the caster, reaching past both sides
  // of the body. Leave room for the outside branches on a narrow screen.
- const pad=rig.radiant&&rig.name==='Oaklord'?Math.max(gap*.53,scale*216):Math.min(box.width*.53,scale*216);
+ const pad=rearReach[rig.name]?scale*rearReach[rig.name]:rig.radiant&&rig.name==='Oaklord'?Math.max(gap*.53,scale*216):Math.min(box.width*.53,scale*216);
  const width=gap+2*pad,height=scale*494;
  const density=Math.min(3,w.devicePixelRatio||1);
  const cw=Math.ceil(width*density),ch=Math.ceil(height*density);
@@ -172,7 +176,7 @@ function paint(p,clock){
  g.setTransform(-density*sx*zoom,0,0,density*scale*zoom,(width-pad+300*sx*zoom)*density,(height/2-362*scale*zoom)*density);
  for(const f of under)f();
  g.save();g.beginPath();g.rect(-300,-200,1800,726);g.clip();
- const xx=p.index===19?300:x;
+ const xx=p.index===19&&!frame.freeFlight?300:x;
  function stamp(offset,alpha){
   g.save();g.translate(xx+offset,y);g.scale(-scale/sx,1);g.globalAlpha=alpha;
   if(rig.radiant){
@@ -189,7 +193,7 @@ function paint(p,clock){
  if(ghost>0){stamp(-54,ghost*.16);stamp(-27,ghost*.24)}
  stamp(0,1);g.restore();
  // Hit and defeat previews include a demonstration attacker. Live battles already have one.
- if(rig.reactionFX||(p.index!==17&&p.index!==20))for(const f of fx)f();
+ if(frame.reactionFX||rig.reactionFX||(p.index!==17&&p.index!==20))for(const f of fx)f();
  w.ScanbornNormalFX?.energyAccent?.(rig,p.index,clock-p.at,g,p.draw);
  p.host.style.zIndex=attacking(p.index)?'4':p.baseZ;
  layer.dataset.pose=rig.names[k];layer.dataset.move=rig.moves[p.index].name;
@@ -254,11 +258,12 @@ function surge(name,source,done){
  if(!p||p.rig.name!==name||!p.sheet?.naturalWidth||p.failed||!start(p,15,0,0,true))return false;
  p.signatureUntil=now()+3600;
  let ended=false,sound;
- try{sound=w.ScanbornBattleAudio?.play({kind:'surge',monster:name,side:p.side===1?'enemy':'player',type:source.dataset?.element,delay:2050});}catch{}
+ try{sound=w.ScanbornBattleAudio?.play({kind:'surge',monster:name,radiant:!!p.rig.radiant,side:p.side===1?'enemy':'player',type:source.dataset?.element,delay:2050});}catch{}
  function end(){
   if(ended)return;
   ended=true;clearTimeout(timer);d.removeEventListener('visibilitychange',end);
-  try{sound?.stop();}catch{}
+  // Recorded signature tails can finish over the recovery, even after combat resumes.
+  try{if(d.hidden||!sound?.recording)sound?.stop();}catch{}
   done?.();
  }
  const timer=setTimeout(end,2700);
@@ -311,11 +316,11 @@ async function closeUp(img,canvas){
   return {k,detail,x:f.x+(width/2-(f.rightInset??width/2)),y:f.y+146-height/2,width,height,sw,sh,
     sx:k%5*448+3,sy:Math.floor(k/5)*448+3};
  }
- const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx'].includes(name);
+ const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx','Phantarc','Wickid'].includes(name);
  const size=512,scale=(name==="Zephyris"?380:411)/Math.max(ref.width,ref.height);
  // The impact accent is drawn only at contact. It leaves no trail in idle.
  const element=img.parentElement?.className.match(/type-([a-z]+)/)?.[1];
- const accent=({fire:'#ff8838',water:'#42d4ff',earth:'#f7ac64',electric:'#ffd83c',frost:'#80ecff',leaf:'#87f680',shadow:'#d094ff',wind:'#7bf8e1',light:'#ffdb79',toxic:'#cda0ff',metal:'#a8cbef',psychic:'#f697ff',undead:'#9bf8ca'})[element]||'#8deaff';
+ const accent=({fire:'#ff8838',water:'#42d4ff',earth:'#f7ac64',electric:'#ffd83c',frost:'#80ecff',leaf:'#87f680',shadow:'#d094ff',wind:'#7bf8e1',light:'#ffdb79',toxic:'#cda0ff',metal:'#a8cbef',psychic:'#f697ff',undead:'#9bf8ca',insect:'#c1ef62',warrior:'#ff866c'})[element]||'#8deaff';
  function streaks(ms){
   const a=P(ms,340,517,607,770);
   if(!a)return;

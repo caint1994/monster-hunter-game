@@ -37,7 +37,7 @@ function room() {
   for (const file of ['battle-stills.js','roster-still-frames.js','radiant-stills.js','artwork-loading.js']) run(file);
   const noop = () => {};
   const g = new Proxy({
-    globalAlpha:1, createRadialGradient: () => ({addColorStop:noop}),
+    globalAlpha:1, createLinearGradient: () => ({addColorStop:noop}), createRadialGradient: () => ({addColorStop:noop}),
     drawImage(img,...args) { assert.ok(args.every(Number.isFinite)); }
   }, {get: (o,k) => o[k] ?? noop});
   const canvas = {dataset:{}, isConnected:true, getContext: () => g};
@@ -51,7 +51,7 @@ function room() {
 }
 
 // Dedicated atlas, original roster, shared roster, custom Radiant and detail rigs.
-for (const name of ['Emberfang','Blazetail','Cindercub','Oaklord','Hypnook']) {
+for (const name of ['Emberfang','Blazetail','Cindercub','Oaklord','Hypnook','Sicklecap','Phantarc','Spartant','Ginkata','Wickid']) {
   for (const radiant of [false,true]) test(name+' training reactions, radiant='+radiant, async () => {
     const {training,canvas,images,tick,frames} = room();
     const actor = training(canvas,{name,radiant});
