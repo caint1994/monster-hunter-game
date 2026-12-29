@@ -269,8 +269,7 @@ test("move slots, all variants, family specials, tactics, field and conditions r
 
 const cries=require("../monster-cries.js");
 test("every species has a Standard and a Radiant call with separate, non-overlapping audio",()=>{
- const script=fs.readFileSync(path.join(__dirname,"../script.js"),"utf8");
- const profiles=JSON.parse(script.match(/const speciesProfiles=Object.freeze\((.*)\);/)[1]);
+ const profiles=gameTable("speciesProfiles");
  assert.deepEqual(Object.keys(cries.clips).sort(),Object.keys(profiles).sort());
  for(const [bank,file] of cries.files.entries()){
   const bytes=fs.statSync(path.join(__dirname,"..",file)).size;
@@ -278,7 +277,10 @@ test("every species has a Standard and a Radiant call with separate, non-overlap
   let last=0;
   for(const [name,pair] of Object.entries(cries.clips))for(const [form,[start,length]] of pair.entries()){
    if(cries.bankFor(name,form)!==bank)continue;
-   assert.ok(start-last>.15&&length>.75&&length<2.1);
+   const extended=form===1&&({Orcaldera:2.25,Pangavolt:2.36})[name];
+   assert.ok(start-last>.15&&length>.75);
+   if(extended)assert.equal(length,extended);
+   else assert.ok(length<2.1);
    last=start+length;
   }
   assert.ok(last>0&&last<bytes*8/112000);
@@ -393,8 +395,9 @@ test("a missed fanfare returns to the intended scene and never replays on a late
 });
 
 
+const batch68=["Spirlock","Skirmusk","Aureign","Orcaldera","Pangavolt"];
 const batch63=["Tundrum","Maplance","Galemur","Solotl","Brontide"];
-for(const [bank,roster] of [[2,["Sicklecap","Phantarc","Spartant","Ginkata","Wickid"]],[3,batch63]])
+for(const [bank,roster] of [[2,["Sicklecap","Phantarc","Spartant","Ginkata","Wickid"]],[3,batch63],[4,batch68]])
 test("cry bank "+bank+" selects the correct form on discovery, entry, switches and BornDex taps without loading other banks",async()=>{
  const {ctx,requests,player,sources}=cryRig();
  await ctx.resume();
@@ -429,11 +432,11 @@ test("every new move recording covers its own form, shared battle slots and indi
  await player.prepareVoice("Knockturn",true);
  assert.equal(requests.length,1);
  const paths=new Set();
- for(const monster of batch63)assert.ok(performances[monster]?.reactions,monster);
+ for(const monster of [...batch63,...batch68])assert.ok(performances[monster]?.reactions,monster);
  for(const [monster,{slots,split,reactions}] of Object.entries(performances)){
-  const id=monster.toLowerCase();
-  assert.equal(slots.physical[0],moves[id][0]);
-  assert.equal(slots.energy[0],moves[id][3]);
+  const mythical=monster==="Aureign",id=mythical?"mythaureign":monster.toLowerCase();
+  assert.equal(slots.physical[0],moves[id][mythical?2:0]);
+  assert.equal(slots.energy[0],moves[id][mythical?5:3]);
   assert.equal(slots.special[0],specials[id].name);
   assert.equal(slots.surge[0],battleAudio.surges[monster][0]);
   for(const table of ["speciesMoveSpecializations","speciesTacticalMoves"]){
@@ -441,7 +444,7 @@ test("every new move recording covers its own form, shared battle slots and indi
    assert.equal(slots[key][0],name,monster+" "+key);
   }
   assert.equal(Object.keys(slots).length,17);
-  assert.equal(split,["Spartant","Ginkata","Wickid",...batch63].includes(monster));
+  assert.equal(split,["Spartant","Ginkata","Wickid",...batch63,...batch68].includes(monster));
   if(reactions)assert.deepEqual(Object.keys(reactions),["0","17","18","19","20"]);
   for(const radiant of [false,true]){
    const file=performancePath(monster,radiant);
@@ -457,7 +460,7 @@ test("every new move recording covers its own form, shared battle slots and indi
     assert.ok(start-end>.14&&length>.4&&start+length<bytes*8/96000);
     end=start+length;
     const kind=key==="surge"?"surge":key==="guard"||move==="Fortify"?"guard":
-      ["Healing Winds","Shield Lock","Icebound Heart","Kindled Chorus","Team Heal"].includes(move)?"heal":"hit";
+      ["Healing Winds","Shield Lock","Icebound Heart","Kindled Chorus","Vault Seal","Plate Reset","Team Heal"].includes(move)?"heal":"hit";
     const event={monster,radiant,move,key,kind,delay:key==="surge"?2050:340};
     assert.equal(recordedMove(event),slots[key]);
     assert.equal(recordedMove({...event,kind:"miss"}),undefined);
@@ -487,8 +490,8 @@ test("every new move recording covers its own form, shared battle slots and indi
    }
   }
  }
- assert.equal(paths.size,18);
- assert.equal(requests.length,19);
+ assert.equal(paths.size,28);
+ assert.equal(requests.length,29);
  assert.equal(recordedMove({monster:"Wickid",kind:"guard",move:"Wing Rattle",key:"cleave",delay:340}),undefined);
 });
 test("reaction cues use the mounted voice only and skip muted or missed reactions",async()=>{

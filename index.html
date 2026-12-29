@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261229-bundles1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261229-roster72">
   <link rel="stylesheet" href="weather-effects.css?v=20261228-visuals1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -656,6 +656,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div id="scannerRewardActions" hidden></div>
   </section>
+  <p id="sovereignBonus" class="sovereign-bonus" hidden role="status">
+    <img class="sovereign-feather" src="artwork/sovereign-feather.webp" alt="" loading="lazy" width="48" height="48">
+    <span><strong>Bonus · Sovereign Feather</strong><br>Open Inventory → Mythical Awakening to summon Aureign.</span>
+  </p>
   <p id="scannerResetCountdown" hidden></p>
   <small class="scanner-radiant-odds">Each new barcode scan has a 1 in 250 chance of finding a Radiant Scanborn.</small>
   <p id="communityScanStatus" role="status" hidden></p>
@@ -670,6 +674,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <details class="scanner-help">
     <summary>Scan help</summary>
     <p>Hold the whole barcode in the frame and avoid glare. Supports EAN-13, EAN-8, UPC-A and UPC-E. If the camera cannot start, check browser camera permission or use Take photo / Upload photo.</p>
+    <p>Each accepted reward scan also has a 1 in 1,000 chance to award a Sovereign Feather alongside its usual reward.</p>
     <p>Each barcode can be scanned once per day. Scans reset at 00:00 UTC.</p>
     <p class="barcode-result">Last barcode: <span id="barcodeNumber">None</span></p>
   </details>
@@ -771,13 +776,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="bestiarySection" class="bestiary-panel" style="display: none;" aria-labelledby="bestiaryHeading">
   <h2 id="bestiaryHeading">BornDex</h2>
-  <p class="bestiary-intro">Discover all 67 Scanborn across 15 types. Your discoveries stay recorded.</p>
+  <p class="bestiary-intro">Discover all 72 Scanborn across 15 types. Your discoveries stay recorded.</p>
   <div class="bestiary-overview">
-    <strong id="bestiaryCount">0 / 67 discovered</strong>
+    <strong id="bestiaryCount">0 / 72 discovered</strong>
     <span id="bestiaryPercent">0% complete</span>
   </div>
   <div class="bestiary-progress-track" role="presentation"><div id="bestiaryProgress"></div></div>
-  <p id="bestiaryMissing" class="bestiary-missing">67 undiscovered</p>
+  <p id="bestiaryMissing" class="bestiary-missing">72 undiscovered</p>
   <div class="bestiary-toolbar">
     <label class="bestiary-search-label">Search discovered monsters
       <input id="bestiarySearch" type="search" maxlength="80" placeholder="Search monsters" autocomplete="off">
@@ -973,6 +978,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
           </svg>
           <div><h4>Radiant Stone</h4><p>Turn one owned monster Radiant. Keep its progress.</p></div>
           <button type="button" id="stBuyStone" aria-label="Get one Radiant Stone for 1,000 ST" disabled>1,000 ST</button>
+        </div>
+        <div class="st-offer">
+          <img class="sovereign-feather" src="artwork/sovereign-feather.webp" alt="" loading="lazy" width="48" height="48">
+          <div><h4>Sovereign Feather</h4><p>Summon Aureign, the Mythical Dawn Kirin. Also a free bonus on 1 in 1,000 eligible scans.</p><small id="stFeatherState"></small></div>
+          <button type="button" id="stBuyFeather" aria-label="Get one Sovereign Feather for 2,500 ST" disabled>2,500 ST</button>
         </div>
       </div>
       <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
@@ -1545,15 +1555,15 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="normal-arcana.js?v=20261227-1"></script>
 <script src="normal-move-effects.js?v=20261228-types15"></script>
 <script src="battle-moves.js?v=20261228-types15"></script>
-<script src="battle-audio.js?v=20261229-roster67"></script>
-<script src="monster-cries.js?v=20261229-roster67"></script>
+<script src="battle-audio.js?v=20261229-roster72"></script>
+<script src="monster-cries.js?v=20261229-roster72"></script>
 <script src="signatures.js?v=20261228-sfx2"></script>
 <script src="reactions.js?v=20261221-poses2"></script>
 <script src="radiant-stills.js?v=20261227-radiant1"></script>
-<script src="battle-stills.js?v=20261229-roster67"></script>
+<script src="battle-stills.js?v=20261229-roster72"></script>
 <script src="roster-still-frames.js?v=20261223-roster52"></script>
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
-<script src="artwork-loading.js?v=20261229-roster67"></script>
+<script src="artwork-loading.js?v=20261229-roster72"></script>
 <script src="seeker-poses.js?v=20261228-neck1"></script>
 <script src="seeker-avatar.js?v=20261228-finale1"></script>
 <script src="seeker-endings.js?v=20261228-finale1"></script>
@@ -1566,7 +1576,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20261229-dawn1"></script>
+<script src="chart/launcher.js?v=20261229-roster72"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1574,11 +1584,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="radiant-stones.js?v=20261229-save1"></script>
 <script src="ascension-session.js?v=20261229-save1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261229-bundles1"></script>
+<script src="seeker-tokens.js?v=20261229-roster72"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261229-roster67"></script>
+<script src="script.js?v=20261229-roster72"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2111,7 +2121,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261229-save1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261229-roster72');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

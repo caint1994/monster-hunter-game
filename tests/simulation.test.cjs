@@ -28,9 +28,9 @@ test("15-type solo balance across the full roster and both forms",t=>{
   // every matchup for one species. Both screens use the same 45–55% limits.
   const trials=extended?24:12,levels=[1,10,25,50,75,100];
   const game=engine(null,{fullRoster:true}),names=game.roster.map(m=>m.name),size=names.length;
-  assert.equal(size,67);
+  assert.equal(size,72);
   assert.equal(new Set(game.roster.flatMap(m=>m.types)).size,15);
-  assert.equal(game.roster.filter(m=>m.types.length===2).length,41);
+  assert.equal(game.roster.filter(m=>m.types.length===2).length,46);
   const types=name=>game.roster.find(m=>m.name===name).types;
   assert.deepEqual(types("Gearmantis"),["Metal","Insect"]);
   assert.deepEqual(types("Prismwing"),["Light","Insect"]);
@@ -69,7 +69,7 @@ test("15-type solo balance across the full roster and both forms",t=>{
   assert.deepEqual(previous.roster.map(m=>m.name),names.slice(0,57));
   assert.equal(new Set(previous.roster.flatMap(m=>m.types)).size,13);
   // Compare the same 57 opponents and seeds on each chart, then report the
-  // live 67-species result separately. The ten newcomers have no old typing.
+  // live 72-species result separately. The fifteen newcomers have no old typing.
   const before=extended?screen(previous,57):null;
   const after=extended?screen(game,57):null;
   for(const [i,[standard,radiant,average]] of live.entries()){

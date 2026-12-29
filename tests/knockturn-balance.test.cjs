@@ -8,7 +8,7 @@ const build = (i,level,radiant)=>game.build(i,level,0,'Common',null,{radiant});
 
 test('Knockturn has Shadow / Warrior typing and both forms use the approved moves',()=>{
   assert.equal(index,52);
-  assert.equal(others.length,66);
+  assert.equal(others.length,71);
   const standard=build(index,50,false), radiant=build(index,50,true);
   assert.deepEqual(game.profile(standard),{
     types:['Shadow','Warrior'], role:'attacker',

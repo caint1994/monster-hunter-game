@@ -206,12 +206,33 @@ export function createClient(url,key,options){
       return config.lostAscension ? {data:null,error:unavailable()} :
         {data:{status:'promoted',rarity:m.rarity,revision:remote.revision},error:null};
      }
+     if(name==='scanborn_sovereign_feathers')
+      return{data:wallet.feathers||0,error:null};
+     if(name==='scanborn_use_sovereign_feather'){
+      const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
+      if(args.p_expected_user!==config.accountId||args.p_expected_revision!==remote.revision)
+        return{data:null,error:Error('Stale account')};
+      const data=remote.payload.data;
+      const roster=JSON.parse(data.monsterCollection);
+      if(!wallet.feathers||config.featherUnavailable){
+        wallet.feathers=0;
+        return{data:{status:'no_feathers',feathers:0,revision:remote.revision},error:null};
+      }
+      roster.push({barcode:'MYTHICAL-mythaureign',familyId:'mythaureign',name:'Aureign',
+        rarity:'Mythical',level:1,xp:0,attack:25,defence:25,power:50,abilityUnlocked:false});
+      data.monsterCollection=JSON.stringify(roster);
+      data.monsterBestiary=JSON.stringify([...JSON.parse(data.monsterBestiary),'Aureign']);
+      remote.revision++;
+      wallet.feathers--;
+      localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+      return{data:{status:'awakened',feathers:wallet.feathers,revision:remote.revision},error:null};
+     }
      if(name==='scanborn_ascension_wallet')return{data:structuredClone(wallet),error:null};
      if(name==='scanborn_upgrade_bundle'){
       const {p_item:kind,p_request_id:id,p_options:options,p_expected_revision:revision}=args;
       const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
-      const cost={rare3:25,stat3:50,xp3000:25,relic20:400,shard25:225,stone3:2700}[kind];
-      const walletOnly=kind==='shard25'||kind==='stone3';
+      const cost={rare3:25,stat3:50,xp3000:25,relic20:400,shard25:225,stone3:2700,sovereign_feather:2500}[kind];
+      const walletOnly=kind==='shard25'||kind==='stone3'||kind==='sovereign_feather';
       const result=status=>({data:{...structuredClone(wallet),status,revision:walletOnly?null:remote.revision},error:null});
       if(id===missingTokenReceipt)return result('replayed');
       if(!cost||wallet.balance<cost||args.p_expected_user!==config.accountId||
@@ -236,6 +257,7 @@ export function createClient(url,key,options){
       if(kind==='shard25')wallet.shards+=25;
       wallet={...wallet,balance:wallet.balance-cost,version:wallet.version+1,
         bundleHistory:[{kind,amount:-cost,at:wallet.serverTime},...(wallet.bundleHistory||wallet.history)].slice(0,10)};
+      if(kind==='sovereign_feather'){wallet.feathers=1;wallet.featherHistory=wallet.bundleHistory;}
       if(config.loseTokenReply&&!missingTokenReceipt){
         missingTokenReceipt=id;
         return{data:null,error:unavailable()};
@@ -1063,9 +1085,9 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
 });
 
 
-// This receipt draws a Common Psionyx in both roster v4 and v5. Reproduce the three slots
+// This receipt draws a Common Psionyx in both roster v5 and v6. Reproduce the three slots
 // from the mobile squad screen with the real account and encounter clients.
-const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299770363082',status:'pending'};
+const psionyx={id:'44444444-aaaa-4444-8444-444444444445',barcode:'0299773984369',status:'pending'};
 const wildRoster=[
   {...monster,name:'Smokewraith',familyId:'smoke',level:63},
   {...monster,barcode:'MYTHICAL-mythfire',name:'Lavathan',familyId:'mythfire',rarity:'Mythical',level:67},
@@ -1649,6 +1671,90 @@ test("Bundles recover a lost reply with the original request and one debit",asyn
     assert.equal(requests.length,2);
     assert.deepEqual(requests[0].args,requests[1].args);
     assert.deepEqual(JSON.parse((await saved(page,[prefix+'monsterInventory']))[prefix+'monsterInventory']),{crystal:3});
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+for(const denied of [false,true]) test('Sovereign Feather on mobile '+(denied?'does not add Aureign when the server reports no Feathers':'costs 2,500 ST and summons Standard Aureign from Mythical Awakening'),async()=>{
+  const {context,newPage}=await fixtureContext({seekerTokens:true,mobile:true,testBalance:7000,featherUnavailable:denied});
+  try{
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    const orders=async rpc=>(await calls(page)).filter(c=>c.rpc===rpc).map(c=>c.args);
+    await page.evaluate(()=>showSection('marketplaceSection','tokens'));
+    await page.locator('#stBalance').filter({hasText:'7,000 ST'}).waitFor();
+    await page.click('#stBuyFeather');
+    assert.equal(await page.textContent('#stRemaining'),'7,000 ST → 4,500 ST');
+    assert.equal(await page.textContent('#stPrompt'),'Sovereign Feather');
+    assert.deepEqual(await orders('scanborn_upgrade_bundle'),[]);
+    await page.click('#stAccept');
+    await page.locator('#stBalance').filter({hasText:'4,500 ST'}).waitFor();
+    const sent=await orders('scanborn_upgrade_bundle');
+    assert.equal(sent.length,1);
+    assert.match(sent[0].p_request_id,/^[0-9a-f-]{36}$/i);
+    assert.deepEqual(sent[0],{p_item:'sovereign_feather',p_options:{},p_expected_user:accountId,
+      p_expected_revision:null,p_expected_version:1,p_request_id:sent[0].p_request_id});
+    assert.ok(await page.isDisabled('#stBuyFeather'));
+    assert.match(await page.textContent('#stFeatherState'),/Mythical Awakening/);
+    await page.evaluate(()=>showSection('inventorySection'));
+    await page.click('#inventoryMoreToggle');
+    await page.click('[data-inventory-category="essence"]');
+    const use=page.locator('#sovereignAwakening button');
+    await use.filter({hasText:'AWAKEN AUREIGN'}).waitFor();
+    const counts=await orders('scanborn_sovereign_feathers');
+    assert.ok(counts.length);
+    for(const args of counts)assert.deepEqual(args,{p_expected_user:accountId});
+    const before=JSON.parse((await saved(page,['__fixture_remote'])).__fixture_remote);
+    assert.equal(JSON.parse(before.payload.data.monsterCollection).length,1);
+    // The default fixture listener cancels confirmation. A cancellation
+    // must leave the item available and send no awakening RPC.
+    await use.click();
+    assert.deepEqual(await orders('scanborn_use_sovereign_feather'),[]);
+    assert.ok(await use.isEnabled());
+    page.removeAllListeners('dialog');
+    page.once('dialog',dialog=>dialog.accept());
+    await use.click();
+    if(denied){
+      await use.filter({hasText:'0 Sovereign Feathers'}).waitFor();
+      assert.ok(await use.isDisabled());
+    }else{
+      const reveal=page.getByRole('dialog',{name:'Mythical awakened'});
+      await reveal.waitFor();
+      assert.match(await reveal.textContent(),/Aureign/i);
+      await reveal.locator('button').click();
+      await use.filter({hasText:'AWAKENED'}).waitFor();
+      assert.ok(await use.isDisabled());
+    }
+    const attempts=await orders('scanborn_use_sovereign_feather');
+    assert.equal(attempts.length,1);
+    // The normal save synchronisation may advance the revision before the RPC.
+    const revision=attempts[0].p_expected_revision;
+    assert.ok(Number.isSafeInteger(revision)&&revision>=before.revision);
+    assert.deepEqual(attempts[0],{p_expected_user:accountId,p_expected_revision:revision});
+    const row=await saved(page,['__fixture_remote',prefix+'monsterCollection',prefix+'monsterBestiary']);
+    const remote=JSON.parse(row.__fixture_remote);
+    const local=JSON.parse(row[prefix+'monsterCollection']);
+    assert.deepEqual(local,JSON.parse(remote.payload.data.monsterCollection));
+    assert.equal(local.length,denied?1:2);
+    assert.equal(local[0].barcode,monster.barcode);
+    assert.equal(JSON.parse(row[prefix+'monsterBestiary']).includes('Aureign'),!denied);
+    if(!denied){
+      assert.equal(local[1].name,'Aureign');
+      assert.equal(local[1].familyId,'mythaureign');
+      assert.equal(local[1].rarity,'Mythical');
+      assert.equal(local[1].barcode,'MYTHICAL-mythaureign');
+      assert.ok(!local[1].radiant);
+    }
+    await page.evaluate(()=>showSection('collectionSection'));
+    await page.locator('#collectionList').waitFor();
+    assert.equal((await page.textContent('#collectionList')).includes('Aureign'),!denied);
+    if(!denied){
+      await page.evaluate(()=>showSection('marketplaceSection','tokens'));
+      await page.locator('#stFeatherState').filter({hasText:'Aureign awakened'}).waitFor();
+      assert.ok(await page.isDisabled('#stBuyFeather'));
+      assert.equal((await orders('scanborn_upgrade_bundle')).length,1);
+    }
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });

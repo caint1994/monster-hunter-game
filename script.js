@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261229-save1")
+          import("./cloud-save.mjs?v=20261229-roster72")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -74,6 +74,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let lostChart;
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
+  let featherAccount = null, awakeningAureign = false;
+  const aureignCode = "MYTHICAL-mythaureign";
   let radiantStones = null, verifyRadiantBackup = null;
   const tokenMarket = window.ScanbornTokens?.mount();
   let ascensionAccount = null;
@@ -146,10 +148,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261229-save1"),
+        import("./cloud-save.mjs?v=20261229-roster72"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261229-save1"),
-        import("./cloud-autosave.mjs?v=20261229-save1")
+        import("./account-storage.mjs?v=20261229-roster72"),
+        import("./cloud-autosave.mjs?v=20261229-roster72")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -157,6 +159,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       client.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
+          featherAccount = null;
           ascensionAccount = null;
           window.ScanbornAscension?.close();
           tokenMarket?.disconnect();
@@ -261,7 +264,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261228-types15"),
-          import("./wild-battle-visuals.mjs?v=20261228-cries1")
+          import("./wild-battle-visuals.mjs?v=20261229-roster72")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -310,7 +313,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         let bundleAttempt = null;
         async function exchangeBundle(item,options,id,version) {
           if(accountEnded) throw Error("Account changed");
-          if(/^(shard|stone)/.test(item)) return transport.shopBundle(userId,item,options,id,version);
+          if(item==="sovereign_feather" || /^(shard|stone)/.test(item)) return transport.shopBundle(userId,item,options,id,version);
           if(bundleAttempt?.id!==id){
             const ready = !testMode && scanProgressCurrent() &&
               (item.startsWith("relic") ? expansionWritable : inventoryWritable) && await secureWildSync();
@@ -345,6 +348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return receipt;
         }
         tokenMarket?.connect({
+          hasAureign: () => barcodeClaimed(aureignCode),
           read: () => transport.shopWallet(userId),
           bundle: exchangeBundle,
           spend: (...args) => transport.shopAction(userId, "spend", ...args),
@@ -354,6 +358,27 @@ document.addEventListener("DOMContentLoaded", async () => {
           energy: () => transport.scannerEnergy(userId),
           refreshEnergy: () => refreshScannerEnergy()
         });
+        featherAccount = {
+          count:()=>transport.sovereignFeathers(userId),
+          async awaken(){
+            const ready=await secureWildSync();
+            if(accountEnded || ready?.status!=="ready" || !scanProgressCurrent())throw Error("Sync required");
+            const {revision,payload}=ready.remote;
+            const before=Object.keys(payload.data).map(key=>[key,selectedStorage.getItem(key)]);
+            const result=await transport.useSovereignFeather(userId,revision);
+            if(accountEnded || result.status!=="awakened")return result;
+            const remote=await secureWildRead();
+            const granted=JSON.parse(remote?.payload.data.monsterCollection||"[]").find(m=>m.barcode===aureignCode);
+            // Never replace progress made on another device or in this tab during the request.
+            if(accountEnded || !remote || remote.revision!==result.revision ||
+               !before.every(([key,value])=>selectedStorage.getItem(key)===value) ||
+               granted?.familyId!=="mythaureign" || granted.name!=="Aureign" ||
+               granted.rarity!=="Mythical" || granted.radiant===true)throw Error("Sync required");
+            replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
+            for(const key of recoveryProgressKeys)scanProgressBaseline.set(key,selectedStorage.getItem(key));
+            return {...result,monster:granted};
+          }
+        };
         radiantStones = window.ScanbornStones?.connect({
           transport,userId,storage:selectedStorage,guestStorage:localStorage,isCurrent:()=>!accountEnded,
           prepare:()=>secureWildSync(),read:()=>secureWildRead(),
@@ -560,7 +585,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261229-save1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261229-roster72");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -1554,10 +1579,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   families.push(...[{"id":"magma","element":"Magma","forms":[{"name":"Cindercub","emoji":"🌋"},{"name":"Lavabastion","emoji":"🌋"},{"name":"Volcanox","emoji":"🌋"}]},{"id":"smoke","element":"Smoke","forms":[{"name":"Cindergeist","emoji":"🌫️"},{"name":"Mourveil","emoji":"🌫️"},{"name":"Smokewraith","emoji":"🌫️"}]},{"id":"reef","element":"Reef","forms":[{"name":"Razorfinn","emoji":"🐠"},{"name":"Coralith","emoji":"🐠"},{"name":"Reefrazor","emoji":"🐠"}]},{"id":"tide","element":"Tide","forms":[{"name":"Aquavelle","emoji":"🐬"},{"name":"Pearlora","emoji":"🐬"},{"name":"Tidalume","emoji":"🐬"}]}]);
   // Permanent roster identity; names are display labels, not save identifiers.
   const legacySpeciesNames=Object.freeze({"Finbit":"Razorfinn","Coralblade":"Coralith","Bubblefin":"Aquavelle","Pearlfin":"Pearlora","Voltbit":"Voltrix","Sparkstrike":"Stormvex","Thornhorn":"Briarhorn","Burrowbit":"Terravex","Pebblit":"Gravolith","Cragroller":"Bouldrake","Zephylet":"Zephyris","Glimoth":"Luminala","Luminox":"Luminala","Sunweaver":"Solmystra","Rivetick":"Ferravex","Nibblisk":"Virofang","Orblet":"Psionyx","Sootling":"Cindergeist","Ashveil":"Mourveil"});
-  const speciesProfiles=Object.freeze({"Tundrum":{"type":"Frost / Warrior","role":"Tank","description":"Tundrum strikes its ice drum before an avalanche. Climbers on Aurora Spine know to take shelter when they hear three slow beats."},"Maplance":{"type":"Insect / Leaf","role":"Attacker","description":"When the maples turn red, Maplance hides among the falling leaves. A sudden gust reveals the point of its lance."},"Galemur":{"type":"Wind / Warrior","role":"Disruptor","description":"Galemur hangs by its tail beneath the walkways and mimics the whistles of passing Seekers. Two whistles from below mean it wants a race."},"Solotl":{"type":"Pyro / Light","role":"Support","description":"Solotl shelters in the hot springs of Ember Crater. On cold nights, tired travellers gather by the pools where its gills glow brightest."},"Brontide":{"type":"Aqua / Thunder","role":"Attacker","description":"Brontide skims the waves ahead of a storm. Sailors on Beacon Strait watch the tip of its tail to see where lightning will strike."},"Sicklecap":{"type":"Frost / Toxic","role":"Attacker","description":"Sicklecap keeps its blades sharp by skating them along frozen stone. The green dust left in each groove sends hungry trackers sneezing back down the pass."},"Phantarc":{"type":"Undead / Thunder","role":"Attacker","description":"A peal of thunder sets the bones of its tail rattling. When a storm passes over the towers, Phantarc glides between lightning strikes on wings of crackling mist."},"Spartant":{"type":"Insect / Warrior","role":"Tank","description":"Spartant taps out instructions with its pincers. At the third tap, every shield in the colony locks into place."},"Ginkata":{"type":"Warrior / Leaf","role":"Support","description":"Ginkata practises among the falling leaves. A flick of one fan can split a leaf in two. The other sends a healing breeze through the grove."},"Wickid":{"type":"Insect / Shadow","role":"Disruptor","description":"When Wickid dims its lantern, the grin behind the glass stays lit. Travellers who try to catch it find their shadows pinned to the reeds."},"Rimebell":{"type":"Frost / Psychic","role":"Tank","description":"When snow hides the path through Frostlock Pass, one clear chime leads travellers to shelter. Rimebell keeps watch until the last footsteps fade."},"Frillure":{"type":"Leaf / Toxic","role":"Disruptor","description":"Frillure waits with its petals wide open. A visitor drawn to the berry at its centre hears the flower snap shut before the scent fades."},"Wreckhelm":{"type":"Undead / Metal","role":"Support","description":"A light beneath the harbour marks the last safe channel home. Wreckhelm hooks sinking boats with its anchor and tows them back to shore."},"Hypnook":{"type":"Shadow / Psychic","role":"Attacker","description":"The rings in its eyes rotate in opposite directions. When both stop, Hypnook can reproduce the last sound it heard backwards. Travellers often mistake its tricks for voices in the darkness."},"Knockturn":{"type":"Shadow / Warrior","role":"Attacker","description":"At midnight, the empty gym in Duskport rings with the sound of gloves hitting leather. Knockturn always waits for its partner to raise their guard."},"Emberfang":{"type":"Pyro","role":"Fast physical attacker","description":"Emberfang is a Pyro species specialised as a fast physical attacker in Signal battles."},"Blazetail":{"type":"Pyro / Shadow","role":"Mixed offensive hunter","description":"Blazetail is a Pyro / Shadow species specialised as a mixed offensive hunter in Signal battles."},"Infernodrake":{"type":"Pyro / Earth","role":"Heavy dragon bruiser","description":"Infernodrake is a Pyro / Earth species specialised as a heavy dragon bruiser in Signal battles."},"Cindercub":{"type":"Pyro","role":"Physical attacker","description":"Cindercub is a Pyro species specialised as a physical attacker in Signal battles."},"Lavabastion":{"type":"Pyro","role":"Defensive bruiser","description":"Lavabastion is a Pyro species specialised as a defensive bruiser in Signal battles."},"Volcanox":{"type":"Pyro / Earth","role":"Volcanic tank","description":"Volcanox is a Pyro / Earth species specialised as a volcanic tank in Signal battles."},"Tideclaw":{"type":"Aqua","role":"Balanced fighter","description":"Tideclaw is a Aqua species specialised as a balanced fighter in Signal battles."},"Riptalon":{"type":"Aqua / Wind","role":"Special defender","description":"Riptalon is a Aqua / Wind species specialised as a special defender in Signal battles."},"Abyssalord":{"type":"Aqua / Shadow","role":"Deep-sea tank","description":"Abyssalord is a Aqua / Shadow species specialised as a deep-sea tank in Signal battles."},"Razorfinn":{"type":"Aqua","role":"Fast physical attacker","description":"Razorfinn is a Aqua species specialised as a fast physical attacker in Signal battles."},"Coralith":{"type":"Aqua","role":"Defensive attacker","description":"Coralith is a Aqua species specialised as a defensive attacker in Signal battles."},"Reefrazor":{"type":"Aqua / Metal","role":"Armoured bruiser","description":"Reefrazor is a Aqua / Metal species specialised as a armoured bruiser in Signal battles."},"Aquavelle":{"type":"Aqua","role":"Special support","description":"Aquavelle is a Aqua species specialised as a special support in Signal battles."},"Pearlora":{"type":"Aqua","role":"Special defender","description":"Pearlora is a Aqua species specialised as a special defender in Signal battles."},"Tidalume":{"type":"Aqua / Light","role":"Healing support","description":"Tidalume is a Aqua / Light species specialised as a healing support in Signal battles."},"Voltrix":{"type":"Thunder","role":"Extreme-speed attacker","description":"Voltrix is a Thunder species specialised as a extreme-speed attacker in Signal battles."},"Stormvex":{"type":"Thunder / Wind","role":"Fast mixed attacker","description":"Stormvex is a Thunder / Wind species specialised as a fast mixed attacker in Signal battles."},"Thundermaw":{"type":"Thunder / Light","role":"Physical bruiser","description":"Thundermaw is a Thunder / Light species specialised as a physical bruiser in Signal battles."},"Mossback":{"type":"Leaf","role":"Defensive bruiser","description":"Mossback is a Leaf species specialised as a defensive bruiser in Signal battles."},"Briarhorn":{"type":"Leaf / Earth","role":"Physical defender","description":"Briarhorn is a Leaf / Earth species specialised as a physical defender in Signal battles."},"Elderbloom":{"type":"Leaf / Light","role":"Special support","description":"Elderbloom is a Leaf / Light species specialised as a special support in Signal battles."},"Terravex":{"type":"Earth","role":"Fast physical attacker","description":"Terravex is a Earth species specialised as a fast physical attacker in Signal battles."},"Cragclaw":{"type":"Earth","role":"Physical bruiser","description":"Cragclaw is a Earth species specialised as a physical bruiser in Signal battles."},"Tremormaw":{"type":"Earth","role":"Heavy physical attacker","description":"Tremormaw is a Earth species specialised as a heavy physical attacker in Signal battles."},"Gravolith":{"type":"Earth","role":"Defensive fighter","description":"Gravolith is a Earth species specialised as a defensive fighter in Signal battles."},"Bouldrake":{"type":"Earth","role":"Armoured defender","description":"Bouldrake is a Earth species specialised as a armoured defender in Signal battles."},"Monolithorn":{"type":"Earth / Metal","role":"Heavy defensive tank","description":"Monolithorn is a Earth / Metal species specialised as a heavy defensive tank in Signal battles."},"Frosthorn":{"type":"Frost","role":"Balanced defender","description":"Frosthorn is a Frost species specialised as a balanced defender in Signal battles."},"Glacierfang":{"type":"Frost / Shadow","role":"Defensive predator","description":"Glacierfang is a Frost / Shadow species specialised as a defensive predator in Signal battles."},"Frosttitan":{"type":"Frost / Earth","role":"Heavy tank","description":"Frosttitan is a Frost / Earth species specialised as a heavy tank in Signal battles."},"Zephyris":{"type":"Wind","role":"Extreme-speed attacker","description":"Zephyris is a Wind species specialised as a extreme-speed attacker in Signal battles."},"Gustrel":{"type":"Wind","role":"Fast special attacker","description":"Gustrel is a Wind species specialised as a fast special attacker in Signal battles."},"Tempestalon":{"type":"Wind / Thunder","role":"Fast mixed attacker","description":"Tempestalon is a Wind / Thunder species specialised as a fast mixed attacker in Signal battles."},"Luminala":{"type":"Light","role":"Fast special attacker","description":"Luminala is a Light species specialised as a fast special attacker in Signal battles."},"Prismwing":{"type":"Light / Insect","role":"Special attacker","description":"Prismwing tilts its wings to split a single beam into a swarm of dazzling flashes. Each one looks like another Prismwing."},"Solmystra":{"type":"Light / Psychic","role":"Special support","description":"Solmystra is a Light / Psychic species specialised as a special support in Signal battles."},"Ferravex":{"type":"Metal","role":"Physical attacker","description":"Ferravex is a Metal species specialised as a physical attacker in Signal battles."},"Gearmantis":{"type":"Metal / Insect","role":"Armoured bruiser","description":"Gearmantis locks its bladed forearms together to take a hit. The click of the gears is the only warning before it strikes back."},"Steelarchon":{"type":"Metal / Thunder","role":"Defensive tank","description":"Steelarchon is a Metal / Thunder species specialised as a defensive tank in Signal battles."},"Virofang":{"type":"Toxic","role":"Fast mixed attacker","description":"Virofang is a Toxic species specialised as a fast mixed attacker in Signal battles."},"Venomcoil":{"type":"Toxic","role":"Special attacker","description":"Venomcoil is a Toxic species specialised as a special attacker in Signal battles."},"Scorpionyx":{"type":"Toxic / Earth","role":"Physical bruiser","description":"Scorpionyx is a Toxic / Earth species specialised as a physical bruiser in Signal battles."},"Psionyx":{"type":"Psychic","role":"Fast special attacker","description":"Psionyx is a Psychic species specialised as a fast special attacker in Signal battles."},"Nebuloom":{"type":"Psychic","role":"Special defender","description":"Nebuloom is a Psychic species specialised as a special defender in Signal battles."},"Astralume":{"type":"Psychic / Light","role":"Special support","description":"Astralume is a Psychic / Light species specialised as a special support in Signal battles."},"Cindergeist":{"type":"Undead","role":"Fast special attacker","description":"Cindergeist is a Undead species specialised as a fast special attacker in Signal battles."},"Mourveil":{"type":"Undead","role":"Special attacker","description":"Mourveil is a Undead species specialised as a special attacker in Signal battles."},"Smokewraith":{"type":"Undead / Shadow","role":"Disruptor","description":"Smokewraith is a Undead / Shadow species specialised as a disruptor in Signal battles."},"Lavathan":{"type":"Pyro / Undead","role":"Legendary physical attacker","description":"Lavathan is a Pyro / Undead species specialised as a legendary physical attacker in Signal battles."},"Krakenor":{"type":"Aqua / Toxic","role":"Special attacker","description":"Krakenor is a Aqua / Toxic species specialised as a special attacker in Signal battles."},"Oaklord":{"type":"Earth / Leaf","role":"Defensive support","description":"Oaklord is a Earth / Leaf species specialised as a defensive support in Signal battles."},"Thundoraptor":{"type":"Thunder / Wind","role":"Extreme-speed attacker","description":"Thundoraptor is a Thunder / Wind species specialised as a extreme-speed attacker in Signal battles."}});
+  const speciesProfiles=Object.freeze({"Spirlock":{"type":"Metal / Psychic","role":"Tank","description":"Spirlock keeps the last sound it hears inside its shell. Put an ear to the vault in the Sunken Ruins and you might hear the city before it sank."},"Skirmusk":{"type":"Warrior / Toxic","role":"Disruptor","description":"Skirmusk stamps its front paws twice before attacking. Experienced Seekers know that if it stands on its hands, they’ve already waited too long to run."},"Aureign":{"type":"Light / Wind","role":"Support","description":"Aureign leaves no tracks on stone. At sunrise, Seekers crossing the sky bridge can see its golden hoofprints in the clouds beneath their feet."},"Orcaldera":{"type":"Pyro / Aqua","role":"Attacker","description":"Echo Cave repeats every call backwards. When divers hear three clicks return in the correct order, they know another Orcaldera has answered."},"Pangavolt":{"type":"Earth / Thunder","role":"Tank","description":"Long after the last Skyrail has departed, five metallic clicks echo across Copper Heights. By morning, every signal light is glowing again."},"Tundrum":{"type":"Frost / Warrior","role":"Tank","description":"Tundrum strikes its ice drum before an avalanche. Climbers on Aurora Spine know to take shelter when they hear three slow beats."},"Maplance":{"type":"Insect / Leaf","role":"Attacker","description":"When the maples turn red, Maplance hides among the falling leaves. A sudden gust reveals the point of its lance."},"Galemur":{"type":"Wind / Warrior","role":"Disruptor","description":"Galemur hangs by its tail beneath the walkways and mimics the whistles of passing Seekers. Two whistles from below mean it wants a race."},"Solotl":{"type":"Pyro / Light","role":"Support","description":"Solotl shelters in the hot springs of Ember Crater. On cold nights, tired travellers gather by the pools where its gills glow brightest."},"Brontide":{"type":"Aqua / Thunder","role":"Attacker","description":"Brontide skims the waves ahead of a storm. Sailors on Beacon Strait watch the tip of its tail to see where lightning will strike."},"Sicklecap":{"type":"Frost / Toxic","role":"Attacker","description":"Sicklecap keeps its blades sharp by skating them along frozen stone. The green dust left in each groove sends hungry trackers sneezing back down the pass."},"Phantarc":{"type":"Undead / Thunder","role":"Attacker","description":"A peal of thunder sets the bones of its tail rattling. When a storm passes over the towers, Phantarc glides between lightning strikes on wings of crackling mist."},"Spartant":{"type":"Insect / Warrior","role":"Tank","description":"Spartant taps out instructions with its pincers. At the third tap, every shield in the colony locks into place."},"Ginkata":{"type":"Warrior / Leaf","role":"Support","description":"Ginkata practises among the falling leaves. A flick of one fan can split a leaf in two. The other sends a healing breeze through the grove."},"Wickid":{"type":"Insect / Shadow","role":"Disruptor","description":"When Wickid dims its lantern, the grin behind the glass stays lit. Travellers who try to catch it find their shadows pinned to the reeds."},"Rimebell":{"type":"Frost / Psychic","role":"Tank","description":"When snow hides the path through Frostlock Pass, one clear chime leads travellers to shelter. Rimebell keeps watch until the last footsteps fade."},"Frillure":{"type":"Leaf / Toxic","role":"Disruptor","description":"Frillure waits with its petals wide open. A visitor drawn to the berry at its centre hears the flower snap shut before the scent fades."},"Wreckhelm":{"type":"Undead / Metal","role":"Support","description":"A light beneath the harbour marks the last safe channel home. Wreckhelm hooks sinking boats with its anchor and tows them back to shore."},"Hypnook":{"type":"Shadow / Psychic","role":"Attacker","description":"The rings in its eyes rotate in opposite directions. When both stop, Hypnook can reproduce the last sound it heard backwards. Travellers often mistake its tricks for voices in the darkness."},"Knockturn":{"type":"Shadow / Warrior","role":"Attacker","description":"At midnight, the empty gym in Duskport rings with the sound of gloves hitting leather. Knockturn always waits for its partner to raise their guard."},"Emberfang":{"type":"Pyro","role":"Fast physical attacker","description":"Emberfang is a Pyro species specialised as a fast physical attacker in Signal battles."},"Blazetail":{"type":"Pyro / Shadow","role":"Mixed offensive hunter","description":"Blazetail is a Pyro / Shadow species specialised as a mixed offensive hunter in Signal battles."},"Infernodrake":{"type":"Pyro / Earth","role":"Heavy dragon bruiser","description":"Infernodrake is a Pyro / Earth species specialised as a heavy dragon bruiser in Signal battles."},"Cindercub":{"type":"Pyro","role":"Physical attacker","description":"Cindercub is a Pyro species specialised as a physical attacker in Signal battles."},"Lavabastion":{"type":"Pyro","role":"Defensive bruiser","description":"Lavabastion is a Pyro species specialised as a defensive bruiser in Signal battles."},"Volcanox":{"type":"Pyro / Earth","role":"Volcanic tank","description":"Volcanox is a Pyro / Earth species specialised as a volcanic tank in Signal battles."},"Tideclaw":{"type":"Aqua","role":"Balanced fighter","description":"Tideclaw is a Aqua species specialised as a balanced fighter in Signal battles."},"Riptalon":{"type":"Aqua / Wind","role":"Special defender","description":"Riptalon is a Aqua / Wind species specialised as a special defender in Signal battles."},"Abyssalord":{"type":"Aqua / Shadow","role":"Deep-sea tank","description":"Abyssalord is a Aqua / Shadow species specialised as a deep-sea tank in Signal battles."},"Razorfinn":{"type":"Aqua","role":"Fast physical attacker","description":"Razorfinn is a Aqua species specialised as a fast physical attacker in Signal battles."},"Coralith":{"type":"Aqua","role":"Defensive attacker","description":"Coralith is a Aqua species specialised as a defensive attacker in Signal battles."},"Reefrazor":{"type":"Aqua / Metal","role":"Armoured bruiser","description":"Reefrazor is a Aqua / Metal species specialised as a armoured bruiser in Signal battles."},"Aquavelle":{"type":"Aqua","role":"Special support","description":"Aquavelle is a Aqua species specialised as a special support in Signal battles."},"Pearlora":{"type":"Aqua","role":"Special defender","description":"Pearlora is a Aqua species specialised as a special defender in Signal battles."},"Tidalume":{"type":"Aqua / Light","role":"Healing support","description":"Tidalume is a Aqua / Light species specialised as a healing support in Signal battles."},"Voltrix":{"type":"Thunder","role":"Extreme-speed attacker","description":"Voltrix is a Thunder species specialised as a extreme-speed attacker in Signal battles."},"Stormvex":{"type":"Thunder / Wind","role":"Fast mixed attacker","description":"Stormvex is a Thunder / Wind species specialised as a fast mixed attacker in Signal battles."},"Thundermaw":{"type":"Thunder / Light","role":"Physical bruiser","description":"Thundermaw is a Thunder / Light species specialised as a physical bruiser in Signal battles."},"Mossback":{"type":"Leaf","role":"Defensive bruiser","description":"Mossback is a Leaf species specialised as a defensive bruiser in Signal battles."},"Briarhorn":{"type":"Leaf / Earth","role":"Physical defender","description":"Briarhorn is a Leaf / Earth species specialised as a physical defender in Signal battles."},"Elderbloom":{"type":"Leaf / Light","role":"Special support","description":"Elderbloom is a Leaf / Light species specialised as a special support in Signal battles."},"Terravex":{"type":"Earth","role":"Fast physical attacker","description":"Terravex is a Earth species specialised as a fast physical attacker in Signal battles."},"Cragclaw":{"type":"Earth","role":"Physical bruiser","description":"Cragclaw is a Earth species specialised as a physical bruiser in Signal battles."},"Tremormaw":{"type":"Earth","role":"Heavy physical attacker","description":"Tremormaw is a Earth species specialised as a heavy physical attacker in Signal battles."},"Gravolith":{"type":"Earth","role":"Defensive fighter","description":"Gravolith is a Earth species specialised as a defensive fighter in Signal battles."},"Bouldrake":{"type":"Earth","role":"Armoured defender","description":"Bouldrake is a Earth species specialised as a armoured defender in Signal battles."},"Monolithorn":{"type":"Earth / Metal","role":"Heavy defensive tank","description":"Monolithorn is a Earth / Metal species specialised as a heavy defensive tank in Signal battles."},"Frosthorn":{"type":"Frost","role":"Balanced defender","description":"Frosthorn is a Frost species specialised as a balanced defender in Signal battles."},"Glacierfang":{"type":"Frost / Shadow","role":"Defensive predator","description":"Glacierfang is a Frost / Shadow species specialised as a defensive predator in Signal battles."},"Frosttitan":{"type":"Frost / Earth","role":"Heavy tank","description":"Frosttitan is a Frost / Earth species specialised as a heavy tank in Signal battles."},"Zephyris":{"type":"Wind","role":"Extreme-speed attacker","description":"Zephyris is a Wind species specialised as a extreme-speed attacker in Signal battles."},"Gustrel":{"type":"Wind","role":"Fast special attacker","description":"Gustrel is a Wind species specialised as a fast special attacker in Signal battles."},"Tempestalon":{"type":"Wind / Thunder","role":"Fast mixed attacker","description":"Tempestalon is a Wind / Thunder species specialised as a fast mixed attacker in Signal battles."},"Luminala":{"type":"Light","role":"Fast special attacker","description":"Luminala is a Light species specialised as a fast special attacker in Signal battles."},"Prismwing":{"type":"Light / Insect","role":"Special attacker","description":"Prismwing tilts its wings to split a single beam into a swarm of dazzling flashes. Each one looks like another Prismwing."},"Solmystra":{"type":"Light / Psychic","role":"Special support","description":"Solmystra is a Light / Psychic species specialised as a special support in Signal battles."},"Ferravex":{"type":"Metal","role":"Physical attacker","description":"Ferravex is a Metal species specialised as a physical attacker in Signal battles."},"Gearmantis":{"type":"Metal / Insect","role":"Armoured bruiser","description":"Gearmantis locks its bladed forearms together to take a hit. The click of the gears is the only warning before it strikes back."},"Steelarchon":{"type":"Metal / Thunder","role":"Defensive tank","description":"Steelarchon is a Metal / Thunder species specialised as a defensive tank in Signal battles."},"Virofang":{"type":"Toxic","role":"Fast mixed attacker","description":"Virofang is a Toxic species specialised as a fast mixed attacker in Signal battles."},"Venomcoil":{"type":"Toxic","role":"Special attacker","description":"Venomcoil is a Toxic species specialised as a special attacker in Signal battles."},"Scorpionyx":{"type":"Toxic / Earth","role":"Physical bruiser","description":"Scorpionyx is a Toxic / Earth species specialised as a physical bruiser in Signal battles."},"Psionyx":{"type":"Psychic","role":"Fast special attacker","description":"Psionyx is a Psychic species specialised as a fast special attacker in Signal battles."},"Nebuloom":{"type":"Psychic","role":"Special defender","description":"Nebuloom is a Psychic species specialised as a special defender in Signal battles."},"Astralume":{"type":"Psychic / Light","role":"Special support","description":"Astralume is a Psychic / Light species specialised as a special support in Signal battles."},"Cindergeist":{"type":"Undead","role":"Fast special attacker","description":"Cindergeist is a Undead species specialised as a fast special attacker in Signal battles."},"Mourveil":{"type":"Undead","role":"Special attacker","description":"Mourveil is a Undead species specialised as a special attacker in Signal battles."},"Smokewraith":{"type":"Undead / Shadow","role":"Disruptor","description":"Smokewraith is a Undead / Shadow species specialised as a disruptor in Signal battles."},"Lavathan":{"type":"Pyro / Undead","role":"Legendary physical attacker","description":"Lavathan is a Pyro / Undead species specialised as a legendary physical attacker in Signal battles."},"Krakenor":{"type":"Aqua / Toxic","role":"Special attacker","description":"Krakenor is a Aqua / Toxic species specialised as a special attacker in Signal battles."},"Oaklord":{"type":"Earth / Leaf","role":"Defensive support","description":"Oaklord is a Earth / Leaf species specialised as a defensive support in Signal battles."},"Thundoraptor":{"type":"Thunder / Wind","role":"Extreme-speed attacker","description":"Thundoraptor is a Thunder / Wind species specialised as a extreme-speed attacker in Signal battles."}});
   function speciesProfile(monster){return speciesProfiles[legacySpeciesNames[monster.name]||monster.name]||null;}
   const ordinaryFamilies=families.slice();
-  // Only the original final mythical species remain obtainable.
+  // Only these four Guardians use essence, expeditions and legacy Guardian milestones.
   const mythicalFamilies=[
     {id:"mythfire",element:"Fire",role:"attacker",forms:[{name:"Lavathan",emoji:"🐉"}]},
     {id:"mythwater",element:"Water",role:"tank",forms:[{name:"Krakenor",emoji:"🐋"}]},
@@ -1597,18 +1622,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     {"id":"maplance","element":"Insect","forms":[{"name":"Maplance","emoji":"🍁"}]},
     {"id":"galemur","element":"Wind","forms":[{"name":"Galemur","emoji":"🌪️"}]},
     {"id":"solotl","element":"Pyro","forms":[{"name":"Solotl","emoji":"☀️"}]},
-    {"id":"brontide","element":"Aqua","forms":[{"name":"Brontide","emoji":"⚡"}]}
+    {"id":"brontide","element":"Aqua","forms":[{"name":"Brontide","emoji":"⚡"}]},
+    {"id":"spirlock","element":"Metal","forms":[{"name":"Spirlock","emoji":"🐌"}]},
+    {"id":"skirmusk","element":"Warrior","forms":[{"name":"Skirmusk","emoji":"🦨"}]},
+    {"id":"orcaldera","element":"Pyro","forms":[{"name":"Orcaldera","emoji":"🐋"}]},
+    {"id":"pangavolt","element":"Earth","forms":[{"name":"Pangavolt","emoji":"⚡"}]}
   ];
   families.push(...secondSignalFamilies);
   ordinaryFamilies.push(...secondSignalFamilies);
+  // Keep the existing family indexes. The Feather summons Aureign outside both reward pools.
+  families.push({"id":"mythaureign","element":"Light","role":"support","forms":[{"name":"Aureign","emoji":"🦄"}]});
 
   // Preserve issued draws. The original 16 families own 48 slots, followed by
   // Knockturn in version 2 and four more single-species families in version 3.
-  // Versions 4 and 5 each add five slots. Issued eggs and receipts keep their original draw.
-  function savedRosterVersion(v){return v===5||v===4||v===3||v===2?v:1;}
-  function scanFamily(hash,version=5){
+  // Versions 4 and 5 each add five slots. Version 6 adds four. Issued eggs and receipts keep their original draw.
+  function savedRosterVersion(v){return v===6||v===5||v===4||v===3||v===2?v:1;}
+  function scanFamily(hash,version=6){
     if(version===1)return ordinaryFamilies[hash%16];
-    const slot=hash%(version===2?49:version===3?53:version===4?58:63);
+    const slot=hash%(version===2?49:version===3?53:version===4?58:version===5?63:67);
     return slot<48?ordinaryFamilies[slot%16]:secondSignalFamilies[slot-48];
   }
   if (testMode) {
@@ -1626,6 +1657,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   // Original, once-per-battle elemental moves unlocked at level 50.
   const specialAbilities = {
+    spirlock:{"name":"Vault Seal","description":"Restore 20% max HP and guard the next hit."},skirmusk:{"name":"Parting Shot","description":"Strike and remove up to 30 enemy Signal."},mythaureign:{"name":"First Light","description":"Strike and gain 20 Signal."},orcaldera:{"name":"Pressure Roll","description":"Strike and gain 20 Signal."},pangavolt:{"name":"Plate Reset","description":"Restore 20% max HP and guard the next hit."},
+
     tundrum:{"name":"Icebound Heart","description":"Restore 20% max HP and guard the next hit."},maplance:{"name":"Snap Turn","description":"Strike and gain 20 Signal."},galemur:{"name":"Vanishing Act","description":"Strike and remove up to 30 enemy Signal."},solotl:{"name":"Kindled Chorus","description":"Restore up to 30% of each living squad member’s maximum HP."},brontide:{"name":"Breaker Roll","description":"Strike and gain 20 Signal."},
     sicklecap:{"name":"Switchback","description":"Strike and gain 20 Signal."},phantarc:{"name":"Grave Dive","description":"Strike and gain 20 Signal."},spartant:{"name":"Shield Lock","description":"Restore 20% max HP and guard the next hit."},ginkata:{"name":"Healing Winds","description":"Restore up to 30% of each living squad member’s maximum HP."},wickid:{"name":"False Beacon","description":"Strike and remove up to 30 enemy Signal."},
     rimebell:{"name":"Psychic Bastion","description":"Restore 20% max HP and guard the next hit."},frillure:{"name":"Nectar Fang","description":"Strike and remove up to 30 enemy Signal."},wreckhelm:{"name":"Harbour Guard","description":"Restore 20% max HP and guard the next hit."},hypnook:{"name":"Spiral Stare","description":"Strike and stop the immediate counterattack."},
@@ -1651,6 +1684,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Family IDs and level-50 abilities stay fixed when a species gains a secondary type.
   const familyBattleTypes = Object.freeze({
+    spirlock:"metal",skirmusk:"warrior",mythaureign:"light",orcaldera:"fire",pangavolt:"earth",
+
     tundrum:"frost",maplance:"insect",galemur:"wind",solotl:"fire",brontide:"water",
     sicklecap:"frost",phantarc:"undead",spartant:"insect",ginkata:"warrior",wickid:"insect",
     rimebell:"frost",frillure:"leaf",wreckhelm:"undead",hypnook:"shadow",
@@ -1687,6 +1722,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // Species are permanent. Never derive a secondary type from level or nickname.
   const secondaryTypes=Object.freeze({
+    Spirlock:"psychic",Skirmusk:"toxic",Aureign:"wind",Orcaldera:"water",Pangavolt:"electric",
+
     Tundrum:"warrior",Maplance:"leaf",Galemur:"warrior",Solotl:"light",Brontide:"electric",
     Sicklecap:"toxic",Phantarc:"electric",Spartant:"warrior",Ginkata:"leaf",Wickid:"shadow",
     Gearmantis:"insect",Prismwing:"insect",Knockturn:"warrior",
@@ -1860,6 +1897,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     return label;
   }
   const familyRoles = Object.freeze({
+    spirlock:"tank",skirmusk:"disruptor",mythaureign:"support",orcaldera:"attacker",pangavolt:"tank",
+
     tundrum:"tank",maplance:"attacker",galemur:"disruptor",solotl:"support",brontide:"attacker",
     sicklecap:"attacker",phantarc:"attacker",spartant:"tank",ginkata:"support",wickid:"disruptor",
     rimebell:"tank",frillure:"disruptor",wreckhelm:"support",hypnook:"attacker",
@@ -1894,6 +1933,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // Each row follows the family's permanent species order, never the level.
   const passivePool={
+    spirlock:["steady veil clear"],skirmusk:["fleet fang clear"],mythaureign:["fleet veil clear"],orcaldera:["fang shell tide"],pangavolt:["shell pulse charge"],
+
     tundrum:["shell fang cold"],maplance:["fleet fang hunt"],galemur:["fleet fang clear"],solotl:["pulse veil phoenix"],brontide:["fleet tide surge"],
     sicklecap:["fleet fang cold"],phantarc:["fleet pulse charge"],spartant:["shell fang steady"],ginkata:["fleet veil clear"],wickid:["fleet pulse clear"],
     rimebell:["shell veil cold"],frillure:["veil fang surge"],wreckhelm:["shell pulse sturdy"],hypnook:["fleet pulse clear"],
@@ -2089,15 +2130,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     cosmic: "NEBULA PULSE"
   };
 
-  const speciesMoves=Object.freeze({"tundrum":["Rime Knuckle",null,null,"War Drum"],"maplance":["Needle Pass",null,null,"Maple Volley"],"galemur":["Gale Heel",null,null,"Echo Palm"],"solotl":["Cinder Tap",null,null,"Halo Flare"],"brontide":["Wake Slice",null,null,"Volt Whistle"],"sicklecap":["Frost Carve",null,null,"Spore Burst"],"phantarc":["Wraith Lash",null,null,"Heartbolt"],"spartant":["Shield Bash",null,null,"Chitin Pulse"],"ginkata":["Fan Slash",null,null,"Razor Leaves"],"wickid":["Hook Slash",null,null,"Lantern Flash"],"rimebell":["Ice Claw",null,null,"Echo Chime"],"frillure":["Leaf Slash",null,null,"Poison Pollen"],"wreckhelm":["Anchor Strike",null,null,"Phantom Pulse"],"hypnook":["Skip Strike",null,null,"Mind Burst"],"knockturn":["Shade Jab",null,null,"Shadow Pulse"],"fire":["Ember Bite","Blazing Slash","Flame Claw","Fire Spark","Flame Burst","Inferno Blast"],"water":["Fin Snap","Riptide Bite","Abyssal Crush","Bubble Jet","Tidal Surge","Ocean Maelstrom"],"electric":["Static Nip","Spark Pounce","Thunder Fang","Volt Spark","Arc Flash","Lightning Roar"],"nature":["Moss Bash","Thorn Charge","Ancient Hammer","Seed Shot","Bramble Burst","Forest Fury"],"shadow":["Burrow Scratch","Crag Rend","Tremor Claw","Dust Spout","Fault Pulse","Seismic Wave"],"ice":["Frost Nip","Glacier Bite","Glacier Crush","Snow Puff","Ice Lance","Frozen Tempest"],"stone":["Pebble Tap","Boulder Roll","Monolith Smash","Grit Shot","Rock Volley","Mountain Quake"],"wind":["Wing Peck","Gust Talon","Tempest Dive","Breeze Dart","Cyclone Burst","Sky Vortex"],"light":["Glow Tap","Prism Wing","Solar Sweep","Light Flicker","Rainbow Ray","Sunbeam Nova"],"metal":["Rivet Pinch","Gear Slash","Steel Cleave","Metal Spark","Gear Pulse","Iron Barrage"],"venom":["Nibble Sting","Coil Strike","Scorpion Pincer","Toxin Drop","Venom Spray","Poison Nova"],"cosmic":["Orb Bump","Nebula Swipe","Astral Impact","Star Flicker","Nebula Ray","Cosmic Collapse"],"magma":["Cinder Paw","Lava Maul","Volcanic Slam","Coal Shot","Magma Burst","Eruption"],"smoke":["Soot Swipe","Ash Lash","Wraith Rend","Smoke Puff","Ash Veil","Smolder Storm"],"reef":["Fin Jab","Coral Cut","Reef Razor","Brine Shot","Coral Spray","Reef Tsunami"],"tide":["Bubble Tail","Pearl Sweep","Tidal Spin","Foam Bolt","Pearl Wave","Luminous Tide"],"mythfire":["Lava Fist","Molten Hammer","Titan Smash","Magma Spark","Lava Torrent","Solar Blaze"],"mythwater":["Tentacle Tap","Kraken Lash","Abyssal Grapple","Ink Jet","Deep Current","Ocean Crush"],"mythearth":["Twig Whip","Oak Slam","Root Colossus","Acorn Shot","Root Surge","Ancient Roots"],"mythelectric":["Raptor Nip","Spark Talon","Raptor Slash","Static Bolt","Storm Arc","Thunder Barrage"]});
+  const speciesMoves=Object.freeze({
+    spirlock:["Bolt Ram",null,null,"Mind Tumbler"],skirmusk:["Paw Clout",null,null,"Musk Spray"],mythaureign:[null,null,"Crown Strike",null,null,"Sunstream"],orcaldera:["Furnace Fang",null,null,"Scalding Jet"],pangavolt:["Quarry Claw",null,null,"Arc Lash"],
+    "tundrum":["Rime Knuckle",null,null,"War Drum"],"maplance":["Needle Pass",null,null,"Maple Volley"],"galemur":["Gale Heel",null,null,"Echo Palm"],"solotl":["Cinder Tap",null,null,"Halo Flare"],"brontide":["Wake Slice",null,null,"Volt Whistle"],"sicklecap":["Frost Carve",null,null,"Spore Burst"],"phantarc":["Wraith Lash",null,null,"Heartbolt"],"spartant":["Shield Bash",null,null,"Chitin Pulse"],"ginkata":["Fan Slash",null,null,"Razor Leaves"],"wickid":["Hook Slash",null,null,"Lantern Flash"],"rimebell":["Ice Claw",null,null,"Echo Chime"],"frillure":["Leaf Slash",null,null,"Poison Pollen"],"wreckhelm":["Anchor Strike",null,null,"Phantom Pulse"],"hypnook":["Skip Strike",null,null,"Mind Burst"],"knockturn":["Shade Jab",null,null,"Shadow Pulse"],"fire":["Ember Bite","Blazing Slash","Flame Claw","Fire Spark","Flame Burst","Inferno Blast"],"water":["Fin Snap","Riptide Bite","Abyssal Crush","Bubble Jet","Tidal Surge","Ocean Maelstrom"],"electric":["Static Nip","Spark Pounce","Thunder Fang","Volt Spark","Arc Flash","Lightning Roar"],"nature":["Moss Bash","Thorn Charge","Ancient Hammer","Seed Shot","Bramble Burst","Forest Fury"],"shadow":["Burrow Scratch","Crag Rend","Tremor Claw","Dust Spout","Fault Pulse","Seismic Wave"],"ice":["Frost Nip","Glacier Bite","Glacier Crush","Snow Puff","Ice Lance","Frozen Tempest"],"stone":["Pebble Tap","Boulder Roll","Monolith Smash","Grit Shot","Rock Volley","Mountain Quake"],"wind":["Wing Peck","Gust Talon","Tempest Dive","Breeze Dart","Cyclone Burst","Sky Vortex"],"light":["Glow Tap","Prism Wing","Solar Sweep","Light Flicker","Rainbow Ray","Sunbeam Nova"],"metal":["Rivet Pinch","Gear Slash","Steel Cleave","Metal Spark","Gear Pulse","Iron Barrage"],"venom":["Nibble Sting","Coil Strike","Scorpion Pincer","Toxin Drop","Venom Spray","Poison Nova"],"cosmic":["Orb Bump","Nebula Swipe","Astral Impact","Star Flicker","Nebula Ray","Cosmic Collapse"],"magma":["Cinder Paw","Lava Maul","Volcanic Slam","Coal Shot","Magma Burst","Eruption"],"smoke":["Soot Swipe","Ash Lash","Wraith Rend","Smoke Puff","Ash Veil","Smolder Storm"],"reef":["Fin Jab","Coral Cut","Reef Razor","Brine Shot","Coral Spray","Reef Tsunami"],"tide":["Bubble Tail","Pearl Sweep","Tidal Spin","Foam Bolt","Pearl Wave","Luminous Tide"],"mythfire":["Lava Fist","Molten Hammer","Titan Smash","Magma Spark","Lava Torrent","Solar Blaze"],"mythwater":["Tentacle Tap","Kraken Lash","Abyssal Grapple","Ink Jet","Deep Current","Ocean Crush"],"mythearth":["Twig Whip","Oak Slam","Root Colossus","Acorn Shot","Root Surge","Ancient Roots"],"mythelectric":["Raptor Nip","Spark Talon","Raptor Slash","Static Bolt","Storm Arc","Thunder Barrage"]});
   function speciesMove(monster,special=false){
     const moves=speciesMoves[monster.familyId];
     return moves?moves[(monster.familyId.startsWith("myth")?2:speciesIndex(monster))+(special?3:0)].toUpperCase():(special?"ELEMENTAL ATTACK":"PHYSICAL ATTACK");
   }
-  const speciesMovePowers=Object.freeze({"tundrum":[80,75],"maplance":[85,75],"galemur":[85,75],"solotl":[75,85],"brontide":[75,85],"sicklecap":[85,75],"phantarc":[85,95],"spartant":[80,65],"ginkata":[75,80],"wickid":[75,85],"rimebell":[70,80],"frillure":[75,80],"wreckhelm":[75,80],"hypnook":[85,95],"knockturn":[85,65],"fire":[85,75],"water":[80,75],"electric":[85,70],"nature":[65,80],"shadow":[90,60],"ice":[70,65],"stone":[85,55],"wind":[75,80],"light":[55,90],"metal":[95,55],"venom":[75,90],"cosmic":[55,95],"magma":[90,65],"smoke":[55,90],"reef":[90,60],"tide":[60,90],"mythfire":[95,70],"mythwater":[65,95],"mythearth":[65,80],"mythelectric":[90,70]});
+  const speciesMovePowers=Object.freeze({
+    spirlock:[75,80],skirmusk:[85,75],mythaureign:[75,85],orcaldera:[85,75],pangavolt:[80,80],
+    "tundrum":[80,75],"maplance":[85,75],"galemur":[85,75],"solotl":[75,85],"brontide":[75,85],"sicklecap":[85,75],"phantarc":[85,95],"spartant":[80,65],"ginkata":[75,80],"wickid":[75,85],"rimebell":[70,80],"frillure":[75,80],"wreckhelm":[75,80],"hypnook":[85,95],"knockturn":[85,65],"fire":[85,75],"water":[80,75],"electric":[85,70],"nature":[65,80],"shadow":[90,60],"ice":[70,65],"stone":[85,55],"wind":[75,80],"light":[55,90],"metal":[95,55],"venom":[75,90],"cosmic":[55,95],"magma":[90,65],"smoke":[55,90],"reef":[90,60],"tide":[60,90],"mythfire":[95,70],"mythwater":[65,95],"mythearth":[65,80],"mythelectric":[90,70]});
   // Offset low-level damage rounding and late scaling on basic and energy attacks only.
-  const openingPower=Object.freeze({Tundrum:0,Maplance:0,Galemur:0,Solotl:-30,Brontide:0,Sicklecap:0,Phantarc:0,Spartant:0,Ginkata:0,Wickid:0,Rimebell:-6,Frillure:-7,Wreckhelm:-5,Hypnook:0,Knockturn:3,Gearmantis:30,Ferravex:27,Coralith:21,Pearlora:-21,Krakenor:-21,Nebuloom:-18,Thundoraptor:15,Razorfinn:12});
-  const maturePower=Object.freeze({Tundrum:0,Maplance:0,Galemur:0,Solotl:15,Brontide:-9,Sicklecap:-9,Phantarc:0,Spartant:0,Ginkata:0,Wickid:0,Rimebell:15,Frillure:6,Wreckhelm:6,Hypnook:-9,Terravex:-18,Cindercub:18,Briarhorn:12,Tremormaw:-9,Gearmantis:-9,Ferravex:-9});
+  const openingPower=Object.freeze({
+    Spirlock:-9,Skirmusk:0,Aureign:0,Orcaldera:0,Pangavolt:0,
+    Tundrum:0,Maplance:0,Galemur:0,Solotl:-30,Brontide:0,Sicklecap:0,Phantarc:0,Spartant:0,Ginkata:0,Wickid:0,Rimebell:-6,Frillure:-7,Wreckhelm:-5,Hypnook:0,Knockturn:3,Gearmantis:30,Ferravex:27,Coralith:21,Pearlora:-21,Krakenor:-21,Nebuloom:-18,Thundoraptor:15,Razorfinn:12});
+  const maturePower=Object.freeze({
+    Spirlock:0,Skirmusk:0,Aureign:0,Orcaldera:0,Pangavolt:12,
+    Tundrum:0,Maplance:0,Galemur:0,Solotl:15,Brontide:-9,Sicklecap:-9,Phantarc:0,Spartant:0,Ginkata:0,Wickid:0,Rimebell:15,Frillure:6,Wreckhelm:6,Hypnook:-9,Terravex:-18,Cindercub:18,Briarhorn:12,Tremormaw:-9,Gearmantis:-9,Ferravex:-9});
   function speciesMovePower(monster,special=false){
     return speciesMovePowers[monster.familyId]?.[special?1:0]??75;
   }
@@ -2119,6 +2168,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Counter changes affect both the three new dual types and their opponents.
   // These are additive basic-move power points, scaled by 1/300 below. Mirror in wild combat.
   const typeBalancePower=Object.freeze({
+    // Keep both forms inside the original 45–55% screen across all 72 species.
+    Infernodrake:-5,Tremormaw:-5,Ginkata:10,
     Rimebell:24,Frosttitan:14,Solmystra:13,Wreckhelm:10,Psionyx:10,Nebuloom:4,Astralume:9,
     Knockturn:-17,Hypnook:-14,Abyssalord:-19,Reefrazor:-20,Gearmantis:-18,Monolithorn:-17,Ferravex:-16
   });
@@ -2136,6 +2187,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // V122: battle-only conditions, keyed by combatant identity.
   const moveConditions=Object.freeze({
+    spirlock:"confusion",skirmusk:"poison",mythaureign:"blindness",orcaldera:"burn",pangavolt:"paralysis",
+
     tundrum:"freeze",maplance:"rooted",galemur:"confusion",solotl:"burn",brontide:"paralysis",
     sicklecap:"poison",phantarc:"paralysis",spartant:"armour break",ginkata:"rooted",wickid:"blindness",
     rimebell:"freeze",frillure:"poison",wreckhelm:"armour break",hypnook:"sleep",
@@ -2457,6 +2510,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // V112: species base stats in HP, ATK, DEF, SP.ATK, SP.DEF, SPD order.
   const speciesBaseStats=Object.freeze({
+    Spirlock:[98,74,95,88,111,50],Skirmusk:[100,120,96,104,93,118],Aureign:[103,92,94,118,112,121],Orcaldera:[105,115,82,82,80,70],Pangavolt:[100,82,110,85,94,55],
+
     Tundrum:[104,95,110,71,84,65],Maplance:[89,119,82,86,86,124],Galemur:[98,116,90,99,95,123],Solotl:[108,84,90,108,115,82],Brontide:[91,96,86,128,95,127],
     Sicklecap:[92,118,86,87,90,124],Phantarc:[98,106,88,118,90,114],Spartant:[101,95,112,64,81,72],Ginkata:[96,95,93,99,105,108],Wickid:[99,102,92,121,104,117],
     Rimebell:[96,81,100,88,104,71],Frillure:[96,98,89,102,89,101],Wreckhelm:[102,94,101,95,100,80],Hypnook:[93,100,88,122,98,117],
@@ -4804,6 +4859,73 @@ document.addEventListener("DOMContentLoaded", async () => {
       saveInventoryView();renderInventory();
     });
   });
+  // Guest receipts are bound to an account on the first save import. The
+  // signed-in inventory always comes from the server, never from save data.
+  function guestFeathers(){
+    const tokens=Array.isArray(expansion.featherTokens)?expansion.featherTokens:[];
+    const used=new Set([...collection,...donatedMonsters].map(m=>m.featherToken));
+    return [...new Set(tokens.filter(t=>scanUUID(t)&&!used.has(t)))];
+  }
+  function awakenGuestAureign(){
+    const [ticket,...remaining]=guestFeathers();
+    if(!ticket||barcodeClaimed(aureignCode)||accountAutosave||!scanProgressCurrent())return null;
+    const monster={barcode:aureignCode,familyId:"mythaureign",rarity:"Mythical",level:1,
+      xp:0,attack:25,defence:25,featherToken:ticket};
+    updateMonsterForm(monster);
+    // The monster carries its spent receipt. Even an interruption between
+    // writes cannot spend the item twice or remove it before the grant.
+    if(!saveCollection([...collection,monster]))return null;
+    saveExpansion({...expansion,featherTokens:remaining});
+    return monster;
+  }
+  function renderSovereignFeather(root){
+    const card=document.createElement("div"),icon=document.createElement("img");
+    const info=document.createElement("div"),label=document.createElement("strong"),note=document.createElement("small");
+    const use=document.createElement("button"),account=featherAccount;
+    const owned=barcodeClaimed(aureignCode);
+    card.id="sovereignAwakening";
+    card.className="inventory-card sovereign-card";
+    icon.src="artwork/sovereign-feather.webp";icon.alt="";icon.className="sovereign-feather";
+    label.textContent="Aureign · Light / Wind";
+    note.textContent="Use one Sovereign Feather to awaken the Mythical Dawn Kirin. Find one on 1 in 1,000 eligible scans or spend 2,500 Seeker Tokens.";
+    info.append(label,note);card.append(icon,info,use);root.append(card);
+    use.type="button";use.disabled=true;
+    use.textContent=owned?"AWAKENED":awakeningAureign?"AWAKENING…":"Checking Feathers…";
+    if(owned){
+      note.textContent="Aureign has awakened. Use a Radiant Stone on your Aureign in the collection to reveal its wings.";
+      return;
+    }
+    const showCount=count=>{
+      use.disabled=awakeningAureign||!collectionWritable||!expansionWritable||!count||secureWildPending();
+      use.textContent=count?"AWAKEN AUREIGN · "+count+" owned":"0 Sovereign Feathers";
+    };
+    if(account)account.count().then(showCount).catch(()=>{use.textContent="Reconnect to check Feathers";});
+    else showCount(guestFeathers().length);
+    use.onclick=async()=>{
+      if(use.disabled||awakeningAureign||barcodeClaimed(aureignCode)||account!==featherAccount||secureWildPending())return;
+      if(!window.confirm("Use one Sovereign Feather to awaken Standard Aureign? You can awaken this Mythical once."))return;
+      awakeningAureign=true;use.disabled=true;use.textContent="AWAKENING…";
+      try{
+        let monster;
+        if(account){
+          const result=await account.awaken();
+          if(account!==featherAccount)return;
+          if(result.status==="no_feathers"){use.textContent="0 Sovereign Feathers";return;}
+          if(result.status==="already_owned"){use.textContent="Aureign awakened · Reload to sync";return;}
+          monster=result.monster;
+        }else monster=awakenGuestAureign();
+        if(!monster)throw Error("Unable to save");
+        collection.push(monster);
+        rememberBestiaryProgress();
+        if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,monster);
+        renderCollection();renderExpansionInventory();
+        evolutionQueue.push({after:{...monster},kind:"mythical"});showNextEvolution();
+      }catch{
+        use.textContent=account?"Reload to verify your awakening":"Check device storage and reopen Inventory";
+      }finally{awakeningAureign=false;}
+    };
+  }
+
   function renderExpansionInventory(){
     const root=document.getElementById("expansionInventory");if(!root)return;
     root.replaceChildren();
@@ -4844,7 +4966,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const emptyMessage=message=>root.append(emptyGameState(message,"Open Rift Scanner",()=>window.showSection("scannerSection")));
     if(inventoryCategory==="essence"){
     const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL AWAKENING";root.append(sanctuary);
-    const guide=document.createElement("p");guide.textContent="Earn 50 matching guardian essence to awaken each Mythical. Expeditions award up to 5 essence for their named guardian; each hidden boss awards up to 10 once. Mythicals never drop directly from scans.";root.append(guide);
+    renderSovereignFeather(root);
+    const guide=document.createElement("p");guide.textContent="Earn 50 matching Guardian Essence to awaken each of the four Guardians. Expeditions award up to 5 essence for their named guardian; each hidden boss awards up to 10 once. Mythicals never drop directly from scans.";root.append(guide);
     mythicalFamilies.forEach(f=>{
       const card=document.createElement("div");card.className="inventory-card";
       const count=guardianEssenceCount(expansion.claims,f.id);
@@ -5041,7 +5164,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     }
   }
-  function rareDiscoveryReward(barcode,rosterVersion=5){
+  function rareDiscoveryReward(barcode,rosterVersion=6){
     const roll=discoveryHash(barcode+"|rare-event-v132")%10000;
     if(roll<2)return {kind:"key",rareEvent:"Ancient signal",element:discoveryHash(barcode+"|rare-element")%4};
     if(roll<6)return {kind:"secret",rewardVersion:2,rareEvent:"Anomaly encounter",family:scanFamily(discoveryHash(barcode+"|rare-family"),rosterVersion).id};
@@ -5050,7 +5173,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(roll<86)return {kind:"item",items:{potion:3,battery:2,crystal:2},rareEvent:"Treasure cache"};
     return null;
   }
-  function rewardForBarcode(barcode,rosterVersion=5) {
+  function rewardForBarcode(barcode,rosterVersion=6) {
     const rare=rareDiscoveryReward(barcode,rosterVersion);
     if(rare)return rare;
     const hash = discoveryHash(barcode);
@@ -5092,7 +5215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function generateWildEncounter(barcode) {
     const hash = rewardHash(barcode);
-    const slot = (hash >>> 9) % 63;
+    const slot = (hash >>> 9) % 67;
     const family = scanFamily(slot);
     const rarity = ["Common", "Uncommon", "Rare", "Epic", "Legendary"][
       Math.floor(hash / 100) % 5
@@ -9074,7 +9197,9 @@ function selectBattleMode(mode) {
     }
   }
 
-  const monsterJournal={"tundrum":["Aurora Spine","Tundrum strikes its ice drum before an avalanche. Climbers on Aurora Spine know to take shelter when they hear three slow beats."],"maplance":["Verdant Hollow","When the maples turn red, Maplance hides among the falling leaves. A sudden gust reveals the point of its lance."],"galemur":["Cloudwalk","Galemur hangs by its tail beneath the walkways and mimics the whistles of passing Seekers. Two whistles from below mean it wants a race."],"solotl":["Ember Crater","Solotl shelters in the hot springs of Ember Crater. On cold nights, tired travellers gather by the pools where its gills glow brightest."],"brontide":["Beacon Strait","Brontide skims the waves ahead of a storm. Sailors on Beacon Strait watch the tip of its tail to see where lightning will strike."],"sicklecap":["Frostlock Pass","Sicklecap keeps its blades sharp by skating them along frozen stone. The green dust left in each groove sends hungry trackers sneezing back down the pass."],"phantarc":["Stormspire","A peal of thunder sets the bones of its tail rattling. When a storm passes over the towers, Phantarc glides between lightning strikes on wings of crackling mist."],"spartant":["Verdant Hollow","Spartant taps out instructions with its pincers. At the third tap, every shield in the colony locks into place."],"ginkata":["Moonpetal Way","Ginkata practises among the falling leaves. A flick of one fan can split a leaf in two. The other sends a healing breeze through the grove."],"wickid":["Lantern Marsh","When Wickid dims its lantern, the grin behind the glass stays lit. Travellers who try to catch it find their shadows pinned to the reeds."],"rimebell":["Frostlock Pass","When snow hides the path through Frostlock Pass, one clear chime leads travellers to shelter. Rimebell keeps watch until the last footsteps fade."],"frillure":["Rootheart","Frillure waits with its petals wide open. A visitor drawn to the berry at its centre hears the flower snap shut before the scent fades."],"wreckhelm":["Brinebell Cove","A light beneath the harbour marks the last safe channel home. Wreckhelm hooks sinking boats with its anchor and tows them back to shore."],"hypnook":["Starfall Isles","The rings in its eyes rotate in opposite directions. When both stop, Hypnook can reproduce the last sound it heard backwards. Travellers often mistake its tricks for voices in the darkness."],"knockturn":["Duskport","At midnight, the empty gym in Duskport rings with the sound of gloves hitting leather. Knockturn always waits for its partner to raise their guard."],"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Luminala follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Solmystra stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Cindergeist hides inside harmless clouds of soot.","Mourveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Razorfinn darts between coral branches.","Coralith uses its sharp fins to hunt in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Aquavelle makes floating bubbles when curious.","Pearlora gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Gravolith rolls downhill for fun.","Bouldrake collects mineral fragments to reinforce its shell.","Monolithorn is a living fortress that protects mountain trails."],"shadow":["Underground caverns","Terravex digs cosy tunnels beneath soft soil.","Cragclaw breaks through rock with reinforced claws.","Tremormaw sends tremors through the ground to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Briarhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Virofang digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephyris practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltrix attracts tiny metallic objects when excited.","Stormvex channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Ferravex gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Psionyx gathers sparkling dust around its core.","Nebuloom’s orbiting fragments share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"mythfire":["Ancient magma chambers","Lavabud shelters a glowing ember within its rocky shell.","Lavarok reforges its armour in molten rock.","Lavathan commands rivers of magma with its colossal fists."],"mythwater":["Abyssal ocean trenches","Kraklet explores deep pools with curious tentacles.","Krakthul summons currents with its powerful arms.","Krakenor guards the ocean depths with immense tidal power."],"mythearth":["Sacred oak groves","Oakling nurtures tiny seedlings.","Oakent walks on living roots and channels ancient runes.","Oaklord shelters entire forests beneath its enchanted canopy."],"mythelectric":["Thunderstorm plateaus","Voltclaw stores static charge in its scales.","Sparkraptor races across stormy plains.","Thundoraptor channels lightning through its razor-sharp claws."]};
+  const monsterJournal={
+    spirlock:["Sunken Ruins","Spirlock keeps the last sound it hears inside its shell. Put an ear to the vault in the Sunken Ruins and you might hear the city before it sank."],skirmusk:["Lantern Marsh","Skirmusk stamps its front paws twice before attacking. Experienced Seekers know that if it stands on its hands, they’ve already waited too long to run."],mythaureign:["Dawn Ascent",null,null,"Aureign leaves no tracks on stone. At sunrise, Seekers crossing the sky bridge can see its golden hoofprints in the clouds beneath their feet."],orcaldera:["Black Smokers, Pearl Trench","Echo Cave repeats every call backwards. When divers hear three clicks return in the correct order, they know another Orcaldera has answered."],pangavolt:["Copper Heights","Long after the last Skyrail has departed, five metallic clicks echo across Copper Heights. By morning, every signal light is glowing again."],
+    "tundrum":["Aurora Spine","Tundrum strikes its ice drum before an avalanche. Climbers on Aurora Spine know to take shelter when they hear three slow beats."],"maplance":["Verdant Hollow","When the maples turn red, Maplance hides among the falling leaves. A sudden gust reveals the point of its lance."],"galemur":["Cloudwalk","Galemur hangs by its tail beneath the walkways and mimics the whistles of passing Seekers. Two whistles from below mean it wants a race."],"solotl":["Ember Crater","Solotl shelters in the hot springs of Ember Crater. On cold nights, tired travellers gather by the pools where its gills glow brightest."],"brontide":["Beacon Strait","Brontide skims the waves ahead of a storm. Sailors on Beacon Strait watch the tip of its tail to see where lightning will strike."],"sicklecap":["Frostlock Pass","Sicklecap keeps its blades sharp by skating them along frozen stone. The green dust left in each groove sends hungry trackers sneezing back down the pass."],"phantarc":["Stormspire","A peal of thunder sets the bones of its tail rattling. When a storm passes over the towers, Phantarc glides between lightning strikes on wings of crackling mist."],"spartant":["Verdant Hollow","Spartant taps out instructions with its pincers. At the third tap, every shield in the colony locks into place."],"ginkata":["Moonpetal Way","Ginkata practises among the falling leaves. A flick of one fan can split a leaf in two. The other sends a healing breeze through the grove."],"wickid":["Lantern Marsh","When Wickid dims its lantern, the grin behind the glass stays lit. Travellers who try to catch it find their shadows pinned to the reeds."],"rimebell":["Frostlock Pass","When snow hides the path through Frostlock Pass, one clear chime leads travellers to shelter. Rimebell keeps watch until the last footsteps fade."],"frillure":["Rootheart","Frillure waits with its petals wide open. A visitor drawn to the berry at its centre hears the flower snap shut before the scent fades."],"wreckhelm":["Brinebell Cove","A light beneath the harbour marks the last safe channel home. Wreckhelm hooks sinking boats with its anchor and tows them back to shore."],"hypnook":["Starfall Isles","The rings in its eyes rotate in opposite directions. When both stop, Hypnook can reproduce the last sound it heard backwards. Travellers often mistake its tricks for voices in the darkness."],"knockturn":["Duskport","At midnight, the empty gym in Duskport rings with the sound of gloves hitting leather. Knockturn always waits for its partner to raise their guard."],"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Luminala follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Solmystra stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Cindergeist hides inside harmless clouds of soot.","Mourveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Razorfinn darts between coral branches.","Coralith uses its sharp fins to hunt in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Aquavelle makes floating bubbles when curious.","Pearlora gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Gravolith rolls downhill for fun.","Bouldrake collects mineral fragments to reinforce its shell.","Monolithorn is a living fortress that protects mountain trails."],"shadow":["Underground caverns","Terravex digs cosy tunnels beneath soft soil.","Cragclaw breaks through rock with reinforced claws.","Tremormaw sends tremors through the ground to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Briarhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Virofang digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephyris practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltrix attracts tiny metallic objects when excited.","Stormvex channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Ferravex gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Psionyx gathers sparkling dust around its core.","Nebuloom’s orbiting fragments share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"mythfire":["Ancient magma chambers","Lavabud shelters a glowing ember within its rocky shell.","Lavarok reforges its armour in molten rock.","Lavathan commands rivers of magma with its colossal fists."],"mythwater":["Abyssal ocean trenches","Kraklet explores deep pools with curious tentacles.","Krakthul summons currents with its powerful arms.","Krakenor guards the ocean depths with immense tidal power."],"mythearth":["Sacred oak groves","Oakling nurtures tiny seedlings.","Oakent walks on living roots and channels ancient runes.","Oaklord shelters entire forests beneath its enchanted canopy."],"mythelectric":["Thunderstorm plateaus","Voltclaw stores static charge in its scales.","Sparkraptor races across stormy plains.","Thundoraptor channels lightning through its razor-sharp claws."]};
   function journalEntry(family,stage){const entry=monsterJournal[family.id]||monsterJournal[family.forms.at(-1).name.toLowerCase()];return entry?{habitat:entry[0],story:family.id.startsWith("myth")?entry[3]:entry[stage+1]}:null;}
   // Read-only presentation model: historical roster/save keys are unchanged.
   const bestiarySearch=document.getElementById("bestiarySearch");
@@ -9783,6 +9908,7 @@ function selectBattleMode(mode) {
       !collection.includes(monster)||collection.filter(m=>m.barcode===monster.barcode).length!==1||donatedMonsters.some(m=>m.barcode===monster.barcode);
     if(unavailable||monster.donated)
       return "This Scanborn is no longer available for release.";
+    if(monster.familyId==="mythaureign")return "Aureign can only awaken once and is protected from release.";
     if(expansion.profile?.favourite===monster.barcode)return "Your favourite is protected from release.";
     if(pins.has(monster.barcode))return "Pinned Scanborn are protected from release on this device. Unpin it first if you really intend to release it.";
     if(onlineNativeActive||secureWildPending()||monsterBusy(monster))return "Finish this Scanborn’s battle or expedition before releasing it.";
@@ -10152,7 +10278,7 @@ function selectBattleMode(mode) {
     donatedMonsters=next;
     return true;
   }
-  function discoverMonster(barcode,acceptedDay=null,physicalBarcode=barcode,radiant=false,radiantToken=null,rosterVersion=radiant?1:5) {
+  function discoverMonster(barcode,acceptedDay=null,physicalBarcode=barcode,radiant=false,radiantToken=null,rosterVersion=radiant?1:6) {
     showScannerResult(true);
     const sharedScan = startSharedScan();
     playGameSound("scan");
@@ -10319,6 +10445,12 @@ function selectBattleMode(mode) {
     else scannerRevealDialog.removeAttribute("aria-labelledby");
     monsterPanel.style.display="block";
     scannerRevealBody.append(monsterPanel);
+    const bonus=document.getElementById("sovereignBonus");
+    if(bonus&&!bonus.hidden){
+      const banner=bonus.cloneNode(true);
+      banner.removeAttribute("id");banner.removeAttribute("role");
+      monsterPanel.append(banner);
+    }
     try{
       const animated=globalThis.window?.ScanbornEncounter?.start(scannerRevealDialog,monsterPanel,scannerRevealNext,onReveal);
       scannerRevealDialog.showModal();
@@ -10364,10 +10496,17 @@ function selectBattleMode(mode) {
   scannerRevealDialog?.addEventListener("cancel",event=>event.preventDefault());
   scannerRevealDialog?.addEventListener("close",finishScannerReveal);
 
+  function showFeatherBonus(){
+    const notice=document.getElementById("sovereignBonus");
+    if(notice)notice.hidden=false;
+    recordDiscovery("item","Sovereign Feather","Bonus reward · Inventory → Mythical Awakening");
+  }
+
   function showScannerResult(ready) {
     scannerRevealAcknowledged=false;
     scannerHasResult = ready;
     if(!ready)clearScannerFeedback();
+    if(!ready&&document.getElementById("sovereignBonus"))document.getElementById("sovereignBonus").hidden=true;
     scannerViewport.hidden = ready;
     document.getElementById("scannerActivity").hidden = ready;
     startButton.textContent = ready ? "Scan another barcode" : "Start camera";
@@ -10596,7 +10735,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261229-save1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261229-roster72")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -10614,12 +10753,15 @@ function selectBattleMode(mode) {
   const scanUUID=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
   function radiantReceipt(source){
     const version={rosterVersion:savedRosterVersion(source.rosterVersion)};
+    if(scanUUID(source.featherToken))version.featherToken=source.featherToken;
+    if(source.sovereignFeather===true)version.sovereignFeather=true;
     if(source.radiant!==true)return version;
     return {...version,radiant:true,...(source.radiantToken?{radiantToken:source.radiantToken}:{})};
   }
   function validScanReceipt(receipt){
     return !!receipt&&["request","accepted","settling"].includes(receipt.phase)&&
       (receipt.requestId==null||scanUUID(receipt.requestId))&&
+      (receipt.featherToken==null||!receipt.requestId&&scanUUID(receipt.featherToken))&&
       (receipt.guestRequest==null||!receipt.requestId&&scanUUID(receipt.guestRequest))&&
       (receipt.radiant==null||receipt.radiant===true&&!!(receipt.requestId||scanUUID(receipt.radiantToken)))&&
       (receipt.phase==="request"?!!(receipt.requestId||receipt.guestRequest)&&receipt.rewardCode==null:
@@ -10701,7 +10843,8 @@ function selectBattleMode(mode) {
       !barcodeClaimed(code)&&!expansion.scanOrigins?.[code]&&!Object.values(journal.receipts).some(r=>r?.rewardCode===code)
     ):randomGuestRewardCode();
     if(!rewardCode)throw Error("No unused reward code");
-    const form=roll.radiant?{radiant:true,radiantToken:roll.token,rosterVersion:savedRosterVersion(roll.rosterVersion)}:{rosterVersion:5};
+    const form=roll.radiant?{radiant:true,radiantToken:roll.token,rosterVersion:savedRosterVersion(roll.rosterVersion)}:{rosterVersion:6};
+    if(scanUUID(roll.featherToken))form.featherToken=roll.featherToken;
     journal.codes.push(barcode);
     journal.receipts[barcode]={phase:"accepted",rewardCode,...form};
     // Acceptance and its random code are persisted together in one write.
@@ -10926,6 +11069,7 @@ function selectBattleMode(mode) {
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
       showScanRejection(barcode,"already_scanned_today",result.day);return;
     }
+    if(result.sovereignFeather===true)showFeatherBonus();
     if(registerAccountScan&&!testScan&&secureWild&&secureWildMode==="enabled"){
       try{
         await refreshSecureWild();
@@ -10951,10 +11095,13 @@ function selectBattleMode(mode) {
     // Secure wild encounters are written by the server at settlement. The
     // browser owns ordinary loot only, so it must not create a divergent
     // gameplay snapshot while a server encounter has paused account autosave.
-    if(!saveExpansion({...expansion,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
+    const bonus=!registerAccountScan&&scanUUID(result.featherToken)
+      ?{featherTokens:[...new Set([...guestFeathers(),result.featherToken])]}:{};
+    if(!saveExpansion({...expansion,...bonus,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
       showInventoryRewardBlocked(barcode,{reason:"storage"},true);return;
     }
     const scanReward=result.radiant===true?{kind:"monster"}:rewardForBarcode(rewardCode,result.rosterVersion);
+    if(bonus.featherTokens)showFeatherBonus();
     if(scanReward.items){
       const plan=inventoryRewardPlan(scanReward.items,testScan);
       if(!plan.ok){showInventoryRewardBlocked(barcode,plan,true);return;}
@@ -11313,7 +11460,7 @@ function selectBattleMode(mode) {
     window.showSection("firstHuntSection");
   };
   document.getElementById("battleFirstHunt").onclick = startFirstBattle;
-    
+
   document.querySelectorAll(".championship-button").forEach(button =>
     button.addEventListener("click", () => selectBattleMode("championship")));
   document.getElementById("battleChampionshipButton").addEventListener("click", () => selectBattleMode("championship"));
@@ -11328,7 +11475,7 @@ function selectBattleMode(mode) {
   });
 
   function generateBattleOpponent(playerMonster) {
-  const slot=Math.floor(Math.random()*63);
+  const slot=Math.floor(Math.random()*67);
   const family=scanFamily(slot);
 
   const rarityNames = [
@@ -15858,6 +16005,11 @@ const coreMoves={
 // Move IDs, unlock levels, damage categories and animation identities remain stable.
 // Every variant trades a benefit for a cost; there are no free power upgrades.
 const speciesMoveSpecializations=Object.freeze({
+  Spirlock:Object.freeze({"key":"breach","name":"Lockpick","power":0.95,"cost":20}),
+  Skirmusk:Object.freeze({"key":"dash","name":"Switchpaw","power":1,"cost":15}),
+  Aureign:Object.freeze({"key":"dash","name":"Dawn Dash","power":1,"cost":15}),
+  Orcaldera:Object.freeze({"key":"crash","name":"Trenchfall","power":2.15,"accuracy":90}),
+  Pangavolt:Object.freeze({"key":"spark","name":"Dynamo Tap","power":0.55,"gain":35}),
   Tundrum:Object.freeze({"key":"cleave","name":"One-Two Break","power":1.2,"accuracy":100,"crit":20}),
   Maplance:Object.freeze({"key":"cleave","name":"Crosswind Cut","power":1.2,"accuracy":100,"crit":20}),
   Galemur:Object.freeze({"key":"dash","name":"False Step","power":1,"cost":15}),
@@ -15923,6 +16075,11 @@ const speciesMoveSpecializations=Object.freeze({
 // Existing advanced slots retain their cost, unlock, type and priority; damage is reduced.
 // Phase 10B.4: paired combat screening tunes seven power multipliers while preserving their effects.
 const speciesTacticalMoves=Object.freeze({
+  Spirlock:Object.freeze({"key":"burst","name":"Recall Pulse","tactical":"defence","power":1.16}),
+  Skirmusk:Object.freeze({"key":"rush","name":"Heel Hook","tactical":"drain","power":0.79}),
+  Aureign:Object.freeze({"key":"rush","name":"Sky Relay","tactical":"mend","power":0.55}),
+  Orcaldera:Object.freeze({"key":"breach","name":"Faultline Bite","tactical":"attack","power":0.84}),
+  Pangavolt:Object.freeze({"key":"rush","name":"Relay Guard","tactical":"defence","power":0.54}),
   Tundrum:Object.freeze({"key":"burst","name":"Glacier Roll","tactical":"defence","power":1.16}),
   Maplance:Object.freeze({"key":"dash","name":"Slipstream","tactical":"attack","power":0.88}),
   Galemur:Object.freeze({"key":"breach","name":"Ringtail Sweep","tactical":"drain","power":0.95}),
@@ -16163,6 +16320,8 @@ function atStageLimit([side,key,delta]){
 // Overload belongs to the squad and lasts for this battle only.
 // A surge uses the species name, never a nickname or level bracket.
 const surgeBook=Object.freeze({
+    Spirlock:["Memory Vault","siphon",2],Skirmusk:["Last Warning","break",2.05],Aureign:["Sovereign Gale","rally",1.8],Orcaldera:["Caldera Breach","break",2.1],Pangavolt:["Closed Circuit","defence",2],
+
     Tundrum:["Avalanche Encore","guard",2],Maplance:["Falling Crown","pierce",2.25],Galemur:["Cyclone Heist","siphon",2.05],Solotl:["Solar Sanctuary","heal",1.8],Brontide:["Riptide Blitz","slow",2.1],
     Sicklecap:["Whiteout Waltz","break",2.05],Phantarc:["Deadstorm","slow",2.05],Spartant:["Phalanx Rush","guard",2],Ginkata:["Autumn Tempest","heal",1.8],Wickid:["Lights Out","siphon",1.9],
     Rimebell:["Winter Requiem","defence",2],Frillure:["Closing Time","siphon",2],Wreckhelm:["Safe Harbour","heal",1.8],Hypnook:["Borrowed Second","slow",2.05],
@@ -16221,6 +16380,7 @@ const surgeBook=Object.freeze({
   Thundoraptor:["Stormfront Rush","speed",2.5]
 });
 const surgeEffects={
+  rally:"Restore 10% of each living squad member’s maximum HP",
   attack:"Raise both attacks one stage",speed:"Raise Speed one stage",
   defence:"Raise both defences one stage",break:"Lower both enemy defences one stage",
   slow:"Lower enemy Speed one stage",pierce:"Pierce most of Guard",
@@ -16229,7 +16389,7 @@ const surgeEffects={
 };
 function surgeFor(m){
   const [name,effect,power]=surgeBook[m.name]||["Signal Burst","attack",2];
-  const energy=["heal","slow","drain","siphon","defence"].includes(effect);
+  const energy=["heal","slow","drain","siphon","defence","rally"].includes(effect);
   return {name,effect,power,energy};
 }
 function surgeDescription(m){
@@ -16263,6 +16423,20 @@ function overloadHeal(b,points){
   return "Restored "+amount+" HP.";
 }
 function applySurgeEffect(b,effect,dealt){
+  if(effect==="rally"){
+    const active=overloadHeal(b,b.playerMaxHP*.10);
+    if(!b.squad)return active;
+    storeActiveSquadState();
+    let recovered=0;
+    for(const [index,member] of b.squad.entries()){
+      if(index===b.activeSquadIndex||member.monster===b.player||member.hp<=0)continue;
+      const gain=Math.min(member.maxHP-member.hp,Math.ceil(member.maxHP*.10));
+      member.hp+=gain;
+      recovered+=gain;
+    }
+    renderSquadRoster();
+    return active+" Reserves recovered "+recovered+" HP.";
+  }
   if(effect==="drain") globalThis.window?.ScanbornBattleFX?.event("player","drain");
   if(effect==="drain"||effect==="heal")return overloadHeal(b,effect==="drain"?dealt*.35:b.playerMaxHP*.2);
   if(effect==="pierce")return "";
@@ -16450,7 +16624,8 @@ document.getElementById("overloadPanel")?.addEventListener("click",async event=>
     lockBattleTurn(b);
     try{
       if(window.scanbornSurges.play(player.name,surgeFor(player).name,
-        playerBattleMonster,enemyBattleMonster,soundEnabled?audioContext:null,finish))return;
+        playerBattleMonster,enemyBattleMonster,soundEnabled?audioContext:null,finish,
+        Math.min(b.enemySignal,25,100-b.playerSignal)))return;
     }catch{/* Artwork or canvas unavailable. Resolve the move immediately. */}
     unlockBattleTurn(b);
   }
@@ -16646,6 +16821,8 @@ specialButton.addEventListener("click", () => {
       );
       break;
 
+    case "spirlock":
+    case "pangavolt":
     case "tundrum":
     case "spartant":
     case "rimebell":
@@ -16696,6 +16873,8 @@ specialButton.addEventListener("click", () => {
       );
       break;
 
+    case "mythaureign":
+    case "orcaldera":
     case "maplance":
     case "brontide":
     case "sicklecap":
@@ -16731,6 +16910,7 @@ specialButton.addEventListener("click", () => {
       );
       break;
 
+    case "skirmusk":
     case "galemur":
     case "wickid":
     case "frillure":
@@ -17276,7 +17456,7 @@ function renderSecureWild({deferFinish=false}={}){
       if(!window.ScanbornBattleAudio?.play(cue)&&["hit","heal","guard"].includes(cue.kind))
         playGameSound(cue.kind==="hit"&&cue.type!=="neutral"?cue.type:cue.kind);
     },
-    surge:(name,title,source,target,done)=>window.scanbornSurges?.play(name,title,source,target,soundEnabled?audioContext:null,done)
+    surge:(name,title,source,target,done,signalTaken)=>window.scanbornSurges?.play(name,title,source,target,soundEnabled?audioContext:null,done,signalTaken)
   });
   const execute=async (fn,visual)=>{
     if(secureWildPresentation||secureWild.view().busy||wildSetupTask)return;
@@ -17601,7 +17781,8 @@ async function onlineNativeAnimate(event,previous,match){
       let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timeout);resolve();};
       const timeout=setTimeout(finish,8500);
       try{globalThis.window?.ScanbornBattleFX?.event(side,'surge-charge',source.dataset.element);
-        cinematic=window.scanbornSurges.play(b[side].name,event.name,source,dest,soundEnabled?audioContext:null,finish);
+        cinematic=window.scanbornSurges.play(b[side].name,event.name,source,dest,soundEnabled?audioContext:null,finish,
+          Math.min(b[side==="player"?"enemySignal":"playerSignal"],25,100-b[side+"Signal"]));
         if(!cinematic)finish();
       }catch{finish();}
     }).then(()=>{if(onlineNativeActive)visual();return delay(480);});

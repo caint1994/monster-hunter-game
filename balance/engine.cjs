@@ -15,7 +15,7 @@ function opponentRules(){
   // Historical opponents drew one family and used the barcode for the species.
   // Preserve the single random draw and let updateMonsterForm choose that name.
   const live=part("function generateBattleOpponent(","function saveActiveRivalState(");
-  const draw=live.replace(/Math\.random\(\)\s*\*\s*63\b/,"Math.random()*(fullRoster?(priorChart?53:63):ordinaryFamilies.length)");
+  const draw=live.replace(/Math\.random\(\)\s*\*\s*67\b/,"Math.random()*(fullRoster?(priorChart?53:67):ordinaryFamilies.length)");
   const result=draw.replace(/name:\s*(family\.forms\[slot.*?\.name),/,"name: fullRoster ? $1 : undefined,");
   if(draw===live||result===draw)throw Error("Check historical opponent selection against generateBattleOpponent");
   return result;
@@ -55,7 +55,7 @@ const rules=[
     secondSignalFamilies.splice(5);
   }else if(!fullRoster){
     for(const list of [families,ordinaryFamilies]){
-      for(let i=list.length-1;i>=0;i--)if(secondSignalFamilies.includes(list[i]))list.splice(i,1);
+      for(let i=list.length-1;i>=0;i--)if(secondSignalFamilies.includes(list[i])||list[i].id==="mythaureign")list.splice(i,1);
     }
   }`,
   part("const regions = Object.freeze([","let towerSelected=false;"),
@@ -117,7 +117,7 @@ const rules=[
 function simulate(mode,{fullRoster=false,priorChart=!fullRoster}={}){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
-  if(roster.length!==(fullRoster?(priorChart?57:67):52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
+  if(roster.length!==(fullRoster?(priorChart?57:72):52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
   const noop=()=>{},gearFor=(monster,kind)=>monster.simGear?.kind===kind?gearBonus(kind,monster.simGear.tier)/100:0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
   const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};

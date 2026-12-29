@@ -3,6 +3,7 @@
 (() => {
   "use strict";
   const offers = {
+    sovereign_feather: {name:"Sovereign Feather",price:2500,bundle:true},
     energy: {name:"Scanner refill", price:1},
     boost30m: {name:"EXP Booster · 30 minutes", duration:"30 minutes", price:60},
     boost: {name:"EXP Booster · 1 hour", duration:"1 hour", price:100},
@@ -350,6 +351,11 @@
       for (const [id,button] of shardButtons) button.disabled = unavailable || wallet.balance < offers[id].price;
       el("BuyEnergy").disabled = unavailable || wallet.balance < offers.energy.price;
       el("BuyStone").disabled = unavailable || wallet.balance < offers.stone.price;
+      const awakened = !!wallet && !!account?.hasAureign?.();
+      const held = wallet?.feathers || 0;
+      el("BuyFeather").disabled = unavailable || awakened || held>0 || wallet.balance < offers.sovereign_feather.price;
+      el("FeatherState").textContent = awakened ? "Aureign awakened" :
+        held ? "Owned · Use in Inventory → Mythical Awakening" : "";
       const boosted = boostRemaining() > 0;
       for (const [id,button] of boostButtons) button.disabled = unavailable || boosted || wallet.balance < offers[id].price;
       el("SignIn").hidden = !!account;
@@ -504,6 +510,10 @@
         detail = "Share crystals across your team. Each Scanborn can use up to 10 per stat and 30 total as it levels up.";
       if (offers[item].shards)
         detail += " You’ll have "+number(wallet.shards+offers[item].shards)+" shards. Training and battle requirements still apply.";
+      if (item === "sovereign_feather") {
+        if (wallet.feathers || account.hasAureign?.()) return;
+        detail = "Adds one Sovereign Feather to Inventory → Mythical Awakening. Use it there to summon Standard Aureign. You can awaken Aureign once and use a Radiant Stone later.";
+      }
       if (item === "stone") detail = "Add one stone to your account. Choose which monster to transform later in your collection.";
       if (item === "energy") {
         const current = ++generation;
@@ -558,6 +568,7 @@
     function receipt({action,item,amount,options}, status) {
       const message = {
         insufficient:"You need more Seeker Tokens. No tokens spent.",
+        already_owned:"You already have a Sovereign Feather or have awakened Aureign. No tokens spent.",
         busy:"Your save is busy. Finish your current activity and try again.",
         save_conflict:"Your save changed. Reload the game and review the pack again.",
         storage_full:"There’s no room for this pack. Free up space and try again.",
@@ -568,6 +579,9 @@
         active:"An EXP Booster is already active. No tokens spent."
       }[status];
       if (message) return message;
+      if (item === "sovereign_feather") return status==="replayed"
+        ? "Original Sovereign Feather purchase confirmed. No extra tokens spent."
+        : "Sovereign Feather added. Open Inventory → Mythical Awakening to summon Aureign.";
       if (action === "bundle") {
         const {family,size,price,name} = offers[item];
         let contents = name;
@@ -620,6 +634,7 @@
     el("ShowTokens").onclick = () => showTokens(true);
     el("Refresh").onclick = refresh;
     el("Reload").onclick = () => location.reload();
+    el("BuyFeather").onclick = () => review("sovereign_feather");
     el("BuyStone").onclick = () => review("stone");
     el("BuyEnergy").onclick = () => review("energy");
     el("Cancel").onclick = dismiss;

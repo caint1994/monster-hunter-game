@@ -66,7 +66,7 @@ const functions=['getFamily','speciesIndex','getSpeciesBaseStats','individualPot
   'getRole','getMaxHP','gearBonus','gearFor','geneticTrait','geneBonus','speciesMovePower','getMoveDamage'];
 const context=vm.createContext({testMode:false});
 vm.runInContext(familySource+'\n'+['speciesBaseStats','speciesMovePowers','masteryRanks','familyRoles','familyBattleTypes','battleTypeBeats','gearBonuses'].map(declaration).join('\n')+
-  '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire wreckhelm phantarc solotl","nature stone shadow venom mythearth knockturn frillure hypnook spartant ginkata wickid maplance","electric wind metal cosmic mythelectric galemur","water ice reef tide mythwater rimebell sicklecap tundrum brontide"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
+  '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire wreckhelm phantarc solotl orcaldera mythaureign","nature stone shadow venom mythearth knockturn frillure hypnook spartant ginkata wickid maplance pangavolt skirmusk","electric wind metal cosmic mythelectric galemur spirlock","water ice reef tide mythwater rimebell sicklecap tundrum brontide"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
   '\nglobalThis.api={families,savedMonster,legacySpeciesNames,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,gearFor,setExpansion:(next)=>{expansion=next;}};',context);
 const game=context.api;
 const plain=value=>JSON.parse(JSON.stringify(value));
@@ -104,6 +104,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     await extendLegacyArena(client,'20261228211500_four_scanborn.sql');
     await extendLegacyArena(client,'20261229014000_five_scanborn.sql');
     await extendLegacyArena(client,'20261229133000_species_063_067.sql');
+    await extendLegacyArena(client,'20261229185200_species_068_072.sql');
     if(process.env.UNLIMITED_CSV)await (await import("../balance/unlimited.mjs")).benchmark(client,game.families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id}))),process.env.UNLIMITED_CSV);
     await t.test('all standalone species, former evolution boundaries and six rarities match all six stats and HP',async()=>{
       let count=0;
@@ -128,7 +129,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
         assert.equal(actual.movePower.elemental-game.speciesMovePower(monster,true),offset);
         count++;
       }
-      assert.equal(count,67*7*6);
+      assert.equal(count,72*7*6);
     });
     await t.test('barcode potential and genetics match JS FNV/Murmur hashing including gift and breeding identities',async()=>{
       for(const barcode of ['0000000000000','9900000000059','BREED-1797000000000-12345','GIFT-12345678-abcd-4000-abcd-123456789abc-1','GIFT-\u{1f525}Scánborn','EGG-5901234123457','MYTHICAL-mythfire']) {
@@ -168,11 +169,11 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
       assert.equal((await snapshot(monster,{claims:{},equipped:{[monster.barcode]:'unowned'}})).gear,null);
       assert.equal((await snapshot(monster,{claims:[],equipped:'bad'})).gear,null);
     });
-    await t.test('all 67 species match every equipment tier for snapshots, HP and Unlimited damage',async()=>{
+    await t.test('all 72 species match every equipment tier for snapshots, HP and Unlimited damage',async()=>{
       const kinds=['fang','armour','core','amulet','amplifier','orb','relic','charm','lens','scope'];
       const moves=['Quick Strike','Guard','Elemental Strike'];
       const roster=game.families.flatMap(f=>f.forms.map(form=>({familyId:f.id,name:form.name})));
-      assert.equal(roster.length,67);
+      assert.equal(roster.length,72);
       let count=0,damageCount=0;
       for(const [index,species] of roster.entries()){
         const monster={...species,level:50,rarity:'Common',barcode:'GIFT-gear-matrix-'+index};
@@ -198,8 +199,8 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
           count++;
         }
       }
-      assert.equal(count,67*10*5);
-      assert.equal(damageCount,67*10*5*2*3);
+      assert.equal(count,72*10*5);
+      assert.equal(damageCount,72*10*5*2*3);
       game.setExpansion(defaultExpansion());
     });
     await t.test('raw attack, HP, speed, prestige and opponent data cannot inject snapshot stats',async()=>{

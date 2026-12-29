@@ -76,6 +76,7 @@ const shopPrices = new Map([
 // These orders have a separate RPC. A receipt in wallet history must never
 // make a pack eligible for the older spend route.
 const bundlePrices = new Map(Object.entries({
+  sovereign_feather:2500,
   rare3:25, rare6:50, rare12:90, rare24:170, rare45:300, rare75:450,
   stat3:50, stat10:150, stat30:400, xp3000:25, xp10000:75, xp25000:160, xp50000:300,
   shard25:225, shard75:550, shard150:1000, shard260:1650,
@@ -120,9 +121,13 @@ function tokenWallet(data) {
 function shopSnapshot(data) {
   // Older tabs accept a one-hour timer and only the original receipt kinds.
   // Updated servers send the full expiry and history alongside those fields.
-  const history = data?.bundleHistory !== undefined ? data.bundleHistory :
+  const history = data?.featherHistory !== undefined ? data.featherHistory :
+    data?.bundleHistory !== undefined ? data.bundleHistory :
     data?.fullHistory !== undefined ? data.fullHistory : data?.history;
   const wallet = tokenWallet({...data,history});
+  const feathers = data.feathers === undefined ? 0 : data.feathers;
+  if (!Number.isSafeInteger(feathers) || feathers < 0) throw Error("Invalid Sovereign Feather count");
+  if (data.feathers !== undefined) wallet.feathers = feathers;
   const {owned, equipped, club, serverTime, rewards, shards, shardRewards} = data;
   const boostUntil = data.boostExpiresAt === undefined ? data.boostUntil : data.boostExpiresAt;
   const validGoals = (rows, catalog) => Array.isArray(rows) && rows.every(r =>
@@ -281,7 +286,7 @@ export function cloudTransport(client, bindToken) {
         p_expected_version:version, p_expected_revision:revision
       });
       if (error) throw error;
-      if (!["spent","replayed","changed","insufficient","save_conflict","storage_full","busy"].includes(data?.status) ||
+      if (!["spent","replayed","changed","insufficient","save_conflict","storage_full","busy",...(item==="sovereign_feather"?["already_owned"]:[])].includes(data?.status) ||
           (data.status === "spent" && data.version !== version + 1) ||
           (data.status === "replayed" && data.version <= version) ||
           (["spent","replayed"].includes(data.status) &&
@@ -363,6 +368,27 @@ export function cloudTransport(client, bindToken) {
       if (!["issued","already_claimed","ineligible"].includes(data?.status) ||
           typeof data.available !== "boolean" || (data.status === "issued" && !data.available) ||
           (data.status === "ineligible" && data.available)) throw Error("Cannot confirm the Sky Vault reward");
+      return data;
+    },
+    async sovereignFeathers(userId) {
+      const request = await verify(userId);
+      const {data,error} = await request.rpc("scanborn_sovereign_feathers",{p_expected_user:userId});
+      if (error) throw error;
+      if (!Number.isSafeInteger(data) || data < 0) throw Error("Sovereign Feather balance unavailable");
+      return data;
+    },
+    async useSovereignFeather(userId,revision) {
+      if (!Number.isSafeInteger(revision) || revision < 1) throw Error("Invalid save revision");
+      const request = await verify(userId);
+      const {data,error} = await request.rpc("scanborn_use_sovereign_feather",{
+        p_expected_user:userId,p_expected_revision:revision
+      });
+      if (error) throw error;
+      if (!["awakened","already_owned","no_feathers"].includes(data?.status) ||
+          !Number.isSafeInteger(data.feathers) || data.feathers < 0 ||
+          !Number.isSafeInteger(data.revision) || data.revision < revision ||
+          data.status === "awakened" && data.revision !== revision + 1)
+        throw Error("Aureign's awakening could not be confirmed");
       return data;
     },
     async radiantStones(userId) {
