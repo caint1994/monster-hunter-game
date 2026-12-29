@@ -21,7 +21,7 @@ export async function checkPurchases(browser) {
   const market = source.match(/<section id="marketplaceSection"[\s\S]*?<\/section>/)?.[0];
   assert.ok(market);
   const errors = [], requests = [], attempts = [], external = [];
-  let allowed = false, requested = false, delivered = false, testOrder = null, url = hosted, delay;
+  let inHistory = true, allowed = false, requested = false, delivered = false, testOrder = null, url = hosted, delay;
   const dialog = page.locator('#stPurchasesDialog');
   const open = page.locator('#stPurchases');
   const action = name => dialog.locator('[data-action="'+name+'"]');
@@ -62,7 +62,7 @@ export async function checkPurchases(browser) {
       if (!allowed) return {denied:true};
       if (body.action==='checkout') {
         attempts.push(body);
-        testOrder={orderId:body.orderId,pack:body.pack,status:'pending',createdAt};
+        testOrder={orderId:body.orderId,pack:body.pack,status:'pending'};
         if (delay) await delay;
         return {url,testMode:true,orderId:body.orderId};
       }
@@ -70,8 +70,11 @@ export async function checkPurchases(browser) {
         assert.equal(body.orderId,testOrder.orderId);
         testOrder.status='cancelled';
       } else assert.equal(body.action,'wallet');
+      // The sandbox RPC timestamps history only. Its selected order has
+      // no timestamp and can fall outside the ten most recent purchases.
       return {packs,balance:testOrder?.status==='paid'?550:0,
-        history:testOrder?[testOrder]:[],order:body.orderId===testOrder?.orderId?testOrder:null};
+        history:inHistory&&testOrder?[{...testOrder,createdAt}]:[],
+        order:body.orderId===testOrder?.orderId?testOrder:null};
     });
     async function mount() {
       await page.goto(site+'/');
@@ -177,16 +180,21 @@ export async function checkPurchases(browser) {
     await mount();
     await action('test-tab').click();
     await row(testOrder.orderId).click();
+    await action('resume').waitFor();
+    assert.match(await dialog.innerText(),/29 Dec 2026/);
     await action('resume').click();
     await link.waitFor();
     assert.deepEqual(attempts,[attempts[0],attempts[0]]);
     testOrder.status='paid';
+    inHistory=false;
     await link.evaluate(el=>{
       el.addEventListener('click',e=>e.preventDefault(),{once:true});
       el.click();
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await dialog.locator('[data-state="paid"]').waitFor();
+    assert.doesNotMatch(await dialog.innerText(),/Invalid Date|29 Dec 2026/);
+    inHistory=true;
     assert.equal(await page.locator('#stBalance').innerText(),'75 ST');
     await page.setViewportSize({width:320,height:568});
     await fits();
@@ -240,5 +248,6 @@ export async function checkPurchases(browser) {
     assert.ok(!await open.isVisible() || await open.isDisabled());
     assert.deepEqual(external,[]);
     assert.deepEqual(errors,[]);
+    console.log('Seeker Token mobile receipts, account isolation, recovery and test checkout passed');
   } finally { await page.close(); }
 }

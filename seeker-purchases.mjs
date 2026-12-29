@@ -21,7 +21,7 @@ function ensure(ok) {
 
 function validOrder(o,test) {
   const pack = packs.get(o?.pack);
-  if (!pack || !uuid(o.orderId) || !validTime(o.createdAt) || typeof o.status!=="string") return false;
+  if (!pack || !uuid(o.orderId) || typeof o.status!=="string") return false;
   if (test) return Object.hasOwn(testTitles,o.status);
   return Object.hasOwn(titles,o.status) && o.pence===pack.pence &&
     count(o.removed) && count(o.review) && o.removed+o.review<=pack.units &&
@@ -32,7 +32,7 @@ function validOrder(o,test) {
 }
 
 function validPage(rows,test) {
-  return Array.isArray(rows) && rows.length<=10 && rows.every(o=>validOrder(o,test)) &&
+  return Array.isArray(rows) && rows.length<=10 && rows.every(o=>validOrder(o,test) && validTime(o.createdAt)) &&
     new Set(rows.map(o=>o.orderId)).size===rows.length;
 }
 function validateTest(data,id) {
@@ -40,7 +40,12 @@ function validateTest(data,id) {
     Array.isArray(data.packs) && data.packs.length===catalog.length &&
     catalog.every(p=>data.packs.some(v=>v.id===p.id && v.units===p.units && v.pence===p.pence)) &&
     (id ? validOrder(data.order,true) && data.order.orderId===id : data.order===null));
-  return data;
+  // The sandbox returns timestamps on recent history rows only. Older
+  // selected orders are still valid even after they leave the history page.
+  const row=id && data.history.find(o=>o.orderId===id);
+  if (!row) return data;
+  ensure(row.pack===data.order.pack && row.status===data.order.status);
+  return {...data,order:row};
 }
 
 function hosted(result,id) {
@@ -193,7 +198,8 @@ export function openPurchases(panel,api,refreshWallet) {
     const card=node("div",null,"sp-card");
     const label=node("strong",(sandbox?testTitles:titles)[o.status]);
     label.dataset.state=o.status;
-    card.append(mark(pack),label,node("h4",tokens(pack.units)),node("small",formatDate.format(new Date(o.createdAt))));
+    card.append(mark(pack),label,node("h4",tokens(pack.units)));
+    if (validTime(o.createdAt)) card.append(node("small",formatDate.format(new Date(o.createdAt))));
     card.append(valueRow(sandbox?"Test price":"Pack price",price(pack.pence)));
     return card;
   }
