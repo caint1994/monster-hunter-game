@@ -13,6 +13,7 @@ const firstBell=(()=>{
   ['hullPrint','Hull archive',11,13,'print','echoes'],
   ['echoForge','Echo forge',79,13,'forge','echoes']
  ].map(([id,name,x,y,page,stage],n)=>({...site(id,name,n<4?'emberdeep':'crucible',x,y),page,stage,n,side:n%2?'east':'west'}));
+ const boards={glassBench:3,cableBench:4,hullPrint:5,echoForge:6};
  const inns=[
   site('glassInn','Glasshouse inn','emberdeep',10,40,'Rest',80),
   site('coilInn','Coil inn','emberdeep',150,40,'Rest',80),
@@ -71,7 +72,15 @@ const firstBell=(()=>{
  const show=(page,n,data={})=>openPanel('bellCard',{page,n,started:now,bell:progress.star.reply==='map',...data});
  const follow=()=>go(objective().target);
  const entry=(n,replay=false)=>show('entry',n,{done:true,replay,angles:[0,0,0],lights:[true,true,true],pitch:4,notes:[],last:-1});
- const puzzle=(o,replay=false)=>show(o.page,o.n,{replay,angles:[3,2,1],lights:[false,true,false],pitch:1,notes:[],last:-1,wrong:false});
+ function puzzle(o,replay=false){
+  const index=boards[o.kind];
+  if(index===undefined)return show(o.page,o.n,{replay,pitch:1,notes:[],last:-1,wrong:false});
+  if(replay)return chimePuzzles.practice(index);
+  return chimeChallenge(index,()=>{
+   if(!inKiln()||!local(o)||!ready(o)||clear(o))return;
+   state()[o.stage].push(o.side);sound('glass');entry(o.n)
+  })
+ }
  function meet(o){
   if(!inKiln()||!o||!local(o)||!access(state(),o))return;
   const rival=rivals.find(a=>a.kind===o.kind&&local(a));
@@ -85,7 +94,7 @@ const firstBell=(()=>{
   state().chips.push(o.n);remember(true);sound('glass');show('find',7,{chip:o});
   sayLive(o.name+'. Bell Chip and field kit collected.')
  }
- const scores={hammer:[0,0,1,2],print:[0,1,2],forge:[0,0,0,1,2]};
+ const hammer=[0,0,1,2];
  function choose(i){
   const d=modal;
   if(!inKiln()||d?.type!=='bellCard'||!Number.isInteger(i)||i<0||i>2)return;
@@ -96,23 +105,15 @@ const firstBell=(()=>{
    d.wrong=false;d.notes.push(i);d.done=hot;sound(hot?'glass':'small');return
   }
   const o=stations[d.n];
-  if(!o||d.page!==o.page||(d.replay?!clear(o):!local(o)||!ready(o)||clear(o)))return;
+  if(!o||boards[o.kind]!==undefined||d.page!==o.page||(d.replay?!clear(o):!local(o)||!ready(o)||clear(o)))return;
   d.last=i;d.wrong=false;sound('small');
-  if(d.page==='glass'){
-   d.angles[i]=(d.angles[i]+1)%4;
-   if(d.angles.some(Boolean))return
-  }else if(d.page==='cable'){
-   d.lights=d.lights.map((on,j)=>Math.abs(j-i)<=1?!on:on);
-   if(!d.lights.every(Boolean))return
-  }else if(d.page==='fork'){
+  if(d.page==='fork'){
    if(i!==1){d.pitch=clamp(d.pitch+i-1,1,5);return}
    if(d.pitch!==4){d.wrong=true;return}
   }else{
-   const score=scores[d.page];
-   if(!score)return;
-   if(score[d.notes.length]!==i){d.wrong=true;d.notes=[];return}
+   if(hammer[d.notes.length]!==i){d.wrong=true;d.notes=[];return}
    d.notes.push(i);
-   if(d.notes.length<score.length)return
+   if(d.notes.length<hammer.length)return
   }
   if(!d.replay){state()[o.stage].push(o.side);remember(true)}
   sound('glass');entry(o.n,d.replay)
@@ -207,27 +208,15 @@ const firstBell=(()=>{
   }
   const action=(title,fn)=>actions([title],[fn]);
   switch(d.page){
-   case 'glass':{
-    art('Light for the west tower');
-    lines('The old lens is in three pieces.','Tap a pane to turn it clockwise.','Point all three arrows up.',
-     d.angles.map(v=>['Up','Right','Down','Left'][v]).join('   ·   '));
-    actions(['Left','Centre','Right']);break
-   }
-   case 'cable':
-    art('Power for the east tower');
-    lines('Light all three coils.','Each switch flips its own coil','and its neighbours.',d.lights.map(on=>on?'On':'Off').join('   ·   '));
-    actions(['Left','Centre','Right']);break;
    case 'fork':
     art('The missing note');
     lines('Match the Heartstone’s pitch.','The fourth notch is worn smooth.','Pitch   ·   '+d.pitch+' / 5',d.wrong?'Still out of tune. Adjust and strike.':'Strike when the notes match.');
     actions(['Lower','Strike','Raise']);break;
-   case 'hammer':case 'print':case 'forge':{
-    const [title,lead,hint,part,keys]={
-     hammer:['A hammer without a hand','The spring needs two turns.','Wind twice and latch the arm','before you strike.',['Wind','Latch','Strike']],
-     print:['What the hull remembers','A groove runs under the rust.','Lay paper over the timber, rub it','with chalk, then lift the print.',['Paper','Chalk','Lift']],
-     forge:['The fourth voice','Repeat the call from the last ferry.','Tap three times. Listen for a reply.','Then answer it.',['Tap','Listen','Answer']]
-    }[d.page];
-    art(title);lines(lead,hint,part,d.wrong?'Try again from the start.':d.notes.length+' / '+scores[d.page].length+'  ·  '+(d.notes.length?d.notes.map(i=>keys[i]).join('  ›  '):'Choose in order'));
+   case 'hammer':{
+    const keys=['Wind','Latch','Strike'];
+    art('A hammer without a hand');
+    lines('The spring needs two turns.','Wind twice and latch the arm','before you strike.',
+     d.wrong?'Try again from the start.':d.notes.length+' / '+hammer.length+'  ·  '+(d.notes.length?d.notes.map(i=>keys[i]).join('  ›  '):'Choose in order'));
     actions(keys);break
    }
    case 'entry':{

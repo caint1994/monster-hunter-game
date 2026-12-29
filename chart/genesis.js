@@ -1851,7 +1851,7 @@ function dualPuzzleRecords(h,cleared=[]){
  return {won,boards,targets,standard:results(standard,h?.standard),expert:results(expert,h?.expert)}
 }
 function fresh(){
- return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),forge:dualPuzzleRecords(),lotus:dualPuzzleRecords(),beacon:dualPuzzleRecords(),starlight:dualPuzzleRecords(),pearl:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),forge:dualPuzzleRecords(),lotus:dualPuzzleRecords(),beacon:dualPuzzleRecords(),starlight:dualPuzzleRecords(),pearl:dualPuzzleRecords(),chime:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1992,7 +1992,14 @@ function readProgress(){
   const pearl=dualPuzzleRecords(data.pearl,[
    trenchStep>=4,trenchStep>=5,trenchStep>=8,deep.aid,deep.ferry,deep.seals.includes('west'),deep.seals.includes('east')
   ]);
-  return {moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  // Use individual repairs and rubbings. Either side can be finished first,
+  // and a legacy lift pass alone does not prove any railway clues were found.
+  const riftStep=roads.rift.step;
+  const chime=dualPuzzleRecords(data.chime,[
+   riftStep>=2,riftStep>=4,riftStep>=8,kiln.supply.includes('west'),kiln.supply.includes('east'),
+   kiln.echoes.includes('west'),kiln.echoes.includes('east')
+  ]);
+  return {moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,chime,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
