@@ -1323,7 +1323,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles}[section];
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   doc.getElementById(mode).click();
@@ -1331,7 +1331,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3||section==='ghost'||section==='wings'||section==='forge'){
+  if(section==='voltage'&&index<3||section==='ghost'||section==='wings'||section==='forge'||section==='lotus'){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1359,6 +1359,7 @@ const solveVoltage=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'voltage
 const solveGhost=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'ghost');
 const solveFlight=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'wings');
 const solveForge=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'forge');
+const solveLotus=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'lotus');
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -3169,12 +3170,23 @@ test(engineName+' / Lantern Marsh, The Borrowed Lights, moon drops and both beac
   await visit('marshReed','reed');await sequence('Left reed','Middle reed');
   await visit('marshTea','spring');await tap('Rest for free');
   await visit('marsh_nell','duel');await collect(3,6);await checkpoint(1);
-  await visit('marshLilies','lilies');await sequence('Leap  +2','Hop  +1','Leap  +2','Hop  +1');await reload();
-  await target('marshSluice');await visit('marshSluice','sluice');await sequence('Latch','Drain  −2','Drain  −2','Fill  +1','Latch');
+  await visit('marshLilies','harbour');
+  const pond=()=>frame.frameLocator('#harbourGame');
+  await press(pond().locator('#board button:enabled').first());
+  const attempt=await frame.evaluate(()=>progress.lotus.boards[0]);
+  assert.equal(JSON.parse(attempt).standard.run.moves.length,1);
+  await press(pond().locator('#list'));await target('marshLilies');
+  await reload();await target('marshLilies');await visit('marshLilies','harbour');
+  await pond().locator('#undo:enabled').waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>progress.lotus.boards[0]),attempt);
+  await press(pond().locator('#undo'));
+  assert.equal(await solveLotus(frame,0,'standard'),'entry');await reload();
+  await target('marshSluice');await visit('marshSluice','harbour');
+  assert.equal(await solveLotus(frame,1,'expert'),'entry');
   await visit('marsh_finn','duel');await collect(6,9);await checkpoint(2);
   await sequence('Marsh map','Finds','‹  Previous','✓  Frog Leap');
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[44,13]);
-  await visit('marshNursery','nursery');await sequence('Right jar','Middle jar','Left jar','Right jar');
+  await visit('marshNursery','harbour');assert.equal(await solveLotus(frame,2,'standard'),'entry');
   await visit('marsh_bea','duel');await collect(9,12);await checkpoint(3);
   await visit('marshMirror','mirror');await sequence('Flash','Turn right','Turn right','Flash');
   await visit('marsh_luz','duel');await collect(12,15);await checkpoint(4);
@@ -3185,11 +3197,13 @@ test(engineName+' / Lantern Marsh, The Borrowed Lights, moon drops and both beac
   await sequence('Back to Finds','Lights','▷  Dusk post','Back to Lights');await reload();
   const fork=await frame.evaluate(()=>JSON.parse(chartHost.read()));
   assert.deepEqual(fork.roads.marsh,{step:7,glow:null,rivals:[],found:Array.from({length:21},(_,i)=>i),used:1});
+  assert.deepEqual(await frame.evaluate(()=>[progress.lotus.standard.perfect,progress.lotus.expert.perfect,lotusPuzzles.flags()]),[[0,2],[1],3]);
   await beacon('Amber');
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),fork);await reload();
   await beacon('Blue');
   const legacy=await frame.evaluate(()=>JSON.parse(chartHost.read()));delete legacy.roads.marsh;
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);await reload();
+  assert.deepEqual(await frame.evaluate(()=>progress.lotus.won),[]);
   await visit('fenRail',undefined);await target('westRoad');
   await sequence('Marsh map','Lights','Dusk post');
   assert.equal(await frame.evaluate(()=>{
@@ -3268,12 +3282,17 @@ test(engineName+' / Glassfen, The Heart Beneath, three springs and the guardian'
    await target(dest);await visit(dest,key);await sequence(...labels);
    assert.equal(await frame.evaluate(()=>modal.page),'entry')
   }
+  async function puzzle(dest,index,mode){
+   await target(dest);await visit(dest,'harbour');
+   assert.equal(await solveLotus(frame,index,mode),'entry')
+  }
   await visit('fenTerra','dialogue');await dialogue();
+  assert.deepEqual(await frame.evaluate(()=>[progress.lotus.won,lotusPuzzles.flags()]),[[0,1,2],0]);
   await clue('fenWindow','window',['Left','Right','Left']);
   for(const [wild,bell] of [['Virofang','westCap'],['Venomcoil','eastCap']]){
    await target(wild);await visit(wild,'wild');await tap('Match signal');await frame.evaluate(()=>modal.seq.forEach(markChoice));
    await target(bell);await visit(bell,'capSong');
-   if(wild==='Virofang')await clue('fenBud','bud',['Right'])
+   if(wild==='Virofang')await puzzle('fenBud',3,'expert')
   }
   await clue('fenReeds','reed',['Surface','Middle','Bed']);
   await visit('heart_paz','duel');await visit('fenPetal0','find');await close();
@@ -3282,13 +3301,24 @@ test(engineName+' / Glassfen, The Heart Beneath, three springs and the guardian'
   await visit('skiff','skiffRide');await frame.waitForFunction(()=>scene==='ruins');
   await clue('fenFlood','flood',['Drain −2','Drain −2','Fill +1','Latch']);
   await spring('dewPool');await visit('heart_teo','duel');await visit('fenPetal10','find');
-  await clue('fenMural','mural',['Guardian','Left claw','Right claw','Guardian']);await spring('twinPool');
-  await clue('fenCurrent','current',['Step +1','Leap +2','Step +1']);await spring('moonPool');
+  await puzzle('fenMural',4,'standard');await spring('twinPool');
+  await puzzle('fenCurrent',5,'expert');await spring('moonPool');
   await visit('glassGate',undefined);await target('fenPrism');
   await visit('heart_iris','duel');await visit('fenPetal23','find');
-  await clue('fenPrism','prism',['Turn right','Shine']);
-  await clue('fenHeart','heart',['Low','High','High','Low']);
-  await reload();await target('scorpion');await visit('scorpion','guardian');
+  // The saved heart colour remains authoritative even if the marsh has changed since the first clue.
+  const fork=await frame.evaluate(()=>JSON.parse(chartHost.read()));
+  for(const glow of ['blue','gold']){
+   fork.fen.heart.glow=glow;
+   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),fork);
+   await reload();await target('fenPrism');await visit('fenPrism','harbour');
+   const prism=frame.frameLocator('#harbourGame').locator('.gl-prism');
+   assert.equal(await prism.evaluate(el=>el.classList.contains('gl-west')),glow==='blue');
+   assert.equal(await solveLotus(frame,6,'standard'),'entry');
+   assert.equal(await frame.evaluate(()=>modal.glow),glow);
+   await clue('fenHeart','heart',['Low','High','High','Low']);
+   await reload();await target('scorpion');await visit('scorpion','guardian')
+  }
+  assert.deepEqual(await frame.evaluate(()=>[progress.lotus.standard.perfect,progress.lotus.expert.perfect,lotusPuzzles.flags()]),[[4,6],[3,5],4]);
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.fen.best,progress.fen.heart,buttons.at(-1).label]),
    ['sanctum',[2,3,6],{step:8,glow:'gold',legacy:false,found:[0,10,23],rivals:[],used:1},'Battle Scorpionyx']);
   await visit('toRuins',undefined);await visit('skiffBack','skiffRide');

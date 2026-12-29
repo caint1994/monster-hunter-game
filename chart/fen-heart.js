@@ -54,6 +54,7 @@ const fenHeart=(()=>{
  const kits=()=>record().found.length-record().used;
  const people=()=>[...(scene==='fen'?fenFolk:[]),...rivals.filter(local)];
  const items=()=>[...sites.filter(local),...springs.filter(local),...caches.filter(o=>local(o)&&!found(o))];
+ const boards={fenBud:3,fenMural:4,fenCurrent:5,fenPrism:6};
  const pages=['window','bud','reed','flood','mural','current','prism','heart'];
  const goals=['Answer the tapping','Unfold the bud','Test the water','Drain the causeway',
   'Repair the mosaic','Guide the spark','Aim the prism','Echo the heartbeat'];
@@ -103,8 +104,12 @@ const fenHeart=(()=>{
     const q=objective();
     return talk('terra',[!fen().met?'Meet me at the station first.':n>p.step?'There’s a fainter pulse. Follow it back to '+sites[p.step].name+'.':'The current is too weak. We need the next bell or spring.'],q.title,follow)
    }
-   return show(pages[n],{n,notes:[],leaves:[false,true,false],checked:0,last:-1,level:4,
-    pieces:[false,false,false],pad:0,dir:0,wrong:false})
+   const index=boards[o.kind];
+   if(index!==undefined)return lotusChallenge(index,()=>{
+    if(!local(o)||p!==record()||p.step!==n||n>=limit(fen()))return;
+    p.glow=glow();p.step++;sound('glass');entry(n)
+   });
+   return show(pages[n],{n,notes:[],checked:0,last:-1,level:4,wrong:false})
   }
   if(caches[o.n]!==o||found(o))return;
   p.found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
@@ -125,10 +130,6 @@ const fenHeart=(()=>{
     if(d.notes.join('')!==answer){d.wrong=true;d.notes=[];return}
     break
    }
-   case 'bud':
-    for(const j of [i,(i+1)%3])d.leaves[j]=!d.leaves[j];
-    if(!d.leaves.every(Boolean))return;
-    break;
    case 'reed':
     d.checked|=1<<i;
     if(d.checked!==7)return;
@@ -137,21 +138,7 @@ const fenHeart=(()=>{
     if(i!==1){d.level=clamp(d.level+(i===0?-2:1),0,4);return}
     if(d.level!==1){d.wrong=true;return}
     break;
-   case 'mural':
-    if(i===1&&(!d.pieces[0]||!d.pieces[2])){d.wrong=true;return}
-    d.pieces[i]=true;if(!d.pieces.every(Boolean))return;
-    break;
-   case 'current':{
-    if(i===2){d.pad=0;return}
-    const tile=d.pad+i+1;
-    if(tile===2||tile>4){d.wrong=true;return}
-    d.pad=tile;if(d.pad<4)return;
-    break
-   }
-   case 'prism':
-    if(i!==1){d.dir=(d.dir+(i===0?3:1))%4;return}
-    if(d.dir!==(d.glow==='blue'?3:1)){d.wrong=true;return}
-    break
+   default:return
   }
   p.glow=d.glow;p.step++;remember(true);sound('glass');entry(n)
  }
@@ -260,11 +247,6 @@ const fenHeart=(()=>{
      d.wrong?'It goes quiet. Start again.':d.notes.map(i=>keys[i]).join('   ·   ')||'Waiting for your reply');
     options([...keys,'Reset']);break
    }
-   case 'bud':
-    art('bud','Leaves of glass');
-    lines('Open all three leaves.','Each touch flips a leaf and the next.','The right leaf loops back to the left.',
-     d.leaves.map(on=>on?'Open':'Shut').join('     ·     '));
-    options(['Left','Middle','Right'],d.leaves);break;
    case 'reed':
     art('reed','A taste of rain');
     lines('Collect water at three depths.','Terra dips a reed into the current.',
@@ -277,25 +259,6 @@ const fenHeart=(()=>{
      d.wrong?'The latch slips. Try level 1.':'One step above the riverbed.',
      'Water level   ·   '+d.level+' / 4');
     options(['Drain −2','Latch','Fill +1']);break;
-   case 'mural':
-    art('mural','The missing tile');
-    lines('Restore the guardian mosaic.','The centre tile rests on both claws.',
-     d.wrong?'Fit the two claws first.':'A seed glints inside the right claw.',
-     'Tiles   ·   '+d.pieces.filter(Boolean).length+' / 3');
-    options(['Left claw','Guardian','Right claw'],d.pieces);break;
-   case 'current':
-    art('current','Across the undertow');
-    lines('Carry the spark to stone 4.','Skip stone 2. The purple water burns.',
-     d.wrong?'The current pushes you back.':'Move one or two stones at a time.',
-     'Stone   ·   '+d.pad+' / 4');
-    options(['Step +1','Leap +2','Reset']);break;
-   case 'prism':
-    art('prism','The split beam');
-    lines(blue?'A blue pulse shines through the cave.':'Fireflies gather in a golden arch.',
-     blue?'Aim at the western wall.':'Aim at the eastern wall.',
-     d.wrong?'Only your own reflection. Turn again.':'Turn the prism and send your signal.',
-     'Facing   ·   '+['North','East','South','West'][d.dir]);
-    options(['Turn left','Shine','Turn right']);break;
    case 'entry':{
     const [title,...copy]=[
      blue?['A house on the water','The reflection taps back a fourth time.','Iona kneels beside the mooring rope.','“That one came from under the garden.”','Find Virofang by the west walk.']:

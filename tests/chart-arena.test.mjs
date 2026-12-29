@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -1684,7 +1684,7 @@ function marshWalk(wins=0,step=0){
 }
 
 test('Lantern Marsh requires all eight clues and a beacon choice before the last crossing',()=>{
- const {run,settle,requests,writes}=marshWalk();
+ const {run,settle,requests,writes,solve,back}=marshWalk();
  const goal=k=>assert.equal(run('roadGoal().target'),k);
  const meet=k=>run("meetRoad(objectFor('"+k+"'))");
  const choose=(...keys)=>keys.forEach(i=>run('lanternMarsh.choose('+i+')'));
@@ -1700,9 +1700,20 @@ test('Lantern Marsh requires all eight clues and a beacon choice before the last
  assert.equal(requests.length,0);assert.equal(run('roadWins(8)'),0);
  meet('marshLamp');choose(1,2,3,1);goal('marshLamp');choose(0);check(0);
  goal('marshReed');meet('marshReed');choose(2);goal('marshReed');choose(1);check(1);
- meet('marshLilies');choose(1);assert.equal(run('modal.pad'),0);choose(0,0,2,0,1,0);
- goal('marshSluice');meet('marshSluice');choose(1,0,0,1);goal('marshSluice');choose(2,1);check(2);
- meet('marshNursery');choose(2,1,1,2);goal('marshNursery');choose(0,2);check(3);
+ function puzzle(site,i){
+  const before=writes.length;
+  goal(site);meet(site);back();goal(site);
+  assert.equal(run('restoreRoads(progress).marsh.step'),i+2);
+  meet('roadRival'+(i===2?3:2));run('challengeRoad(8)');
+  assert.equal(requests.length,0);
+  meet(site);solve(i,'lotus');
+  assert.equal(writes.at(-1).roads.marsh.step,i+3);
+  assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),i+2);
+  meet(site);assert.equal(run('modal.page'),'entry');
+  assert.equal(writes.length,before+1)
+ }
+ puzzle('marshLilies',0);puzzle('marshSluice',1);check(2);
+ puzzle('marshNursery',2);check(3);
  meet('marshMirror');choose(2,1);goal('marshMirror');choose(2,1);check(4);
  meet('marshChimes');choose(0,0,0,0,1,2);goal('marshChimes');choose(0,1,1,0);check(5);
  meet('marshBeacon');choose(0,1,2);goal('marshBeacon');choose(0,1);
@@ -1777,9 +1788,9 @@ function glassChapter(glow='blue'){
   const playFen=(kind,input)=>{atFen(kind);input.forEach(i=>fenHeart.choose(i))}`);
  return w
 }
-test('The Heart Beneath uses the saved beacon for two different clues and preserves both planting choices',()=>{
+test('The Heart Beneath preserves both beacon stories and planting choices through all four puzzle boards',()=>{
  for(const blue of [true,false]){
-  const {run,settle,requests}=glassChapter(blue?'blue':'gold');
+  const {run,settle,requests,solve,back,writes}=glassChapter(blue?'blue':'gold');
   const target=key=>assert.equal(run('fenGoal().target'),key);
   function play(kind,seq,step){
    target(kind);
@@ -1787,12 +1798,29 @@ test('The Heart Beneath uses the saved beacon for two different clues and preser
    assert.equal(run('heart.step'),step,kind);
    assert.equal(run('restoreFen(progress,true,[]).heart.step'),step,'resume '+kind)
   }
-  run("playFen('fenBud',[2]);playFen('fenWindow',["+(blue?'0,1,0':'1,0,1')+"])");
+  function puzzle(kind,index,n){
+   const meet=()=>run("atFen('"+kind+"')");
+   const before=writes.length;
+   target(kind);meet();back();target(kind);
+   assert.equal(run('heart.step'),n);
+   meet();solve(index,'lotus');
+   assert.equal(writes.at(-1).fen.heart.step,n+1);
+   assert.equal(run('restoreFen(progress,true,[]).heart.step'),n+1);
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+   assert.equal(run('modal.glow'),blue?'blue':'gold');
+   meet();assert.equal(run('modal.page'),'entry');
+   assert.equal(writes.length,before+1)
+  }
+  function blocked(kind){
+   run("atFen('"+kind+"')");assert.equal(run('modal.type'),'dialogue')
+  }
+  blocked('fenBud');
+  run("playFen('fenWindow',["+(blue?'0,1,0':'1,0,1')+"])");
   assert.equal(run('heart.step'),0);assert.equal(run('modal.wrong'),true);
   play('fenWindow',blue?[1,0,1]:[0,1,0],1);
-  target('westCap');
+  target('westCap');blocked('fenBud');
   run("progress.fen.bells.push('westCap');progress.roads.marsh.glow=null");
-  play('fenBud',[2],2);
+  puzzle('fenBud',3,1);
   target('eastCap');
   run("progress.fen.bells.push('eastCap');fenMeet(objectFor('skiff'))");
   assert.equal(run('modal.type'),'dialogue');
@@ -1800,14 +1828,14 @@ test('The Heart Beneath uses the saved beacon for two different clues and preser
   target('skiff');
   run("scene='ruins'");
   play('fenFlood',[1,0,0,2,1],4);
-  target('dewPool');run('progress.fen.best[0]=2');
-  play('fenMural',[1,0,2,1],5);
-  target('twinPool');run('progress.fen.best[1]=3');
-  play('fenCurrent',[1,0,1,0],6);
+  target('dewPool');blocked('fenMural');run('progress.fen.best[0]=2');
+  puzzle('fenMural',4,4);
+  target('twinPool');blocked('fenCurrent');run('progress.fen.best[1]=3');
+  puzzle('fenCurrent',5,5);
   target('moonPool');run("progress.fen.best[2]=6");
   target('glassGate');run("scene='sanctum';fenHeart.guardian()");
   assert.equal(requests.length,0);assert.equal(run('fenHeart.ready()'),false);
-  play('fenPrism',blue?[2,1,0,0,1]:[0,1,2,2,1],7);
+  puzzle('fenPrism',6,6);assert.equal(run('fenHeart.ready()'),false);
   play('fenHeart',[1,1,1,1,0,1,1,0],8);
   assert.equal(run('restoreFen(progress,true,[]).heart.glow'),blue?'blue':'gold');
   target('scorpion');
@@ -1820,6 +1848,51 @@ test('The Heart Beneath uses the saved beacon for two different clues and preser
   run("gardenChoice();pickGarden('"+(blue?'fen':'wood')+"');plantSeed()");
   assert.equal(run('progress.fen.plant'),garden)
  }
+});
+
+test('Lantern Marsh and Glassfen previews can follow puzzle clues without writing a checkpoint',()=>{
+ const {run,writes}=marshWalk(2,2);
+ run("previewMode=true;meetRoad(objectFor('marshLilies'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.marsh.step'),3);
+ run(`scene='fen';progress.fen=newFen();progress.fen.met=true;progress.fen.bells=['westCap'];
+  progress.fen.heart.step=1;fenHeart.meet(objectFor('fenBud'))`);
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.fen.heart.step'),2);
+ assert.equal(writes.length,0)
+});
+
+test('Lantern Marsh and Glassfen rebuild puzzle clears only from reachable clues in older saves',()=>{
+ const {run,chartHost}=world();
+ const base=JSON.parse(run('JSON.stringify(previewCheckpoint())'));
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const at=(step,n=0)=>({...base,roads:{...base.roads,marsh:{step,glow:'blue'}},
+  fen:{...base.fen,heart:{step:n,glow:'blue'}}});
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const lotus={won:all,expert:scores,standard:scores,targets:false,boards:{1:'sluice',5:'current'}};
+ const legacy=load(base);
+ assert.equal(legacy.fen.heart.legacy,true);assert.deepEqual(legacy.lotus.won,[]);
+ const old=load(at(8,8));
+ assert.deepEqual(old.lotus,{won:all,boards:{},targets:true,standard:{won:all,perfect:[]},expert:{won:[],perfect:[]}});
+ assert.equal(old.fen.heart.glow,'blue');assert.equal(old.fen.plant,'wood');assert.deepEqual(old.fen.best,base.fen.best);
+ for(const [step,count] of [[2,0],[3,1],[4,2],[5,3],[8,3]]){
+  const saved=load({...at(step),lotus});
+  assert.deepEqual(saved.lotus.won,all.slice(0,count));
+  assert.deepEqual(saved.lotus.expert.perfect,all.slice(0,count));
+  assert.deepEqual(saved.lotus.boards,step<4?lotus.boards:{5:'current'})
+ }
+ for(const [n,count] of [[1,3],[2,4],[4,4],[5,5],[6,6],[7,7],[8,7]]){
+  const saved=load({...at(8,n),lotus});
+  assert.deepEqual(saved.lotus.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.lotus.expert.perfect,all.slice(0,count));
+  assert.equal(saved.fen.pin,false);
+  assert.deepEqual(load(saved).lotus,saved.lotus)
+ }
+ const invalid=load({...base,lotus,roads:{won:[0,1,2,3,4,5,6,7],marsh:{step:3}},
+  fen:{...base.fen,best:[0,0,0],heart:{step:5}}});
+ assert.deepEqual(invalid.lotus.won,[]);assert.equal(invalid.fen.heart.step,0);assert.equal(invalid.fen.won,false);
+ assert.deepEqual(load({stage:0,lotus}).lotus.won,[])
 });
 
 test('All twelve Glassfen squads settle once, allow retries and reveal 24 one-time petal kits',()=>{
@@ -1852,12 +1925,14 @@ test('All twelve Glassfen squads settle once, allow retries and reveal 24 one-ti
 });
 
 test('Legacy Glassfen keeps its springs, planting, compass and direct guardian rematch without requiring new clues',()=>{
- const {run}=glassChapter();
+ const {run,solve}=glassChapter();
  run(`Object.assign(progress.fen,{bells:['westCap','eastCap'],best:[2,3,6],won:true,seed:true,plant:'wood',compass:true,returned:true});
   delete progress.fen.heart;progress.fen=restoreFen(progress,true,[]);scene='sanctum';fenMeet(objectFor('scorpion'))`);
  assert.equal(run('modal.page'),'guardian');assert.equal(run('progress.fen.heart.legacy'),true);
  run("scene='fen';playFen('fenWindow',[1,0,1]);progress.fen=restoreFen(progress,true,[])");
  assert.equal(run('progress.fen.heart.step'),1);
+ run("atFen('fenBud')");solve(3,'lotus');
+ assert.equal(run('progress.fen.heart.step'),2);assert.equal(run('fenHeart.ready()'),true);
  assert.equal(run('progress.fen.plant'),'wood');assert.equal(run('progress.fen.returned&&perfectPools()'),true);
  assert.equal(run("objectFor('strait').name"),'Beacon Strait');
  run("progress.fen.bells=[];Object.assign(progress.fen.heart,{step:8,found:[-1,0,0,9,10,19,24],used:7,rivals:['paz','paz','marn','iris','bad']})");
