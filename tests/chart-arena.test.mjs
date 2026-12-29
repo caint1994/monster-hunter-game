@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl'),chimePuzzles=puzzles('chime');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge'),lotusPuzzles=puzzles('lotus'),beaconPuzzles=puzzles('beacon'),starlightPuzzles=puzzles('starlight'),pearlPuzzles=puzzles('pearl'),chimePuzzles=puzzles('chime'),petalPuzzles=puzzles('petal');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chimePuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,lotusPuzzles,beaconPuzzles,starlightPuzzles,pearlPuzzles,chimePuzzles,petalPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -3036,12 +3036,12 @@ function petalWalk(wins=0,step=0,call='home'){
 
 test('The Waiting Shore follows either First Bell answer and requires nine wins and a ferry launch',()=>{
  for(const call of ['home','below']){
-  const {run,requests,settle}=petalWalk(0,0,call),home=call==='home';
+  const {run,requests,settle,writes,back,solve}=petalWalk(0,0,call),home=call==='home';
   const target=id=>assert.equal(run('roadGoal().target'),id);
-  // Several wrong attempts, including a crossed bridge and the wrong last note.
+  // Include wrong attempts at the tracks, belfry and final ferry signal.
   const a=home?0:2,b=2-a;
-  const attempts=[[1,a,a,a,b],[b,a,1,1,1],[0,2],[0,1,0,2],[1,b,1],[2,0,1],
-   [0,1,0,1,2],[0,2],[0,1,1,1,1],[a,1,b,b,a,1,b,a]];
+  const attempts=[[1,a,a,a,b],[b,a,1,1,1],0,1,[1,b,1],[2,0,1],
+   [0,1,0,1,2],[0,2],2,[a,1,b,b,a,1,b,a]];
   for(const [n,keys] of attempts.entries()){
    target('petalStop'+n);
    if(n<9){
@@ -3051,9 +3051,20 @@ test('The Waiting Shore follows either First Bell answer and requires nine wins 
     run("leaveRoad(true)");assert.notEqual(run('modal?.type'),'moonWay');
     run("openPanel('moonWay');arriveAtSpring()");assert.equal(run('progress.origin.arrived'),false)
    }
-   run("meetRoad(objectFor('petalStop"+n+"'))");
+   const meet=()=>run("meetRoad(objectFor('petalStop"+n+"'))");
+   const before=writes.length;
+   meet();
+   if(Array.isArray(keys)){
+    run('['+keys+'].forEach(moonpetalWay.choose)')
+   }else{
+    back();target('petalStop'+n);
+    assert.equal(run('progress.roads.petal.step'),n);
+    meet();solve(keys,'petal');
+    assert.equal(run('modal.page'),'entry');assert.equal(writes.at(-1).roads.petal.step,n+1);
+    meet()
+   }
+   assert.equal(writes.length,before+1);
    assert.equal(run('modal.home'),home);
-   run('['+keys+'].forEach(moonpetalWay.choose)');
    assert.equal(run('modal.page'),'entry','stop '+n);
    assert.equal(run('restoreRoads(progress).petal.step'),n+1);
    if(n===9)break;
@@ -3134,15 +3145,15 @@ test('All 12 shore challengers and 32 Dew Pearls settle once and do not replace 
 });
 
 function springWalk(call='home'){
- const ctx=world();
- ctx.run(`scene=progress.area='wellspring';progress.stage=4;progress.kiln.call='${call}';
+ const ctx=bellStory();
+ ctx.run(`scene=progress.area='wellspring';progress.roads.won.push(13);progress.field.cleared.push(14);
+  Object.assign(progress.kiln,{done:true,call:'${call}'});
   progress.origin={...newOrigin(),arrived:true};meetOrigin(objectFor(sentHome()?'springLyra':'springRiven'))`);
  return ctx
 }
 test('The Unsent Letter follows the call, restores each page, gates the shrines and supports replay',()=>{
  for(const call of ['home','below']){
-  const {run}=springWalk(call),home=call==='home';
-  const choices=[home?[0,1,2]:[2,1,0],[1,2],home?[0,2,1,0]:[2,0,1,2],[0,0,2,1],[0,1,2]];
+  const {run,solve,writes,back,settle}=springWalk(call),home=call==='home';
   const visit=n=>run("interact(objectFor('letterStop"+n+"'))");
   visit(4);assert.equal(run('modal.type'),'dialogue');
   run("openReflection('west');springLetters.choose(-1)");assert.equal(run('modal.type'),'dialogue');
@@ -3150,16 +3161,94 @@ test('The Unsent Letter follows the call, restores each page, gates the shrines 
   let count=0;
   for(const n of home?[0,1,2,3,4]:[0,2,1,3,4]){
    assert.equal(run('originGoal().target'),'letterStop'+n);
-   visit(n);run('['+choices[n]+'].forEach(springLetters.choose)');
+   const before=writes.length,saved=run('JSON.stringify(progress.origin)');
+   visit(n);
+   if(n===0){
+    run('['+(home?[0,1,2]:[2,1,0])+'].forEach(springLetters.choose)')
+   }else{
+    back();assert.equal(run('JSON.stringify(progress.origin)'),saved);
+    run("meetOrigin(objectFor('northMirror'))");assert.equal(run('modal.type'),'dialogue');
+    visit(n);solve(n+2,'petal')
+   }
    assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+   assert.equal(run('modal.home'),home);assert.equal(writes.at(-1).origin.letters,++count);
+   assert.ok(writes.at(-1).origin.landings.includes(n+1));
    run('progress.origin=restoreOrigin(progress,true,progress.kiln.call)');
-   assert.equal(run('progress.origin.letters'),++count);
-   visit(n);assert.equal(run('modal.replay'),true);
+   assert.equal(run('progress.origin.letters'),count);
+   visit(n);assert.equal(run('modal.replay'),true);assert.equal(writes.length,before+1)
   }
   assert.equal(run('progress.origin.landings.length'),6);
   assert.equal(run('originGoal().target'),home?'westMirror':'eastMirror');
-  run("meetOrigin(objectFor(originGoal().target))");assert.equal(run('modal.type'),'mirrorWalk')
+  for(const bank of home?['west','east','north']:['east','west','north']){
+   run("meetOrigin(objectFor(originGoal().target))");assert.equal(run('modal.type'),'mirrorWalk');
+   assert.equal(run('modal.bank'),bank);
+   run('for(let i=0;i<32&&!modal.solved;i++)reflectMove(gardenHint(modal.cfg,modal.pos))');
+   assert.equal(run('modal.solved'),true)
+  }
+  run("images.Solmystra={};originChart=()=>({});nextReflection();bridgeArrived();meetOrigin(objectFor('sourceGate'))");
+  const fight=()=>run("meetOrigin(objectFor('keeperLight'));while(modal?.type==='dialogue')advance()");
+  fight();settle('origin',{won:false});assert.equal(run('progress.origin.won'),false);
+  fight();settle('origin');assert.equal(run('progress.origin.won'),true);
+  run("while(modal?.type==='dialogue')advance();tapSpring();tapSpring();hearAnswer()");
+  assert.equal(run('progress.origin.answer'),false);
+  run("tapSpring();hearAnswer();while(modal?.type==='dialogue')advance();takeSkyKey();while(modal?.type==='dialogue')advance()");
+  assert.equal(run('modal.type'),'originEnd');assert.equal(run('progress.origin.done'),true);
+  assert.equal(run('roadOpen(14)'),true);assert.equal(run('progress.kiln.call'),call)
  }
+});
+
+test('Moonpetal and Wellspring previews follow the bell without recording scores or unlocking later letters',()=>{
+ const {run,writes}=petalWalk(2,2,'below');
+ run("previewMode=true;meetRoad(objectFor('petalStop2'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.petal.step'),3);
+ run("scene='wellspring';Object.assign(progress.origin,{arrived:true,met:true,letters:1});springLetters.meet(objectFor('letterStop1'))");
+ assert.equal(run('modal.type'),'dialogue');assert.equal(run('progress.origin.letters'),1);
+ run("springLetters.meet(objectFor('letterStop2'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.origin.letters'),2);
+ assert.deepEqual([...run('progress.origin.landings')],[0,3]);assert.equal(writes.length,0)
+});
+
+test('Moonpetal and Wellspring recover both letter orders, old shrines and independent score and road records',()=>{
+ const {run,chartHost}=bellStory();
+ const base=JSON.parse(run('JSON.stringify(progress)')),tuned=['star','sun','moon'],both=['west','east'];
+ Object.assign(base.dusk,{met:true,clock:true,west:true,east:true,won:true,lit:true});
+ Object.assign(base.star,{met:true,keys:tuned,tuned,plate:true,projected:true,won:true});
+ Object.assign(base.deep,{met:true,primed:true,pumps:both,lyra:true,aid:true,ferry:true,record:true,seals:both,won:true});
+ Object.assign(base.kiln,{met:true,supply:both,cooled:both,tuning:both,rung:true,echoes:both,won:true,done:true,call:'home'});
+ base.roads.won.push(13);
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const petal={won:all,expert:scores,standard:scores,targets:false,boards:{1:'lily',3:'glass'}};
+ for(const [step,count] of [[0,0],[2,0],[3,1],[4,2],[8,2],[9,3],[10,3]]){
+  const saved=load({...base,petal,roads:{...base.roads,petal:{step}}});
+  assert.equal(saved.roads.petal.step,step);assert.deepEqual(saved.petal.won,all.slice(0,count));
+  assert.deepEqual(saved.petal.standard.perfect,all.slice(0,count));
+  assert.deepEqual(saved.petal.boards,step<4?petal.boards:{3:'glass'})
+ }
+ for(const call of ['home','below']){
+  const kiln={...base.kiln,call},home=call==='home';
+  const old={arrived:true,met:true,lit:[home?'west':'east']};
+  const prior=load({...base,kiln,origin:old,roads:{...base.roads,petal:undefined}});
+  assert.equal(prior.roads.petal.legacy,true);
+  assert.deepEqual(prior.petal.standard,{won:[3,4,5,6],perfect:[]});
+  assert.deepEqual(prior.petal.expert,{won:[],perfect:[]});
+  assert.equal(prior.origin.letters,5);assert.deepEqual(load(prior).petal,prior.petal);
+  for(let letters=0;letters<=5;letters++){
+   const origin={...old,letterVersion:1,letters};
+   const saved=load({...base,petal,kiln,origin,roads:{...base.roads,petal:{step:10}}});
+   const ids=letters===2&&!home?[0,1,2,4]:all.slice(0,Math.max(3,letters+2));
+   assert.deepEqual(saved.petal.expert.perfect,ids);
+   assert.deepEqual(saved.petal.boards,ids.includes(3)?{}:{3:'glass'});
+   assert.deepEqual(saved.origin.lit,letters===5?old.lit:[]);
+   assert.equal(saved.origin.won,false);assert.deepEqual(load(saved).petal,saved.petal)
+  }
+ }
+ const invalid=load({...base,petal,roads:{won:base.roads.won.slice(0,12),petal:{step:10}}});
+ assert.deepEqual(invalid.petal.won,[]);assert.equal(invalid.origin.arrived,false);
+ assert.deepEqual(load({stage:0,petal}).petal.won,[])
 });
 
 test('Wellspring keeps old shrine, victory and sky key checkpoints and rejects impossible new combinations',()=>{

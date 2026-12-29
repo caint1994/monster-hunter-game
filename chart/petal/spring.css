@@ -1,0 +1,30 @@
+.sp-glass{width:min(100%,407px);display:grid;grid-template-columns:20% 60% 20%;align-items:center}
+.sp-glass>div{display:grid;gap:6px}
+.sp-glass svg,.sp-choir>svg,.sp-quay>svg{display:block;width:100%;filter:drop-shadow(0 3px 2px #12162e)}
+.sp-choir,.sp-quay{display:grid;gap:8px;width:min(100%,390px)}
+.sp-keys,.sp-reeds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+#board .sp-keys button,#board .sp-glass button{min-height:45px;padding:4px 1px;line-height:1.2;font-size:clamp(15px,4.8cqw,18px);background:linear-gradient(#425f89,#263968);border-color:#8ccfe0;box-shadow:inset 0 2px #ebfff727,0 3px #10122e}
+#board .sp-glass button{font-size:clamp(17px,5.7cqw,22px)}
+#board .sp-glass button.sp-r0{background:linear-gradient(#298578,#1b585d);border-color:#89ffe3}
+#board .sp-glass button.sp-r1{background:linear-gradient(#964e7a,#663863);border-color:#ffb7dc}
+#board .sp-glass button.sp-r2{background:linear-gradient(#9c634b,#6d3e3e);border-color:#ffd081}
+.sp-choir>svg{height:clamp(52px,8svh,74px)}
+#board .sp-reeds button{display:block;padding:0;border:0;background:#192744;border-radius:10px;box-shadow:inset 0 0 0 2px #ffeb94,0 3px #14152e}
+#board .sp-reeds button:disabled{box-shadow:none;opacity:.67}
+.sp-reeds svg{display:block;width:100%;height:clamp(74px,11svh,103px)}
+#board .sp-keys button:disabled{opacity:.48}
+.sp-quay>svg{height:clamp(153px,24svh,220px)}
+#board .sp-quay button:nth-child(2){color:#09263d;background:linear-gradient(#a7ffde,#53c8be);border-color:#c1ffec}
+.sp-deck{--size:min(calc((100cqw - 16px)/5),clamp(45px,6.6svh,67px));display:grid;grid-template-columns:repeat(5,var(--size));gap:3px;background:#10172f;border-radius:9px;box-shadow:0 0 0 3px #a47c70,0 6px #241d37}
+#board .sp-deck button,.sp-deck>span{display:block;width:var(--size);height:var(--size);min-height:0;padding:0;box-shadow:inset 0 -3px #070d232e;background:#28355a;border:1px solid #4a6592;border-radius:7px}
+.sp-deck svg{width:100%;height:100%}
+#board .sp-deck .sp-lamp{background:#8b532e;border-color:#ffdc8e}
+#board .sp-deck .sp-glow{background:#2a726e;border-color:#91ead8}
+.sp-deck>span.sp-post{background:#392446;border-color:#744965}
+.sp-deck>span.sp-seat{background:#3f2849;border-color:#ffb0d3}
+#board .sp-deck .sp-bad{background:#ad3456;border:2px solid #ffc4cb}
+@media(max-height:595px){
+ .sp-glass{max-width:310px}
+ .sp-reeds svg{height:71px}
+ .sp-quay>svg{height:145px}
+}

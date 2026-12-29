@@ -49,6 +49,7 @@ const fieldMenu=(()=>{
     ['starlight','Mirror Shoals & Starfall Isles','Recover a lost minute from the Observatory.'],
     ['pearl','Pearl Trench & The Undersea','Follow the fourth knock to the Signal Archive.'],
     ['chime','Cinderfall Rift & Emberdeep','Follow the tracks to Emberdeep and ring the First Bell.'],
+    ['petal','Moonpetal Way & The Wellspring','Trace the red thread from the paper lily to the waiting ferry.'],
     ['previous','Back','Return to more options.']
   ];
   const social=[
@@ -62,6 +63,8 @@ const fieldMenu=(()=>{
 
   // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
   const art={
+    petal:['#a33975','M1 6H4V4H6V2H7V1H9V2H10V4H12V6H15V10H13V12H10V13H6V12H3V10H1Z','M2 7H5V5H7V3H9V5H11V7H14V10H11V11H5V10H2Z','#ffdbe9','M6 6H7V4H9V6H10V9H9V10H7V9H6Z M1 13H5V14H1Z M10 14H15V15H10Z'],
+    goldPetal:['#d58021','M1 5H4V3H6V2H7V1H9V2H10V3H12V5H15V10H13V12H11V14H5V12H3V10H1Z','M2 6H5V4H7V3H9V4H11V6H14V9H12V11H10V12H6V11H4V9H2Z','#fffac4','M6 6H7V4H9V6H10V9H9V10H7V9H6Z M3 7H4V8H5V10H4V9H3Z M12 7H13V9H12V10H11V8H12Z'],
     chime:['#b74335','M2 12V10H3V5H5V3H7V1H9V3H11V5H13V10H14V12Z M6 13H10V15H6Z','M4 10V6H5V5H7V4H10V6H11V10Z','#fff1bf','M5 6H6V5H7V7H6V9H5Z M3 10H13V11H3Z'],
     goldBell:['#c26a20','M1 12V10H3V5H4V3H6V1H10V3H12V5H13V10H15V12Z M6 13H10V15H6Z','M4 10V5H6V4H10V5H12V10Z','#fffbaf','M5 6H6V5H7V7H6V9H5Z M2 10H14V11H2Z M12 1H13V4H12Z M11 2H14V3H11Z'],
     pearl:['#188da0','M1 5H3V3H6V1H10V3H13V5H15V10H13V12H11V14H5V12H3V10H1Z','M5 5H7V4H10V5H11V7H12V9H10V10H6V9H4V6H5Z','#fff4dc','M2 8H4V10H6V11H10V10H12V8H14V10H12V12H4V10H2Z M6 5H8V6H6Z'],
@@ -98,6 +101,7 @@ const fieldMenu=(()=>{
   };
   const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
+    if(key==='petal'&&petalPuzzles.mastered())key='goldPetal';
     if(key==='chime'&&chimePuzzles.mastered())key='goldBell';
     if(key==='pearl'&&pearlPuzzles.mastered())key='goldPearl';
     if(key==='starlight'&&starlightPuzzles.mastered())key='goldStarlight';
@@ -127,9 +131,9 @@ const fieldMenu=(()=>{
     byId('fieldIcon').innerHTML=glyph(key);
     byId('fieldLabel').textContent=label;
     let help=tip;
-    if(['voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime'].includes(key)){
-      const collection={voltage:voltagePuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles,pearl:pearlPuzzles,chime:chimePuzzles}[key];
-      const badge={wings:'Gold Wings Mastery',forge:'Gold Forge Mastery',lotus:'Gold Lotus Mastery',beacon:'Gold Beacon Mastery',starlight:'Gold Starlight Mastery',pearl:'Gold Pearl Mastery',chime:'Gold Bell Mastery'}[key]||'Gold Mastery';
+    if(['voltage','ghost','wings','forge','lotus','beacon','starlight','pearl','chime','petal'].includes(key)){
+      const collection={voltage:voltagePuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles,pearl:pearlPuzzles,chime:chimePuzzles,petal:petalPuzzles}[key];
+      const badge={wings:'Gold Wings Mastery',forge:'Gold Forge Mastery',lotus:'Gold Lotus Mastery',beacon:'Gold Beacon Mastery',starlight:'Gold Starlight Mastery',pearl:'Gold Pearl Mastery',chime:'Gold Bell Mastery',petal:'Gold Petal Mastery'}[key]||'Gold Mastery';
       help=collection.mastered()?badge+' earned! All 14 Perfect Move flags collected.':
         collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn '+badge+'.';
     }
@@ -244,6 +248,7 @@ const fieldMenu=(()=>{
     if(key==='starlight')return starlightPuzzles.practice();
     if(key==='pearl')return pearlPuzzles.practice();
     if(key==='chime')return chimePuzzles.practice();
+    if(key==='petal')return petalPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();

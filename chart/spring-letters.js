@@ -11,6 +11,8 @@ const springLetters=(()=>{
   ['Post Office',29,64,142,123],['Glassworks',13,84,198,141],['Reed Choir',55,84,184,142],
   ['Old Quay',34,113,173,103],['Waiting Ferry',34,144,253,154]
  ].map(([name,x,y,w,h],n)=>site('letterStop'+n,name,x,y,w,h,'Inspect',n));
+ // The call swaps Glassworks and Reed Choir in the story, but their board IDs stay fixed.
+ const boards={letterStop1:3,letterStop2:4,letterStop3:5,letterStop4:6};
  const inns=[[41,46],[55,60],[8,93],[60,93],[25,120],[40,151]]
   .map(([x,y],n)=>site('landing'+n,districts[n],x,y,82,86,'Rest',n));
  // district, trainer, first stamp, second stamp
@@ -80,9 +82,19 @@ const springLetters=(()=>{
  const show=(page,n,data={})=>openPanel('letterCard',{page,n,started:now,home:sentHome(),...data});
  const log=(tab=3,more={})=>openPanel('map',{tab,...more});
  const follow=()=>go(objective().target);
- const puzzle=(n,replay=false)=>show('puzzle',n,{
-  replay,lights:[true,false,true],notes:[],last:-1,level:5,seats:[false,true,false],miss:false
- });
+ function collect(o){
+  const s=state();s.letters++;
+  if(!s.landings.includes(o.n+1))s.landings.push(o.n+1)
+ }
+ function puzzle(o,replay=false){
+  const board=boards[o.kind];
+  if(board===undefined)return show('puzzle',o.n,{replay,notes:[],last:-1,miss:false});
+  if(replay)return petalPuzzles.practice(board);
+  return petalChallenge(board,()=>{
+   if(!here()||!state().met||index(o)!==state().letters)return;
+   collect(o);sound('glass');entry(o.n)
+  })
+ }
  const entry=(n,replay=false)=>show('entry',n,{replay,done:true,lights:[true,true,true],level:2,seats:[true,false,true]});
  function meet(o){
   if(!here()||!o)return;
@@ -95,41 +107,24 @@ const springLetters=(()=>{
   if(stops.includes(o)){
    if(!state().met||index(o)>state().letters)return springGuide(sentHome()?'lyra':'riven',
     state().met?'I can still see a trail of red thread on the water. Follow it to the missing part of the letter.':'Come to the north bank first. A letter just washed up.');
-   return clear(o)?entry(o.n,true):puzzle(o.n)
+   return clear(o)?entry(o.n,true):puzzle(o)
   }
   if(stamps[o.n]!==o||found(o))return;
   state().stamps.push(o.n);remember(true);sound('glass');show('stamp',7,{stamp:o});
   sayLive(o.name+' stamp and field kit collected.')
  }
- function sequence(d){
-  return d.n===0?(d.home?[0,1,2]:[2,1,0]):d.home?[0,2,1,0]:[2,0,1,2]
- }
+ const sequence=d=>d.home?[0,1,2]:[2,1,0];
  function choose(i){
   const d=modal;
   if(!here()||d?.type!=='letterCard'||d.page!=='puzzle'||!Number.isInteger(i)||i<0||i>2)return;
   const o=stops[d.n];
-  if(!o||!state().met||(d.replay?!clear(o):index(o)!==state().letters))return;
+  if(o!==stops[0]||!state().met||(d.replay?!clear(o):index(o)!==state().letters))return;
   d.last=i;d.miss=false;sound('small');
-  if(d.n===0||d.n===2){
-   const seq=sequence(d);
-   if(seq[d.notes.length]!==i){d.notes=[];d.miss=true;return}
-   d.notes.push(i);if(d.notes.length<seq.length)return
-  }else if(d.n===1){
-   // Each reflector swaps its own beam and the one to its right.
-   d.lights=d.lights.map((on,j)=>i===j||i+1===j?!on:on);
-   if(d.lights.includes(false))return
-  }else if(d.n===3){
-   if(i!==1){d.level=clamp(d.level+(i===0?-2:1),0,5);return}
-   if(d.level!==2){d.miss=true;return}
-  }else{
-   d.seats[i]=!d.seats[i];
-   if(!d.seats[0]||d.seats[1]||!d.seats[2])return
-  }
-  if(!d.replay){
-   const s=state();s.letters++;
-   if(!s.landings.includes(o.n+1))s.landings.push(o.n+1);
-   remember(true)
-  }
+  const seq=sequence(d);
+  if(seq[d.notes.length]!==i){d.notes=[];d.miss=true;return}
+  d.notes.push(i);
+  if(d.notes.length<seq.length)return;
+  if(!d.replay){collect(o);remember(true)}
   sound('glass');entry(d.n,d.replay)
  }
  function engage(){
@@ -247,37 +242,17 @@ const springLetters=(()=>{
       home?'“It’s me. I wrote the note in the lily.”':'“I wrote that note. I gave him my seat.”'],
      ['One seat left. The ink finally dries.','“Dear Riven, I’ll go back for him.','Keep the scarf. He can borrow mine.”','Signed, Grandad. Three lamps light up north.']
     ][d.n]);
-    if(d.replay)action('Replay puzzle',()=>puzzle(d.n,true),'Log',()=>log());
+    if(d.replay)action('Replay puzzle',()=>puzzle(stage,true),'Log',()=>log());
     else if(d.n===4)action('Sail to the shrines',()=>travel(0,true));
     else action(objective().title,follow);
     return
    }
-   let keys,on=[];
-   const taps=(keys)=>{
-    const score=sequence(d);
-    return d.miss?'Try again  ·  '+keys[score[0]]+' first':score.map((n,j)=>j<d.notes.length?'✓':keys[n]).join('   ›   ')
-   };
-   if(d.n===0){
-    keys=['Bow','Seal','Stern'];
-    lines('The red envelope is sewn shut.','Unpick the thread from one end.',
-     home?'Start at the bow and work back.':'Start at the stern and work forward.',taps(keys))
-   }else if(d.n===1){
-    keys=['Left','Centre','Right'];on=d.lights;
-    lines('Light all three panes at once.','Each switch flips its own pane','and the next one to its right.',on.map(v=>v?'Lit':'Dark').join('   ·   '))
-   }else if(d.n===2){
-    keys=['Low','Mid','High'];
-    lines('A tune is scratched into the reeds.',home?'Play it from the window side.':'Read it from beneath the water.',
-     'Follow the four notes in order.',taps(keys))
-   }else if(d.n===3){
-    keys=['Drain −2','Moor','Fill +1'];
-    lines('A red thread marks step 2.','Drain two steps or flood one.','Moor when the boat meets the thread.',
-     'Water level   '+d.level+' / 5'+(d.miss?'   ·   Missed the ring':d.level===2?'   ·   Moor now':''))
-   }else{
-    keys=['Port','Centre','Starboard'];on=d.seats;
-    lines('“Please keep my seat.”','Both end lamps need to shine.','Leave the middle seat in shadow.',on.map(v=>v?'Lit':'Dark').join('   ·   '))
-   }
+   const keys=['Bow','Seal','Stern'],score=sequence(d);
+   const taps=d.miss?'Try again  ·  '+keys[score[0]]+' first':score.map((n,j)=>j<d.notes.length?'✓':keys[n]).join('   ›   ');
+   lines('The red envelope is sewn shut.','Unpick the thread from one end.',
+    home?'Start at the bow and work back.':'Start at the stern and work forward.',taps);
    const cw=(S+6)/3;
-   keys.forEach((key,i)=>button(l+i*cw,by,cw-6,bh,key,()=>choose(i),on[i]?'sea':d.n===3&&d.level===2&&i===1?'gold':'subtle'));
+   keys.forEach((key,i)=>button(l+i*cw,by,cw-6,bh,key,()=>choose(i),'subtle'));
    return
   }
   if(d.page==='regroup'){
