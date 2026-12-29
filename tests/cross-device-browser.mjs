@@ -1318,31 +1318,44 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
 
 // Complete the story board through the visible controls, then verify that
 // the quest advances once and only the selected difficulty earns its flag.
-async function solveForest(frame,index,mode){
+async function solveDualPuzzle(frame,index,mode,section='forest'){
  const puzzle=frame.locator('#harbourGame:not([hidden])');
  await puzzle.waitFor({state:'visible',timeout:12000});
- return puzzle.evaluate((panel,{index,mode})=>{
-  const doc=panel.contentDocument,board=panel.contentWindow,session=panel.forestSession;
-  if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong forest puzzle '+index);
+ return puzzle.evaluate((panel,{index,mode,section})=>{
+  const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
+  const collection=section==='voltage'?voltagePuzzles:forestPuzzles;
+  const puzzle=section+' '+index;
+  if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   doc.getElementById(mode).click();
-  if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+index);
-  if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Forest puzzle does not fit '+index);
+  if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+puzzle);
+  if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
-  if(!keys?.length||keys.length!==target)throw Error('Unreachable forest target '+index);
+  if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
+  if(section==='voltage'&&index<3){
+   doc.getElementById('hint').click();
+   doc.querySelector('dialog[open] [data-k="light"]').click();
+   const hint=doc.querySelector('#board .highlight:enabled');
+   if(!hint||hint.dataset.k!==keys[0])throw Error('Wrong hint '+puzzle);
+   hint.click();
+   if(doc.getElementById('undo').disabled)throw Error('Cannot undo '+puzzle);
+   doc.getElementById('undo').click();
+   if(JSON.stringify(board.here().s)!==JSON.stringify(s))throw Error('Undo failed '+puzzle)
+  }
   for(const key of keys){
    const button=doc.querySelector('#board [data-k="'+key+'"]:enabled');
-   if(!button)throw Error('Missing forest move '+index+' '+key);
+   if(!button)throw Error('Missing puzzle move '+puzzle+' '+key);
    button.click()
   }
-  if(!doc.querySelector('.result.perfect')||forestPuzzles.done(index))throw Error('Bad forest solve '+index);
+  if(!doc.querySelector('.result.perfect')||collection.done(index))throw Error('Bad solve '+puzzle);
   doc.querySelector('dialog[open] [data-k="return"]').click();
-  const record=progress.forest,other=mode==='standard'?'expert':'standard';
-  if(!forestPuzzles.done(index)||record.boards[index]||modal?.type==='harbour')throw Error('Forest result lost '+index);
+  const record=progress[section],other=mode==='standard'?'expert':'standard';
+  if(!collection.done(index)||record.boards[index]||modal?.type==='harbour')throw Error('Result lost '+puzzle);
   if(!record[mode].won.includes(index)||!record[mode].perfect.includes(index)||
-     record[other].won.includes(index)||record[other].perfect.includes(index))throw Error('Wrong forest credit '+index);
+     record[other].won.includes(index)||record[other].perfect.includes(index))throw Error('Wrong puzzle credit '+puzzle);
   return modal?.page||modal?.type
- },{index,mode})
+ },{index,mode,section})
 }
+const solveVoltage=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'voltage');
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -1397,7 +1410,7 @@ test(device+' / Fernway side trails, root travel, Briarhorn rescue and both cros
   }
   async function altar(n){
    await visit('fernAltar'+n,'harbour');
-   assert.equal(await solveForest(frame,n,n===1?'standard':'expert'),'fernAltar');
+   assert.equal(await solveDualPuzzle(frame,n,n===1?'standard':'expert'),'fernAltar');
    assert.deepEqual(await frame.evaluate(()=>[modal.n,progress.roads.fern.lit.length]),[n,n+1])
   }
   async function seeds(start,end){
@@ -1426,7 +1439,7 @@ test(device+' / Fernway side trails, root travel, Briarhorn rescue and both cros
   assert.equal(await frame.evaluate(()=>progress.roads.fern.trace),1);
   await visit('roadRival3','harbour');
   assert.equal(await frame.evaluate(()=>progress.roads.fern.trace),1);
-  assert.equal(await solveForest(frame,3,'standard'),'tag');
+  assert.equal(await solveDualPuzzle(frame,3,'standard'),'tag');
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[progress.roads.fern.trace,roadGoal().target]),[2,'fernBeast']);
   assert.deepEqual(await frame.evaluate(()=>[progress.forest.standard.perfect,progress.forest.expert.perfect]),[[1,3],[0,2]]);
@@ -1935,7 +1948,7 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   await visit('escapee','sack');
   await visit('escapee','harbour');
   assert.equal(await frame.evaluate(()=>hollow.water()),false);
-  assert.equal(await solveForest(frame,4,'expert'),'flood');
+  assert.equal(await solveDualPuzzle(frame,4,'expert'),'flood');
   await reload();
   assert.deepEqual(await frame.evaluate(()=>[objective().target,hollow.water(),hollow.safe()]),['escapee',true,false]);
   await visit('escapee','town');
@@ -1962,7 +1975,7 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   for(const k of ['elio','nora'])await visit('hollow_'+k,'rival');
   await visit('postCanopy','post');
   await visit('windChimes','harbour');
-  assert.equal(await solveForest(frame,5,'standard'),'chimes');
+  assert.equal(await solveDualPuzzle(frame,5,'standard'),'chimes');
   assert.equal(await frame.evaluate(()=>progress.wood.hollow.chimes),true);
   await collect(6,10);
   await map('Posts');await tap('Hollow');
@@ -1970,7 +1983,7 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   for(const k of ['dew','fern','sun'])await visit(k,'imprint');
   await visit('seal','harbour');
   assert.equal(await frame.evaluate(()=>progress.wood.open),false);
-  assert.equal(await solveForest(frame,6,'expert'),'sprout');
+  assert.equal(await solveDualPuzzle(frame,6,'expert'),'sprout');
   await visit('grove');
   await visit('hollow_aldan','rival');
   await collect(10,12);
@@ -2053,17 +2066,9 @@ test(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue
    assert.equal(await frame.evaluate(()=>progress.roads.copper.found.length),b)
   }
   async function relay(n){
-   await visit('copperRelay'+n,'copperRelay');
-   await tap('Show hint');
-   const hint=await frame.evaluate(()=>modal.hint);
-   assert.ok(hint>=0);
-   await tap('Turn '+(hint+1));
-   assert.equal(await frame.evaluate(()=>{
-    for(let k=0;k<40&&!progress.roads.copper.lit.includes(modal.n);k++){
-     copper.hint();copper.turn(modal.hint)
-    }
-    return progress.roads.copper.lit.length
-   }),n+1)
+   await visit('copperRelay'+n,'harbour');
+   assert.equal(await solveVoltage(frame,n,n===1?'expert':'standard'),'copperRelay');
+   assert.equal(await frame.evaluate(()=>progress.roads.copper.lit.length),n+1)
   }
   await visit('terra','platform');await tap('Board skyrail');
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,world.W,world.H]),['trail',4,99,86]);
@@ -2087,8 +2092,10 @@ test(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y,copper.fault()]),[7,68,true]);
   await visit('eastRoad','dialogue');
   assert.equal(await frame.evaluate(()=>progress.roads.copper.trace),1);
-  await visit('roadRival3','tag');
+  await visit('roadRival3','harbour');
+  assert.equal(await solveVoltage(frame,3,'expert'),'tag');
   await reload();
+  assert.deepEqual(await frame.evaluate(()=>[progress.voltage.standard.perfect,progress.voltage.expert.perfect]),[[0,2],[1,3]]);
   assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,progress.roads.copper.lit,copper.kits()]),['copperBeast',[0,1,2],8]);
   await visit('copperSola','alert');
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[68,43]);
@@ -2211,9 +2218,13 @@ test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the r
   frame=await story();
   await tap('Take the Storm Lens');
   assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).storm.lens),true);
-  for(const label of ['Open the radio','1  ·  Lyra   /   Check the lab records','Next  ›','See Stormspire','Keep exploring'])await tap(label);
+  await tap('Open the radio');
+  assert.equal(await solveVoltage(frame,6,'expert'),'radio');
+  assert.deepEqual(await frame.evaluate(()=>[progress.storm.tuned,progress.storm.reply]),[true,'']);
+  for(const label of ['1  ·  Lyra   /   Check the lab records','Next  ›','See Stormspire','Keep exploring'])await tap(label);
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
-  assert.deepEqual(await frame.evaluate(()=>[progress.storm.lens,progress.storm.reply,objective().target]),[true,'lyra','tram']);
+  assert.deepEqual(await frame.evaluate(()=>[progress.storm.lens,progress.storm.reply,objective().target,progress.voltage.expert.perfect]),
+   [true,'lyra','tram',[6]]);
   await approach('Rematch');
   assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).storm.reply),'lyra');
   assert.deepEqual(errors,[])
@@ -2294,7 +2305,9 @@ test(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aeri
   await visit('escapee','dialogue');await visit('escapee','tag');
   await visit('southCut','breaker');await reload();
   assert.deepEqual(await frame.evaluate(()=>[objective().target,spire.isolated(),progress.storm.rods]),['northCut',false,['west']]);
-  await visit('northCut','breaker');await reload();
+  await visit('northCut','harbour');
+  assert.equal(await solveVoltage(frame,4,'standard'),'breaker');
+  await reload();
   assert.deepEqual(await frame.evaluate(()=>[objective().target,spire.isolated(),spire.safe()]),['escapee',true,false]);
   await visit('escapee','town');
   await press(frame.locator('#townPanel').getByRole('button',{name:'Battle Gearmantis',exact:true}));
@@ -2319,14 +2332,12 @@ test(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aeri
   await floor('grid',70,54,['din','tesla'],['Cycles','Cycles','Phase'],6,11);
   await visit('healCoil','coil');await tap('Rest for free');
   await visit('elevator');assert.equal(await frame.evaluate(()=>scene),'grid');
-  await visit('westCell');await visit('eastCell');await visit('panel','circuits');
-  assert.equal(await frame.evaluate(()=>{
-   for(let j=0;j<15&&modal?.type==='circuits';j++)switchLamp(lampTips[modal.board]);
-   return modal?.type
-  }),'reboot');
+  await visit('westCell');await visit('eastCell');await visit('panel','harbour');
+  assert.equal(await solveVoltage(frame,5,'expert'),'reboot');
   await visit('elevator');
   await floor('summit',52,43,['ren','asha'],['Cycles','Cycles','Gain','Phase','Phase'],11,15);
   await visit('raptor','boss');await reload();
+  assert.deepEqual(await frame.evaluate(()=>[progress.voltage.standard.perfect,progress.voltage.expert.perfect]),[[4],[5]]);
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.storm.array]),['summit',{
    trace:2,breakers:[0,1],isolated:true,lit:['spire','grid','summit'],posts:['spire','grid','summit'],
    rivals:[],found:Array.from({length:15},(_,i)=>i),used:1}]);

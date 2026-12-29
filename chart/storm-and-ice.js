@@ -1415,7 +1415,7 @@ const flashHerd=sparks.map((kind,i)=>{
 });
 function onMountain(id=scene){return Object.hasOwn(stormStops,id)}
 function hasThunder(){return sparks.some(k=>progress.sightings.includes(k))}
-function newStorm(){return {array:arrayRecord(),arrived:false,brief:false,rods:[],cells:[],power:false,won:false,lens:false,reply:'',record:false,delivered:false,race:false,medal:false}}
+function newStorm(){return {array:arrayRecord(),arrived:false,brief:false,rods:[],cells:[],power:false,won:false,lens:false,tuned:false,reply:'',record:false,delivered:false,race:false,medal:false}}
 function restoreStorm(data,access,sightings){
  const f=newStorm(),s=data.storm;
  if(!access||s?.arrived!==true)return f;
@@ -1428,6 +1428,9 @@ function restoreStorm(data,access,sightings){
  f.power=f.cells.length===2&&s.power===true;
  f.won=f.power&&s.won===true;f.lens=f.won&&s.lens===true;
  if(f.lens&&['lyra','terra'].includes(s.reply))f.reply=s.reply;
+ // A recorded reply predates the dial puzzle. A newly tuned radio also
+ // survives a reload if the player is still deciding whom to contact.
+ f.tuned=f.lens&&(s.tuned===true||!!f.reply);
  f.record=f.rods.length===2&&s.record===true;
  f.delivered=f.record&&s.delivered===true;
  f.race=s.race===true;f.medal=found.length===2&&s.medal===true;
@@ -1464,7 +1467,7 @@ function skyGoal(){
  if(scene==='summit'){
   if(!s.won)return goal('raptor','Face Thundoraptor');
   if(!s.lens)return goal('raptor','Take the Storm Lens');
-  if(!s.reply)return goal('raptor','Send a reply');
+  if(!s.reply)return goal('raptor',s.tuned?'Send a reply':'Tune the radio');
   if(!progress.ice.decoded)return goal('tram','Ride to Frostlock');
   return goal('descend','Back to the station')
  }
@@ -1543,7 +1546,7 @@ function stormMeet(o){
   case 'recorder':
    talk('finch',['Night shift log, day 42. We sent three pulses down the line. Someone answered from the ice.','Finch, if you’re listening, tell Mum the train runs just as well backwards. I checked!'],s.record?'Done':'Keep the recording',()=>{s.record=true;remember();toast('Recording saved for Finch.')});break;
   case 'panel':
-   if(s.power){toast('All nine circuits online.');break}
+   if(s.power){toast('Power restored. The summit lift is online.');break}
    if(s.cells.length!==2){guide('Fit one cell into each turbine, then try the switchboard.');break}
    startGrid();break;
   case 'elevator':
@@ -1552,7 +1555,7 @@ function stormMeet(o){
   case 'descend':enterRegion('grid',18,7,'down');toast('Power station  ·  Upper gantry');break;
   case 'raptor':
    if(s.won&&!s.lens){claimLens();break}
-   if(s.lens&&!s.reply){openPanel('radio');break}
+   if(s.lens&&!s.reply){tuneStormRadio();break}
    spire.guardian();break;
   default:return false
  }
@@ -1567,49 +1570,34 @@ function claimLens(){
  if(!progress.storm.won)return;
  progress.storm.lens=true;remember();openPanel('lens',{started:now})
 }
+function tuneStormRadio(){
+ const s=progress.storm;
+ if(scene!=='summit'||!s.lens||s.reply)return;
+ if(s.tuned)return openPanel('radio');
+ voltageChallenge(6,()=>{s.tuned=true;openPanel('radio')})
+}
 function radioReply(who){
  const s=progress.storm;
- if(!s.lens||!['lyra','terra'].includes(who))return;
+ if(!s.lens||!s.tuned||!['lyra','terra'].includes(who))return;
  if(!s.reply){s.reply=who;remember()}
  const lines=s.reply==='terra'?
   ['I felt the door shudder as soon as you sent that. The knocks have stopped.','The roots point to Frostlock Pass. Someone carved your scanner’s serial number into the ice.']:
   ['That pattern matches the signal I heard when I gave you Tideclaw.','It’s coming from Frostlock Pass. Someone up there was calling for Tideclaw before we even met.'];
  talk(s.reply,lines,'See Stormspire',()=>openPanel('skyEnd',{started:now}))
 }
-// Each relay toggles its own lamp and the adjacent cardinal lamps. Build a
-// reverse distance table once so Hint also works after a player improvises.
-const circuitMasks=Array.from({length:9},(_,n)=>{
- let mask=1<<n;
- if(n>2)mask|=1<<(n-3);
- if(n<6)mask|=1<<(n+3);
- if(n%3)mask|=1<<(n-1);
- if(n%3!==2)mask|=1<<(n+1);
- return mask
-});
-const lampTips=(()=>{
- const tips=new Int8Array(512).fill(-1),queue=[511];
- for(const state of queue)for(let i=0;i<9;i++){
-  const next=state^circuitMasks[i];
-  if(next===511||tips[next]!==-1)continue;
-  tips[next]=i;queue.push(next)
- }
- return tips
-})();
-function startGrid(){
- if(progress.storm.cells.length!==2||progress.storm.power)return;
- openPanel('circuits',{board:[0,2,4,6,7].reduce((v,i)=>v^circuitMasks[i],511),history:[],hint:-1})
+// A board shared by the route and the city advances exactly one objective.
+// Preview journeys never write puzzle flags or checkpoints.
+function voltageChallenge(index,complete){
+ if(!previewMode&&!voltagePuzzles.done(index))return voltagePuzzles.open(index,complete);
+ complete();remember(true)
 }
-function switchLamp(n){
- const d=modal;
- if(d?.type!=='circuits')return;
- if(n==='undo'){if(d.history.length)d.board=d.history.pop();d.hint=-1;return}
- if(n==='hint'){d.hint=lampTips[d.board];return}
- if(!Number.isInteger(n)||n<0||n>=9)return;
- d.history.push(d.board);d.board^=circuitMasks[n];d.hint=-1;
- if(d.board===511){
-  const old=world;progress.storm.power=true;remember();world=chart('grid');
+function startGrid(){
+ const s=progress.storm;
+ if(scene!=='grid'||s.cells.length!==2||s.power)return;
+ voltageChallenge(5,()=>{
+  const old=world;s.power=true;world=chart('grid');
   openPanel('reboot',{old,started:now});sayLive('Power restored. The summit lift is online.')
- }
+ })
 }
 ;
 

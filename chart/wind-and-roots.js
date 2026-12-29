@@ -1832,33 +1832,6 @@ function rodScreen(d){
  text(ally+' filled a power cell.',cx,b-88,15,aqua,'center',700,w-34);
  button(x+16,b-62,w-32,46,goal.title,()=>go(goal.target))
 }
-function switchboardScreen(d){
- const wide=H<500&&W>=480;
- const {x,y,w,h,cx,b}=centered(wide?650:416,540);
- const left=wide?x+w*.51:x+17,width=wide?w*.46:w-34,mid=left+width/2;
- const size=Math.floor(Math.min(97,(wide?w*.48:w-38)/3,(h-(wide?66:200))/3));
- const start=(wide?x+w*.25:cx)-size*1.5,top=wide?y+47+(h-54-size*3)/2:y+100+(h-200-size*3)/2;
- text('Switchboard',x+18,y+28,21,cream,'left',900,w-58);closeButton(x+w-28,y+26);
- const on=[...d.board.toString(2)].filter(x=>x==='1').length;
- text('Light all nine relays  ·  '+on+'/9',mid,y+(wide?74:56),16,aqua,'center',800,width);
- if(wide){
-  text('Tap to flip a relay and its',mid,y+107,14,cream,'center',600,width);
-  text('neighbours up, down, left and right.',mid,y+128,14,cream,'center',600,width)
- }else text('Tap to flip a relay and its neighbours ↑ ↓ ← →',mid,y+79,13,dim,'center',600,width);
- for(let i=0;i<9;i++){
-  const l=start+i%3*size,u=top+Math.floor(i/3)*size;
-  const a=l+size/2,v=u+size/2,lit=!!(d.board&1<<i),tip=d.hint===i;
-  box(l+3,u+3,size-6,size-6,11,lit?'#74ebdc':'#101f36',tip?gold:lit?'#b6ffff':'#4b6585',tip?4:1.5);
-  if(tip)box(l+7,u+7,size-14,size-14,8,'#00000000','#986131',1.7);
-  if(lit)skyBolt(a,v,size*.26,'#194967');
-  else disk(a,v,size*.175,'#15263d','#4b6281',2);
-  text(String(i+1),l+size*.23,u+size*.23,12,lit?ink:dim,'center',800);
-  hit(l+1,u+1,size-2,size-2,'Relay '+(i+1),()=>switchLamp(i))
- }
- text(d.hint<0?'Stuck? Hint marks the next relay.':'Try relay '+(d.hint+1)+' in gold.',mid,b-80,14,d.hint<0?dim:gold,'center',700,width);
- button(left,b-60,(width-10)/2,43,'Undo',()=>switchLamp('undo'),d.history.length?'subtle':'off');
- button(mid+5,b-60,(width-10)/2,43,'Hint',()=>switchLamp('hint'),'sea')
-}
 function powerScene(d){
  const end=d.type==='skyEnd';
  const {x,y,w,h,cx,b}=centered(462,506);
@@ -1903,7 +1876,7 @@ function lensScreen(d){
  skyBolt(cx,cy,r*.61);
  text('The scanner picks up three knocks.',cx,b-105,15,cream,'center',700,w-26);
  text('Someone is waiting for an answer.',cx,b-82,14,aqua,'center',600,w-28);
- button(x+16,b-62,w-32,46,'Open the radio',()=>openPanel('radio'))
+ button(x+16,b-62,w-32,46,'Open the radio',tuneStormRadio)
 }
 function radioScreen(){
  const {x,y,w,h,cx,b}=centered(436,460);

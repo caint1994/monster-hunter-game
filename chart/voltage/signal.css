@@ -1,0 +1,84 @@
+.sg-grid,.sg-decoder{
+ width:var(--size);height:var(--size);position:relative;display:grid;border-radius:15px;
+ background:linear-gradient(165deg,#26375a,#0d162f 80%);box-shadow:inset 0 0 0 2px #6e83a7,0 3px #050b20
+}
+.sg-grid{grid-template:repeat(var(--n),1fr)/repeat(var(--n),1fr);padding:2%;background-color:#111b31;background-image:radial-gradient(ellipse at 50% 0,#48567977,transparent 75%),linear-gradient(#303a58 1px,transparent 1px),linear-gradient(90deg,#303a58 1px,transparent 1px);background-size:auto,4% 4%,4% 4%}
+.sg-rod,.sg-rod:disabled{
+ --rim:#886051;--shine:#eeae80;--lens:#303750;
+ font-size:calc(var(--size) / var(--n) * .38);min-height:0;min-width:0;position:relative;
+ box-shadow:none;background:transparent;border:none;padding:0;opacity:1;color:#dfe8f9;font-weight:900;
+ border-radius:15%;text-shadow:0 2px #090f23
+}
+.sg-rod>svg,.sg-rod span,.sg-rod span svg,.sg-rod i svg,.sg-rod em svg{
+ position:absolute;inset:0;width:100%;height:100%
+}
+.sg-rod>svg{inset:5%;width:90%;height:90%;filter:drop-shadow(0 2px #05091c)}
+.sg-rod b{position:relative;line-height:1;margin-top:-4%;font-weight:900}
+.sg-rod.sg-open{
+ --rim:#30a4c7;--shine:#98fdfa;--lens:#164466;background:#3698ca33;color:white
+}
+.sg-rod.sg-live{
+ --rim:#44cefc;--shine:#fff;--lens:#aafcff;box-shadow:inset 0 0 15px #56e7ff81;
+ background:radial-gradient(#5dfaffba,transparent);color:#122144;text-shadow:none
+}
+.sg-rod.sg-gold{--rim:#ffa229;--shine:#fff3a2;--lens:#80411e;color:white;text-shadow:0 2px #682d1a}
+.sg-rod.sg-gold>svg{filter:drop-shadow(0 0 4px #ff981777)}
+.sg-rod i,.sg-rod em,.sg-rod small{display:block;position:absolute}
+.sg-rod i{left:0;top:-2%;width:38%;height:46%;filter:drop-shadow(0 1px 2px #592222)}
+.sg-rod em{left:5%;bottom:2%;width:27%;height:27%}
+.sg-rod small{
+ font-size:.7em;line-height:1;right:3%;bottom:3%;width:29%;border-radius:4px;
+ background:#ffbc49;color:#301a2b;text-shadow:none
+}
+.sg-rod.sg-exit{
+ color:#ffd4be;font-size:calc(var(--size) / var(--n) * .205);background:linear-gradient(#703948,#391f3d);
+ gap:0;box-shadow:inset 0 0 0 2px #d98071;flex-direction:column;letter-spacing:.03em
+}
+.sg-exit i{position:relative;width:48%;height:48%;filter:none}
+.sg-exit.sg-open{background:#115065;color:white}
+.sg-arc{
+ position:absolute;inset:2%;width:96%;height:96%;fill:none;stroke-linejoin:round;opacity:0;
+ filter:drop-shadow(0 0 5px #60f0ff)
+}
+@media(prefers-reduced-motion:no-preference){
+ .sg-arc{animation:sg-flash .38s ease-out}
+ @keyframes sg-flash{0%,30%{opacity:1}100%{opacity:0}}
+ .sg-rod.sg-live>i{animation:sg-glow 1.6s ease-in-out infinite alternate}
+ @keyframes sg-glow{to{filter:drop-shadow(0 0 4px #ffe158);transform:translateY(-5%)}}
+}
+.sg-decoder{
+ padding:3%;grid-template-rows:10% 13% 31% 39%;row-gap:2.333%;font-variant-numeric:tabular-nums
+}
+.sg-label{
+ display:flex;align-items:center;justify-content:center;gap:5px;font-size:calc(var(--size)*.045);
+ text-transform:uppercase;letter-spacing:.12em;font-weight:850;color:#ffd286
+}
+.sg-label svg{height:100%;width:auto}
+.sg-label::before,.sg-label::after{
+ content:"";display:block;height:38%;flex:1;margin-inline:1.5%;
+ background:repeating-linear-gradient(-55deg,#c58756 0 4px,transparent 4px 9px)
+}
+.sg-code,.sg-strips{
+ display:grid;grid-template-columns:repeat(6,1fr);align-items:stretch;border-radius:7px;overflow:hidden
+}
+.sg-code{background:#0a1329;color:#ffe198;box-shadow:inset 0 1px 4px #04091d}
+.sg-code b,.sg-strips b{
+ display:flex;align-items:center;justify-content:center;font-size:calc(var(--size)*.077);line-height:1;font-weight:900
+}
+.sg-code b+b{border-left:1px solid #3f486a}
+.sg-strips{background:#faf4da;box-shadow:0 3px #8a5939}
+.sg-strips span{display:grid;grid-template-rows:59% 41%;min-width:0;padding-top:12%;color:#141d34}
+.sg-strips span+span{border-left:1px dashed #937d6d}
+.sg-strips svg{width:100%;height:100%;display:block}
+.sg-strips b{margin-top:5%}
+.sg-strips i{font-style:normal;font-size:.8em;margin-left:.025em;color:#076157}
+.sg-fit b{background:#8df3d1;color:#0c4243}
+.sg-invert b{background:#ffd1bc}
+.sg-invert i{color:#b3202f}
+.sg-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6% 2%}
+.sg-flip{
+ min-width:0;min-height:0;width:32%;height:47%;gap:4%;position:relative;
+ font-weight:800;font-size:calc(var(--size)*.05);padding:0;color:#fff6df;
+ border-color:#b18d80;background:linear-gradient(#675266,#37395e);box-shadow:inset 0 2px #eac39430,0 3px #070e24
+}
+.sg-flip svg{width:24%;height:auto;color:#ffcd7b}

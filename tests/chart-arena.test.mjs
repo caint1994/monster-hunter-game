@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(section==='ember'||section==='forest')run('remember(true)');
+    if(section==='ember'||section==='forest'||section==='voltage')run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -119,7 +119,9 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('fern:briarhorn').roads.fern.clear,true);
       }
       if(i===4&&n===3){
-        run("meetRoad(objectFor('copperEngineer'));meetRoad(objectFor('copperTag'));meetRoad(objectFor('copperBeast'));copper.engage()");
+        run("meetRoad(objectFor('copperEngineer'));meetRoad(objectFor('copperTag'))");
+        solve(3,'voltage');
+        run("meetRoad(objectFor('copperBeast'));copper.engage()");
         assert.equal(settle('copper:ferravex').roads.copper.clear,true);
       }
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
@@ -837,14 +839,15 @@ function heights(beaten=0){
 }
 
 test('Copper Heights blocks the last rival until Ferravex is safe, leaving every side match optional',()=>{
- const {run,settle,requests}=heights();
+ const {run,settle,requests,solve,back}=heights();
  const meet=k=>run("meetRoad(objectFor('"+k+"'))");
  const duel=k=>{meet('copper'+k);run('copper.engage()')};
  const gate=(x,q)=>assert.deepEqual([...run('progress.roads=restoreRoads(progress);[nextGate(),roadGoal().target]')],[x,q]);
  const main=n=>{
   meet(n?'roadRival'+n:'roadRival');run('challengeRoad(4)');settle('route:4'+(n?':'+n:''))
  };
- gate(18,'roadRival');duel('Pax');assert.equal(requests.length,0);
+ gate(18,'roadRival');meet('copperRelay0');assert.notEqual(run('modal?.type'),'harbour');
+ duel('Pax');assert.equal(requests.length,0);
  main(0);gate(40,'roadRival1');
  duel('Pax');settle('copper:pax',{won:false});
  duel('Pax');settle('copper:pax');
@@ -858,7 +861,10 @@ test('Copper Heights blocks the last rival until Ferravex is safe, leaving every
  assert.equal(run("!!objectFor('copperBeast')"),false);
  meet('copperTag');gate(75,'copperEngineer');
  meet('copperEngineer');gate(75,'copperTag');
- meet('copperTag');gate(75,'copperBeast');
+ meet('copperTag');back();gate(75,'copperTag');
+ assert.equal(run("!!objectFor('copperBeast')"),false);
+ meet('copperTag');solve(3,'voltage');gate(75,'copperBeast');
+ assert.equal(run('modal.page'),'tag');
  duel('Pip');settle('copper:pip');gate(75,'copperBeast');
  duel('Beast');settle('copper:ferravex',{won:false});gate(75,'copperBeast');
  duel('Beast');const save=settle('copper:ferravex');
@@ -871,7 +877,7 @@ test('Copper Heights blocks the last rival until Ferravex is safe, leaving every
 });
 
 test('Copper Heights powers three independent signals and spends tickets only on successful healing',()=>{
- const {run,chartHost,writes}=heights(3);
+ const {run,chartHost,writes,solve,back}=heights(3);
  run("const o=objectFor('copperTicket0');meetRoad(o);meetRoad(o)");
  assert.equal(writes.length,1);assert.equal(run('copper.kits()'),1);
  const monster={code:'A',hp:9,max:9};
@@ -882,13 +888,14 @@ test('Copper Heights powers three independent signals and spends tickets only on
  assert.equal(run('copper.kits()'),1);
  available=true;run('copper.heal();copper.heal()');
  assert.equal(heals,1);assert.equal(run('copper.kits()'),0);
- for(const n of [2,0,1,0]){
-  run(`meetRoad(objectFor('copperRelay${n}'));
-   for(let k=0;k<40&&!progress.roads.copper.lit.includes(${n});k++){
-    copper.hint();copper.turn(modal.hint)
-   }
-   copper.turn(0)`);
-  assert.equal(run("progress.roads.copper.lit.includes("+n+")"),true)
+ const relay=n=>run("meetRoad(objectFor('copperRelay"+n+"'))");
+ relay(2);back();
+ assert.equal(run('progress.roads.copper.lit.length'),0);
+ for(const n of [2,0,1]){
+  relay(n);solve(n,'voltage');
+  assert.ok(writes.at(-1).roads.copper.lit.includes(n));
+  assert.equal(run("progress.roads.copper.lit.includes("+n+")"),true);
+  relay(n);assert.equal(run("modal.type"),'copperRelay')
  }
  assert.equal(writes.length,5);
  assert.deepEqual([...run('restoreRoads(progress).copper.lit')],[0,1,2]);
@@ -922,7 +929,7 @@ function mountain(){
 
 test('Stormspire isolates both coils in either order and preserves old power and radio choices',()=>{
  for(const [first,last] of [['southCut','northCut'],['northCut','southCut']]){
-  const {run,writes}=mountain();
+  const {run,writes,solve,back}=mountain();
   const meet=k=>run("interact(objectFor('"+k+"'))");
   const next=()=>run('objective().target');
   assert.equal(next(),'lineChief');
@@ -934,15 +941,61 @@ test('Stormspire isolates both coils in either order and preserves old power and
   run('progress.storm.array=arrayRecord(progress.storm.array)');
   assert.equal(next(),last);
   assert.equal(run('spire.isolated()'),false);
-  meet(last);assert.equal(writes.at(-1).storm.array.isolated,true);
+  meet(last);back();assert.equal(next(),last);assert.equal(run('spire.isolated()'),false);
+  meet(last);solve(4,'voltage');assert.equal(writes.at(-1).storm.array.isolated,true);
   assert.equal(next(),'escapee');
   meet('eastRod');assert.equal(run('progress.storm.rods.length'),1);
   run('progress.field.cleared.push(5)');meet('eastRod');
   assert.equal(next(),'station');
   assert.equal(run("!!(objectFor('northCut')||objectFor('southCut')||objectFor('coilBox'))"),false);
   const old=run("restoreStorm({sightings:['Voltrix'],storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'}},true,[])");
-  assert.ok(old.power&&old.lens&&old.reply==='terra');assert.equal(old.array.found.length,0)
+  assert.ok(old.power&&old.lens&&old.tuned&&old.reply==='terra');assert.equal(old.array.found.length,0)
  }
+});
+
+test('Stormspire switchboard and radio only advance after solving, with the reply still up to the player',()=>{
+ const {run,writes,solve,back}=mountain();
+ run(`scene='grid';chart=id=>({id});progress.storm.rods.push('east');
+  progress.storm.cells=['west'];startGrid()`);
+ assert.notEqual(run('modal?.type'),'harbour');
+ run("progress.storm.cells.push('east');startGrid()");
+ back();assert.equal(run('progress.storm.power'),false);
+ run('startGrid()');solve(5,'voltage');
+ assert.equal(run('modal.type'),'reboot');assert.ok(writes.at(-1).storm.power);
+ run("closePanel();scene='summit';tuneStormRadio()");
+ assert.notEqual(run('modal?.type'),'harbour');
+ run("progress.storm.won=progress.storm.lens=true;tuneStormRadio()");
+ back();run("radioReply('lyra')");assert.equal(run('progress.storm.reply'),'');
+ run("stormMeet(objectFor('raptor'))");solve(6,'voltage');
+ assert.equal(run('modal.type'),'radio');
+ assert.equal(writes.at(-1).storm.tuned,true);assert.equal(writes.at(-1).storm.reply,'');
+ run("closePanel();progress.storm=restoreStorm(progress,true,[]);stormMeet(objectFor('raptor'))");
+ assert.equal(run('modal.type'),'radio');
+ run("radioReply('terra')");assert.equal(writes.at(-1).storm.reply,'terra');
+ assert.equal(run("restoreStorm({sightings:['Voltrix'],storm:{arrived:true,tuned:true,reply:'lyra'}},true,[]).tuned"),false)
+});
+
+test('Copper Heights and Stormspire restore old journeys without free flags or unlocks from invalid puzzle records',()=>{
+ const {run,chartHost}=world();
+ const base=JSON.parse(run('JSON.stringify(previewCheckpoint())'));
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const all=[0,1,2,3,4,5,6],roads={active:-1,won:[0,1,2,3,4],copper:{lit:[2,0,1]}};
+ const old=load({...base,area:'summit',roads,field:{cleared:[0,1,2,3,4,5]}});
+ assert.equal(old.area,'summit');assert.equal(old.storm.reply,'lyra');assert.equal(old.storm.tuned,true);
+ assert.deepEqual(old.voltage,{won:all,boards:{},targets:true,standard:{won:all,perfect:[]},expert:{won:[],perfect:[]}});
+ assert.deepEqual(load(old).voltage,old.voltage);
+ const partial=load({...base,area:'spire',roads:{...roads,copper:{lit:[2]}},field:{cleared:[0,1,2,3,4]},
+  storm:{arrived:true,brief:true,rods:['west'],array:{trace:2,breakers:[0,1]}},
+  voltage:{won:all,targets:false,boards:{2:'finished',5:'pending',1:'x'.repeat(4097),6:{}},
+   standard:{won:[2,4],perfect:[2,2,3,5]},expert:{won:[3,4,5,6],perfect:[2,3,4,4,5,6]}}});
+ assert.deepEqual(partial.voltage,{won:[2,3,4],boards:{5:'pending'},targets:false,
+  standard:{won:[2,4],perfect:[2]},expert:{won:[3,4],perfect:[3,4]}});
+ assert.deepEqual(load(partial).voltage,partial.voltage);
+ const start=load({stage:0,field:{cleared:[5]},voltage:{won:all,expert:{won:all,perfect:all}}});
+ assert.deepEqual(start.voltage,{won:[],boards:{},targets:true,standard:{won:[],perfect:[]},expert:{won:[],perfect:[]}})
 });
 
 test('Seven Stormspire rivals support defeat, victory and rematch without clearing story objectives',()=>{

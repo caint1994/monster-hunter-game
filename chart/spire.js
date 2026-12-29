@@ -97,8 +97,13 @@ const spire=(()=>{
    const i=breakers.indexOf(o);
    if(safe()||s.breakers.includes(i))return;
    if(s.trace!==2)return go(goal().target);
-   s.breakers.push(i);s.isolated=s.breakers.length===2;remember(true);sound(s.isolated?'glass':'small');
-   return openPanel('spireCard',{page:'breaker',o})
+   // Either breaker can be reached first. The final cut isolates both coils.
+   const trip=()=>{
+    s.breakers.push(i);s.isolated=s.breakers.length===2;sound(s.isolated?'glass':'small');
+    openPanel('spireCard',{page:'breaker',o})
+   };
+   if(s.breakers.length===1)return voltageChallenge(4,trip);
+   trip();remember(true);return
   }
   if(o===aerial())return openPanel('spireCard',{page:'aerial',dial:[1,1,1]});
   if(o===coil)return openPanel('spireCard',{page:'coil'});
