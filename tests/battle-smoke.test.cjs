@@ -24,6 +24,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   if (options.championship !== undefined) storage.set("monsterChampionshipWins", JSON.stringify(options.championship));
   if (options.expansion) storage.set("monsterDiscoveryExpansion", JSON.stringify(options.expansion));
   if (options.missions) storage.set("monsterHunterMissions", JSON.stringify(options.missions));
+  if (options.storyParty) storage.set("scanbornStoryPartyV1", JSON.stringify(options.storyParty));
   const writes = [];
   const messages = [];
   const scanners = [];

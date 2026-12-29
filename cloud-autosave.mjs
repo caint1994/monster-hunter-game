@@ -1,14 +1,9 @@
-import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261229-bundles1";
-import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261229-bundles1";
+import {equalValue} from "./story-save.mjs?v=20261229-save1";
+import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261229-save1";
+import {readCloudBase, replaceAccountSave, saveCloudBase, recoverLocalStory} from "./account-storage.mjs?v=20261229-save1";
 
 // Treat JSON formatting and object key ordering as irrelevant, but preserve
 // array order, value types, missing fields and absent storage keys.
-function equalValue(a,b) {
-  if(Object.is(a,b))return true;
-  if(a===null||b===null||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
-  const keys=Object.keys(a);
-  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equalValue(a[k],b[k]));
-}
 const ABSENT=Symbol("absent storage key");
 function parsedSnapshot(payload) {
   validateSnapshot(payload);
@@ -105,14 +100,18 @@ export function preservesEncounterHistory(candidate,known) {
   return !prior.pending||next.pending===prior.pending||next.resolved.has(prior.pending);
 }
 
-export async function openAccountSave({storage, transport, userId, initialize, isCurrent = () => true}) {
+export async function openAccountSave({storage, transport, userId, initialize, isCurrent = () => true, confirmRecovery = message => globalThis.confirm?.(message)}) {
   const remote = await transport.read(userId);
   if (!isCurrent()) return;
   if (storage.getItem("initialized") !== "1") {
     initialize(remote?.payload ?? snapshot(storage), remote?.revision ?? 0);
     return;
   }
-  const local = snapshot(storage);
+  let local;
+  try { local = snapshot(storage); }
+  catch (error) {
+    local = recoverLocalStory(storage, remote?.payload, isCurrent, confirmRecovery, error);
+  }
   const base = readCloudBase(storage);
   if (!remote) return;
   if (sameSnapshotContent(local, remote.payload)) {
@@ -129,9 +128,142 @@ export async function openAccountSave({storage, transport, userId, initialize, i
   }
 }
 
+// Summaries are for comparison only. Never display arbitrary profile text,
+// barcodes, or raw inventory keys, and never use these totals to select a save.
+function compareProgress(local,remote,speciesLabel) {
+  const stats=["hp","attack","defence","specialAttack","specialDefence","speed"];
+  const count=(value,max=9999)=>Number.isSafeInteger(value)&&value>=0&&value<=max?value:0;
+  const read=(payload,key)=>JSON.parse(payload?.data[key]||"null");
+  const sides=[local,remote].map(payload=>{
+    const collection=read(payload,"monsterCollection");
+    const roster=Array.isArray(collection)?collection.filter(m=>isRecord(m)&&m.donated!==true):[];
+    const coins=read(payload,"monsterHunterEconomy"),wins=read(payload,"monsterHunterMissions")?.lifetimeWins;
+    const stock=read(payload,"monsterInventory"),inventory=isRecord(stock)?stock:{};
+    const story=read(payload,"monsterDiscoveryExpansion")?.storySaveV1;
+    const p=story?.chart,party=story?.party;
+    const order=party?.order??[],health=new Map(party?.hp);
+    const route=p?.roads?.active;
+    let chapter=null;
+    if(isRecord(p)&&Number.isInteger(p.stage)&&p.stage>=0&&p.stage<=4){
+      // Match The Lost Chart's first unfinished chapter, including legacy saves.
+      const done=[p.stage===4,p.rang&&p.shell,p.message,p.fire?.crown,p.wood?.read,p.storm?.reply,
+        p.ice?.decoded,p.wind?.read,p.iron?.home,p.fen?.plant,p.dusk?.done,p.star?.done,
+        p.deep?.done,p.kiln?.done,p.origin?.done,p.finale?.done];
+      chapter=done.findIndex(flag=>!flag)+1;
+    }
+    const summary={
+      monsters:roster.length,coins:coins===null?0:Number.isSafeInteger(coins)&&coins>=0?coins:null,
+      wins:Number.isSafeInteger(wins)&&wins>=0?wins:null,
+      items:Object.values(inventory).reduce((sum,n)=>sum+count(n),0),
+      points:0,credits:0,medals:0,gold:0,chapter,
+      route:Number.isInteger(route)&&route>=0&&route<15?route+1:null,
+      fainted:party?order.filter(id=>health.get(id)===0).length:null
+    };
+    const records=new Map(),training=new Map();
+    for(const [index,m] of roster.entries()){
+      const member=typeof m.barcode==="string"?m.barcode:index;
+      for(const stat of stats){
+        const points=count(m.statTraining?.[stat],10),credits=count(m.statPractice?.[stat],49);
+        summary.points+=points;
+        summary.credits+=credits;
+        if(points||credits)training.set(JSON.stringify([member,stat]),{stat,points,credits});
+        for(let tier=0;tier<4;tier++){
+          const record=m.trainingBests?.[stat]?.[tier],score=count(record?.score,5);
+          if(!score)continue;
+          if(score>=(tier<2?3:4))summary.medals++;
+          if(score===5)summary.gold++;
+          // Match records privately by monster even if roster order changed.
+          const key=JSON.stringify([member,stat,tier]);
+          const ms=score===5?count(record.ms,86400000):0;
+          records.set(key,{stat,tier,score,ms});
+        }
+      }
+    }
+    return {summary,records,inventory,training,roster,order,health,chart:p};
+  });
+  const [a,b]=sides;
+  // A checkpoint can change without completing a chapter. Use fixed labels
+  // for location and objectives, never a saved string or an arbitrary field.
+  if(remote && a.summary.chapter===b.summary.chapter && !equalValue(a.chart,b.chart)){
+    const areas={city:"Genesis City",coast:"Tidal Coast",cove:"Brinebell Cove",reef:"Moonwake Reef",shrine:"Anchor Shrine",
+      ember:"Emberfall",mine:"Lava Caves",heart:"Crater Heart",wood:"Verdant Hollow",canopy:"Highbough",root:"Rootheart",
+      spire:"Stormspire",grid:"Power Station",summit:"High Array",pass:"Frostlock Pass",icefall:"Icefall Basin",
+      glacier:"Crystal Caves",icevault:"Aurora Vault",reach:"Skyreach",aerie:"Windway",eye:"Eye of the Storm",
+      iron:"Ironveil",tunnels:"Abandoned railway",foundry:"Old Foundry",fen:"Glassfen",ruins:"Sunken Ruins",
+      sanctum:"Glass Sanctum",dusk:"Duskport",clockworks:"Lighthouse works",nightferry:"Midnight ferry",beacon:"Lantern room",
+      starfall:"Starfall Isles",starGallery:"Star Gallery",orrery:"Observatory",undersea:"The Undersea",oldtown:"Old Genesis",
+      archive:"Signal Archive",emberdeep:"Emberdeep",crucible:"The Crucible",wellspring:"The Wellspring",
+      sourcehall:"Source Hall",awakening:"The Citadel",skyvault:"Sky Vault"};
+    for(const {summary,chart} of sides){
+      if(!chart)continue;
+      const road=summary.route?summary.route-1:null;
+      const won=Array.isArray(chart.roads?.won)?chart.roads.won:[];
+      const details=[];
+      if(road!==null){
+        const defeated=count(chart.roads.beaten?.[road],10);
+        details.push(won.includes(road)?"Route cleared":defeated+(defeated===1?" rival beaten":" rivals beaten"));
+      }
+      else if(typeof chart.area==="string"&&Object.hasOwn(areas,chart.area))details.push(areas[chart.area]);
+      if(chart.stage<4)details.push(["Meet Dr. Lyra","Train with Riven","Restore the relays","All relays restored"][chart.stage]);
+      if(chart.stage===2)details.push(count(chart.lit?.length,3)+"/3 relays");
+      if(chart.roads)details.push(new Set(won.filter(n=>Number.isInteger(n)&&n>=0&&n<15)).size+"/15 routes cleared");
+      if(chart.bookmark)details.push("Manual checkpoint");
+      summary.checkpoint=details.join(" · ");
+    }
+    if(a.summary.route===b.summary.route&&a.summary.checkpoint===b.summary.checkpoint)
+      for(const side of sides)side.summary.otherStoryChanges=true;
+  }
+  // Give each team member a stable label across both columns, including
+  // duplicate species. Never expose barcodes or nicknames in the comparison.
+  const ids=[...new Set([...a.order,...b.order])];
+  if(remote&&(!equalValue(a.order,b.order)||ids.some(id=>a.health.get(id)!==b.health.get(id)))){
+    const names=ids.map(id=>{
+      const m=a.roster.find(m=>m.barcode===id)??b.roster.find(m=>m.barcode===id);
+      return speciesLabel?.(m?.name)||"Scanborn";
+    });
+    const labels=names.map((name,i)=>names.indexOf(name)===names.lastIndexOf(name)?name:name+" "+names.slice(0,i+1).filter(n=>n===name).length);
+    for(const side of sides)side.summary.team=side.order.map(id=>({label:labels[ids.indexOf(id)],hp:side.health.get(id)??null}));
+  }
+  // Squad changes leave HP records for benched members. Compare the first
+  // differing reserve privately, even when the active team is unchanged.
+  if(remote)for(const id of new Set([...a.health.keys(),...b.health.keys()])){
+    if(ids.includes(id)||a.health.get(id)===b.health.get(id))continue;
+    for(const side of sides)side.summary.reserveHP=side.health.get(id)??null;
+    break;
+  }
+  // Show one changed allocation, even if the same points moved between stats.
+  for(const key of new Set([...a.training.keys(),...b.training.keys()])){
+    const left=a.training.get(key),right=b.training.get(key);
+    if(!equalValue(left,right)){
+      const {stat}=left||right;
+      for(const side of sides)side.summary.allocation=side.training.get(key)||{stat,points:0,credits:0};
+      break;
+    }
+  }
+  // The fastest time across unrelated drills is meaningless. Compare the
+  // same personal best and one changed stock line even if totals are equal.
+  for(const key of new Set([...a.records.keys(),...b.records.keys()])){
+    const left=a.records.get(key),right=b.records.get(key);
+    if(!equalValue(left,right)){
+      if(a.summary.best&&!(left?.score===5&&right?.score===5))continue;
+      const {stat,tier}=left||right;
+      for(const side of sides)side.summary.best=side.records.get(key)||{stat,tier,score:0,ms:0};
+      if(left?.score===5&&right?.score===5)break;
+    }
+  }
+  for(const key of new Set([...Object.keys(a.inventory),...Object.keys(b.inventory)])){
+    if(!/^[a-zA-Z_]{1,32}$/.test(key))continue;
+    if(count(a.inventory[key])!==count(b.inventory[key])){
+      for(const side of sides)side.summary.stock={key,count:count(side.inventory[key])};
+      break;
+    }
+  }
+  return {device:a.summary,cloud:remote?b.summary:null};
+}
+
 export function autosave({
   storage, transport, userId, online = () => navigator.onLine,
-  status = () => {}, reload = () => location.reload(), canReload = () => false
+  speciesLabel, status = () => {}, reload = () => location.reload(), canReload = () => false
 }) {
   let active = null;
   let flushRequested = false;
@@ -184,24 +316,15 @@ export function autosave({
     if(!unchanged) flushRequested = true;
   }
 
-  function describe(payload){
-    if(!payload)return null;
-    const monsters=JSON.parse(payload.data.monsterCollection||"[]");
-    const balance=JSON.parse(payload.data.monsterHunterEconomy||"0");
-    const missions=JSON.parse(payload.data.monsterHunterMissions||"{}");
-    return {monsters:monsters.filter(m=>m&&m.donated!==true).length,
-      coins:Number.isSafeInteger(balance)&&balance>=0?balance:null,
-      wins:Number.isSafeInteger(missions?.lifetimeWins)&&missions.lifetimeWins>=0?missions.lifetimeWins:null};
-  }
-
   function showChoices(local, remote, conflict) {
-    pending = {local, remote};
+    // Capture the displayed values even if the transport reuses its result object.
+    pending = {local, remote:remote && {...remote,payload:{...remote.payload,data:{...remote.payload.data}}}};
     const base=readCloudBase(storage).payload;
     const cloud=!!remote&&preservesEncounterHistory(remote.payload,local)&&preservesEncounterHistory(remote.payload,base);
     const device=conflict&&preservesEncounterHistory(local,remote?.payload)&&preservesEncounterHistory(local,base);
     report(!cloud&&!device?"Encounter history conflict • retain both saves and contact support":
       conflict?"Save conflict • choose which progress to keep":"Newer cloud progress available",
-      {cloud,local:device},{device:describe(local),cloud:describe(remote?.payload),cloudUpdatedAt:remote?.updated_at||null});
+      {cloud,local:device},{...compareProgress(local,remote?.payload,speciesLabel),cloudUpdatedAt:remote?.updated_at||null});
   }
 
   function reconciliation(local,remote,base){
@@ -313,7 +436,8 @@ export function autosave({
         if (stopped || !online()) {report("Offline • cloud sync paused");return;}
         const local = snapshot(storage);
         const revision = remote?.revision ?? 0;
-        if (revision !== (shown.remote?.revision ?? 0) || !sameSnapshot(local, shown.local)) {
+        if (revision !== (shown.remote?.revision ?? 0) || !sameSnapshot(local, shown.local) ||
+            !!remote !== !!shown.remote || (remote && !sameSnapshotContent(remote.payload, shown.remote.payload))) {
           showChoices(local, remote, !remote || !sameSnapshot(local, readCloudBase(storage).payload));
           return;
         }

@@ -1325,3 +1325,44 @@ test("Training purchases, recycling and key exchange refuse stale requests and r
   assert.ok(c.recycleGear(selected));assert.equal(c.recycleGear(selected),false);
   assert.equal(inventory.crystal,1);assert.equal(c.recyclableGear().length,0);
 });
+
+test("restore accepts a real scan streak date and rejects invalid calendar dates before writing",async()=>{
+ for(const streakDay of ["2024-02-29","2025-02-29","2026-04-31","2026-00-12","2026-7-1",null]){
+  const f=restoreFixture();
+  f.data.missions=JSON.stringify({day:"2026-12-28",scans:3,wins:0,evolutions:0,lifetimeWins:0,
+    claimed:[],achievements:[],scanStreak:1,bestScanStreak:1,streakDay});
+  await f.run();
+  if(streakDay==="2024-02-29"){
+   assert.equal(f.reloads(),1);
+   assert.equal(f.storage.get("missions"),f.data.missions);
+  }else{
+   assert.equal(f.writes(),0);
+   assert.equal(f.reloads(),0);
+   assert.match(f.alerts.at(-1),/Restore failed/);
+  }
+ }
+});
+
+test("under sustained quota pressure, manual restore frees incoming slots before replacing the old roster",async()=>{
+ const f=restoreFixture(),store=f.c.gameStorage;
+ const old=JSON.stringify([{...f.m,nickname:"Guest"}]);
+ f.storage.set("monsterCollection",old);
+ f.data.inventory=JSON.stringify({potion:2});
+ const before=new Map(f.storage);
+ const set=store.setItem;
+ let limit=Infinity,blocked="";
+ const used=()=>[...f.storage.values()].reduce((n,v)=>n+v.length,0);
+ store.setItem=(key,value)=>{
+   if(used()-(f.storage.get(key)?.length??0)+value.length>limit){
+     blocked=key;throw Error("quota");
+   }
+   set(key,value);
+   if(key==="monsterFullSavePrevious")limit=used()+3;
+ };
+ await f.run();
+ assert.equal(blocked,"expansion");
+ assert.equal(f.reloads(),0);
+ assert.match(f.alerts.at(-1),/previous save recovered/);
+ f.storage.delete("monsterFullSavePrevious");
+ assert.deepEqual(f.storage,before);
+});

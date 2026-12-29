@@ -5,6 +5,7 @@
   // Only send progress flags. Never include local names, collection data or barcodes.
   function proof(storage) {
     try {
+      if (storage?.getItem("scanbornImportedFinaleV1") === "1") return null;
       const p = JSON.parse(storage?.getItem(slot) || "null");
       if (p?.finale?.won !== true || p.stage !== 4 || !p.origin?.done ||
           "preview" in p || "previewMode" in p || "finalePreview" in p) return null;
@@ -140,7 +141,7 @@
           }
           const {revision,payload} = checked.remote;
           // Preserve unsynced edits if anything changes while the request is in flight.
-          const before = Object.keys(payload.data).map(key => [key,storage.getItem(key)]);
+          const before = [...Object.keys(payload.data),slot,"scanbornStoryPartyV1","scanbornImportedFinaleV1"].map(key => [key,storage.getItem(key)]);
           const receipt = await transport.useRadiantStone(userId,monster.barcode,revision);
           if (!isCurrent()) return;
           if (receipt.status === "no_stones") {

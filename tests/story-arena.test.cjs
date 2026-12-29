@@ -534,8 +534,8 @@ test("the saved travelling order picks the opening fighter, rejects invalid edit
 });
 
 test("field potions debit one real item, stay capped, and never revive or heal non-members",()=>{
-  const app=world();
-  app.localStorage.setItem("scanbornStoryPartyV1",JSON.stringify({order:[starter.barcode],hp:[[starter.barcode,1]]}));
+  const party=hp=>({order:[starter.barcode],hp:[[starter.barcode,hp]]});
+  const app=world([starter],{storyParty:party(1)});
   const before=app.bridge.party().roster[0];
   assert.equal(app.bridge.party("potion","unknown"),null);
   const treated=app.bridge.party("potion",starter.barcode).roster[0];
@@ -544,6 +544,19 @@ test("field potions debit one real item, stay capped, and never revive or heal n
   app.bridge.party("centre");
   assert.equal(app.bridge.party("potion",starter.barcode),null);
   assert.equal(app.read("monsterInventory").potion,1);
+  const fainted=world([starter],{storyParty:party(0)});
+  assert.equal(fainted.bridge.party("potion",starter.barcode),null);
+  assert.equal(fainted.read("monsterInventory").potion,2);
+  assert.deepEqual(fainted.read("scanbornStoryPartyV1"),party(0));
+});
+
+test("an older guest cannot heal over a changed team or spend an item after another tab writes HP",()=>{
+  const party=hp=>({order:[starter.barcode],hp:[[starter.barcode,hp]]});
+  const app=world([starter],{storyParty:party(2)});
+  app.localStorage.setItem("scanbornStoryPartyV1",JSON.stringify(party(1)));
+  assert.equal(app.bridge.party("potion",starter.barcode),null);
+  assert.equal(app.read("monsterInventory").potion,2);
+  assert.deepEqual(app.read("scanbornStoryPartyV1"),party(1));
 });
 
 test("all district escapes can launch, keep the collection intact and reject duplicate or wrong-area encounters",async()=>{

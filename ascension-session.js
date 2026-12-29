@@ -50,7 +50,7 @@
           (entry.name === monster.name || (entry.name === "Luminox" && monster.name === "Luminala")) &&
           !!entry.radiant === !!monster.radiant;
         if (selection.length !== 1 || !same(selection[0]) || selection[0].rarity !== from) throw Error(syncError);
-        const original = Object.keys(before.payload.data).map(k => [k,storage.getItem(k)]);
+        const original = [...Object.keys(before.payload.data),"scanbornLostChartV1","scanbornStoryPartyV1","scanbornImportedFinaleV1"].map(k => [k,storage.getItem(k)]);
         let result;
         try {
           result = await transport.ascend(userId,{

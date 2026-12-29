@@ -445,3 +445,18 @@ test("logout during initialization releases locks and refuses the initialized re
   assert.equal(f.unsubscribed, true);
   assert.equal(f.locks.held, false);
 });
+
+test("a reformatted Story Mode expansion can still adopt newer cloud progress before a gift", async t => {
+  const f = fixture({initialized:false});
+  const remote = f.remote;
+  remote.payload.data.monsterDiscoveryExpansion = '{"eggs": {}, "skins": {}, "claims": {}, "equipped": {}, "storySaveV1": {"chart": {"stage": 2}, "party": null}}';
+  seedAccount(f.raw, userId, remote.payload, remote.revision);
+  remote.revision++;
+  remote.payload.data.monsterHunterEconomy = "45";
+  f.remote = remote;
+  const session = await open(t, f);
+  await session.claim(giftId);
+  assert.equal(f.events.includes("write"), false);
+  assert.equal(f.owned.getItem("monsterHunterEconomy"), "45");
+  assert.equal(JSON.parse(f.owned.getItem("scanbornLostChartV1")).stage, 2);
+});
