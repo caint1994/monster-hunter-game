@@ -88,7 +88,7 @@ function fixture(t, config = {}) {
         }
         if (keys.has(idempotency)) return json(sessions.get(keys.get(idempotency)));
         const id = 'cs_test_'+randomUUID().replaceAll('-','');
-        const session = {id,object:'checkout.session',mode:form.mode,
+        const session = {id,object:'checkout.session',mode:form.mode,ui_mode:'hosted_page',
           currency:form['line_items[0][price_data][currency]'],
           amount_total:Number(form['line_items[0][price_data][unit_amount]']),
           metadata:Object.fromEntries(['purpose','order_id','pack_id'].map(k=>[k,form['metadata['+k+']']])),
@@ -362,11 +362,42 @@ test('upstream errors do not leak credentials or grant tokens, a later webhook r
   assert.equal(f.balance(),100);
 });
 
+test('verified hosted URLs preserve opaque paths, queries and fragments on create and resume',async t=>{
+  const f=fixture(t), orderId=randomUUID();
+  const url='https://checkout.stripe.com/c/pay/opaque-example?locale=en-GB#test-fragment';
+  f.failures.created={url};
+  const expected={url,testMode:true,orderId};
+  assert.deepEqual(await (await f.checkout(orderId)).json(),expected);
+  const session=f.sessions.get(f.orders.get(orderId).sessionId);
+  session.ui_mode='hosted';
+  session.url=null;
+  assert.equal((await f.checkout(orderId)).status,502);
+  session.url=url;
+  assert.deepEqual(await (await f.checkout(orderId)).json(),expected);
+  assert.equal(f.creates.length,1);
+  assert.equal(f.balance(),0);
+});
+
 test('the checkout redirect must point to Stripe test mode',async t=>{
-  for (const bad of [{livemode:true},{id:'cs_live_fixture'},{url:'https://checkout.stripe.com.example.test/pay'}]) {
+  const host='https://checkout.stripe.com';
+  const urls=[null,'','masked',host,host+'.example.test/pay',host+':8443/pay',
+    'https://user:pass@checkout.stripe.com/pay','http://checkout.stripe.com/pay',
+    'blob:'+host+'/pay',host+'/c/pay/cs_live_fixture',host+'/pay/%63s_live_fixture',
+    host+'/c/pay/cs_test_other',host+'/%'];
+  const warn=t.mock.method(console,'warn',()=>{});
+  for (const bad of [{livemode:true},{id:'cs_live_fixture'},{ui_mode:'embedded'},...urls.map(url=>({url}))]) {
     const f=fixture(t);
     f.failures.created=bad;
-    assert.ok(!(await f.checkout()).ok);
+    const result=await f.checkout();
+    assert.equal(result.status,502);
+    assert.deepEqual(await result.json(),{error:'Sandbox request failed'});
     assert.equal(f.balance(),0);
   }
+  const reasons=warn.mock.calls.map(({arguments:args})=>{
+    assert.equal(args.length,2);
+    assert.equal(args[0],'Stripe sandbox blocked');
+    return args[1];
+  });
+  assert.deepEqual(new Set(reasons),new Set(['session_mismatch','ui_mode','missing_url',
+    'invalid_url','url_origin','url_session']));
 });

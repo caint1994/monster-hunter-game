@@ -152,9 +152,16 @@ async function request(body, polls = 0) {
     if (result.error) throw result.error;
     if (!checkout) return display(result.data, polls);
 
-    const url = new URL(result.data.url);
-    if (url.origin !== 'https://checkout.stripe.com' || url.username || url.password ||
-        !/^\/c\/pay\/cs_test_[A-Za-z0-9_]+$/.test(url.pathname)) {
+    // The server verifies the Stripe session and its owner. Bind the response
+    // to this tap without assuming Stripe encodes a session ID in the path.
+    let url, path;
+    try {
+      url = new URL(result.data.url);
+      path = decodeURIComponent(url.pathname);
+    } catch { return lock('Unexpected checkout link. Test checkout is locked.'); }
+    if (result.data.testMode !== true || result.data.orderId !== body.orderId ||
+        url.protocol !== 'https:' || url.origin !== 'https://checkout.stripe.com' ||
+        url.username || url.password || path === '/' || /cs_live_/i.test(path)) {
       return lock('Unexpected checkout link. Test checkout is locked.');
     }
     location.assign(url.href);
