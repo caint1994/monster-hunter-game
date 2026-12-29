@@ -29,7 +29,7 @@ const knockturnMigration = '20261228181000_knockturn.sql';
 // the battle tables. Install it after both in the legacy upgrade exercise.
 const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration
   || name.endsWith('_four_scanborn.sql') || name.endsWith('_insect_warrior.sql')
-  || name.endsWith('_five_scanborn.sql');
+  || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql');
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -258,8 +258,8 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await check('catalog exposes exactly the supported game families and item identifiers', async () => {
       const catalog = await rpc('developer', 'scanborn_gift_catalog');
       assert.equal(catalog.bundleId, 'epic_legendary_trio');
-      assert.equal(new Set(catalog.families.map(f => f.id)).size, 30);
-      assert.equal(catalog.families.filter(f => !f.mythical).length, 26);
+      assert.equal(new Set(catalog.families.map(f => f.id)).size, 35);
+      assert.equal(catalog.families.filter(f => !f.mythical).length, 31);
       assert.equal(new Set(catalog.items.map(i => i.id)).size, 11);
       assert.ok(catalog.items.some(i => i.id === 'stat_specialAttack'));
       assert.deepEqual(catalog.rarities, ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary']);
@@ -338,12 +338,12 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.equal((await rpc('alice', 'scanborn_pending_gifts')).length, 1);
     });
 
-    await check('all 62 exact species can be granted at both level boundaries without evolution', async () => {
+    await check('all 67 exact species can be granted at both level boundaries without evolution', async () => {
       const catalogue = await rpc('developer', 'scanborn_gift_catalog');
       const choices = catalogue.families.flatMap(f => f.species.map(species => ({type:'monster',familyId:f.id,species,rarity:f.mythical?'Mythical':'Epic'})));
       const source = await readFile(new URL('script.js',root), 'utf8');
       const gameNames = Object.keys(JSON.parse(source.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
-      assert.equal(choices.length,62);
+      assert.equal(choices.length,67);
       assert.deepEqual(choices.map(r=>r.species).sort(),gameNames);
       let revision=7;
       for (const level of [1,100]) {

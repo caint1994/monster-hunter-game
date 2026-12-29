@@ -4,11 +4,11 @@ const {stages,panel,measure,styles}=require("../balance/campaign.cjs");
 const {csv,drops}=require("../balance/campaign-report.cjs");
 const out=path.join(__dirname,"../balance/phase9f1");
 const team=level=>[1,5,15].map(i=>engine.build(i,level,21));
-test("both 15-type ladders field all 58 ordinary species and no repeated squad members",()=>{
+test("both 15-type ladders field all 63 ordinary species and no repeated squad members",()=>{
   const live=require("../balance/engine.cjs")(null,{fullRoster:true});
   const labels={fire:"Pyro",water:"Aqua",electric:"Thunder"};
   const ordinary=live.roster.filter(m=>!m.familyId.startsWith("myth")).map(m=>m.name).sort();
-  assert.equal(ordinary.length,58);
+  assert.equal(ordinary.length,63);
   for(const mode of ["standard","rival"]){
     const seen=new Set(),leads=new Set();
     for(let number=1;number<=400;number++){

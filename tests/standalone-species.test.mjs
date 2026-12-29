@@ -16,12 +16,12 @@ const ctx=vm.createContext({testMode:false});
 vm.runInContext(roster+'\n'+runtime+'\n'+update+'\nglobalThis.api={families,mythicalFamilies,getStageName,updateMonsterForm};',ctx);
 const api=ctx.api;
 const plain=x=>JSON.parse(JSON.stringify(x));
-test('62 standalone species: 58 ordinary and only 4 final Mythicals',()=>{
- assert.equal(api.families.length,30);
- assert.equal(api.families.filter(f=>!f.id.startsWith('myth')).reduce((n,f)=>n+f.forms.length,0),58);
+test('67 standalone species: 63 ordinary and only 4 final Mythicals',()=>{
+ assert.equal(api.families.length,35);
+ assert.equal(api.families.filter(f=>!f.id.startsWith('myth')).reduce((n,f)=>n+f.forms.length,0),63);
  assert.deepEqual(plain(api.mythicalFamilies.map(f=>f.forms.map(x=>x.name))),[
    ['Lavathan'],['Krakenor'],['Oaklord'],['Thundoraptor']]);
- assert.equal(new Set(api.families.flatMap(f=>f.forms.map(x=>x.name))).size,62);
+ assert.equal(new Set(api.families.flatMap(f=>f.forms.map(x=>x.name))).size,67);
 });
 test('existing ordinary species never evolve when leveling',()=>{
  for(const family of api.families.filter(f=>!f.id.startsWith('myth'))){

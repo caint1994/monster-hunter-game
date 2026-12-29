@@ -33,6 +33,21 @@
   // Each Surge has a fixed choreography. Positive offsets follow the opening
   // animation. Zero and negative offsets track the final contact frame.
   const surges={
+    Tundrum:['Avalanche Encore','frost',
+      ['slam',54,.44,.73,-1],['frost',303,.39,1.17,-.78],['rumble',685,.38,.98,-.4],
+      ['slam',-683,.48,.8,.13],['crack',-285,.42,1.04,.32],['slam',0,.67,.72,1],['frost',0,.51,1.21,.81]],
+    Maplance:['Falling Crown','insect',
+      ['wing',45,.35,1.34,-1],['twig',325,.42,1.37,-.81],['leaf',604,.44,1.23,-.52],
+      ['swipe',-623,.4,1.47,-.33],['dash',-217,.58,1.24,.25],['slice',0,.72,1.41,1],['twig',0,.49,.81,.67]],
+    Galemur:['Cyclone Heist','warrior',
+      ['gust',62,.37,1.07,-1],['swipe',201,.43,1.21,-.86],['wind',594,.5,.9,-.29],
+      ['suction',-833,.4,.94,-.45],['strike',-384,.52,1.13,.41],['strike',0,.69,.81,1],['suction',0,.5,1.36,-1]],
+    Solotl:['Solar Sanctuary','light',
+      ['ember',48,.37,1.21,-1],['light',373,.35,.86,-.8],['fire',831,.39,1.09,-.45],
+      ['glitter',-634,.38,.94,-.14],['charge',-462,.42,1.32,.48],['light',0,.67,1.26,1],['heal',0,.54,1.07,-1]],
+    Brontide:['Riptide Blitz','electric',
+      ['wave',55,.45,.91,-1],['spark',335,.37,1.33,-.73],['water',812,.39,.86,-.15],
+      ['electric',-650,.43,1.24,-.1],['dash',-310,.51,1.16,.43],['thunder',0,.7,.98,1],['wave',0,.54,1.13,.72]],
     Sicklecap:['Whiteout Waltz','frost',
       ['frost',31,.35,1.57,-1],['toxic',474,.42,1.24,-.6],['gust',939,.37,.89,.35],
       ['slice',-493,.53,1.26,.6],['slice',-344,.51,1.06,-.8],['slice',0,.69,.89,1],['frost',0,.48,1.3,.78]],
@@ -280,6 +295,8 @@
   // Family special abilities have their own lead and follow-through, including
   // support skills that don't damage anyone or change the active monster's HP.
   const specials={
+    "Icebound Heart":["frost","guard"],"Snap Turn":["wing","slice"],"Vanishing Act":["gust","suction"],
+    "Kindled Chorus":["ember","heal"],"Breaker Roll":["wave","strike"],
     "Switchback":["slice","frost"],"Grave Dive":["wing","thunder"],"Shield Lock":["metal","guard"],
     "Healing Winds":["gust","heal"],"False Beacon":["light","suction"],
     "Inferno Burst":["ember","burst"],"Healing Wave":["wave","heal"],"Lightning Surge":["spark","thunder"],
@@ -424,7 +441,64 @@
   // lengths are in seconds. Both forms use the same cuts, so a hit always
   // lands at 340 ms (2050 ms for cinematic Surges). Shared preview tracks
   // for Sicklecap and Phantarc need only one download per species.
+  // Species 063–067 also have five reaction cues appended to each move
+  // bank. Their indices match the stills player, distinct from move keys.
   const performances={
+    Tundrum:{split:true,slots:{
+      physical:["Rime Knuckle",0.15,0.92],energy:["War Drum",1.22,1.02],jab:["Quick Jab",2.39,0.71],
+      slam:["Surge Slam",3.25,1.04],breaker:["Rift Breaker",4.44,0.78],spark:["Signal Tap",5.37,0.82],
+      wave:["Energy Ripple",6.34,0.76],cleave:["One-Two Break",7.25,1.15],dash:["Flash Strike",8.55,0.77],
+      breach:["Guard Split",9.47,0.86],rush:["Pulse Rush",10.48,0.93],special:["Icebound Heart",11.56,1.42],
+      burst:["Glacier Roll",13.13,1.66],crash:["Titan Crash",14.94,1.28],surge:["Avalanche Encore",16.37,3.66],
+      guard:["Guard",20.18,1.0],role:["Fortify",21.33,1.15]
+    },reactions:{
+      0:["Idle",22.63,1.77],17:["Taking damage",24.55,0.64],18:["Healing",25.34,1.05],
+      19:["Victory",26.54,1.75],20:["Defeat",28.44,1.49]
+    }},
+    Maplance:{split:true,slots:{
+      physical:["Needle Pass",0.15,1.07],energy:["Maple Volley",1.37,1.12],jab:["Quick Jab",2.64,0.7],
+      slam:["Surge Slam",3.49,1.05],breaker:["Rift Breaker",4.69,1.04],spark:["Signal Tap",5.88,0.9],
+      wave:["Energy Ripple",6.93,0.93],cleave:["Crosswind Cut",8.01,1.25],dash:["Slipstream",9.41,1.1],
+      breach:["Guard Split",10.66,0.8],rush:["Pulse Rush",11.61,0.98],special:["Snap Turn",12.74,1.1],
+      burst:["Resonance Burst",13.99,1.28],crash:["Titan Crash",15.42,1.38],surge:["Falling Crown",16.95,3.66],
+      guard:["Guard",20.76,1.21],role:["Power Strike",22.12,0.93]
+    },reactions:{
+      0:["Idle",23.2,2.1],17:["Taking damage",25.45,0.7],18:["Healing",26.3,1.05],
+      19:["Victory",27.5,1.84],20:["Defeat",29.49,1.56]
+    }},
+    Galemur:{split:true,slots:{
+      physical:["Gale Heel",0.15,1.11],energy:["Echo Palm",1.41,1.17],jab:["Quick Jab",2.73,0.7],
+      slam:["Surge Slam",3.58,1.07],breaker:["Rift Breaker",4.8,1.03],spark:["Signal Tap",5.98,0.86],
+      wave:["Energy Ripple",6.99,0.95],cleave:["Razor Arc",8.09,1.3],dash:["False Step",9.54,0.97],
+      breach:["Ringtail Sweep",10.66,1.01],rush:["Pulse Rush",11.82,0.97],special:["Vanishing Act",12.94,1.28],
+      burst:["Resonance Burst",14.37,1.35],crash:["Titan Crash",15.87,1.38],surge:["Cyclone Heist",17.4,3.68],
+      guard:["Guard",21.23,1.06],role:["Signal Jam",22.44,1.1]
+    },reactions:{
+      0:["Idle",23.69,2.04],17:["Taking damage",25.88,0.68],18:["Healing",26.71,1.22],
+      19:["Victory",28.08,2.02],20:["Defeat",30.25,1.72]
+    }},
+    Solotl:{split:true,slots:{
+      physical:["Cinder Tap",0.15,1.02],energy:["Halo Flare",1.32,1.07],jab:["Quick Jab",2.54,0.67],
+      slam:["Surge Slam",3.36,1.03],breaker:["Rift Breaker",4.54,0.96],spark:["Signal Tap",5.65,0.96],
+      wave:["Warm Current",6.76,1.08],cleave:["Razor Arc",7.99,1.22],dash:["Flash Strike",9.36,0.93],
+      breach:["Guard Split",10.44,1.03],rush:["Beacon Rush",11.62,1.3],special:["Kindled Chorus",13.07,1.64],
+      burst:["Resonance Burst",14.86,1.18],crash:["Titan Crash",16.19,1.35],surge:["Solar Sanctuary",17.69,3.76],
+      guard:["Guard",21.6,1.1],role:["Team Heal",22.85,1.43]
+    },reactions:{
+      0:["Idle",24.43,2.06],17:["Taking damage",26.64,0.79],18:["Healing",27.58,1.25],
+      19:["Victory",28.98,2.04],20:["Defeat",31.17,1.56]
+    }},
+    Brontide:{split:true,slots:{
+      physical:["Wake Slice",0.15,1.28],energy:["Volt Whistle",1.58,1.11],jab:["Quick Jab",2.84,0.65],
+      slam:["Surge Slam",3.64,1.2],breaker:["Rift Breaker",4.99,1.11],spark:["Signal Tap",6.25,0.86],
+      wave:["Energy Ripple",7.26,0.97],cleave:["Razor Arc",8.38,1.26],dash:["Flash Strike",9.79,0.95],
+      breach:["Guard Split",10.89,1.1],rush:["Crest Dash",12.14,1.0],special:["Breaker Roll",13.29,1.34],
+      burst:["Storm Siphon",14.78,1.53],crash:["Titan Crash",16.46,1.46],surge:["Riptide Blitz",18.07,3.66],
+      guard:["Guard",21.88,1.18],role:["Power Strike",23.21,1.19]
+    },reactions:{
+      0:["Idle",24.55,1.96],17:["Taking damage",26.66,0.76],18:["Healing",27.57,1.1],
+      19:["Victory",28.82,2.04],20:["Defeat",31.01,1.61]
+    }},
     Sicklecap:{split:false,slots:{
       physical:["Frost Carve",0.15,1.33],energy:["Spore Burst",1.63,0.93],jab:["Quick Jab",2.71,0.97],
       slam:["Surge Slam",3.83,0.97],breaker:["Rift Breaker",4.95,0.72],spark:["Signal Tap",5.82,0.97],
@@ -520,7 +594,9 @@
           const response=await win.fetch(file);
           if(!response.ok)throw Error("Move recording unavailable");
           const buffer=await bus.ctx.decodeAudioData(await response.arrayBuffer());
-          if(!Object.values(performances[monster].slots).every(([,start,length])=>start+length<=buffer.duration))
+          const {slots,reactions}=performances[monster];
+          const segments=[...Object.values(slots),...Object.values(reactions||{})];
+          if(!segments.every(([,start,length])=>start+length<=buffer.duration))
             throw Error("Incomplete move recording");
           entry.buffer=buffer;
         }catch{entry.retry=Date.now()+5000;}
@@ -547,7 +623,16 @@
       for(const voice of [...active])voice.stop();
       recent.clear();
     }
-    function play(event){
+    // Trigger only when the first pose actually renders. Reaction sound
+    // is optional and never queues behind a slow load or repeats each loop.
+    const reactionGains={0:.11,17:.31,18:.38,19:.56,20:.41};
+    function reaction(monster,radiant,index,side){
+      if(!Object.hasOwn(performances,monster)||!Object.hasOwn(reactionGains,index))return;
+      const motion=performances[monster].reactions?.[index];
+      if(!motion)return;
+      return play({kind:"reaction",monster,radiant,key:String(index),side},motion);
+    }
+    function play(event,reactionClip){
       const voices=[];
       const group={stop(){for(const voice of voices)voice.stop();}};
       try{
@@ -558,17 +643,18 @@
         const key=event.kind+"/"+event.side+"/"+(event.key||"");
         // A redraw can repeat a transition in the same frame. Distinct actions still layer.
         if(now-(recent.get(key)??-1)<.06)return group;
-        const motion=recordedMove(event);
+        const motion=reactionClip||recordedMove(event);
         const file=motion&&performancePath(event.monster,event.radiant);
         const take=file&&voicesByPath.get(file)?.buffer;
         let parts;
         if(take){
           group.recording=true;
           const pan=event.side==="enemy"?.13:event.side==="player"?-.13:0;
-          const gain=event.resisted?.48:event.strong?.89:.78;
+          const gain=reactionClip?reactionGains[event.key]:event.resisted?.48:event.strong?.89:.78;
           parts=[{time:0,rate:1,pan,gain,segment:motion.slice(1),buffer:take}];
           if(event.critical)parts.push({name:"critical",time:event.delay/1000,rate:1,pan,gain:.33});
         }else{
+          if(reactionClip)return null;
           if(file)prepareVoice(event.monster,event.radiant);
           parts=layers(event,[1,.965,1.032,.982,1.018][index%5]);
         }
@@ -606,7 +692,7 @@
         return group;
       }catch{group.stop();return null;}
     }
-    return {prepare,prepareVoice,play,stop};
+    return {prepare,prepareVoice,play,reaction,stop};
   }
   if(root)root.ScanbornBattleAudio=createPlayer(root);
   if(typeof module==="object"&&module.exports)module.exports={createPlayer,layers,clips,surges,tactics,field,conditions,passive,specials,performances,performancePath,recordedMove};

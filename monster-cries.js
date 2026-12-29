@@ -11,6 +11,13 @@
     Ginkata:[[11.535,1.669],[13.389,1.865]],
     Wickid:[[15.439,1.763],[17.387,1.925]],
   };
+  const batch63={
+    Tundrum:[[0.185,1.72],[2.09,1.72]],
+    Maplance:[[3.995,1.66],[5.84,1.66]],
+    Galemur:[[7.685,1.7],[9.57,1.7]],
+    Solotl:[[11.455,1.74],[13.38,1.93]],
+    Brontide:[[15.495,1.825],[17.505,1.96]],
+  };
   const clips={
     Emberfang:[[0.16,1.355625],[0.16,1.412625]],
     Blazetail:[[1.700625,1.6659792],[1.757625,1.675]],
@@ -69,10 +76,12 @@
     Frillure:[[95.0023333,1.2748958],[99.7115208,1.7542292]],
     Wreckhelm:[[96.4622292,1.6985833],[101.65075,1.5879375]],
     Hypnook:[[98.3458125,1.520625],[103.4236875,1.6400208]],
-    ...additions
+    ...additions,
+    ...batch63
   };
-  const files=["assets/sfx/monster-cries-standard-v1.mp3","assets/sfx/monster-cries-radiant-v1.mp3","assets/sfx/monster-cries-five-v1.mp3"];
-  const bankFor=(name,form)=>Object.hasOwn(additions,name)?2:form;
+  const files=["assets/sfx/monster-cries-standard-v1.mp3","assets/sfx/monster-cries-radiant-v1.mp3","assets/sfx/monster-cries-five-v1.mp3",
+    "assets/sfx/monster-cries-063-067-v1.mp3"];
+  const bankFor=(name,form)=>Object.hasOwn(batch63,name)?3:Object.hasOwn(additions,name)?2:form;
   const ends=files.map(()=>0);
   for(const [name,pair] of Object.entries(clips)){
     pair.forEach(([offset,length],form)=>{
