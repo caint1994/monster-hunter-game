@@ -1,10 +1,11 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-// Both collections use the same two-mode host and checkpoint format.
+// All three collections use the same two-mode host and checkpoint format.
 for(const [folder,section,chapter,badge] of [
  ['ghost','ghost','Ghost Transmission','Gold Mastery'],
- ['flight','wings','The Missing Flight','Gold Wings Mastery']
+ ['flight','wings','The Missing Flight','Gold Wings Mastery'],
+ ['forge','forge','The Last Carriage','Gold Forge Mastery']
 ]){
 const dir=path.join(__dirname,'../chart',folder);
 const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
@@ -189,16 +190,17 @@ test(chapter+' · duplicate, invalid and stale replay credits cannot grant maste
 });
 
 test(chapter+' · finishing over target advances the quest, and a later perfect replay improves only the flag',()=>{
- const radio=folder==='ghost'?0:3;
- const a=journey(),g=a.open(radio);
+ const id={ghost:0,flight:3,forge:2}[folder];
+ const a=journey(),g=a.open(id);
  const start=g.state;
- g.click('p0');g.click('m0');assert.equal(g.state,start);assert.equal(g.used,2);
+ for(const key of folder==='forge'?['j0','j0']:['p0','m0'])g.click(key);
+ assert.equal(g.state,start);assert.equal(g.used,2);
  assert.ok(g.solve());assert.equal(g.used,g.here().target+2);
- g.choose('return');assert.equal(a.advances,1);assert.equal(a.host.done(radio),true);
+ g.choose('return');assert.equal(a.advances,1);assert.equal(a.host.done(id),true);
  assert.equal(a.host.flags(),0);
  const b=a.load(),h=b.open();
- h.choose('go'+radio);assert.ok(h.solve());h.exit();
+ h.choose('go'+id);assert.ok(h.solve());h.exit();
  assert.equal(b.advances,0);assert.equal(b.load().host.flags(),1);
- assert.deepEqual(b.record.won,[radio]);assert.deepEqual(b.record.standard,scores([radio],[radio]))
+ assert.deepEqual(b.record.won,[id]);assert.deepEqual(b.record.standard,scores([id],[id]))
 });
 }

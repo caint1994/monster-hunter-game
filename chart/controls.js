@@ -779,7 +779,6 @@ function keyHandle(e){
  if(modal?.type==='islesCard'&&/^[1-3]$/.test(k)){skyBelow.choose(Number(k)-1);draw();return}
  if(modal?.type==='portCard'&&/^[1-3]$/.test(k)){lastFerry.choose(Number(k)-1);draw();return}
  if(modal?.type==='heartCard'&&/^[1-3]$/.test(k)){fenHeart.choose(Number(k)-1);draw();return}
- if(modal?.type==='ironCard'&&/^[1-3]$/.test(k)){ironRail.choose(Number(k)-1);draw();return}
  if(modal?.type==='skyCard'&&/^[1-3]$/.test(k)){skyreach.choose(Number(k)-1);draw();return}
  if(modal?.type==='shoalCard'&&mirrorShoals.key(k)){draw();return}
  if(modal?.type==='trenchCard'&&pearlTrench.key(k)){draw();return}

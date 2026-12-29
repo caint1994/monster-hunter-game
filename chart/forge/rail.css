@@ -1,0 +1,36 @@
+/* The Ironveil ticket clock, telegraph, hoist and rescue platform. */
+body:is([data-board="3"],[data-board="4"],[data-board="5"],[data-board="6"]) #board button{
+ min-height:44px;min-width:0;padding:2px;gap:2px;font-size:clamp(13px,4.3cqw,18px);
+ font-weight:850;background:linear-gradient(#326c78,#154458);border-color:#77b3ba;
+ box-shadow:inset 0 2px #f3ffff45,inset 0 -3px #08233578,0 3px #051923
+}
+body[data-board="3"] .ir-clock{width:100%;max-width:398px;display:grid;align-items:center;grid-template-columns:1.2fr 1fr;gap:clamp(8px,4cqw,20px)}
+.ir-clock svg{display:block;width:100%;filter:drop-shadow(0 3px 2px #08142077)}
+.ir-clock strong{display:inline-block;min-width:4.5em;margin-top:4px;border:1px solid #467780;background:#081d2a;color:#a8ffe4;font:900 clamp(21px,7cqw,30px)/1.22 monospace;border-radius:9px}
+.ir-gears{display:grid;gap:clamp(9px,4cqw,17px)}
+.ir-gears>div{display:grid;grid-template-columns:1fr 1fr;gap:5px 6px;padding:5px 6px 9px;border:1px solid #8d784e;border-radius:12px;background:#112c37}
+.ir-gears b{grid-column:1/-1;font-size:clamp(15px,5.4cqw,22px);line-height:1.1;color:#ffe494}
+body[data-board="3"] #board .ir-gears button{font-size:27px;min-height:clamp(44px,15cqw,54px)}
+body[data-board="4"] .ir-relay{--cell:min(calc(100cqw / var(--cols)),clamp(51px,8.4svh,70px));display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-auto-rows:var(--cell);place-items:center;border-radius:12px;background:#081f2f;box-shadow:0 0 0 3px #070e1c,0 4px 5px #02152287}
+.ir-relay>.ico{width:65%;height:65%;color:#ffd679}
+body[data-board="4"] #board .ir-relay button{height:max(44px,100% - 6px);width:max(44px,100% - 5px);min-height:44px;box-shadow:inset 0 2px #eaffe545,inset 0 -3px #042a37af}
+.ir-relay button svg{width:60%;height:60%}
+.ir-lamp{display:grid;place-items:center;background:#173647;width:90%;height:90%;border:2px solid #406373;border-radius:9px}
+.ir-lamp i{display:block;width:53%;height:53%;border:2px solid #315c67;border-radius:50%;background:#081d2a;box-shadow:0 2px #4f7380,inset 0 2px 4px #030d18}
+.ir-frame{border:3px solid #ffd57a;background:#5c4224;box-shadow:inset 0 0 0 2px #ab6c36}
+.ir-frame i{border-color:#cd8e49;box-shadow:0 1px #ffdc92,inset 0 2px 5px #090d18}
+.ir-live i{background:radial-gradient(circle at 37% 30%,white 8%,#73ffe5 29%,#17cfaa 66%,#0a8169);border-color:#abffef;box-shadow:0 0 8px #89ffe9,0 2px 2px #14353c}
+body[data-board="5"] .ir-winch{display:grid;width:100%;max-width:369px;gap:10px}
+.ir-winch>div,.ir-cradle>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(5px,2.2cqw,10px)}
+.ir-winch>div>div{display:grid;gap:5px}
+.ir-winch svg{display:block;width:100%;height:clamp(126px,21svh,175px)}
+body[data-board="5"] #board .ir-release,body[data-board="6"] #board .ir-pin{background:linear-gradient(#f9d381,#eda44c);border-color:#ffe9af;color:#402811}
+body[data-board="6"] .ir-cradle{width:100%;max-width:393px;display:grid;gap:7px}
+.ir-cradle svg{width:100%;max-height:clamp(151px,23svh,218px);display:block}
+body[data-board="6"] #board .ir-cradle button{font-size:clamp(13px,4.85cqw,19px);letter-spacing:-.025em}
+@media(max-height:595px){
+ .ir-winch svg{height:110px}
+ .ir-clock svg{max-height:138px}
+ .ir-winch,.ir-gears{gap:8px}
+ .ir-cradle svg{max-height:154px}
+}

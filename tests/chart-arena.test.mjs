@@ -33,7 +33,7 @@ function world(){
     }
    }
   };
-  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings');
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef'),emberPuzzles=puzzles('ember'),forestPuzzles=puzzles('forest'),voltagePuzzles=puzzles('voltage'),ghostPuzzles=puzzles('ghost'),flightPuzzles=puzzles('wings'),forgePuzzles=puzzles('forge');
   function back(){
     assert.equal(run('modal?.type'),'harbour');
     pending=undefined;
@@ -47,7 +47,7 @@ function world(){
     completed.add(index);
     back();
     onSolved();
-    if(['ember','forest','voltage','ghost','wings'].includes(section))run('remember(true)');
+    if(['ember','forest','voltage','ghost','wings','forge'].includes(section))run('remember(true)');
   }
   const request=practice=>(id,finish)=>{
     requests.push({id,finish,practice});
@@ -57,7 +57,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,emberPuzzles,forestPuzzles,voltagePuzzles,ghostPuzzles,flightPuzzles,forgePuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -1455,7 +1455,7 @@ function railway(wins=0,step=0){
 }
 
 test('Foundry Run follows the glider to the stranded carriage through six original checkpoints',()=>{
- const {run,settle,requests,writes}=railway();
+ const {run,settle,requests,writes,solve,back}=railway();
  const meet=k=>run("meetRoad(objectFor('"+k+"'))");
  const goal=k=>assert.equal(run('roadGoal().target'),k);
  const choose=(...taps)=>taps.forEach(i=>run('foundryRun.choose('+i+')'));
@@ -1471,10 +1471,20 @@ test('Foundry Run follows the glider to the stranded carriage through six origin
  assert.equal(requests.length,0);assert.equal(run('roadWins(7)'),0);
  meet('runGlider');choose(0,2,0,4);goal('runGlider');choose(1);goal('roadRival');
  meet('runGlider');choose(1);assert.equal(run('modal.page'),'entry');
- check(0);goal('runTicket');meet('runTicket');choose(1);goal('runTicket');choose(2);check(1);
- goal('runBoiler');meet('runBoiler');choose(1,2,2,2,1);goal('runBoiler');choose(0,1);
+ const puzzle=(site,id,n)=>{
+  const before=writes.length;
+  goal(site);meet(site);choose(2);back();goal(site);
+  assert.equal(run('progress.roads.foundry.step'),n);
+  meet(site);solve(id,'forge');
+  assert.equal(writes.at(-1).roads.foundry.step,n+1);
+  assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+  meet(site);assert.equal(run('modal.page'),'entry');
+  assert.equal(writes.length,before+1)
+ };
+ check(0);puzzle('runTicket',0,1);check(1);
+ puzzle('runBoiler',1,2);
  goal('runMail');meet('runMail');choose(0,2);goal('runMail');choose(1);check(2);
- goal('runSwitch');meet('runSwitch');choose(0,2);goal('runSwitch');choose(1);check(3);
+ puzzle('runSwitch',2,4);check(3);
  goal('runRadio');meet('runRadio');choose(1,0,0,1,2,0,0);goal('runRadio');choose(1);
  goal('runCrane');meet('runCrane');choose(1,2,2,1,1);assert.ok(run('modal.loaded'));
  choose(0,0,0,1);goal('runCrane');choose(0,1);check(4);
@@ -1542,22 +1552,32 @@ function ironLines(){
 }
 
 test('Ironveil tracks Flight 07 through both sidings and locks the rescue cradle before the boss',()=>{
- const {run,settle}=ironLines();
+ const {run,settle,solve,back,writes}=ironLines();
  const goal=k=>assert.equal(run('ironGoal().target'),k);
  const meet=k=>run("station('"+k+"')");
- const press=(...keys)=>keys.forEach(i=>run('ironRail.choose('+i+')'));
  const step=n=>assert.equal(run('savedIron().rescue.step'),n);
- goal('railSora');meet('ironClock');press(2,2,1);step(0);
- run('progress.iron.met=true');goal('ironClock');meet('ironClock');
- press(0,0,0,0,0);assert.equal(run('modal.hour'),12);press(2);assert.equal(run('modal.hour'),1);
- press(1);step(0);press(2,2,2,2,2,2,1);step(1);goal('Ferravex');
- run("wheels();district('tunnels')");goal('railWest');meet('ironRelay');press(0,0,1);step(1);
- run('completed(1)');goal('ironRelay');meet('ironRelay');press(1,0,1);step(1);
- press(1,2,0,0,1);step(2);goal('railEast');meet('ironWinch');press(2);step(2);
- run('completed(2)');goal('ironWinch');meet('ironWinch');press(2,2,2,0,0,0,1);step(3);
- goal('railMid');run('completed(3)');goal('forgeGate');
+ const puzzle=(site,n)=>{
+  const before=writes.length;
+  goal(site);meet(site);back();step(n);goal(site);
+  if(n===3){
+   run('ironRail.guardian()');assert.equal(run('modal'),null)
+  }
+  meet(site);solve(3+n,'forge');step(n+1);
+  assert.equal(writes.at(-1).iron.rescue.step,n+1);
+  assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+  meet(site);assert.equal(run('modal.page'),'entry');
+  assert.equal(writes.length,before+1)
+ };
+ goal('railSora');meet('ironClock');step(0);assert.equal(run('modal'),null);
+ run('progress.iron.met=true');puzzle('ironClock',0);goal('Ferravex');
+ run("wheels();district('tunnels')");goal('railWest');meet('ironRelay');step(1);
+ assert.equal(run('modal.type'),'dialogue');
+ run('completed(1)');puzzle('ironRelay',1);goal('railEast');meet('ironWinch');step(2);
+ assert.equal(run('modal.type'),'dialogue');
+ run('completed(2)');puzzle('ironWinch',2);goal('railMid');
+ run('completed(3)');goal('forgeGate');
  run("district('foundry');ironRail.guardian()");goal('ironCradle');assert.equal(run('modal'),null);
- meet('ironCradle');press(1,2,1);step(3);press(0,1);step(4);goal('steelBoss');
+ puzzle('ironCradle',3);goal('steelBoss');
  run('ironRail.guardian()');assert.equal(run('modal.page'),'guardian');
  run("lineup('archon')");settle('duel:archon',{won:false});assert.equal(run('savedIron().won'),false);
  run("ironRail.guardian();lineup('archon')");settle('duel:archon');goal('steelBoss');
@@ -1567,14 +1587,59 @@ test('Ironveil tracks Flight 07 through both sidings and locks the rescue cradle
  assert.equal(run('savedIron().home'),true);assert.equal(run('modal.type'),'forgeEnd')
 });
 
+test('Foundry and Ironveil previews can follow the clues without saving any puzzle results',()=>{
+ const {run,writes}=railway(1,1);
+ run("previewMode=true;meetRoad(objectFor('runTicket'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.roads.foundry.step'),2);
+ run("scene='iron';progress.iron=newIron();progress.iron.met=true;ironRail.meet(objectFor('ironClock'))");
+ assert.equal(run('modal.page'),'entry');assert.equal(run('progress.iron.rescue.step'),1);
+ assert.equal(writes.length,0)
+});
+
+test('Foundry and Ironveil rebuild puzzle clears from the route and rescue, preserving rail records independently',()=>{
+ const {run,chartHost}=world();
+ const base=JSON.parse(run('JSON.stringify(previewCheckpoint())'));
+ function load(data){
+  chartHost.read=()=>JSON.stringify(data);
+  return JSON.parse(run('JSON.stringify(readProgress())'))
+ }
+ const at=(step,rescue=0)=>({...base,roads:{...base.roads,foundry:{step}},
+  iron:{...base.iron,rescue:{step:rescue}}});
+ const all=[0,1,2,3,4,5,6],scores={won:all,perfect:all};
+ const forge={won:all,expert:scores,standard:scores,targets:false,boards:{1:'pressure',5:'winch'}};
+ assert.deepEqual(load(base).forge.won,[]);
+ const old=load(at(8,4));
+ assert.deepEqual(old.forge,{won:all,boards:{},targets:true,standard:{won:all,perfect:[]},expert:{won:[],perfect:[]}});
+ assert.equal(old.iron.home,true);assert.deepEqual(old.iron.best,base.iron.best);
+ for(const [step,count] of [[1,0],[2,1],[3,2],[4,2],[5,3],[8,3]]){
+  const saved=load({...at(step),forge});
+  assert.deepEqual(saved.forge.won,all.slice(0,count));
+  assert.deepEqual(saved.forge.expert.perfect,all.slice(0,count));
+  assert.deepEqual(saved.forge.boards,step<3?forge.boards:{5:'winch'})
+ }
+ for(const n of [1,2,3,4]){
+  const saved=load({...at(8,n),forge});
+  assert.deepEqual(saved.forge.standard.perfect,all.slice(0,n+3));
+  assert.deepEqual(saved.forge.expert.perfect,all.slice(0,n+3));
+  assert.equal(saved.iron.pin,false);
+  assert.deepEqual(load(saved).forge,saved.forge)
+ }
+ // Unverified solver credits cannot create story progress across a rival or a closed rail line.
+ const invalid=load({...base,forge,roads:{won:[0,1,2,3,4,5,6],foundry:{step:2}},
+  iron:{...base.iron,best:[0,0,0],rescue:{step:4}}});
+ assert.deepEqual(invalid.forge.won,[]);
+ assert.equal(invalid.iron.rescue.step,0);assert.equal(invalid.iron.won,false);
+ assert.deepEqual(load({stage:0,forge}).forge.won,[])
+});
+
 test('Ironveil restores only accessible tags and rivals, and keeps legacy passes and reunions intact',()=>{
- const {run}=ironLines();
+ const {run,solve}=ironLines();
  run("progress.iron.met=true;wheels();completed(3);delete progress.iron.rescue;progress.iron=savedIron();district('foundry')");
  assert.equal(run('savedIron().rescue.legacy'),true);
  run('ironRail.guardian()');assert.equal(run('modal.page'),'guardian');
  run('Object.assign(progress.iron,{won:true,key:true,home:true});delete progress.iron.rescue;progress.iron=savedIron()');
  assert.equal(run('ironGoal().target'),'toTunnel');
- run("district('iron');station('ironClock');ironRail.choose(2);ironRail.choose(2);ironRail.choose(1)");
+ run("district('iron');station('ironClock')");solve(3,'forge');
  assert.equal(run('savedIron().home'),true);assert.equal(run('savedIron().rescue.step'),1);
  const s=run(`completed(0);progress.iron.rescue={step:4,legacy:true,found:[0,0,8,14,15,19,-2],rivals:['jin','jin','uma','wren','extra'],used:5};savedIron()`);
  assert.equal(s.home,false);assert.equal(s.rescue.legacy,false);assert.equal(s.rescue.step,0);

@@ -4,7 +4,7 @@
 // the story board may write a checkpoint or continue its own quest.
 function puzzleCollection(section,name,version,firstSeed=0,folder=section){
  const hasTargets=firstSeed>0;
- const modes=['forest','voltage','ghost','wings'].includes(section)?['standard','expert']:null;
+ const modes=['forest','voltage','ghost','wings','forge'].includes(section)?['standard','expert']:null;
  function earn(record,n,mode,perfect){
   const result=record[mode];
   let changed=false;
@@ -128,3 +128,4 @@ const forestPuzzles=puzzleCollection('forest','Fernway & Verdant Hollow','202612
 const voltagePuzzles=puzzleCollection('voltage','Copper Heights & Stormspire','20261229-voltage1',22);
 const ghostPuzzles=puzzleCollection('ghost','Aurora Spine & Frostlock Pass','20261229-ghost1',29);
 const flightPuzzles=puzzleCollection('wings','Cloudwalk & Skyreach','20261229-wings1',36,'flight');
+const forgePuzzles=puzzleCollection('forge','Foundry Run & Ironveil','20261229-forge1',43);
