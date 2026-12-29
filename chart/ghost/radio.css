@@ -1,0 +1,22 @@
+.tuner{width:100%;display:grid;gap:clamp(8px,3.4cqw,16px);--gap:clamp(6px,2.45cqw,10px)}
+.radio-lane{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:var(--gap)}
+.tune-key{height:clamp(46px,14cqw,60px);min-height:42px;width:clamp(40px,13cqw,54px);border:1.6px solid #8fdaff;box-shadow:0 4px #020e29,0 0 0 2px #05152e,inset 0 3px #a2d8ff30,inset 0 -4px #182e5a85;background:linear-gradient(#41669a,#204877);color:white;font:800 28px/1 system-ui;padding:0}
+.scope{position:relative;isolation:isolate;height:clamp(56px,17.5cqw,78px);background:repeating-linear-gradient(0deg,#6efef70c 0 1px,transparent 1px 10px),linear-gradient(#07162e,#0a2642);box-shadow:inset 0 2px 8px #0006,0 2px #a6edff24;border:2px solid #557fa5;border-radius:11px;display:flex;align-items:stretch;padding:6px clamp(4px,1.6cqw,8px) 9px clamp(21px,6cqw,28px)}
+.scope:before{content:'';position:absolute;bottom:7px;height:2px;border-radius:5px;background:#56779a;left:8%;right:5%}
+.scope b{font:800 clamp(12px,3.8cqw,16px)/1 system-ui;color:#cbebff;position:absolute;left:3%;top:14%}
+.scope .ico{position:absolute;left:2%;bottom:23%;width:8%;height:auto;color:#9effd3;stroke-width:3}
+.scope .pitch{position:relative;flex:1;display:flex;justify-content:center;background:linear-gradient(90deg,transparent 48%,#91edff21 48% 53%,transparent 53%)}
+.pitch i,.pitch em{position:absolute;bottom:0;height:calc(var(--h) * 24%);border-radius:4px 4px 1px 1px}
+.pitch i{width:91%;border:2px solid #ffcf68;background:#f0b73912;z-index:2;box-shadow:0 0 5px #ffcc4522}
+.pitch em{width:56%;background:repeating-linear-gradient(to top,#007fbc00 0 6px,#12618c80 6px 8px),linear-gradient(#a8f6ff,#29bfff 50%,#2684f2);box-shadow:0 0 10px #23b2fb60}
+.pitch.on i{background:#28f7b11a;border-color:#92ffbc}
+.pitch.on em{background:repeating-linear-gradient(to top,transparent 0 6px,#008e6777 6px 8px),linear-gradient(#b6ffdf,#16dfa2);box-shadow:0 0 9px #56ffc449}
+.locked .scope{border-color:#5ef5b7;background-color:#0a4142;box-shadow:0 0 12px #00ffa020}
+.radio-key,.radio-key span{display:flex;align-items:center;justify-content:center;gap:clamp(10px,5cqw,24px);font-size:clamp(13px,3.9cqw,15px);color:#e6f0ff;font-weight:650}
+.radio-key span{gap:6px}
+.radio-key i{height:14px;width:10px;display:block;border-radius:2px;background:#4ed9ff}
+.radio-key span:nth-child(2) i{border:2px solid #ffce60;background:transparent}
+.radio-key span:last-child i{background:#79ffbd}
+@media(max-height:570px) and (orientation:landscape){
+ .tuner{gap:9px}.scope{height:clamp(45px,14svh,64px)}.tune-key{height:clamp(40px,12svh,54px)}
+}

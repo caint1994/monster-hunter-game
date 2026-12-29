@@ -1323,7 +1323,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
  await puzzle.waitFor({state:'visible',timeout:12000});
  return puzzle.evaluate((panel,{index,mode,section})=>{
   const doc=panel.contentDocument,board=panel.contentWindow,session=panel[section+'Session'];
-  const collection=section==='voltage'?voltagePuzzles:forestPuzzles;
+  const collection={voltage:voltagePuzzles,forest:forestPuzzles,ghost:ghostPuzzles}[section];
   const puzzle=section+' '+index;
   if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong puzzle '+puzzle);
   doc.getElementById(mode).click();
@@ -1331,7 +1331,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
   if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit '+puzzle);
   const {c,s,target}=board.here(),keys=board.game().solve(c,s);
   if(!keys?.length||keys.length!==target)throw Error('Unreachable target '+puzzle);
-  if(section==='voltage'&&index<3){
+  if(section==='voltage'&&index<3||section==='ghost'){
    doc.getElementById('hint').click();
    doc.querySelector('dialog[open] [data-k="light"]').click();
    const hint=doc.querySelector('#board .highlight:enabled');
@@ -1356,6 +1356,7 @@ async function solveDualPuzzle(frame,index,mode,section='forest'){
  },{index,mode,section})
 }
 const solveVoltage=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'voltage');
+const solveGhost=(frame,index,mode)=>solveDualPuzzle(frame,index,mode,'ghost');
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
@@ -2428,20 +2429,26 @@ test(engineName+' / Aurora Spine, both rescues, the masked Seeker, future call a
   assert.equal(await frame.evaluate(()=>progress.roads.aurora.used),1);
   await advance(0);await target('ghostStation');
   await visit('ghostMari','duel');await collect(2,5);
-  await visit('roadRival1','tune');await buttonsInOrder('Channel C','Channel B');
+  await visit('roadRival1','harbour');
+  assert.equal(await solveGhost(frame,0,'standard'),'radio');
   await visit('ghostPrints','prints');await buttonsInOrder('Ski lines','Boots');
-  await visit('ghostTali','rescue');await buttonsInOrder('Bottom','Top','Middle','Middle','Bottom');
+  await visit('ghostTali','harbour');
+  assert.equal(await solveGhost(frame,1,'expert'),'tali');
   await reload();await target('roadRival1');
   await advance(1);await visit('ghostKit','duel');await collect(5,8);
-  await visit('ghostWes','rescue');await buttonsInOrder('Bottom','Bottom','Middle','Top','Middle');
+  await visit('ghostWes','wes');
   await map('Stars');await tap('✓  Fir Hollow');
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[7,77]);
   await advance(2);await visit('ghostOrin','duel');await collect(8,11);
   await visit('ghostSpring','spring');await tap('Rest for free');
-  await visit('ghostWreck','wreck');await buttonsInOrder('Recorder','Anchor','Manifest');
+  await visit('ghostWreck','harbour');
+  assert.equal(await solveGhost(frame,2,'standard'),'box');
   await advance(3);await target('ghostDoor');await visit('ghostVale','duel');await collect(11,14);
   assert.equal(await frame.evaluate(()=>pathTo(player,[loc(97,68)])),null);
-  await visit('ghostDoor','lock');await buttonsInOrder('7','4','1','7');await reload();
+  await visit('ghostDoor','harbour');
+  assert.equal(await solveGhost(frame,3,'expert'),'open');
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[progress.ghost.standard.perfect,progress.ghost.expert.perfect]),[[0,2],[1,3]]);
   await target('ghostMask');
   await visit('ghostMask','mask');await tap('Battle Masked Seeker');
   await page.locator('#battleArena').waitFor({state:'visible'});
@@ -2536,12 +2543,17 @@ test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and th
   await visit('basinLift','lift');await tap('Ride the lift');await target('echoPost');
   await visit('frost_nellie','duel');await visit('frost_sion','duel');await visit('frost_inga','duel');
   await collect(9,18);await visit('echoSpring','spring');await tap('Rest for free');
-  await visit('echoPost','tune');await tap('Dial I');await target('echoPost');
-  await tap('Dial II');await reload();await target('echoFalls');
-  await visit('echoFalls','knock');for(const key of ['Left','Right','Left','Middle'])await tap(key);
+  await visit('echoPost','harbour');await target('echoPost');
+  assert.equal(await solveGhost(frame,4,'expert'),'pair');
+  await reload();await target('echoFalls');
+  await visit('echoFalls','harbour');
+  assert.equal(await solveGhost(frame,5,'standard'),'voices');
   await target('echoBeacon');
-  await visit('echoBeacon','clock');await tap('+72 h');await tap('+66 h');
-  await target('echoBeacon');await tap('Send red flares');await target('snowLift');
+  await visit('echoBeacon','harbour');
+  assert.equal(await solveGhost(frame,6,'expert'),'send');
+  await reload();await target('echoBeacon');
+  assert.deepEqual(await frame.evaluate(()=>[progress.ghost.standard.perfect,progress.ghost.expert.perfect]),[[5],[4,6]]);
+  await visit('echoBeacon','send');await tap('Send red flares');await target('snowLift');
   await visit('snowLift',undefined);await target('Frosthorn');
   await visit('Frosthorn','wild');await tap('Match signal');
   await frame.evaluate(()=>modal.seq.forEach(markChoice));

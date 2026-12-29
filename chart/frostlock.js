@@ -51,7 +51,7 @@ const frostlock=(()=>{
   const n=record().step;
   return {target:(stations[n]||home).kind,title:tasks[n]}
  }
- function show(page,extra={}){openPanel('frostCard',{page,started:now,wrong:false,index:0,...extra})}
+ function show(page,extra={}){openPanel('frostCard',{page,started:now,...extra})}
  function next(){go(objective().target)}
  function liftRide(){
   if(scene!=='pass'||!ice().met||modal?.page!=='lift')return;
@@ -72,7 +72,14 @@ const frostlock=(()=>{
   if(o===bath)return show('spring');
   if(n>0){
    if(n>p.step){toast('First, '+tasks[p.step].toLowerCase()+'.');return next()}
-   return show((p.step===n?['','tune','knock','clock']:['','pair','voices','sent'])[n])
+   const page=['','pair','voices','sent'][n];
+   if(n<p.step)return show(page);
+   return ghostChallenge(n+3,()=>{
+    if(!at(o)||p!==record()||p.step!==n)return;
+    // A tuned beacon can be revisited until the player sends the flares.
+    if(o===beacon)return show('send');
+    p.step++;sound('glass');show(page)
+   })
   }
   const rival=rivals.find(a=>o.kind===a.kind&&at(a));
   if(rival)return show('duel',{rival});
@@ -80,22 +87,9 @@ const frostlock=(()=>{
   p.found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
   sayLive(o.name+'. One field kit added to the Frost map.')
  }
- // The rhythm clues are also printed in full. No audio or timed input required.
- const knocks=[2,0,1];
- function choose(i){
-  const d=modal;
-  if(d?.type!=='frostCard'||scene!=='icefall'||!Number.isInteger(i)||i<0||i>2)return;
-  const p=record(),n=['','tune','knock','clock'].indexOf(d.page);
-  if(n<1||p.step!==n)return;
-  const answer=n===1?1:n===2?knocks[d.index]:0;
-  if(i!==answer){d.wrong=true;d.index=0;return}
-  sound('small');d.wrong=false;
-  if(n===2&&++d.index<knocks.length)return;
-  if(n===3)return show('send');
-  p.step++;remember(true);show(n===1?'pair':'voices')
- }
  function send(){
   if(scene!=='icefall'||modal?.type!=='frostCard'||modal.page!=='send'||record().step!==3)return;
+  if(!previewMode&&!ghostPuzzles.done(6))return;
   record().step=4;remember(true);sound('glass');show('sent')
  }
  function engage(){
@@ -175,38 +169,20 @@ const frostlock=(()=>{
    for(const [i,line] of copy.entries())text(line,cx,base+row*(i+.5),i===0?16:14,i===0?aqua:i===3?gold:cream,'center',i===0?850:650,S)
   }
   const action=(label,fn)=>button(l,by,S,bh,replay?'Back to recordings':label,replay?()=>openPanel('map',{tab:3}):fn);
-  function options(labels){
-   const size=(S-14)/3;
-   labels.forEach((label,i)=>button(l+i*(size+7),by,size,bh,label,()=>choose(i),'subtle'))
-  }
   switch(d.page){
    case 'lift':
     art('listen','The second voice',p.step?'FROSTLOCK   /   EAST LIFT':header);
     if(!p.step||d.replay)lines('Riven  ·  “I said ‘us’ on that call.”','“Who’s out there with me in three days?”','The radio picks up three quiet knocks.','A dish turns high above the village.');
     else lines('Icefall Basin','Ride up to the listening post and frozen falls.','The hot spring lies east of the lift.',p.step===4?'Signal delivered':tasks[p.step]);
     action('Ride the lift',liftRide);break;
-   case 'tune':
-    art('listen','A voice under the static');
-    lines('Each dial plays one knock per mark.','Two quick knocks. A long gap. Then one more.','I    • — • — •       II    • • — — •       III    • — — • •',d.wrong?'Try again. The first two knocks touch.':'Which channel carries the call?');
-    options(['Dial I','Dial II','Dial III']);break;
    case 'pair':
     art('listen','Two people on the line');
     lines('Riven  ·  “If anyone can hear this…”','“I should’ve let you answer in the bunker.”','Riven pulls the headphones off. “I know that voice.”','The knocks echo from the frozen falls.');
     action('Follow the knocks',()=>go(falls.kind));break;
-   case 'knock':
-    art('falls','Under the waterfall');
-    lines('Three ice columns answer in turn.','The right one rings first. The middle rings last.',
-     'Your echo    '+[0,1,2].map(i=>i<d.index?['Left','Middle','Right'][knocks[i]]:'○').join('   ·   '),
-     d.wrong?'The echo faded. Start again on the right.':'Tap the columns in the order they rang.');
-    options(['Left','Middle','Right']);break;
    case 'voices':
     art('falls','The other traveller');
     lines('“Riven, the blue lights go over the edge!”','The Masked Seeker gasps. “Riven, hold on.”','“I know why it found us. It follows voices.”','The beacon can send a light instead.');
     action('Climb to the beacon',()=>go(beacon.kind));break;
-   case 'clock':
-    art('beacon','The broken clock');
-    lines('The tower clock runs six hours fast.','The call came from three days ahead.','How many hours forward should the beam go?',d.wrong?'Three days is 72 hours. Subtract six.':'Allow for the six hours already on the clock.');
-    options(['+66 h','+72 h','+78 h']);break;
    case 'send':
     art('beacon','A light they can trust');
     lines('Riven  ·  “Remember the red flares?”','Two red flashes. A pause. One more.','In three days, two people will be watching.','Send the rescue pattern down the safe trail.');
@@ -342,5 +318,5 @@ const frostlock=(()=>{
   }
   pair(9,'Heal · Kit ×'+kits(),()=>heal(),!previewMode&&kits()?'sea':'off')
  }
- return {restore,people,items,pending,goal,meet,engage,choose,send,paint,label,titan,epilogue,card,map}
+ return {restore,people,items,pending,goal,meet,engage,send,paint,label,titan,epilogue,card,map}
 })();

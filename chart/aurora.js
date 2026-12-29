@@ -1,4 +1,11 @@
 'use strict';
+// Chapter previews can follow the case without touching the saved journey.
+// The frame commits its clear before handing control back to this location.
+function ghostChallenge(index,complete){
+ if(!previewMode&&!ghostPuzzles.done(index))return ghostPuzzles.open(index,complete);
+ complete()
+}
+
 // Route 06 · The Ghost Transmission. The case can be played from the
 // beginning on an old pass without closing a single unlocked crossing.
 const aurora=(()=>{
@@ -30,7 +37,7 @@ const aurora=(()=>{
  const crew=[riven,first,second,...rivals];
  const portraits=Object.fromEntries(crew.map(a=>[a.kind,a.skin]));
  const sites=[riven,station,tracks,first,second,wreck,gate,mask,tape];
- const tasks=['Meet Riven','Tune the rescue radio','Find the tracks','Rescue Tali','Rescue Wes','Search the airship','Open the bunker','Face the Masked Seeker','Play Lyra’s tape'];
+ const tasks=['Meet Riven','Tune the rescue radio','Find the tracks','Rescue Tali and Wes','Talk to Wes','Search the airship','Open the bunker','Face the Masked Seeker','Play Lyra’s tape'];
  const required=[1,4,5,6,9];
  const locked=n=>n>=roadWins(5)&&state().step<required[n];
  const investigating=()=>roadWins(5)===5?state().step>0&&state().step<9:locked(roadWins(5));
@@ -49,15 +56,15 @@ const aurora=(()=>{
  function show(page,data={}){openPanel('ghostCard',{page,started:now,...data})}
  function call(){show('call')}
  function next(){go(roadGoal().target)}
- function advanceCase(n){
+ function advanceCase(n,save=true){
   if(!here()||state().step!==n||sites[n].x>=nextGate())return false;
-  state().step=n+1;remember(true);sound('glass');return true
+  state().step=n+1;if(save)remember(true);sound('glass');return true
  }
- // A real distress flare pulses twice, then once. The other beacons
- // imitate the light but never leave a pause in their transmission.
- const bursts=['10101010','11000100','11101110'];
- const pathCodes=[[0,1,1,2],[2,2,1,0,1]];
- const numbers=[4,1,7];
+ function investigate(step,index,page){
+  if(state().step>step)return show(page);
+  // The host saves the flag and its matching quest step together.
+  ghostChallenge(index,()=>{if(advanceCase(step,false))show(page)})
+ }
  function meet(o){
   if(!here()||!o||o.x>=nextGate())return;
   const p=state(),n=sites.indexOf(o);
@@ -69,14 +76,16 @@ const aurora=(()=>{
    }
    return show(p.step===9?'aftermath':'answer')
   }
-  if(o===station)return show(p.step>1?'radio':'tune',{wrong:-1});
+  if(o===station)return investigate(1,0,'radio');
   if(o===tracks)return show(p.step>2?'tracks':'prints',{wrong:-1});
-  if(o===first||o===second){
-   if(p.step>n)return show(n===3?'tali':'wes');
-   return show('rescue',{n:n-3,column:0,wrong:-1})
+  if(o===first)return investigate(3,1,'tali');
+  // The sled rescues both people. Wes gives his clue beyond the next rival.
+  if(o===second){
+   if(p.step===4)advanceCase(4);
+   return show('wes')
   }
-  if(o===wreck)return show(p.step>5?'box':'wreck',{checked:0});
-  if(o===gate)return show(open()?'open':'lock',{code:[],wrong:false});
+  if(o===wreck)return investigate(5,2,'box');
+  if(o===gate)return investigate(6,3,'open');
   if(o===mask&&p.step===7)return show('mask');
   if(o===tape&&p.step>=8)return show('tape');
   if(o===spring)return show('spring');
@@ -87,27 +96,9 @@ const aurora=(()=>{
  }
  function choose(i){
   const d=modal;
-  if(!here()||d?.type!=='ghostCard'||!Number.isInteger(i)||i<0||i>3)return;
-  if(d.page==='tune'&&i<3){
-   if(i!==1){d.wrong=i;return}
-   if(advanceCase(1))show('radio')
-  }else if(d.page==='prints'&&i<3){
-   if(i!==2){d.wrong=i;return}
-   if(advanceCase(2))show('tracks')
-  }else if(d.page==='rescue'&&i<3){
-   const path=pathCodes[d.n];
-   if(path[d.column]!==i){d.wrong=i;return}
-   d.wrong=-1;d.column++;sound('small');
-   if(d.column===path.length&&advanceCase(3+d.n))show(d.n?'wes':'tali')
-  }else if(d.page==='wreck'&&i<3){
-   d.checked|=1<<i;d.last=i;sound('small');
-   if(d.checked===7&&advanceCase(5))show('box')
-  }else if(d.page==='lock'&&i<3){
-   const value=[7,4,1][i];
-   if(numbers[d.code.length]!==value){d.wrong=true;d.code=[];return}
-   d.code.push(value);d.wrong=false;sound('small');
-   if(d.code.length===3&&advanceCase(6))show('open')
-  }
+  if(!here()||d?.type!=='ghostCard'||d.page!=='prints'||!Number.isInteger(i)||i<0||i>2)return;
+  if(i!==2){d.wrong=i;return}
+  if(advanceCase(2))show('tracks')
  }
  function engage(){
   if(!here()||modal?.type!=='ghostCard')return;
@@ -155,10 +146,10 @@ const aurora=(()=>{
   sprite(spring,paintGhostSpring);
   sprite(gate,paintGhostGate,open()?3:0);
   if(p.step>=8)sprite(tape,paintGhostTape);
-  for(const [n,o] of [first,second].entries()){
-   if(p.step<=3+n)paintGhostFlare(c,px(o.x)+15,py(o.y),t)
+  for(const o of [first,second]){
+   if(p.step<4)paintGhostFlare(c,px(o.x)+15,py(o.y),t)
   }
-  if(p.step<5){
+  if(p.step<4){
    for(const [x,y] of [[27,57],[29,60],[30,61],[32,64],[48,22],[50,25]]){
     paintGhostBeacon(c,px(x),py(y),t)
    }
@@ -274,17 +265,7 @@ const aurora=(()=>{
     g.fillStyle='#aad9ff14';g.fillRect(l+S*j/13,top,1,height);g.fillRect(l,top+height*j/13,S,1)
    }
   }
-  if(page==='tune'){
-   const step=S/11;
-   bursts.forEach((seq,i)=>{
-    const z=top+(i+.5)*height/3;
-    text(String.fromCharCode(65+i),l+step,z,16,d.wrong===i?'#ff9990':cream,'center',900);
-    for(let j=0;j<8;j++){
-     const high=seq[j]==='1',u=l+step*(2+j),a=height*(high ? .17 : .022);
-     box(u,z-a/2,step-4,a,3,high?aqua:'#667b9d')
-    }
-   })
-  }else if(page==='prints'){
+  if(page==='prints'){
    for(let i=0;i<3;i++){
     const u=l+S*(i+.5)/3;
     box(u-S*.145,top+5,S*.29,height-10,9,'#c3e7ff');
@@ -294,37 +275,6 @@ const aurora=(()=>{
      if(i===1)for(const side of [-1,1])box(cx+side*8-2,cy-height*.11,4,height*.22,2,'#4475a9');
      if(i===2){const a=Math.min(6,height*.037);box(cx-a,cy-1.6*a,2*a,2.1*a,3,'#315082');box(cx-a,cy+a,2*a,a,1,'#315082')}
     }
-   }
-  }else if(page==='rescue'){
-   const path=pathCodes[d.n],dx=(S-14)/path.length,dy=(height-10)/3;
-   for(let j=0;j<path.length;j++){
-    const x=l+7+j*dx;
-    for(let i=0;i<3;i++){
-     const y=top+5+i*dy,real=path[j]===i,done=j<d.column;
-     box(x+2,y+2,dx-4,dy-4,6,done&&real?'#146a6c':'#132444',j===d.column?gold:'#314771',j===d.column?2:1);
-     const u=x+dx/2,z=y+dy/2,r=Math.min(dy*.25,dx*.22);
-     if(done&&real)text('✓',u,z,18,aqua,'center',900);
-     else if(real){
-      shape([[u,z-r],[u-r,z+r],[u+r,z+r]],'#ff784a',cream,1.5);
-      text('!',u,z+r*.32,Math.min(r*1.3,15),ink,'center',900)
-     }else{disk(u,z,r*.8,'#2363ae','#6bdbff',2);disk(u,z,r*.28,'#b1fbff')}
-     hit(x,y,dx,dy,'Lane '+(i+1),()=>{if(j===d.column)choose(i)})
-    }
-   }
-  }else if(page==='wreck'){
-   for(let i=0;i<3;i++){
-    const u=l+(i+.5)*S/3;
-    sprite([paintGhostPrints,paintGhostRadio,paintGhostBox][i],13,46,u,v-height*.04,S/155);
-    text(d.checked&(1<<i)?'✓':'?',u,end-height*.13,17,d.checked&(1<<i)?aqua:gold,'center',900)
-   }
-  }else if(page==='lock'){
-   const names=['TALI','WES','WRECK'];
-   for(let j=0;j<3;j++){
-    const u=l+S*(j+.5)/3,lit=j<d.code.length;
-    text(names[j],u,top+height*.17,13,cream,'center',800);
-    disk(u,v,Math.min(S/9,height*.2),ink,lit?aqua:gold,2);
-    text(lit?String(d.code[j]):'–',u,v,Math.min(30,height*.28),lit?aqua:cream,'center',900);
-    text(['Four taps','One tap','Seven taps'][j],u,end-height*.155,13,cream,'center',700,S/3-5)
    }
   }else{
    const stamp={cache:paintGhostCache,radio:paintGhostRadio,tracks:paintGhostPrints,tali:paintGhostFlare,wes:paintGhostFlare,box:paintGhostBox,open:(...a)=>paintGhostGate(...a,3),unmasked:paintGhostMask,tape:paintGhostTape,spring:paintGhostSpring}[page];
@@ -341,10 +291,6 @@ const aurora=(()=>{
     head('AURORA SPINE   /   RIVEN','Two voices');
     lines('“That was my voice. But I’m right here.”','Riven shows you the battery in his pocket.','“The old rescue radio logs every call. Let’s go.”');
     lead();break;
-   case 'tune':
-    head('ABANDONED STATION   /   RADIO','Find the rescue channel');
-    lines(d.wrong<0?'Two short pulses. A pause. One more.':'Interference. Try a different channel.','The station log lists three channels.','Find two lit bars together, then one alone.');
-    choices(['Channel A','Channel B','Channel C']);break;
    case 'radio':
     head('RESCUE LOG   /   TWO MISSING','A voice in the static');
     lines('“Tali and Wes. We lost the trail.”','“The blue lights keep moving. I’m on foot.”','Riven spots tracks south of the station.');
@@ -357,31 +303,18 @@ const aurora=(()=>{
     head('MELTWATER   /   FOOTPRINTS','A second set of prints');
     lines('A pair of boots heads towards a red flare.','Beside them, tiny stars repeat in the ice.','Someone was following Tali.');
     lead();break;
-   case 'rescue':
-    head('WHITEOUT   /   '+(d.n?'NORTH RIDGE':'SLED CAMP'),'Guide '+(d.n?'Wes':'Tali')+' to shelter');
-    lines(d.wrong<0?'Follow the red triangles, left to right.':'Blue lights lead to the ravine. Try again.','Choose a lane in the gold column.','Safe crossings  ·  '+d.column+' / '+pathCodes[d.n].length);
-    choices(['Top','Middle','Bottom']);break;
    case 'tali':
     head('SLED CAMP   /   TALI SAFE','Four knocks');
-    lines('“Wes went north to get a better signal.”','“Someone knocked FOUR times under the ice.”','Tali marks the shelter on your map.');
+    lines('“Wes is safe at the shelter up north.”','“Someone knocked FOUR times under the ice.”','Tali marks the shelter on your map.');
     lead();break;
    case 'wes':
     head('STAR POOL   /   WES SAFE','One knock');
     lines('“I heard ONE knock. Then the sky lit up.”','“A ship came down on the next ridge.”','Both safe. Ride the sled to collected stars.');
     lead();break;
-   case 'wreck':
-    head('RESEARCH AIRSHIP   /   SEARCH','Inside the wreck');
-    lines(['The anchor bears a tiny five-pointed star.','A crew list. Dr Lyra was the last to sign.','The recorder plays seven hard knocks.'][d.last]||'An empty cabin. Still warm.',
-      'Inspect all three parts of the wreck.','Evidence recovered  ·  '+[1,2,4].filter(n=>d.checked&n).length+' / 3');
-    choices(['Anchor','Manifest','Recorder']);break;
    case 'box':
     head('FLIGHT LOG   /   LYRA’S SIGNATURE','Seven knocks');
     lines('The anchor left star prints in the ice.','Lyra’s signature. SEVEN knocks on the tape.','A cable runs from the wreck into the ice.');
     lead();break;
-   case 'lock':
-    head('UNDERGROUND BUNKER   /   KEYPAD','Replay the knocks');
-    lines(d.wrong?'Lock reset. Start with Tali.':'The door responds to the three recordings.','Enter Tali’s count, then Wes’s, then the wreck’s.','Each correct number lights a dial.');
-    choices(['7','4','1']);break;
    case 'open':
     head('COMMUNICATIONS BUNKER   /   ENTRY','A light beneath the ice');
     lines('The door drops away. The blue beacons die.',s.step>7?'The stranger is gone.':'Someone in a white mask reaches for a tape.',s.step>7?'The archive still holds Lyra’s tape.':'The same tiny star is etched into the mask.');
@@ -408,7 +341,7 @@ const aurora=(()=>{
     action(previewMode?'Back':'Rest for free',previewMode?closePanel:()=>heal(true));break;
    case 'cache':
     head('ICE STAR   /   '+s.found.length+' OF 15',d.cache.name);
-    lines('+1 field kit  ·  Heal from the Spine map.',s.found.length===15?'All fifteen ice stars recovered!':'Optional rivals reveal hidden stars.',s.step>=5?'Ride the sled back here from Stars.':'Rescue both trainers to unlock the sled.');
+    lines('+1 field kit  ·  Heal from the Spine map.',s.found.length===15?'All fifteen ice stars recovered!':'Optional rivals reveal hidden stars.',s.step>=5?'Ride the sled back here from Stars.':s.step===4?'Talk to Wes to unlock the sled.':'Rescue both trainers and talk to Wes.');
     action('Keep exploring',closePanel);break
   }
  }
@@ -475,7 +408,7 @@ const aurora=(()=>{
   }
   const line=(n,s,col=aqua)=>text(s,mid,start+n*dy,14,col,'center',750,width-5);
   if(tab===0){
-   line(.22,wins+' / 5 rivals   ·   '+p.found.length+' / 15 ice stars   ·   '+Math.min(2,Math.max(0,p.step-3))+' / 2 safe');
+   line(.22,wins+' / 5 rivals   ·   '+p.found.length+' / 15 ice stars   ·   '+(p.step>=4?2:0)+' / 2 safe');
    line(.61,p.step===9?'Lyra’s recording saved in Case.':'The Ghost Transmission',gold);
    pair(2,'High Array',()=>go('westRoad'));
    pair(3,'Frostlock Pass',()=>go('eastRoad'),wins===5?'subtle':'off');

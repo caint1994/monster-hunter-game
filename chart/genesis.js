@@ -1851,7 +1851,7 @@ function dualPuzzleRecords(h,cleared=[]){
  return {won,boards,targets,standard:results(standard,h?.standard),expert:results(expert,h?.expert)}
 }
 function fresh(){
- return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1945,7 +1945,15 @@ function readProgress(){
    ...[0,1,2].map(i=>roads.copper.lit.includes(i)),roads.copper.trace===2,
    storm.array.isolated||storm.arrived&&field.cleared.includes(5),storm.power,storm.tuned
   ]);
-  return {moon,reef,ember,forest,voltage,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  // The tower can be tuned before the player chooses to send the flares.
+  // Restore that intermediate clear only after reaching the beacon.
+  const spine=roads.aurora.step,echo=ice.echo.step;
+  const tuned=echo===3&&Array.isArray(data.ghost?.won)&&data.ghost.won.includes(6)&&
+   ['standard','expert'].some(m=>Array.isArray(data.ghost[m]?.won)&&data.ghost[m].won.includes(6));
+  const ghost=dualPuzzleRecords(data.ghost,[
+   spine>=2,spine>=4,spine>=6,spine>=7,echo>=2,echo>=3,echo>=4||tuned
+  ]);
+  return {moon,reef,ember,forest,voltage,ghost,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
