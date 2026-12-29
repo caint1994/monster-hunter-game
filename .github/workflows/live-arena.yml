@@ -26,6 +26,14 @@ jobs:
           cache-dependency-path: tests/gifting/package-lock.json
       - name: Install pinned isolated PostgreSQL and browser test dependencies
         run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
+      - name: Check Training Centre credits, records, medals and monster poses
+        run: node --test tests/training-progress.test.cjs tests/training-poses.test.cjs
+      - name: Play all six Training Centre drills on a touch viewport
+        run: node --test tests/training-drills-browser.cjs
+      - name: Check current standard and Radiant monster animations
+        run: node --test tests/creature-motion.test.mjs tests/creature-motion-browser.mjs
+      - name: Check interface and progression effects across all elements
+        run: node --test --test-concurrency=1 tests/interface-effects.test.cjs progression-effects.test.cjs
       - name: Check Arena controls and mode selection
         run: node --test live-arena.test.mjs
       - name: Check final animation polish and mobile performance safeguards

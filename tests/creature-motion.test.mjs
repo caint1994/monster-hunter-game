@@ -1,96 +1,137 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import vm from "node:vm";
-import {readFileSync} from "node:fs";
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createContext, runInContext, runInNewContext} from 'node:vm';
 
-const root = new URL("../", import.meta.url);
-const gameSource = readFileSync(new URL("script.js", root), "utf8");
-const profileSource = readFileSync(new URL("creature-motion-profiles.js", root), "utf8");
-const profileContext = vm.createContext({window: {}});
-vm.runInContext(profileSource, profileContext, {filename: "creature-motion-profiles.js"});
-const profiles = profileContext.window.ScanbornMotionProfiles;
+const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+const source = read('script.js');
+const begin = source.indexOf('const families = [');
+const end = source.indexOf('if (testMode)', begin);
+assert.ok(begin >= 0 && end > begin);
+const roster = Array.from(runInNewContext(source.slice(begin, end) +
+  ';families.flatMap(f => f.forms.map(form => form.name))')).sort();
 
-function gameForms() {
-  const begin = gameSource.indexOf("const families = [");
-  const end = gameSource.indexOf("const rarityXP", begin);
-  assert.ok(begin >= 0 && end > begin, "read the actual game's family definitions");
-  const context = vm.createContext({});
-  vm.runInContext(gameSource.slice(begin, end) + ";globalThis.result=families;", context);
-  return Array.from(context.result, family => Array.from(family.forms, form => ({name: form.name, family: family.id}))).flat();
-}
-
-function pngSize(src) {
-  const png = readFileSync(new URL(src, root));
-  assert.deepEqual([...png.subarray(0, 8)], [137,80,78,71,13,10,26,10], src + " must be a local PNG");
-  return {width: png.readUInt32BE(16), height: png.readUInt32BE(20)};
-}
-
-function normalizedRegion(region, label) {
-  assert.equal(typeof region, "object", label);
-  for (const key of ["x", "y", "w", "h"]) assert.ok(Number.isFinite(region[key]), label + " " + key);
-  assert.ok(region.w > 0 && region.h > 0, label + " has a positive area");
-  const epsilon = 1e-6;
-  assert.ok(region.x - region.w / 2 >= -epsilon && region.x + region.w / 2 <= 1 + epsilon,
-    label + " fits the crop horizontally");
-  assert.ok(region.y - region.h / 2 >= -epsilon && region.y + region.h / 2 <= 1 + epsilon,
-    label + " fits the crop vertically");
-  if (region.angle !== undefined) assert.ok(Number.isFinite(region.angle), label + " angle");
-}
-
-test("motion profiles cover exactly all 60 current forms without changing saved family identities", () => {
-  const forms = gameForms();
-  assert.equal(forms.length, 60);
-  assert.equal(new Set(forms.map(form => form.name)).size, 60);
-  assert.ok(profiles && typeof profiles === "object");
-  assert.deepEqual(Object.keys(profiles).sort(), forms.map(form => form.name).sort());
-  assert.ok(Object.isFrozen(profiles), "runtime cannot accidentally replace a form mapping");
-});
-
-test("every mapped crop stays inside its actual checked-in artwork sheet", () => {
-  const sheets = new Map();
-  for (const [name, profile] of Object.entries(profiles)) {
-    assert.match(profile.src, /^artwork\/(?:fire|water|earth|electric|mythical)-monsters\.png$/);
-    if (!sheets.has(profile.src)) sheets.set(profile.src, pngSize(profile.src));
-    const {width, height} = sheets.get(profile.src);
-    assert.equal(profile.crop.length, 4, name + " crop");
-    const [x, y, w, h] = profile.crop;
-    assert.ok([x,y,w,h].every(Number.isFinite), name + " finite crop");
-    assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height,
-      name + " crop stays within " + width + "×" + height);
+// Exercise the public scanner and training cameras with the real lazy-loaded
+// scripts. Record crop geometry without decoding 114 large WebPs in memory.
+function fixture() {
+  const frames = new Map(), scripts = [];
+  const media = new EventTarget();
+  let time = 0, token = 0;
+  const document = Object.assign(new EventTarget(), {
+    documentElement: {classList: {contains: () => false}},
+    getElementById: () => ({querySelector: () => null}),
+    createElement: () => ({}),
+    head: {append(node) {
+      if (!node.src) return;
+      scripts.push(node.src);
+      load(node.src);
+      node.onload();
+    }}
+  });
+  const window = {matchMedia: () => media, addEventListener() {}};
+  const scope = createContext({
+    window, document, performance: {now: () => time},
+    Image: class { async decode() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame(fn) { frames.set(++token, fn); return token; },
+    cancelAnimationFrame(id) { frames.delete(id); }
+  });
+  function load(filename) {
+    runInContext(read(filename), scope, {filename});
   }
-  assert.equal(sheets.size, 5, "all five existing sheets are reused");
-});
-
-test("eye, mouth and label-mask annotations use valid bounded source regions", () => {
-  let mouths = 0;
-  for (const [name, profile] of Object.entries(profiles)) {
-    assert.ok(Array.isArray(profile.eyes) && profile.eyes.length > 0, name + " has measured eyes");
-    profile.eyes.forEach((eye, index) => normalizedRegion(eye, name + " eye " + index));
-    if (profile.mouth) {
-      normalizedRegion(profile.mouth, name + " mouth");
-      mouths++;
+  for (const file of ['radiant-stills.js', 'battle-stills.js', 'roster-still-frames.js',
+    'artwork-portraits.js', 'artwork-loading.js']) load(file);
+  function tick(ms) {
+    time += ms;
+    for (const [id, draw] of [...frames]) {
+      frames.delete(id);
+      draw(time);
     }
-    for (const [index, rectangle] of (profile.exclude || []).entries()) {
-      assert.equal(rectangle.length, 4, name + " label mask " + index);
-      const [x,y,w,h] = rectangle;
-      assert.ok([x,y,w,h].every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= 1.000001 && y+h <= 1.000001,
-        name + " label mask is within its crop");
-    }
-    for (const [index, polygon] of (profile.excludePolygons || []).entries()) {
-      assert.ok(Array.isArray(polygon) && polygon.length >= 3 && polygon.length <= 32, name + " polygon mask " + index);
-      for (const point of polygon) assert.ok(Array.isArray(point) && point.length === 2 &&
-        point.every(value => Number.isFinite(value) && value >= 0 && value <= 1), name + " polygon stays within its crop");
-    }
-    for (const flag of ["framed", "preserveBackdrop"]) {
-      if (profile[flag] !== undefined) assert.equal(typeof profile[flag], "boolean", name + " " + flag);
-    }
-    if (profile.fixedBottom !== undefined) assert.ok(Number.isFinite(profile.fixedBottom) &&
-      profile.fixedBottom >= .35 && profile.fixedBottom <= 1, name + " fixed lower region");
-    assert.ok(["ground", "float", "winged"].includes(profile.kind), name + " motion kind");
-    assert.equal(profile.anchor.length, 2, name + " anchor");
-    assert.ok(profile.anchor.every(value => Number.isFinite(value) && value >= 0 && value <= 1), name + " anchor bounds");
-    assert.ok(Number.isFinite(profile.breath) && profile.breath > 0 && profile.breath <= .04, name + " subtle breathing");
-    assert.ok(Number.isFinite(profile.sway) && profile.sway >= 0 && profile.sway <= 2, name + " bounded sway");
   }
-  assert.ok(mouths > 0, "some creatures have measured mouth animation");
+  return {art: window.ScanbornArtwork, stills: window.ScanbornStills, frames, scripts, tick};
+}
+
+function recorder() {
+  const noop = () => {};
+  const stamps = [];
+  let depth = 0;
+  const ctx = new Proxy({
+    clearRect() { stamps.length = 0; },
+    createRadialGradient: () => ({addColorStop: noop}),
+    save() { depth++; },
+    restore() { assert.ok(--depth >= 0); },
+    drawImage(image, ...coords) { stamps.push([image.src.split('?')[0], ...coords]); }
+  }, {get: (obj, key) => obj[key] ?? noop});
+  const canvas = {dataset: {}, isConnected: true, width: 256, height: 256, getContext: () => ctx};
+  function sample(sheet) {
+    assert.equal(depth, 0, sheet);
+    assert.ok(stamps.length > 0, sheet);
+    for (const [file, sx, sy, sw, sh, x, y, w, h] of stamps) {
+      assert.equal(file, sheet);
+      assert.ok([sx, sy, sw, sh, x, y, w, h].every(Number.isFinite), sheet);
+      assert.ok(sx >= 0 && sy >= 0 && sw > 0 && sh > 0 && w > 0 && h > 0, sheet);
+    }
+    assert.match(canvas.dataset.pose, /^\d+$/, sheet);
+    return canvas.dataset.pose;
+  }
+  return {canvas, sample};
+}
+
+test('every playable species loads separate standard and Radiant portraits and sheets', async () => {
+  const {art, stills, scripts, frames, tick} = fixture();
+  assert.ok(roster.length > 0);
+  assert.equal(new Set(roster).size, roster.length);
+  assert.deepEqual([...art.names], roster);
+  assert.deepEqual(scripts, [], 'opening the game should not load individual rigs');
+
+  for (const name of roster) {
+    const start = scripts.length;
+    assert.notEqual(art.portrait(name, true).src, art.portrait(name, true, false, true).src, name);
+    for (const radiant of [false, true]) {
+      const sheet = !radiant && name === 'Emberfang' ? 'assets/emberfang/poses.webp' :
+        'assets/' + (radiant ? 'radiant' : 'stills') + '/' + name.toLowerCase() + '.webp';
+      const {canvas, sample} = recorder();
+      const scanner = await stills.scanner({alt: name, dataset: {radiant: String(radiant)}}, canvas);
+      assert.equal(typeof scanner, 'function', sheet);
+      scanner(600, true);
+      const idle = sample(sheet);
+      scanner(1320);
+      assert.equal(sample(sheet), idle, sheet + ' scanner returns to idle');
+      const attacks = new Set();
+      for (const t of [0, 210, 480, 600, 880, 1150]) {
+        scanner(t);
+        attacks.add(sample(sheet));
+      }
+      assert.ok(attacks.size >= 2, sheet + ' attack needs distinct poses');
+
+      const actor = stills.training(canvas, {name, radiant});
+      await new Promise(resolve => setImmediate(resolve));
+      const poses = {};
+      for (const pose of ['idle', 'attack', 'defend', 'victory', 'defeat']) {
+        actor.play(pose);
+        const path = [];
+        for (const dt of [0, 200, 200, 200, 200, 200]) {
+          tick(dt);
+          assert.equal(canvas.hidden, false, sheet + ' ' + pose);
+          path.push(sample(sheet));
+        }
+        poses[pose] = path;
+        if (pose === 'victory' || pose === 'defeat') {
+          tick(2200);
+          assert.equal(frames.size, 0, sheet + ' should hold its final pose');
+        }
+      }
+      assert.equal(poses.idle[0], idle, sheet);
+      assert.notDeepEqual(poses.attack, poses.idle, sheet);
+      assert.notDeepEqual(poses.defend, poses.idle, sheet);
+      assert.notDeepEqual(poses.victory, poses.defeat, sheet);
+      actor.play('idle');
+      actor.destroy();
+      assert.equal(frames.size, 0, sheet);
+      assert.equal(canvas.hidden, true, sheet);
+    }
+    // Emberfang's standard scanner has a dedicated atlas and its Radiant
+    // renderer is resident. Other species request one shared script.
+    assert.equal(scripts.length - start, name === 'Emberfang' ? 0 : 1, name);
+  }
 });

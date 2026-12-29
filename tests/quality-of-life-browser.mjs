@@ -1088,6 +1088,39 @@ test("daily play distinguishes UTC barcode reset and local mission reset and ref
  }finally{await context.close();}
 });
 
+test("Squad Compare counts both types once and keeps bonuses tied to primary types",async()=>{
+ const {context,page,errors}=await fixture({count:3,width:320,height:568});
+ try{
+  await page.evaluate(()=>{
+   const roster=JSON.parse(localStorage.getItem("monsterCollection"));
+   const names=[["Prismwing","light"],["Gearmantis","metal"],["Emberfang","fire"]];
+   roster.forEach((m,i)=>Object.assign(m,{name:names[i][0],nickname:names[i][0],familyId:names[i][1],level:35}));
+   localStorage.setItem("monsterCollection",JSON.stringify(roster));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await openBattle(page);
+  const before=await saved(page);
+  const cards=page.locator("#battleMonsterSelect .battle-select-card");
+  for(const name of ["Prismwing","Gearmantis","Emberfang"]){
+   await cards.filter({hasText:name}).getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+  }
+  await page.locator("#squadOrderToggle").click();
+  await page.locator("#squadComparison summary").first().click();
+  const list=page.locator("#squadComparisonList");
+  const details=list.locator(".squad-comparison-card > p");
+  assert.match(await details.nth(0).innerText(),/Light \/ Insect/);
+  assert.match(await details.nth(1).innerText(),/Metal \/ Insect/);
+  assert.match(await details.nth(2).innerText(),/Pyro/);
+  assert.match(await list.locator(".squad-comparison-note").innerText(),/4 elemental types/);
+  assert.match(await list.locator(".squad-strength-guide").innerText(),/Three different primary types provide Elemental Balance/);
+  assert.match(await page.locator("#nextBattleStrengths").textContent(),/4 allied elements/);
+  assert.equal(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
 test("exact opponent preview and kit comparison match battle, and next battle restores the same squad without starting",async()=>{
  const {context,page,errors}=await fixture({count:3,highLevel:true,width:390});
  try{
@@ -2873,6 +2906,35 @@ test("Training Centre sets preserve practice, save medals once and isolate repla
   await start.click();
   await playSet(2);
   assert.deepEqual(await saved(page),afterReplay);
+
+  // Spend point 30 on Speed. The newly unlocked tier must accept its first
+  // personal best even though ordinary training is now disabled.
+  await page.evaluate(()=>{
+    const roster=JSON.parse(localStorage.getItem("monsterCollection"));
+    Object.assign(roster[0],{level:99,statTraining:{hp:9,attack:9,defence:9,speed:2},statPractice:{speed:0}});
+    localStorage.setItem("monsterCollection",JSON.stringify(roster));
+  });
+  await train();
+  await start.click();
+  await playSet(5);
+  const capped=await saved(page);
+  const maxed=JSON.parse(capped.collection)[0];
+  assert.equal(maxed.statTraining.speed,3);
+  assert.equal(maxed.trainingBests.speed[1],undefined);
+  assert.equal(await start.isDisabled(),true);
+  await page.locator(".training-records summary").click();
+  await page.getByRole("button",{name:/Replay Gate Rush · Advanced/}).click();
+  assert.match(await dialog.textContent(),/Record attempt only/);
+  await playSet(5);
+  await train();
+  const after=await saved(page);
+  const [trained,other]=JSON.parse(after.collection);
+  assert.equal(trained.trainingBests.speed[1].score,5);
+  assert.ok(trained.trainingBests.speed[1].ms>0);
+  assert.deepEqual(trained.statTraining,maxed.statTraining);
+  assert.deepEqual(trained.statPractice,maxed.statPractice);
+  assert.deepEqual(other,second);
+  assert.equal(after.inventory,capped.inventory);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

@@ -35,6 +35,15 @@ test("57 species mapped, 15 reachable types and matching collection filters",()=
     assert.ok(picker.includes('value="'+t+'">'+api.battleTypeNames[t]+'</option>'));
   }
 });
+test("guide, search description and BornDex counts match the playable roster",()=>{
+  const count=new Set(api.families.flatMap(f=>f.forms.map(form=>form.name))).size;
+  const guide=read("beta.html");
+  assert.ok(guide.includes(`<strong>${count}</strong><span>unique species</span>`));
+  assert.ok(guide.includes(`<strong>${types.length}</strong><span>elemental types</span>`));
+  const description=guide.match(/<meta name="description" content="([^"]+)"/)?.[1];
+  assert.ok(description?.includes(`${count} Scanborn species across ${types.length} elemental types`));
+  assert.ok(read("index.html").includes(`Discover all ${count} Scanborn across ${types.length} types`));
+});
 test("225 matchups have reciprocal strengths, resistances and neutral mirrors",()=>{
   for(const a of types){
     const row=types.map(b=>mult(a,b)).sort();

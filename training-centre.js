@@ -50,7 +50,7 @@
   }
 
   // Earn medals again on previously unlocked tiers without farming credits.
-  function records(monster, allocation, disabled, onReplay) {
+  function records(monster, allocation, disabled, onReplay, pointsExhausted = false) {
     const group = document.createElement('details');
     group.className = 'training-records';
     const summary = document.createElement('summary');
@@ -68,7 +68,8 @@
         const label = document.createElement('span');
         label.textContent = tierName(tier) + ' · ' + recordLabel(monster, key, tier);
         row.append(label);
-        if (tier < tierFor(allocation[key]) || allocation[key] === 10 || best) {
+        // The last available point can unlock a new tier with no record yet.
+        if (pointsExhausted || tier < tierFor(allocation[key]) || allocation[key] === 10 || best) {
           const replay = document.createElement('button');
           replay.type = 'button';
           replay.disabled = disabled;
@@ -82,7 +83,7 @@
     }
     summary.textContent = 'Personal bests & medals · ' + count + '/24';
     const help = document.createElement('p');
-    help.textContent = 'Passing scores earn bronze at 3, silver at 4 and gold at 5. Perfect sets also track your fastest time. Replays only improve records.';
+    help.textContent = 'Earn bronze at 3/5 on Standard and Advanced. Expert and Master require 4/5 to pass. All tiers award silver at 4/5 and gold at 5/5. Perfect sets track your fastest time. Replays only improve records.';
     summary.after(help);
     return group;
   }
