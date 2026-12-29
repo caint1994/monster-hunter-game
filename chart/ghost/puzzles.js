@@ -8,8 +8,11 @@ function randomSource(seed) {
   return Math.floor((((v^(v>>>14))>>>0)/4294967296)*n)
  }
 }
-const games=[radioGame,...rescueGames,lockGame,...echoGames,clockGame];
-const expertGames=[expertRadio,...expertRescueGames,expertLockGame,...expertEchoGames,expertClockGame];
+// A second collection can share the solver, checkpoint and UI code
+// without loading the seven ice boards or their artwork.
+const pack=typeof puzzlePack==='undefined'?null:puzzlePack;
+const games=pack?.standard??[radioGame,...rescueGames,lockGame,...echoGames,clockGame];
+const expertGames=pack?.expert??[expertRadio,...expertRescueGames,expertLockGame,...expertEchoGames,expertClockGame];
 function createBoard(id,seed,g=games[id]){
  const c=g.make(randomSource(seed)),target=g.solve(c,c.start)?.length;
  if(!target)throw Error('No solution for '+id);

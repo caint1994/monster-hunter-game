@@ -73,7 +73,16 @@ const skyreach=(()=>{
  }
  function show(page,more={}){openPanel('skyCard',{page,started:now,...more})}
  function follow(){go(objective().target)}
- const challenges=['post','vanes','tower','beacon'],entries=['letter','code','radio','answer'];
+ const entries=['letter','code','radio','answer'];
+ function investigate(n,index){
+  const p=record();
+  if(!inWind()||!wind().met||!local(stations[n])||p.step!==n)return;
+  if(n===2&&!canFlyHigh()||n===3&&!courseDone(2))return;
+  flightChallenge(index,()=>{
+   if(!local(stations[n])||p!==record()||p.step!==n)return;
+   p.step++;sound('glass');show(entries[n])
+  })
+ }
  function meet(o){
   if(!inWind()||!o||!local(o))return;
   const p=record(),a=rivals.find(a=>a.kind===o.kind&&local(a));
@@ -85,7 +94,10 @@ const skyreach=(()=>{
    if(n<p.step)return show(entries[n]);
    if(n>p.step){toast('First, '+steps[p.step].toLowerCase()+'.');return visit(stations[p.step])}
    if(n===2&&!canFlyHigh())return talk('sora',['The bells need air from both glider docks. Clear the west and east runs to open their vents.'],'To the launch',()=>go(courseDone(0)?'runEast':'runWest'));
-   return show(challenges[n],{flags:[false,true,true],notes:0,wrong:false})
+   if(n===0)return investigate(0,4);
+   if(n===1)return show('vanes',{flags:[false,true,true]});
+   if(n===2)return investigate(2,5);
+   return show('beacon')
   }
   if(caches[o.n]!==o||found(o))return;
   p.found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
@@ -93,21 +105,16 @@ const skyreach=(()=>{
  }
  function choose(i){
   const d=modal;
-  if(!inWind()||d?.type!=='skyCard'||!Number.isInteger(i)||i<0||i>2)return;
-  const p=record(),n=challenges.indexOf(d.page);
-  if(n!==p.step||!local(stations[n])||!wind().met)return;
-  if(n===1){
-   d.flags[i]=!d.flags[i];
-   if(i<2)d.flags[i+1]=!d.flags[i+1];
-   sound('small');
-   if(!d.flags.every(Boolean))return
-  }else if(n===2){
-   if(!canFlyHigh())return;
-   if(i!==[2,0,1][d.notes]){d.notes=0;d.wrong=true;return}
-   d.wrong=false;sound('small');
-   if(++d.notes<3)return
-  }else if(i!==(n===0?1:0)){d.wrong=true;return}
-  p.step++;remember(true);sound('glass');show(entries[n])
+  if(d?.type!=='skyCard'||!Number.isInteger(i)||i<0||i>2)return;
+  if(d.page==='beacon'&&i===0)return investigate(3,6);
+  if(scene!=='aerie'||d.page!=='vanes')return;
+  const p=record();
+  if(p.step!==1||!wind().met)return;
+  d.flags[i]=!d.flags[i];
+  if(i<2)d.flags[i+1]=!d.flags[i+1];
+  sound('small');
+  if(!d.flags.every(Boolean))return;
+  p.step++;remember(true);sound('glass');show('code')
  }
  function tempest(){
   if(scene!=='eye'||!courseDone(2))return;
@@ -210,15 +217,7 @@ const skyreach=(()=>{
   }
   const action=(label,fn)=>button(l,by,S,bh,replay?'Back to Flight 07':label,replay?()=>openPanel('map',{tab:3}):fn);
   const next=()=>action(objective().title,follow);
-  function options(labels){
-   const size=(S-12)/3;
-   labels.forEach((label,i)=>button(l+i*(size+6),by,size,bh,label,()=>choose(i),d.page==='vanes'&&d.flags[i]?'sea':'subtle'))
-  }
   switch(d.page){
-   case 'post':
-    art('post','Three red envelopes','SKYREACH   /   SORTING OFFICE');
-    lines('Sora  ·  “Mum always weighed her mail.”','An empty envelope weighs 7 grams.','Each brass wing adds 4 grams.',d.wrong?'Count both wings and the envelope.':'Which envelope holds the pair?');
-    options(['11 g','15 g','18 g']);break;
    case 'letter':
     art('post','Too small for the pedals');
     lines('Two brass wings fall into Sora’s palm.','“I used to stand on her boots to steer.”','A note is tucked behind the second wing.','“Follow the east wind. Ring our bells.”');
@@ -226,28 +225,26 @@ const skyreach=(()=>{
    case 'vanes':
     art('vanes','The east wind','WINDWAY   /   SIGNAL RIDGE');
     lines('Turn all three flags east  →','Each lever flips its flag and the one to its right.','The last lever only flips its own flag.','Work from left to right.');
-    options(d.flags.map((v,i)=>['Left','Centre','Right'][i]+(v?'  →':'  ←')));break;
+    d.flags.forEach((v,i)=>{
+     const size=(S-12)/3,label=['Left','Centre','Right'][i]+(v?'  →':'  ←');
+     button(l+i*(size+6),by,size,bh,label,()=>choose(i),v?'sea':'subtle')
+    });break;
    case 'code':
     art('tower','A song in the wires');
-    lines('The flags snap east. Three bells ring.','High, then low, then the middle bell.','“That’s how Mum used to call me home.”','Clear both side runs to power the tower.');
+    lines('The flags snap east. Bells ring in the wind.','“That’s how Mum used to call me home.”','The tower needs air from both glider docks.',
+     canFlyHigh()?'The vents are open. Head to the tower.':'Clear both side runs to power the tower.');
     next();break;
-   case 'tower':
-    art('tower','Call Flight 07','WINDWAY   /   SIGNAL TOWER');
-    lines('Repeat the bells from Signal Ridge.','High   ·   Low   ·   Middle',
-     [0,1,2].map(i=>i<d.notes?['High','Low','Middle'][i]:'○').join('    ·    '),
-     d.wrong?'The line went quiet. Start with High.':'Three notes open the pilot’s channel.');
-    options(['Low','Middle','High']);break;
    case 'radio':
     art('tower','A voice above the wind');
     lines('“Flight 07. I’m letting the ship go.”','“There’s a nest below the hull. I can’t land.”','“If you find the wreck, send two short lights','and one long. It knows that means home.”');
     next();break;
    case 'beacon':
     art('beacon','The cradle in the wreck','EYE OF THE STORM   /   FLIGHT 07');
-    lines('Three young Gustrel sleep in the cockpit.','A great wing shelters them from the rain.','Send the pilot’s signal. A dot is a short light.',d.wrong?'Two short lights first. Then one long.':'Which pattern means home?');
-    options(['•  •  —','—  •  •','•  —  •']);break;
+    lines('Three young Gustrel sleep in the cockpit.','A great wing shelters them from the rain.','The storm broke the beacon’s circuit.','Fix it to send the pilot’s signal.');
+    action('Repair beacon',()=>choose(0));break;
    case 'answer':
     art('beacon','The last delivery');
-    lines('Tempestalon opens its wings.','The flock lifts off towards Skyreach.','Sora spots a brass tube on its leg.',wind().read?'“It kept Mum’s log dry through all that.”':'“It’s waiting for us to take the log.”');
+    lines('Two short flashes, then one long.','Tempestalon lifts its wings. The flock flies.','Sora spots a brass tube on its leg.',wind().read?'“It kept Mum’s log dry through all that.”':'“It’s waiting for us to take the log.”');
     next();break;
    case 'guardian':
     art('beacon','Tempestalon','EYE OF THE STORM   /   GUARDIAN');

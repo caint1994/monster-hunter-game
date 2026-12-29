@@ -2,9 +2,9 @@
 
 // All collections share the full-screen dialog and the chart's input lock. Only
 // the story board may write a checkpoint or continue its own quest.
-function puzzleCollection(section,name,version,firstSeed=0){
+function puzzleCollection(section,name,version,firstSeed=0,folder=section){
  const hasTargets=firstSeed>0;
- const modes=['forest','voltage','ghost'].includes(section)?['standard','expert']:null;
+ const modes=['forest','voltage','ghost','wings'].includes(section)?['standard','expert']:null;
  function earn(record,n,mode,perfect){
   const result=record[mode];
   let changed=false;
@@ -115,7 +115,7 @@ function puzzleCollection(section,name,version,firstSeed=0){
    }
   }
   Object.defineProperty(frame,section+'Session',{value:Object.freeze(session)});
-  frame.src=section+'/index.html?v='+version;
+  frame.src=folder+'/index.html?v='+version;
   panel.showModal();
   panel.append(frame)
  }
@@ -127,3 +127,4 @@ const emberPuzzles=puzzleCollection('ember','Ember Line','20261228-ember1',8);
 const forestPuzzles=puzzleCollection('forest','Fernway & Verdant Hollow','20261228-forest1',15);
 const voltagePuzzles=puzzleCollection('voltage','Copper Heights & Stormspire','20261229-voltage1',22);
 const ghostPuzzles=puzzleCollection('ghost','Aurora Spine & Frostlock Pass','20261229-ghost1',29);
+const flightPuzzles=puzzleCollection('wings','Cloudwalk & Skyreach','20261229-wings1',36,'flight');

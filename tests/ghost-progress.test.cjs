@@ -1,10 +1,15 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const dir=path.join(__dirname,'../chart/ghost');
+// Both collections use the same two-mode host and checkpoint format.
+for(const [folder,section,chapter,badge] of [
+ ['ghost','ghost','Ghost Transmission','Gold Mastery'],
+ ['flight','wings','The Missing Flight','Gold Wings Mastery']
+]){
+const dir=path.join(__dirname,'../chart',folder);
 const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
 const scripts=Array.from(read('index.html').matchAll(/<script src="([^?"]+)/g),
- m=>new vm.Script(read(m[1]),{filename:'ghost/'+m[1]}));
+ m=>new vm.Script(read(m[1]),{filename:folder+'/'+m[1]}));
 const all=[0,1,2,3,4,5,6],six=all.slice(0,6);
 const scores=(won=[],perfect=[])=>({won:[...won],perfect:[...perfect]});
 
@@ -40,26 +45,26 @@ function mount(frame){
 }
 function journey(data={},previewMode=false){
  let frame,writes=0,advances=0,saved;
- const ghost={won:[],standard:scores(),expert:scores(),boards:{},targets:true,...data};
+ const record={won:[],standard:scores(),expert:scores(),boards:{},targets:true,...data};
  const panel={showModal(){this.open=true},close(){this.open=false},append(f){frame=f},setAttribute(){}};
  const document={createElement(){return {focus(){},remove(){}}},getElementById(id){
   return id==='harbourPanel'?panel:{querySelector(){return {}}}
  }};
- const ctx={document,progress:{field:{seed:12345},ghost},chartHost:{},screenEl:{focus(){}},previewMode,lastTime:1,modal:null,
-  remember(){writes++;saved=JSON.stringify(ghost)},openPanel(type){ctx.modal={type}},closePanel(){ctx.modal=null},draw(){}};
- const host=vm.runInNewContext(read('../harbour.js')+'\nghostPuzzles',ctx);
- return {ghost,host,get writes(){return writes},get advances(){return advances},get session(){return frame.ghostSession},
+ const ctx={document,progress:{field:{seed:12345},[section]:record},chartHost:{},screenEl:{focus(){}},previewMode,lastTime:1,modal:null,
+  remember(){writes++;saved=JSON.stringify(record)},openPanel(type){ctx.modal={type}},closePanel(){ctx.modal=null},draw(){}};
+ const host=vm.runInNewContext(read('../harbour.js')+'\n'+folder+'Puzzles',ctx);
+ return {record,host,get writes(){return writes},get advances(){return advances},get session(){return frame[section+'Session']},
   load(){return journey(JSON.parse(saved),previewMode)},
   open(n){
    frame=null;
    if(n===undefined)host.practice();else host.open(n,()=>advances++);
-   assert.ok(frame?.ghostSession);
-   assert.match(frame.src,/^ghost\/index\.html/);
+   assert.ok(frame?.[section+'Session']);
+   assert.ok(frame.src.startsWith(folder+'/index.html?'));
    return mount(frame)
   }}
 }
 
-test('Aurora Spine and Frostlock Pass · checkpoints resume both modes and commit the quest only once',()=>{
+test(chapter+' · checkpoints resume both modes and commit the quest only once',()=>{
  for(const i of all){
   const a=journey(),g=a.open(i);
   assert.equal(g.mode,'standard');
@@ -75,7 +80,7 @@ test('Aurora Spine and Frostlock Pass · checkpoints resume both modes and commi
   const expert=g.state;
   g.by('list').onclick();
   assert.equal(a.advances,0);assert.equal(a.host.done(i),false);
-  assert.ok(a.ghost.boards[i].length<=4096);
+  assert.ok(a.record.boards[i].length<=4096);
   const b=a.load(),h=b.open(i);
   assert.equal(h.mode,'expert');assert.equal(h.state,expert);
   h.by('standard').onclick();assert.equal(h.state,standard);h.undo();assert.equal(h.state,start);
@@ -89,16 +94,16 @@ test('Aurora Spine and Frostlock Pass · checkpoints resume both modes and commi
   assert.ok(k.solve());k.choose('return');k.exit();
   c.session.finish({standard:true,expert:true});
   assert.equal(c.advances,1);assert.equal(c.host.flags(),2);
-  assert.deepEqual(c.ghost.won,[i]);assert.equal(c.ghost.boards[i],undefined);
-  for(const m of ['standard','expert'])assert.deepEqual(c.ghost[m],scores([i],[i]))
+  assert.deepEqual(c.record.won,[i]);assert.equal(c.record.boards[i],undefined);
+  for(const m of ['standard','expert'])assert.deepEqual(c.record[m],scores([i],[i]))
  }
 });
 
-test('Ghost Transmission · a guided step remains assisted across undo and reload, without affecting the other mode',()=>{
+test(chapter+' · a guided step remains assisted across undo and reload, without affecting the other mode',()=>{
  for(const i of all){
   const a=journey(),g=a.open(i);
   g.by('expert').onclick();g.by('target').onclick();g.choose('toggle');
-  assert.equal(a.ghost.targets,false);
+  assert.equal(a.record.targets,false);
   g.by('hint').onclick();g.choose('step');g.undo();g.by('standard').onclick();
   assert.equal(g.here().guided,false);
   g.by('expert').onclick();g.exit();
@@ -107,12 +112,12 @@ test('Ghost Transmission · a guided step remains assisted across undo and reloa
   assert.doesNotMatch(h.by('target').innerHTML,/Target/);
   assert.ok(h.solve());assert.equal(h.here().perfect,false);
   h.choose('standard');h.by('list').onclick();
-  assert.equal(b.advances,1);assert.deepEqual(b.ghost.expert,scores([i]));
-  assert.deepEqual(b.ghost.standard,scores());assert.equal(b.host.flags(),0)
+  assert.equal(b.advances,1);assert.deepEqual(b.record.expert,scores([i]));
+  assert.deepEqual(b.record.standard,scores());assert.equal(b.host.flags(),0)
  }
 });
 
-test('Ghost Transmission · practice opens all 14 challenges without touching story checkpoints',()=>{
+test(chapter+' · practice opens all 14 challenges without touching story checkpoints',()=>{
  const a=journey({won:[3],standard:scores([3]),boards:{4:'pending'}});
  const g=a.open();
  assert.equal(g.by('pop').dataset.kind,'menu');
@@ -124,16 +129,16 @@ test('Ghost Transmission · practice opens all 14 challenges without touching st
  g.by('master').onclick();g.choose('st3');assert.equal(g.page,3);assert.equal(g.mode,'standard');
  assert.ok(!g.here().perfect);assert.ok(g.here().won);
  g.by('list').onclick();g.choose('return');
- assert.equal(a.advances,0);assert.deepEqual(a.ghost.won,[3]);assert.equal(a.host.flags(),1);
- assert.deepEqual(a.ghost.expert,scores([3],[3]));assert.deepEqual(a.ghost.boards,{4:'pending'})
+ assert.equal(a.advances,0);assert.deepEqual(a.record.won,[3]);assert.equal(a.host.flags(),1);
+ assert.deepEqual(a.record.expert,scores([3],[3]));assert.deepEqual(a.record.boards,{4:'pending'})
 });
 
-test('Ghost Transmission · only the last distinct flag unlocks Gold Mastery, which persists after shuffle and reload',()=>{
+test(chapter+' · only the last distinct flag unlocks mastery, which persists after shuffle and reload',()=>{
  for(const m of ['standard','expert']){
   const a=journey({won:all,standard:scores(all,all),expert:scores(all,all),[m]:scores(six,six)});
   const g=a.open();
   assert.equal(a.host.flags(),13);assert.equal(a.host.mastered(),false);
-  assert.match(g.content,/13 \/ 14/);assert.doesNotMatch(g.content,/mastery earned/);
+  assert.ok(g.content.includes(badge));assert.match(g.content,/13 \/ 14/);assert.doesNotMatch(g.content,/mastery earned/);
   g.choose(m);g.choose('go6');g.by('hint').onclick();g.choose('solve');
   assert.equal(a.host.flags(),13);assert.doesNotMatch(g.content,/mastery earned/);
   g.choose('retry');g.by('target').onclick();g.choose('toggle');
@@ -148,7 +153,7 @@ test('Ghost Transmission · only the last distinct flag unlocks Gold Mastery, wh
  }
 });
 
-test('Ghost Transmission · practice before a story clear and chapter previews cannot earn flags',()=>{
+test(chapter+' · practice before a story clear and chapter previews cannot earn flags',()=>{
  for(const preview of [false,true]){
   const won=preview?all:six;
   const a=journey({won,standard:scores(won,six),expert:scores(won,six)},preview);
@@ -160,10 +165,10 @@ test('Ghost Transmission · practice before a story clear and chapter previews c
  }
 });
 
-test('Ghost Transmission · the last story puzzle can unlock Gold Mastery in both modes before returning',()=>{
+test(chapter+' · the last story puzzle can unlock mastery in both modes before returning',()=>{
  const a=journey({won:[...six],standard:scores(six,six),expert:scores(six,six)});
  const g=a.open(6);
- assert.ok(g.solve());assert.match(g.content,/13 \/ 14/);
+ assert.ok(g.solve());assert.ok(g.content.includes(badge));assert.match(g.content,/13 \/ 14/);
  g.choose('expert');assert.ok(g.solve());assert.match(g.content,/mastery earned/);
  assert.equal(a.host.mastered(),false);
  const b=a.load(),h=b.open(6);
@@ -171,7 +176,7 @@ test('Ghost Transmission · the last story puzzle can unlock Gold Mastery in bot
  assert.equal(b.advances,1);assert.equal(b.load().host.mastered(),true)
 });
 
-test('Ghost Transmission · duplicate, invalid and stale replay credits cannot grant mastery',()=>{
+test(chapter+' · duplicate, invalid and stale replay credits cannot grant mastery',()=>{
  const a=journey({won:all,standard:scores(all,all),expert:scores(all,[...six,5,5,9])});
  assert.equal(a.host.flags(),13);assert.equal(a.host.mastered(),false);
  const g=a.open(),session=a.session;
@@ -183,15 +188,17 @@ test('Ghost Transmission · duplicate, invalid and stale replay credits cannot g
  assert.equal(a.host.mastered(),true);assert.equal(a.writes,1);assert.equal(a.advances,0)
 });
 
-test('Rescue Radio · finishing over target advances the quest, and a later perfect replay improves only the flag',()=>{
- const a=journey(),g=a.open(0);
+test(chapter+' · finishing over target advances the quest, and a later perfect replay improves only the flag',()=>{
+ const radio=folder==='ghost'?0:3;
+ const a=journey(),g=a.open(radio);
  const start=g.state;
  g.click('p0');g.click('m0');assert.equal(g.state,start);assert.equal(g.used,2);
  assert.ok(g.solve());assert.equal(g.used,g.here().target+2);
- g.choose('return');assert.equal(a.advances,1);assert.equal(a.host.done(0),true);
+ g.choose('return');assert.equal(a.advances,1);assert.equal(a.host.done(radio),true);
  assert.equal(a.host.flags(),0);
  const b=a.load(),h=b.open();
- h.choose('go0');assert.ok(h.solve());h.exit();
+ h.choose('go'+radio);assert.ok(h.solve());h.exit();
  assert.equal(b.advances,0);assert.equal(b.load().host.flags(),1);
- assert.deepEqual(b.ghost.won,[0]);assert.deepEqual(b.ghost.standard,scores([0],[0]))
+ assert.deepEqual(b.record.won,[radio]);assert.deepEqual(b.record.standard,scores([radio],[radio]))
 });
+}

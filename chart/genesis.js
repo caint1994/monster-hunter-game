@@ -1851,7 +1851,7 @@ function dualPuzzleRecords(h,cleared=[]){
  return {won,boards,targets,standard:results(standard,h?.standard),expert:results(expert,h?.expert)}
 }
 function fresh(){
- return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1953,7 +1953,16 @@ function readProgress(){
   const ghost=dualPuzzleRecords(data.ghost,[
    spine>=2,spine>=4,spine>=6,spine>=7,echo>=2,echo>=3,echo>=4||tuned
   ]);
-  return {moon,reef,ember,forest,voltage,ghost,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  // Planning the Crosswind route and flying it are separate steps. A
+  // player may leave at the launch ramp with a completed navigation board.
+  const cloud=roads.cloud.step,flight=wind.flight.step;
+  const planned=cloud===4&&(roads.won.includes(6)||roads.beaten[6]>=3)&&
+   Array.isArray(data.wings?.won)&&data.wings.won.includes(1)&&
+   ['standard','expert'].some(m=>Array.isArray(data.wings[m]?.won)&&data.wings[m].won.includes(1));
+  const wings=dualPuzzleRecords(data.wings,[
+   cloud>=2,cloud>=5||planned,cloud>=4,cloud>=6,flight>=1,flight>=3,flight>=4
+  ]);
+  return {moon,reef,ember,forest,voltage,ghost,wings,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
