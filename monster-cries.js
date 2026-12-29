@@ -18,6 +18,13 @@
     Solotl:[[11.455,1.74],[13.38,1.93]],
     Brontide:[[15.495,1.825],[17.505,1.96]],
   };
+  const batch68={
+    Spirlock:[[0.185,1.84],[2.21,1.96]],
+    Skirmusk:[[4.355,1.76],[6.3,1.94]],
+    Aureign:[[8.425,1.97],[10.58,2.08]],
+    Orcaldera:[[12.845,2.055],[15.085,2.25]],
+    Pangavolt:[[17.52,2.055],[19.76,2.36]],
+  };
   const clips={
     Emberfang:[[0.16,1.355625],[0.16,1.412625]],
     Blazetail:[[1.700625,1.6659792],[1.757625,1.675]],
@@ -77,11 +84,12 @@
     Wreckhelm:[[96.4622292,1.6985833],[101.65075,1.5879375]],
     Hypnook:[[98.3458125,1.520625],[103.4236875,1.6400208]],
     ...additions,
-    ...batch63
+    ...batch63,
+    ...batch68
   };
   const files=["assets/sfx/monster-cries-standard-v1.mp3","assets/sfx/monster-cries-radiant-v1.mp3","assets/sfx/monster-cries-five-v1.mp3",
-    "assets/sfx/monster-cries-063-067-v1.mp3"];
-  const bankFor=(name,form)=>Object.hasOwn(batch63,name)?3:Object.hasOwn(additions,name)?2:form;
+    "assets/sfx/monster-cries-063-067-v1.mp3","assets/sfx/monster-cries-068-072-v1.mp3"];
+  const bankFor=(name,form)=>Object.hasOwn(batch68,name)?4:Object.hasOwn(batch63,name)?3:Object.hasOwn(additions,name)?2:form;
   const ends=files.map(()=>0);
   for(const [name,pair] of Object.entries(clips)){
     pair.forEach(([offset,length],form)=>{

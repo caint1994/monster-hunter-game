@@ -10,7 +10,9 @@
     Sicklecap:'sicklecap', Phantarc:'phantarc', Spartant:'spartant',
     Ginkata:'ginkata', Wickid:'wickid',
     Tundrum:'tundrum', Maplance:'maplance', Galemur:'galemur',
-    Solotl:'solotl', Brontide:'brontide'
+    Solotl:'solotl', Brontide:'brontide',
+    Spirlock:'spirlock', Skirmusk:'skirmusk', Aureign:'aureign',
+    Orcaldera:'orcaldera', Pangavolt:'pangavolt'
   });
   // Full-size dimensions, with the same aspect ratio in each 420px thumbnail.
   // Maplance and Galemur retain the complete source art on transparent margins.

@@ -33,6 +33,22 @@
   // Each Surge has a fixed choreography. Positive offsets follow the opening
   // animation. Zero and negative offsets track the final contact frame.
   const surges={
+    Spirlock:['Memory Vault','psychic',
+      ['lock',280,.34,1.07,-1],['gear',560,.35,1.21,-.84],['lock',840,.39,1.23,-.67],['gear',1120,.42,1.36,-.53],
+      ['snap',1420,.47,1.04,-.29],['charge',-490,.41,1.39,.24],['psychic',0,.64,.92,1],['lock',0,.47,.71,.79]],
+    Skirmusk:['Last Warning','warrior',
+      ['strike',57,.4,.76,-1],['toxic',295,.38,.97,-.74],['rumble',598,.36,1.04,-.45],
+      ['swipe',-624,.41,1.41,-.18],['dash',-291,.57,1.12,.35],['crack',0,.72,.91,1],['strike',0,.57,.78,.73]],
+    Aureign:['Sovereign Gale','wind',
+      ['bell',79,.36,1.26,-1],['wind',389,.38,1.17,-.75],['wing',786,.45,.98,-.44],
+      ['light',-771,.48,1.21,-.2],['gust',-268,.53,1.14,.39],['wind',0,.65,.89,1],['heal',0,.48,1.26,-.92]],
+    Orcaldera:['Caldera Breach','fire',
+      ['ping',70,.32,1.32,-1],['bubble',320,.41,1.37,-.88],['ping',570,.37,1.51,-.62],
+      ['water',810,.53,.84,-.17],['rumble',-690,.45,.82,.44],['fire',0,.76,.94,1],['wave',0,.54,1.19,.73]],
+    Pangavolt:['Closed Circuit','electric',
+      ['snap',100,.37,.87,-1],['gear',315,.35,1.02,-.9],['snap',510,.38,1.16,-.81],['gear',680,.39,1.27,-.73],
+      ['snap',815,.42,1.4,-.67],['charge',906,.49,.92,-.57],['slam',-330,.52,.79,-.16],
+      ['thunder',0,.71,.95,1],['metal',0,.57,.88,.76]],
     Tundrum:['Avalanche Encore','frost',
       ['slam',54,.44,.73,-1],['frost',303,.39,1.17,-.78],['rumble',685,.38,.98,-.4],
       ['slam',-683,.48,.8,.13],['crack',-285,.42,1.04,.32],['slam',0,.67,.72,1],['frost',0,.51,1.21,.81]],
@@ -295,6 +311,8 @@
   // Family special abilities have their own lead and follow-through, including
   // support skills that don't damage anyone or change the active monster's HP.
   const specials={
+    "Vault Seal":["lock","guard"],"Parting Shot":["swipe","toxic"],"First Light":["bell","strike"],
+    "Pressure Roll":["water","slam"],"Plate Reset":["metal","guard"],
     "Icebound Heart":["frost","guard"],"Snap Turn":["wing","slice"],"Vanishing Act":["gust","suction"],
     "Kindled Chorus":["ember","heal"],"Breaker Roll":["wave","strike"],
     "Switchback":["slice","frost"],"Grave Dive":["wing","thunder"],"Shield Lock":["metal","guard"],
@@ -441,9 +459,64 @@
   // lengths are in seconds. Both forms use the same cuts, so a hit always
   // lands at 340 ms (2050 ms for cinematic Surges). Shared preview tracks
   // for Sicklecap and Phantarc need only one download per species.
-  // Species 063–067 also have five reaction cues appended to each move
+  // Species 063–072 also have five reaction cues appended to each move
   // bank. Their indices match the stills player, distinct from move keys.
   const performances={
+    Spirlock:{split:true,slots:{
+      physical:["Bolt Ram",0.143,1.088],energy:["Mind Tumbler",1.374,1.21],jab:["Quick Jab",2.727,0.746],
+      slam:["Surge Slam",3.616,1.171],breaker:["Rift Breaker",4.93,0.958],spark:["Signal Tap",6.031,0.921],
+      wave:["Energy Ripple",7.095,1.09],cleave:["Razor Arc",8.328,1.322],dash:["Flash Strike",9.793,0.718],
+      breach:["Lockpick",10.654,0.979],rush:["Pulse Rush",11.776,0.932],special:["Vault Seal",12.851,1.518],
+      burst:["Recall Pulse",14.512,1.414],crash:["Titan Crash",16.069,1.373],surge:["Memory Vault",17.585,3.61],
+      guard:["Guard",21.338,1.076],role:["Fortify",22.557,1.213]
+    },reactions:{
+      0:["Idle",23.913,1.872],17:["Taking damage",25.928,0.754],18:["Healing",26.825,1.138],
+      19:["Victory",28.106,2.037],20:["Defeat",30.286,1.708]
+    }},
+    Skirmusk:{split:true,slots:{
+      physical:["Paw Clout",0.143,1.083],energy:["Musk Spray",1.369,1.26],jab:["Quick Jab",2.772,0.839],
+      slam:["Surge Slam",3.754,1.087],breaker:["Rift Breaker",4.984,1.077],spark:["Signal Tap",6.204,0.975],
+      wave:["Energy Ripple",7.322,1.011],cleave:["Razor Arc",8.476,1.276],dash:["Switchpaw",9.895,0.919],
+      breach:["Guard Split",10.957,1.06],rush:["Heel Hook",12.16,1.109],special:["Parting Shot",13.412,1.371],
+      burst:["Resonance Burst",14.926,1.534],crash:["Titan Crash",16.603,1.399],surge:["Last Warning",18.145,3.722],
+      guard:["Guard",22.01,1.127],role:["Signal Jam",23.28,1.196]
+    },reactions:{
+      0:["Idle",24.619,1.833],17:["Taking damage",26.595,0.762],18:["Healing",27.5,1.154],
+      19:["Victory",28.797,1.936],20:["Defeat",30.876,1.708]
+    }},
+    Aureign:{split:true,slots:{
+      physical:["Crown Strike",0.143,1.136],energy:["Sunstream",1.422,1.24],jab:["Quick Jab",2.805,0.709],
+      slam:["Surge Slam",3.657,1.132],breaker:["Rift Breaker",4.932,1.005],spark:["Signal Tap",6.08,1.058],
+      wave:["Energy Ripple",7.281,1.045],cleave:["Razor Arc",8.469,1.274],dash:["Dawn Dash",9.886,0.891],
+      breach:["Guard Split",10.92,1.103],rush:["Sky Relay",12.166,1.23],special:["First Light",13.539,1.329],
+      burst:["Resonance Burst",15.011,1.345],crash:["Titan Crash",16.499,1.431],surge:["Sovereign Gale",18.073,3.802],
+      guard:["Guard",22.018,1.223],role:["Team Heal",23.384,1.382]
+    },reactions:{
+      0:["Idle",24.909,1.701],17:["Taking damage",26.753,0.773],18:["Healing",27.669,1.21],
+      19:["Victory",29.022,1.995],20:["Defeat",31.16,1.641]
+    }},
+    Orcaldera:{split:true,slots:{
+      physical:["Furnace Fang",0.143,1.325],energy:["Scalding Jet",1.611,1.288],jab:["Quick Jab",3.042,0.739],
+      slam:["Surge Slam",3.924,1.012],breaker:["Rift Breaker",5.079,1.054],spark:["Signal Tap",6.276,0.926],
+      wave:["Energy Ripple",7.345,1.045],cleave:["Razor Arc",8.533,1.028],dash:["Flash Strike",9.704,0.786],
+      breach:["Faultline Bite",10.633,1.066],rush:["Pulse Rush",11.842,0.933],special:["Pressure Roll",12.918,1.191],
+      burst:["Resonance Burst",14.252,1.328],crash:["Trenchfall",15.723,1.351],surge:["Caldera Breach",17.217,3.687],
+      guard:["Guard",21.047,1.076],role:["Power Strike",22.266,1.017]
+    },reactions:{
+      0:["Idle",23.426,1.925],17:["Taking damage",25.494,0.807],18:["Healing",26.444,1.159],
+      19:["Victory",27.746,2.03],20:["Defeat",29.919,1.832]
+    }},
+    Pangavolt:{split:true,slots:{
+      physical:["Quarry Claw",0.143,1.256],energy:["Arc Lash",1.542,1.094],jab:["Quick Jab",2.779,0.707],
+      slam:["Surge Slam",3.629,0.936],breaker:["Rift Breaker",4.708,1.124],spark:["Dynamo Tap",5.975,0.994],
+      wave:["Energy Ripple",7.112,1.06],cleave:["Razor Arc",8.315,1.021],dash:["Flash Strike",9.479,0.866],
+      breach:["Guard Split",10.488,0.947],rush:["Relay Guard",11.578,1.279],special:["Plate Reset",13.0,1.444],
+      burst:["Resonance Burst",14.587,1.222],crash:["Titan Crash",15.952,1.439],surge:["Closed Circuit",17.534,3.486],
+      guard:["Guard",21.163,1.147],role:["Fortify",22.453,1.347]
+    },reactions:{
+      0:["Idle",23.943,1.699],17:["Taking damage",25.785,0.65],18:["Healing",26.578,1.093],
+      19:["Victory",27.814,2.037],20:["Defeat",29.994,1.807]
+    }},
     Tundrum:{split:true,slots:{
       physical:["Rime Knuckle",0.15,0.92],energy:["War Drum",1.22,1.02],jab:["Quick Jab",2.39,0.71],
       slam:["Surge Slam",3.25,1.04],breaker:["Rift Breaker",4.44,0.78],spark:["Signal Tap",5.37,0.82],

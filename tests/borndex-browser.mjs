@@ -34,16 +34,16 @@ try{
  });
  const cries=()=>p.evaluate(()=>window.__dexCries);
  await p.locator('#bestiaryList .dex-card').first().waitFor();
- assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 67 discovered');
+ assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 72 discovered');
  assert.equal(await p.locator('.dex-type-section').count(),15);
  assert.equal(await p.locator('button[aria-label="Open Riptalon journal"]').count(),2);
  const snapshot=()=>p.evaluate(()=>Object.fromEntries(['monsterBestiary','monsterCollection','monsterInventory','monsterRewardBarcodes','monsterDiscoveryExpansion'].map(k=>[k,localStorage.getItem(k)])));
  const before=await snapshot();
- for(const [type,count] of [['insect',5],['warrior',5]]){
+ for(const [type,count] of [['insect',5],['warrior',6]]){
   await p.locator('#bestiaryType').selectOption(type);
   assert.equal(await p.locator('.dex-type-section').count(),1);
   assert.equal(await p.locator('.dex-card.locked').count(),count);
-  assert.doesNotMatch(await p.locator('#bestiaryList').innerText(),/Gearmantis|Prismwing|Knockturn|Spartant|Wickid|Ginkata|Maplance|Galemur|Tundrum|Solotl|Brontide/);
+  assert.doesNotMatch(await p.locator('#bestiaryList').innerText(),/Gearmantis|Prismwing|Knockturn|Spartant|Wickid|Ginkata|Maplance|Galemur|Tundrum|Solotl|Brontide|Spirlock|Skirmusk|Orcaldera|Pangavolt|Aureign/);
  }
  await p.locator('#bestiaryType').selectOption('water');
  assert.equal(await p.locator('.dex-type-section').count(),1);

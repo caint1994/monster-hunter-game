@@ -21,7 +21,12 @@ const roster = {
   Maplance: ["Needle Pass","Maple Volley","Crosswind Cut","Slipstream","Snap Turn","Falling Crown","Power Strike"],
   Galemur:  ["Gale Heel","Echo Palm","False Step","Ringtail Sweep","Vanishing Act","Cyclone Heist","Signal Jam"],
   Solotl:   ["Cinder Tap","Halo Flare","Warm Current","Beacon Rush","Kindled Chorus","Solar Sanctuary","Team Heal"],
-  Brontide: ["Wake Slice","Volt Whistle","Crest Dash","Storm Siphon","Breaker Roll","Riptide Blitz","Power Strike"]
+  Brontide: ["Wake Slice","Volt Whistle","Crest Dash","Storm Siphon","Breaker Roll","Riptide Blitz","Power Strike"],
+  Spirlock: ["Bolt Ram","Mind Tumbler","Lockpick","Recall Pulse","Vault Seal","Memory Vault","Fortify"],
+  Skirmusk: ["Paw Clout","Musk Spray","Switchpaw","Heel Hook","Parting Shot","Last Warning","Signal Jam"],
+  Aureign:  ["Crown Strike","Sunstream","Dawn Dash","Sky Relay","First Light","Sovereign Gale","Team Heal"],
+  Orcaldera:["Furnace Fang","Scalding Jet","Faultline Bite","Trenchfall","Pressure Roll","Caldera Breach","Power Strike"],
+  Pangavolt:["Quarry Claw","Arc Lash","Dynamo Tap","Relay Guard","Plate Reset","Closed Circuit","Fortify"]
 };
 function dimensions(url){
   const b=read(url);
@@ -200,3 +205,23 @@ for(const [name,titles] of Object.entries(roster)){
     assert.deepEqual(actors.map(a=>a.art.layer.dataset.move),['Victory','Defeat']);
   });
 }
+
+test("Memory Vault returns shards in proportion to Signal actually stolen",async()=>{
+  for(const radiant of [false,true]){
+    for(const [amount,count] of [[0,0],[1,1],[10,2],[25,5]]){
+      const a=arena("Spirlock"),[actor,other]=radiant?[...a.actors].reverse():a.actors;
+      await a.window.ScanbornArtwork.loadMotion("Spirlock");
+      a.tick(0);
+      const g=actor.art.layer.getContext(),radial=g.createRadialGradient;
+      let shards=0;
+      g.createRadialGradient=(...args)=>{
+        if(args[5]===34)shards++; // One glow per returning shard.
+        return radial(...args);
+      };
+      assert.ok(a.window.scanbornSurges.play("Spirlock","Memory Vault",actor,other,null,()=>{},amount));
+      a.tick(2590); // All five paths overlap here.
+      assert.equal(shards,count);
+      a.finish();
+    }
+  }
+});

@@ -138,7 +138,7 @@ function sample(p,ms){
   else{p.index=0;p.at=now();p.from=0;p.cinema=false;t=0}
  }
  // Rigs with separate moving parts and shadow doubles reuse their decoded sheet.
- const pose=r.frame(r.moves[p.index],t,p.g,p.draw,p.index,p.sheet);
+ const pose=r.frame(r.moves[p.index],t,p.g,p.draw,p.index,p.sheet,p.signalTaken);
  // Both forms can share this registration. Swap the two paint passes only
  // after selecting a normal pose, outside the Radiant adapter.
  if(pose.ownEffects||r.radiant||!w.ScanbornNormalFX)return pose;
@@ -148,7 +148,8 @@ function sample(p,ms){
 // Include the final afterimage of a dash on wide fields.
 const rearReach={
  Sicklecap:212,Phantarc:230,Spartant:242,Ginkata:234,Wickid:254,
- Tundrum:240,Maplance:296,Galemur:330,Solotl:306,Brontide:284
+ Tundrum:240,Maplance:296,Galemur:330,Solotl:306,Brontide:284,
+ Spirlock:266,Skirmusk:304,Aureign:260,Orcaldera:250,Pangavolt:260
 };
 function paint(p,clock){
  if(p.pending&&clock>=p.pending.at){Object.assign(p,p.pending);p.pending=null}
@@ -267,10 +268,12 @@ function finish(winner,loser){
   if(p&&art===p.art)start(p,i,650);
  }
 }
-function surge(name,source,done){
+function surge(name,source,done,signalTaken){
  const p=mount(source);
  if(!p||p.rig.name!==name||!p.sheet?.naturalWidth||p.failed||!start(p,15,0,0,true))return false;
  p.signatureUntil=now()+3600;
+ // Memory Vault shows one returning shard for every five Signal taken.
+ p.signalTaken=Number.isFinite(signalTaken)?Math.max(0,Math.min(25,signalTaken)):undefined;
  let ended=false,sound;
  try{sound=w.ScanbornBattleAudio?.play({kind:'surge',monster:name,radiant:!!p.rig.radiant,side:p.side===1?'enemy':'player',type:source.dataset?.element,delay:2050});}catch{}
  function end(){
@@ -285,9 +288,9 @@ function surge(name,source,done){
  return true;
 }
 const originalSurge=w.scanbornSurges?.play;
-if(originalSurge)w.scanbornSurges.play=function(name,title,source,target,audio,done){
+if(originalSurge)w.scanbornSurges.play=function(name,title,source,target,audio,done,signalTaken){
  if(!registry.has(name)&&!variants.has(name))return originalSurge.apply(this,arguments);
- return surge(name,source,done);
+ return surge(name,source,done,signalTaken);
 };
 function overlay(g,source,target,title){
  const img=source?.querySelector?.('.creature-artwork')?.querySelector?.('img');
@@ -330,7 +333,7 @@ async function closeUp(img,canvas){
   return {k,detail,x:f.x+(width/2-(f.rightInset??width/2)),y:f.y+146-height/2,width,height,sw,sh,
     sx:k%5*448+3,sy:Math.floor(k/5)*448+3};
  }
- const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx','Phantarc','Wickid','Maplance','Brontide'].includes(name);
+ const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx','Phantarc','Wickid','Maplance','Brontide','Orcaldera'].includes(name);
  const size=512,scale=(name==="Zephyris"?380:411)/Math.max(ref.width,ref.height);
  // The impact accent is drawn only at contact. It leaves no trail in idle.
  const element=img.parentElement?.className.match(/type-([a-z]+)/)?.[1];

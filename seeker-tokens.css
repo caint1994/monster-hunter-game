@@ -257,3 +257,16 @@
 }
 #battleArena #stBattleBoost:not([hidden]) + h3 {display:none}
 .scanborn-large-text #battleArena #stBattleBoost:not([hidden]) {font-size:15px}
+
+/* Both the scanner bonus and the shop point to the same awakening item. */
+.sovereign-feather { max-width:100%; object-fit:contain; filter:drop-shadow(0 2px 6px #bd88ff66) }
+#stFeatherState { color:#a6fbe2; font-weight:700 }
+.sovereign-bonus:not([hidden]), .inventory-card.sovereign-card {
+  display:grid; grid-template-columns:56px minmax(0,1fr); align-items:center; gap:10px;
+  padding:14px; border:1px solid #ac88f2; border-radius:16px;
+  background:linear-gradient(110deg,#352259,#151633 80%); color:#f9f6ff; text-align:left;
+}
+.inventory-card.sovereign-card img { width:56px; height:72px }
+.inventory-card.sovereign-card small { display:block; line-height:1.45; color:#efe7ff; margin-top:4px }
+.inventory-card.sovereign-card button { grid-column:1/-1; margin:0; min-height:44px }
+.sovereign-bonus strong,.sovereign-card strong { color:#ffe4a0 }

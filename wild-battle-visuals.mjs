@@ -219,7 +219,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         cosmetic(()=>win.scanbornReactions?.finish(winnerArt,loserArt));
     }else removeActions();
   }
-  function draw(event,requested){
+  function draw(event,requested,before){
     if(!attached||!stage.isConnected||doc.hidden)return;
     const side=event.side,targetSide=event.self?side:other(side),source=hosts[side],target=hosts[targetSide];
     const actor=current[side]?.monster;
@@ -227,7 +227,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
     cosmetic(()=>win.ScanbornTransitions?.message(actor.name+" · "+move));
     const log=doc.getElementById("battleLog");if(log)log.textContent=actor.name+" · "+move+(event.damage?" · "+event.damage+" damage":event.healed?" · "+event.healed+" HP restored":"");
-    const signature=event.signature&&!reduced()&&cosmetic(()=>surge?.(actor.name,move,source,target,()=>{}));
+    const signature=event.signature&&!reduced()&&cosmetic(()=>surge?.(actor.name,move,source,target,()=>{},Math.min(25,safeNumber(before.enemySignal),100-safeNumber(before.playerSignal))));
     const active=!signature&&!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
     const delay=signature?2700:active?340:0;
     // The server returns display titles for field actions and tactics. Recover
@@ -303,7 +303,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
           const event=events[index++];
           const perform=()=>{
             if(attached&&stage.isConnected&&!doc.hidden){
-              cosmetic(()=>draw(event,requested));
+              cosmetic(()=>draw(event,requested,before));
               const action=result.action;
               const intermediate=event.side==="player"?action?.playerAction||action:action?.enemyAction;
               const frame=index===events.length?after:intermediate?.state;

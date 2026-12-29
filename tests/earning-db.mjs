@@ -129,23 +129,23 @@ export async function checkEarning({check,owner,ids,asUser,rpc,snapshot}) {
       await owner.query(`update community_hunts.schedule set starts_at=(${today}-8)::timestamp at time zone 'UTC',goal=2`);
       const submit=(user,barcode)=>asUser(user,async c=>(await c.query(
         'select public.contribute_community_hunt($1) as outcome',[barcode])).rows[0].outcome);
-      // Week 1 is Fire. Wickid uses Earth while Solotl and Phantarc use Fire in this four-type mode.
-      assert.equal(await submit('bob','0299770004015'),'ineligible');
-      assert.equal(await submit('bob','0299770006996'),'counted');
+      // Week 1 is Fire. Wickid uses Earth while Solotl, Phantarc and Orcaldera use Fire in this four-type mode.
+      assert.equal(await submit('bob','0299770000994'),'ineligible');
+      assert.equal(await submit('bob','0299770000062'),'counted');
       await owner.query(`insert into private.scanner_random_receipts(user_id,barcode,scan_day,request_id,reward_code)
-        values ($1,'5912340003502',${today},gen_random_uuid(),'0299770006996'),
-               ($2,'5912340003502',${today}-8,gen_random_uuid(),'0299770007214')`,[ids.bob,ids.alice]);
+        values ($1,'5912340003502',${today},gen_random_uuid(),'0299770000062'),
+               ($2,'5912340003502',${today}-8,gen_random_uuid(),'0299770000031')`,[ids.bob,ids.alice]);
       assert.equal((await claim('community',0,randomUUID(),'bob')).status,'unavailable');
       assert.equal(await submit('alice','5912340003502'),'counted');
       assert.equal((await claim('community',0)).status,'unavailable');
       assert.equal((await claim('community',0,randomUUID(),'bob')).balance,25);
       await owner.query(`insert into private.scanner_random_receipts(user_id,barcode,scan_day,request_id,reward_code)
-        values ($1,'5912340003502',${today},gen_random_uuid(),'0299770007573')`,[ids.alice]);
+        values ($1,'5912340003502',${today},gen_random_uuid(),'0299770001007')`,[ids.alice]);
       assert.equal((await claim('community',0)).balance,25);
       assert.equal((await claim('community',1)).status,'unavailable');
     } finally {
       await owner.query('update community_hunts.schedule set starts_at=$1,goal=$2',[schedule.starts_at,schedule.goal]);
-      await owner.query("delete from community_hunts.discoveries where week_number=1 and barcode in ('0299770006996','5912340003502')");
+      await owner.query("delete from community_hunts.discoveries where week_number=1 and barcode in ('0299770000062','5912340003502')");
     }
   });
 }

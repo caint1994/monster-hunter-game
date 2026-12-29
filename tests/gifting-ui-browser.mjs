@@ -31,8 +31,12 @@ const wave = await readFile(new URL('supabase/migrations/20261229133000_species_
 const newest = JSON.parse(wave.match(/entries jsonb := '(\[[^'\n]+\])';/)[1]);
 assert.deepEqual(newest.map(entry=>entry.id),["tundrum","maplance","galemur","solotl","brontide"]);
 catalog.families.push(...newest);
+const roster72 = await readFile(new URL('supabase/migrations/20261229185200_species_068_072.sql',root),'utf8');
+const extra = JSON.parse(roster72.match(/entries jsonb := '(\[[^'\n]+\])';/)[1]);
+assert.deepEqual(extra.map(entry=>entry.id),["spirlock","skirmusk","orcaldera","pangavolt"]);
+catalog.families.push(...extra);
 const game = await readFile(new URL("script.js",root), "utf8");
-const expectedSpecies = Object.keys(JSON.parse(game.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
+const expectedSpecies = Object.keys(JSON.parse(game.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).filter(name=>name!=="Aureign").sort();
 const fixture = `
 import {mountGiftPage} from './gifting-ui.mjs';
 const params = new URLSearchParams(location.search);
@@ -266,13 +270,13 @@ test("mobile inbox and developer preview fit without horizontal scrolling", asyn
 });
 
 
-test("all 67 canonical species appear by name on mobile and choice survives review", async () => {
+test("all 71 giftable species appear by name on mobile and choice survives review", async () => {
   const {page,context} = await visit("", true);
   try {
     await page.click("#giftDeveloperTab");
     assert.equal(await page.locator("#giftSpecies").isVisible(), true);
     const names = await page.locator("#giftSpecies option").evaluateAll(options => options.map(o=>o.value).filter(Boolean));
-    assert.equal(names.length, 67);
+    assert.equal(names.length, 71);
     assert.deepEqual([...names].sort(), expectedSpecies);
     await page.fill("#giftRecipient","player@example.test");
     await page.selectOption("#giftSpecies","Thundoraptor");

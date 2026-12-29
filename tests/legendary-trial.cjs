@@ -141,9 +141,9 @@ test("losing is free, retries restore both combatants and the result button retu
   assert.deepEqual(app.outcomes,[{won:false,proof:null}]);
   assert.deepEqual(progression(app),before);
 });
-test("all 63 eligible species can clear the mirror solo, both ordinary and Radiant",async()=>{
+test("all 67 eligible species can clear the mirror solo, both ordinary and Radiant",async()=>{
   const species=game().ordinaryFamilies.flatMap(f=>f.forms.map(form=>({familyId:f.id,name:form.name})));
-  assert.equal(species.length,63);
+  assert.equal(species.length,67);
   const roster=species.flatMap((form,i)=>[false,true].map((radiant,j)=>({
     ...starter,...form,barcode:String(5012340000000+i*2+j),radiant
   })));

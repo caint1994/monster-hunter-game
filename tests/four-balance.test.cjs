@@ -42,7 +42,12 @@ const kits = [
   {"name":"Maplance","types":["Insect","Leaf"],"role":"attacker","stats":[89,119,82,86,86,124],"passives":["fleet","fang","hunt"],"physical":"NEEDLE PASS","energy":"MAPLE VOLLEY","powers":[85,75],"surge":{"name":"Falling Crown","effect":"pierce","power":2.25,"energy":false},"specialties":[["Crosswind Cut",15,15,1.2],["Slipstream",20,20,0.88]]},
   {"name":"Galemur","types":["Wind","Warrior"],"role":"disruptor","stats":[98,116,90,99,95,123],"passives":["fleet","fang","clear"],"physical":"GALE HEEL","energy":"ECHO PALM","powers":[85,75],"surge":{"name":"Cyclone Heist","effect":"siphon","power":2.05,"energy":true},"specialties":[["False Step",20,15,1],["Ringtail Sweep",30,25,0.95]]},
   {"name":"Solotl","types":["Pyro","Light"],"role":"support","stats":[108,84,90,108,115,82],"passives":["pulse","veil","phoenix"],"physical":"CINDER TAP","energy":"HALO FLARE","powers":[75,85],"surge":{"name":"Solar Sanctuary","effect":"heal","power":1.8,"energy":true},"specialties":[["Warm Current",10,-15,0.45],["Beacon Rush",40,40,0.55]]},
-  {"name":"Brontide","types":["Aqua","Thunder"],"role":"attacker","stats":[91,96,86,128,95,127],"passives":["fleet","tide","surge"],"physical":"WAKE SLICE","energy":"VOLT WHISTLE","powers":[75,85],"surge":{"name":"Riptide Blitz","effect":"slow","power":2.1,"energy":true},"specialties":[["Crest Dash",40,35,0.75],["Storm Siphon",60,55,1.23]]}
+  {"name":"Brontide","types":["Aqua","Thunder"],"role":"attacker","stats":[91,96,86,128,95,127],"passives":["fleet","tide","surge"],"physical":"WAKE SLICE","energy":"VOLT WHISTLE","powers":[75,85],"surge":{"name":"Riptide Blitz","effect":"slow","power":2.1,"energy":true},"specialties":[["Crest Dash",40,35,0.75],["Storm Siphon",60,55,1.23]]},
+  {"name":"Spirlock","types":["Metal","Psychic"],"role":"tank","stats":[98,74,95,88,111,50],"passives":["steady","veil","clear"],"physical":"BOLT RAM","energy":"MIND TUMBLER","powers":[75,80],"surge":{"name":"Memory Vault","effect":"siphon","power":2,"energy":true},"specialties":[["Lockpick",30,20,0.95],["Recall Pulse",60,55,1.16]]},
+  {"name":"Skirmusk","types":["Warrior","Toxic"],"role":"disruptor","stats":[100,120,96,104,93,118],"passives":["fleet","fang","clear"],"physical":"PAW CLOUT","energy":"MUSK SPRAY","powers":[85,75],"surge":{"name":"Last Warning","effect":"break","power":2.05,"energy":false},"specialties":[["Switchpaw",20,15,1],["Heel Hook",40,40,0.79]]},
+  {"name":"Orcaldera","types":["Pyro","Aqua"],"role":"attacker","stats":[105,115,82,82,80,70],"passives":["fang","shell","tide"],"physical":"FURNACE FANG","energy":"SCALDING JET","powers":[85,75],"surge":{"name":"Caldera Breach","effect":"break","power":2.1,"energy":false},"specialties":[["Trenchfall",80,65,2.15],["Faultline Bite",30,25,0.84]]},
+  {"name":"Pangavolt","types":["Earth","Thunder"],"role":"tank","stats":[100,82,110,85,94,55],"passives":["shell","pulse","charge"],"physical":"QUARRY CLAW","energy":"ARC LASH","powers":[80,80],"surge":{"name":"Closed Circuit","effect":"defence","power":2,"energy":true},"specialties":[["Dynamo Tap",5,-35,0.55],["Relay Guard",40,40,0.54]]},
+  {"name":"Aureign","types":["Light","Wind"],"role":"support","stats":[103,92,94,118,112,121],"passives":["fleet","veil","clear"],"physical":"CROWN STRIKE","energy":"SUNSTREAM","powers":[75,85],"surge":{"name":"Sovereign Gale","effect":"rally","power":1.8,"energy":true},"specialties":[["Dawn Dash",20,15,1],["Sky Relay",40,40,0.55]]}
 ];
 
 for(const [offset,kit] of kits.entries()){
@@ -53,7 +58,7 @@ for(const [offset,kit] of kits.entries()){
     const standard=build(index,50,false), radiant=build(index,50,true);
     for(const m of [standard,radiant]){
       assert.equal(m.name,name);
-      assert.equal(m.familyId,name.toLowerCase());
+      assert.equal(m.familyId,name==="Aureign"?"mythaureign":name.toLowerCase());
       assert.deepEqual(game.profile(m),{types,role,stats:{hp,attack,defence,specialAttack,specialDefence,speed},surge:surge.name});
       assert.deepEqual(game.moveProfile(m),{physical,energy,powers,surge,passives});
       const moves=game.specialties(m);
@@ -69,8 +74,8 @@ for(const [offset,kit] of kits.entries()){
     }
   });
 
-  test(kit.name+' competes from either side against all 66 other species',t=>{
-    assert.equal(game.roster.length,67);
+  test(kit.name+' competes from either side against all 71 other species',t=>{
+    assert.equal(game.roster.length,72);
     // Match form, rarity and level. Swap sides with the same seed to share AI advantages.
     for(const radiant of [false,true]){
       let wins=0,losses=0,draws=0;
@@ -90,15 +95,15 @@ for(const [offset,kit] of kits.entries()){
       }
       const total=wins+losses+draws,rate=(wins+draws/2)/total;
       t.diagnostic(kit.name+(radiant?' Radiant':' Standard')+' '+wins+' wins, '+losses+' losses, '+draws+' draws');
-      assert.equal(total,792);
+      assert.equal(total,852);
       assert.ok(rate>=0.4 && rate<=0.6,'Mirrored solo score '+rate);
     }
   });
 
-  test(kit.name+' can lead a squad alongside Knockturn and a Guardian',()=>{
+  test(kit.name+' can lead a squad alongside Knockturn and a compatible ally',()=>{
     for(const radiant of [false,true]){
       const team=ids=>ids.map(i=>build(i,50,radiant));
-      const a=team([index,52,48]),b=team([53+(offset+1)%kits.length,12,8]);
+      const a=team([index,52,kit.name==="Aureign"?0:48]),b=team([53+(offset+1)%kits.length,12,8]);
       for(const [left,right] of [[a,b],[b,a]]){
         const result=game.squadFight(left,right,'competitive',20261228+index);
         assert.equal(result.winner==='player',result.rivals===0);

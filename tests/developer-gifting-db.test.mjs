@@ -1,3 +1,5 @@
+import {checkSpecies072} from './species-072-db.mjs';
+import {checkSovereignFeather} from './sovereign-feather-db.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -29,7 +31,8 @@ const knockturnMigration = '20261228181000_knockturn.sql';
 // the battle tables. Install it after both in the legacy upgrade exercise.
 const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration
   || name.endsWith('_four_scanborn.sql') || name.endsWith('_insect_warrior.sql')
-  || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql');
+  || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql')
+  || name.endsWith('_species_068_072.sql') || name.endsWith('_sovereign_feather.sql');
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -258,8 +261,8 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await check('catalog exposes exactly the supported game families and item identifiers', async () => {
       const catalog = await rpc('developer', 'scanborn_gift_catalog');
       assert.equal(catalog.bundleId, 'epic_legendary_trio');
-      assert.equal(new Set(catalog.families.map(f => f.id)).size, 35);
-      assert.equal(catalog.families.filter(f => !f.mythical).length, 31);
+      assert.equal(new Set(catalog.families.map(f => f.id)).size, 39);
+      assert.equal(catalog.families.filter(f => !f.mythical).length, 35);
       assert.equal(new Set(catalog.items.map(i => i.id)).size, 11);
       assert.ok(catalog.items.some(i => i.id === 'stat_specialAttack'));
       assert.deepEqual(catalog.rarities, ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary']);
@@ -338,13 +341,16 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.equal((await rpc('alice', 'scanborn_pending_gifts')).length, 1);
     });
 
-    await check('all 67 exact species can be granted at both level boundaries without evolution', async () => {
+    await check('all 71 giftable species can be granted at both level boundaries without evolution', async () => {
       const catalogue = await rpc('developer', 'scanborn_gift_catalog');
       const choices = catalogue.families.flatMap(f => f.species.map(species => ({type:'monster',familyId:f.id,species,rarity:f.mythical?'Mythical':'Epic'})));
       const source = await readFile(new URL('script.js',root), 'utf8');
       const gameNames = Object.keys(JSON.parse(source.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
-      assert.equal(choices.length,67);
-      assert.deepEqual(choices.map(r=>r.species).sort(),gameNames);
+      assert.equal(choices.length,71);
+      assert.equal(gameNames.length,72);
+      assert.ok(gameNames.includes("Aureign"));
+      assert.ok(!choices.some(m=>m.familyId==="mythaureign"));
+      assert.deepEqual(choices.map(r=>r.species).sort(),gameNames.filter(name=>name!=="Aureign"));
       let revision=7;
       for (const level of [1,100]) {
         for(let i=0;i<choices.length;i+=26){
@@ -588,6 +594,8 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await checkAscension({check,owner,ids,asUser,rpc,snapshot,row});
     await checkSeekerShop({check,owner,ids,asUser,rpc,snapshot});
     await checkUpgradeBundles({check,owner,ids,rpc,snapshot,row});
+    await checkSpecies072({check,owner});
+    await checkSovereignFeather({check,owner,ids,asUser,rpc,snapshot,row,newClient});
 
     await t.test('migration upgrades the existing gifting schema without replacing saves, developers, or history', async () => {
       const database = 'scanborn_upgrade_' + randomUUID().replaceAll('-', '');

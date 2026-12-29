@@ -102,7 +102,7 @@ test("Overload caps on hits, carries across switches and can be reused after rec
   assert.equal(b.overload.charge,0);
   assert.equal(b.turn,1);
 });
-test("all 67 species have distinct Surges that consume one turn",()=>{
+test("all 72 species have distinct Surges that consume one turn",()=>{
   const names=new Set();
   for(const name of fixture().roster){
     const c=fixture(),b=c.currentBattle;
@@ -137,12 +137,13 @@ test("all 67 species have distinct Surges that consume one turn",()=>{
       case "siphon":assert.equal(b.playerSignal,85,name);break;
       case "guard":assert.equal(b.playerHP,54,name);break;
       case "drain":assert.equal(b.playerHP,56,name);break;
+      case "rally":assert.equal(b.playerHP,59,name);break;
       case "heal":assert.equal(b.playerHP,69,name);break;
       case "pierce":assert.equal(b.enemyGuard,false,name);break;
       default:assert.fail("Unhandled effect for "+name);
     }
   }
-  assert.equal(names.size,67);
+  assert.equal(names.size,72);
   assert.ok(!names.has("Signal Burst"));
 });
 test("Reboot preserves positive stages and Disrupt expires after three turns",()=>{
@@ -223,10 +224,10 @@ function drillFixture(){
   return {options,rounds,start,ctx};
 }
 
-test("all 67 practice choices launch their own permanent level-50 species",()=>{
+test("all 72 practice choices launch their own permanent level-50 species",()=>{
   const {options,start}=drillFixture();
   assert.deepEqual(options.map(o=>o.text),Array.from(fixture().roster));
-  assert.equal(new Set(options.map(o=>o.text)).size,67);
+  assert.equal(new Set(options.map(o=>o.text)).size,72);
   for(const option of options){
     const {plan,team,preview}=start(option);
     assert.equal(preview,true);
@@ -259,4 +260,18 @@ test("series resets HP and gauntlet restores 35%, caps HP and ends on a loss",()
     assert.equal(drill.wins,results.filter(Boolean).length);
     assert.equal(drill.losses,results.length-drill.wins);
   }
+});
+
+test("Sovereign Gale heals each living squad member once, respecting HP caps",()=>{
+  const c=fixture(),b=c.currentBattle;
+  b.player.name="Aureign";
+  b.activeSquadIndex=1;
+  b.playerHP=81;
+  b.squad=[{hp:0,maxHP:100},{hp:81,maxHP:100,monster:b.player},
+    {hp:97,maxHP:100},{hp:25,maxHP:111}];
+  c.storeActiveSquadState=()=>{b.squad[b.activeSquadIndex].hp=b.playerHP;};
+  c.renderSquadRoster=()=>{};
+  c.applySurgeEffect(b,c.surgeFor(b.player).effect,20);
+  assert.equal(b.playerHP,91);
+  assert.deepEqual(b.squad.map(m=>m.hp),[0,91,100,37]);
 });
