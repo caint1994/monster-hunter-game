@@ -78,6 +78,21 @@ function recorder() {
   return {canvas, sample};
 }
 
+test('scanner attacks play through contact without curved slash overlays', async () => {
+  const {stills} = fixture();
+  for (const [name, element, radiant] of [['Emberfang', 'fire', false], ['Tidalume', 'water', true]]) {
+    const {canvas} = recorder();
+    const img = {alt: name, dataset: {radiant: String(radiant)}, parentElement: {className: 'type-' + element}};
+    const play = await stills.scanner(img, canvas);
+    const ctx = canvas.getContext('2d');
+    ctx.quadraticCurveTo = () => assert.notEqual(ctx.globalCompositeOperation, 'lighter', name + ' slash');
+    play(600);
+    const strike = canvas.dataset.pose;
+    play(1320);
+    assert.notEqual(strike, canvas.dataset.pose, name + ' returns to idle after the strike');
+  }
+});
+
 test('every playable species loads separate standard and Radiant portraits and sheets', async () => {
   const {art, stills, scripts, frames, tick} = fixture();
   assert.ok(roster.length > 0);
