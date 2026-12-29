@@ -7,7 +7,8 @@ for(const [folder,section,chapter,badge] of [
  ['flight','wings','The Missing Flight','Gold Wings Mastery'],
  ['forge','forge','The Last Carriage','Gold Forge Mastery'],
  ['lotus','lotus','The Borrowed Lights','Gold Lotus Mastery'],
- ['beacon','beacon','The Missing Minute','Gold Beacon Mastery']
+ ['beacon','beacon','The Missing Minute','Gold Beacon Mastery'],
+ ['starlight','starlight','The Sky Below','Gold Starlight Mastery']
 ]){
 const dir=path.join(__dirname,'../chart',folder);
 const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
@@ -58,14 +59,33 @@ function journey(data={},previewMode=false){
  const host=vm.runInNewContext(read('../harbour.js')+'\n'+folder+'Puzzles',ctx);
  return {record,host,get writes(){return writes},get advances(){return advances},get session(){return frame[section+'Session']},
   load(){return journey(JSON.parse(saved),previewMode)},
-  open(n){
+  open(n,replay){
    frame=null;
-   if(n===undefined)host.practice();else host.open(n,()=>advances++);
+   if(n===undefined)host.practice(replay);else host.open(n,()=>advances++);
    assert.ok(frame?.[section+'Session']);
    assert.ok(frame.src.startsWith(folder+'/index.html?'));
    return mount(frame)
   }}
 }
+
+if(section==='starlight')test('Starfall journal replays go straight to a cleared puzzle without advancing the quest',()=>{
+ const a=journey({won:[4]});
+ const g=a.open(undefined,4);
+ assert.equal(g.page,4);
+ assert.equal(a.session.direct,true);
+ assert.ok(!g.by('pop').open);
+ assert.ok(g.solve());g.exit();
+ assert.equal(a.advances,0);assert.equal(a.host.flags(),1);
+ const b=a.load();
+ for(const id of [5,-1,7,undefined]){
+  const menu=b.open(undefined,id);
+  assert.ok(menu.by('pop').open);
+  assert.equal(b.session.page,0);
+  assert.match(menu.content,/Gold Starlight Mastery/);
+  menu.exit()
+ }
+ assert.equal(b.writes,0);assert.deepEqual(b.record.won,[4])
+});
 
 test(chapter+' · checkpoints resume both modes and commit the quest only once',()=>{
  for(const i of all){
@@ -194,7 +214,7 @@ test(chapter+' · duplicate, invalid and stale replay credits cannot grant maste
 test(chapter+' · finishing over target advances the quest, and a later perfect replay improves only the flag',()=>{
  const [id,detour]={
   ghost:[0,['p0','m0']],flight:[3,['p0','m0']],forge:[2,['j0','j0']],
-  lotus:[4,['m0','m0']],beacon:[0,['port','ease']]
+  lotus:[4,['m0','m0']],beacon:[0,['port','ease']],starlight:[1,['right','left']]
  }[folder];
  const a=journey(),g=a.open(id);
  const start=g.state;

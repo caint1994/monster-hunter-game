@@ -4,7 +4,7 @@
 // the story board may write a checkpoint or continue its own quest.
 function puzzleCollection(section,name,version,firstSeed=0,folder=section){
  const hasTargets=firstSeed>0;
- const modes=['forest','voltage','ghost','wings','forge','lotus','beacon'].includes(section)?['standard','expert']:null;
+ const modes=['forest','voltage','ghost','wings','forge','lotus','beacon','starlight'].includes(section)?['standard','expert']:null;
  function earn(record,n,mode,perfect){
   const result=record[mode];
   let changed=false;
@@ -24,7 +24,7 @@ function puzzleCollection(section,name,version,firstSeed=0,folder=section){
   }
   return total
  }
- function open(i,onSolved){
+ function open(i,onSolved,replay){
   const practice=i===null;
   if(chartHost.paused||modal?.type==='harbour')return;
   if(!practice&&(previewMode||!Number.isInteger(i)||i<0||i>6||done(i)))return;
@@ -83,6 +83,14 @@ function puzzleCollection(section,name,version,firstSeed=0,folder=section){
   // practice seed. Keep the colour Terra recorded when the story began.
   if(section==='lotus')session.glow=journey.fen?.heart?.glow||journey.roads?.marsh?.glow||'gold';
   if(section==='beacon')session.beam=journey.roads?.strait?.beam??null;
+  if(section==='starlight'){
+   session.letter=journey.roads?.shoals?.letter||'sea';
+   // Enter a cleared journal entry directly, without invoking its quest.
+   if(practice&&Number.isInteger(replay)&&replay>=0&&replay<7&&(previewMode||done(replay))){
+    session.direct=true;
+    session.page=replay
+   }
+  }
   if(hasTargets){
    // Mix the saved field seed separately for each board. Retries, re-entry
    // and reloads keep the same combination without sharing a random stream.
@@ -123,7 +131,7 @@ function puzzleCollection(section,name,version,firstSeed=0,folder=section){
   panel.showModal();
   panel.append(frame)
  }
- return {open,done,practice:()=>open(null),flags,mastered:()=>flags()===14}
+ return {open,done,practice:index=>open(null,null,index),flags,mastered:()=>flags()===14}
 }
 const harbourPuzzles=puzzleCollection('harbour','Harbour','20261228-puzzles1');
 const reefPuzzles=puzzleCollection('reef','Moonwake','20261228-reef1',1);
@@ -134,4 +142,5 @@ const ghostPuzzles=puzzleCollection('ghost','Aurora Spine & Frostlock Pass','202
 const flightPuzzles=puzzleCollection('wings','Cloudwalk & Skyreach','20261229-wings1',36,'flight');
 const forgePuzzles=puzzleCollection('forge','Foundry Run & Ironveil','20261229-forge1',43);
 const lotusPuzzles=puzzleCollection('lotus','Lantern Marsh & Glassfen','20261229-lotus1',50);
-const beaconPuzzles=puzzleCollection('beacon','Beacon Strait & Duskport','20261229-beacon1',57);
+const beaconPuzzles=puzzleCollection('beacon','Beacon Strait & Duskport','20261229-beacon2',57);
+const starlightPuzzles=puzzleCollection('starlight','Mirror Shoals & Starfall Isles','20261229-starlight1',64);

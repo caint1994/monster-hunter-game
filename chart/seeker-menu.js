@@ -46,6 +46,7 @@ const fieldMenu=(()=>{
     ['forge','Foundry Run & Ironveil','Trace the rail signals to the last carriage.'],
     ['lotus','Lantern Marsh & Glassfen','Follow the fireflies into the Glass Sanctum.'],
     ['beacon','Beacon Strait & Duskport','Guide the missing ferry home through the fog.'],
+    ['starlight','Mirror Shoals & Starfall Isles','Recover a lost minute from the Observatory.'],
     ['previous','Back','Return to more options.']
   ];
   const social=[
@@ -59,6 +60,8 @@ const fieldMenu=(()=>{
 
   // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
   const art={
+    starlight:['#8056cb','M7 0H9V4H12V6H16V9H12V11H10V15H6V11H4V9H0V6H4V4H7Z','M7 2H9V6H13V8H9V12H7V8H3V6H7Z','#ffefa9','M7 6H9V8H7Z M1 2H3V4H1Z M12 12H14V14H12Z'],
+    goldStarlight:['#db762a','M5 1H11V3H14V5H15V11H12V15L8 13L4 15V11H1V5H2V3H5Z','M5 2H11V4H13V10H11V12H5V10H3V4H5Z','#fff188','M7 2H9V5H11V6H13V8H10V9H9V12H7V9H6V8H3V6H5V5H7Z'],
     beacon:['#d05549','M2 14H4L6 7H4V4L8 1L12 4V7H10L12 14H14V15H2Z','M6 4H10V7H6Z M5 10H11V12H5Z','#ffedbe','M0 5H3V6H0Z M13 5H16V6H13Z'],
     goldBeacon:['#c56227','M5 1H11V3H14V5H15V11H12V15L8 13L4 15V11H1V5H2V3H5Z','M5 2H11V4H13V10H11V12H5V10H3V4H5Z','#ffeb7c','M6 5L8 3L10 5H9L10 10H6L7 5Z M4 6H6V7H4Z M10 6H12V7H10Z'],
     lotus:['#25716f','M1 6L5 7V4L8 1L11 4V7L15 6V10L12 13H4L1 10Z','M2 8L6 9L8 12H5L2 10Z M14 8L10 9L8 12H11L14 10Z M8 3L10 6L8 10L6 6Z','#ffb4e8','M2 14H14V15H2Z'],
@@ -89,6 +92,7 @@ const fieldMenu=(()=>{
   };
   const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
+    if(key==='starlight'&&starlightPuzzles.mastered())key='goldStarlight';
     if(key==='beacon'&&beaconPuzzles.mastered())key='goldBeacon';
     if(key==='lotus'&&lotusPuzzles.mastered())key='goldLotus';
     if(key==='forge'&&forgePuzzles.mastered())key='goldForge';
@@ -115,9 +119,9 @@ const fieldMenu=(()=>{
     byId('fieldIcon').innerHTML=glyph(key);
     byId('fieldLabel').textContent=label;
     let help=tip;
-    if(['voltage','ghost','wings','forge','lotus','beacon'].includes(key)){
-      const collection={voltage:voltagePuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles}[key];
-      const badge={wings:'Gold Wings Mastery',forge:'Gold Forge Mastery',lotus:'Gold Lotus Mastery',beacon:'Gold Beacon Mastery'}[key]||'Gold Mastery';
+    if(['voltage','ghost','wings','forge','lotus','beacon','starlight'].includes(key)){
+      const collection={voltage:voltagePuzzles,ghost:ghostPuzzles,wings:flightPuzzles,forge:forgePuzzles,lotus:lotusPuzzles,beacon:beaconPuzzles,starlight:starlightPuzzles}[key];
+      const badge={wings:'Gold Wings Mastery',forge:'Gold Forge Mastery',lotus:'Gold Lotus Mastery',beacon:'Gold Beacon Mastery',starlight:'Gold Starlight Mastery'}[key]||'Gold Mastery';
       help=collection.mastered()?badge+' earned! All 14 Perfect Move flags collected.':
         collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn '+badge+'.';
     }
@@ -229,6 +233,7 @@ const fieldMenu=(()=>{
     if(key==='forge')return forgePuzzles.practice();
     if(key==='lotus')return lotusPuzzles.practice();
     if(key==='beacon')return beaconPuzzles.practice();
+    if(key==='starlight')return starlightPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();

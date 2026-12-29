@@ -1,4 +1,5 @@
 'use strict';
+const metres=n=>n+(n===1?' metre':' metres');
 const straitInputs=[
  ['port','ease','starboard'],
  ['left','up','down','right'],
@@ -74,7 +75,7 @@ function straitCrane(expert){
    '<rect x="61" y="34" width="70" height="32" rx="8" fill="#0f273f" stroke="#ffdf86" stroke-width="2"/>'+
    '<text x="96" y="57" text-anchor="middle" font-size="21" fill="#ffe797" font-weight="900">'+c.goal+' m</text></svg>';
   const moves=keys.map((k,i)=>slot(k,['L +'+c.links[a],'Ease','R +'+c.links[b-1]][i],'bs-key',
-   ['Pull left '+c.links[a]+' metres','Release last link','Pull right '+c.links[b-1]+' metres'][i],next(c,s,k)===null)).join('');
+   ['Pull left '+metres(c.links[a]),'Release last link','Pull right '+metres(c.links[b-1])][i],next(c,s,k)===null)).join('');
   return ['<div class="bs-panel">'+art+'<div class="bs-chain" role="img" aria-label="Remaining links from left to right, '+c.links.slice(a,b).join(', ')+' ">'+chain+'</div><div class="bs-controls">'+moves+'</div></div>',
    'Lifted '+h+' / '+c.goal+' m · '+(c.goal-h)+' m to go']
  }

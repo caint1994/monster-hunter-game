@@ -1,6 +1,12 @@
 'use strict';
 // Route 11 · The Second Passenger. One errand on each island, then a
 // checkpoint on the causeway. The last island holds the outgoing post.
+// The board host saves the clue and its score together. Previews only follow the story.
+function starlightChallenge(index,complete){
+ if(previewMode)return complete();
+ starlightPuzzles.open(index,complete)
+}
+
 const mirrorShoals=(()=>{
  const here=()=>onRoad()&&progress.roads.active===10;
  const state=()=>progress.roads.shoals;
@@ -17,6 +23,7 @@ const mirrorShoals=(()=>{
   ['Star wheel',162,85,'Turn',115,'orrery','Find the lost star'],
   ['Star post',182,22,'Send',108,'post','Post a letter']
  ].map(([name,x,y,action,roof,page,goal],n)=>({...site('shoalStop'+n,name,x,y,action,roof),n,page,goal}));
+ const boards={shoalStop1:0,shoalStop4:1,shoalStop6:2};
  const tea=site('shoalTea','Tea house',99,88,'Rest',90);
  const lookout=site('shoalVista','Dawn watch',186,71,'Look',66);
  const rivals=[
@@ -71,7 +78,12 @@ const mirrorShoals=(()=>{
   if(stops[o.n]===o){
    if(o.n<state().step)return entry(o.n);
    if(o.n!==state().step)return follow();
-   return show(o.page,{n:o.n,notes:[],dir:0,lit:false,minute:-1,channel:0,last:-1,wrong:false})
+   const index=boards[o.kind];
+   if(index!==undefined)return starlightChallenge(index,()=>{
+    if(!here()||o.n!==state().step||o.x>=nextGate())return;
+    state().step++;sound('glass');entry(o.n)
+   });
+   return show(o.page,{n:o.n,notes:[],dir:0,lit:false,channel:0,wrong:false})
   }
   if(caches[o.n]!==o||found(o))return;
   state().found.push(o.n);remember(true);sound('glass');show('find',{cache:o});
@@ -82,18 +94,11 @@ const mirrorShoals=(()=>{
   if(!here()||d?.type!=='shoalCard'||!Number.isInteger(i)||i<0||i>2)return;
   const p=state(),stop=stops[p.step];
   if(!stop||d.n!==p.step||d.page!==stop.page||stop.x>=nextGate())return;
-  d.last=i;d.wrong=false;sound('small');
+  d.wrong=false;sound('small');
   switch(d.page){
    case 'ticket':
     if(i!==2){d.wrong=true;return}
     break;
-   case 'bells':case 'whale':{
-    const score=d.page==='bells'?[1,0,2]:[2,0,1];
-    if(i!==score[d.notes.length]){d.wrong=true;d.notes=[];return}
-    d.notes.push(i);
-    if(d.notes.length<3)return;
-    break
-   }
    case 'boats':
     if(i===1){d.checked=true;return}
     if(i!==2){d.wrong=true;return}
@@ -101,10 +106,6 @@ const mirrorShoals=(()=>{
    case 'shell':
     if(i!==1){d.channel=clamp(d.channel+i-1,-1,1);return}
     if(d.channel!==1){d.wrong=true;return}
-    break;
-   case 'dial':
-    if(i!==1){d.minute=clamp(d.minute+1-i,-2,1);return}
-    if(d.minute!==0){d.wrong=true;return}
     break;
    case 'lamp':
     if(!d.lit){
@@ -245,7 +246,6 @@ const mirrorShoals=(()=>{
   }
   const clue='THE SECOND PASSENGER   /   '+(d.n+1)+' OF 9';
   const blue=d.beam==='blue',sky=p.letter==='sky';
-  const score=()=>d.notes.map(n=>['Small','Middle','Large'][n]).join('   ·   ');
   switch(d.page){
    case 'arrival':
     art('chart','The Second Passenger','ROUTE 11   /   MIRROR SHOALS');
@@ -259,11 +259,6 @@ const mirrorShoals=(()=>{
     lines('The name on the ticket runs backwards.','The silver basin is perfectly still.',
      'Where could you read the ink?',d.wrong?'Look for a surface that acts like glass.':'A star stirs beneath the water.');
     options(['In the sky','In the sand','In the pool']);break;
-   case 'bells':
-    art('bells','The boarding call',clue);
-    lines('Three circles on the ticket, three bells.','Ring them in the order of the holes.',
-     'Middle   ·   Small   ·   Large',d.wrong?'The echo fades. Start with the middle.':score()||'The arch hums in the breeze.');
-    options(['Small','Middle','Large']);break;
    case 'boats':
     art('boats','Two ferries, one trail',clue);
     lines('Both tickets say Starfall.',progress.dusk?.pin?'Iona’s pin glows beside the rail.':'A voice calls from the chime arch.',
@@ -275,12 +270,6 @@ const mirrorShoals=(()=>{
      ['Yesterday   ·   A dial tone','Today   ·   Waves breaking','Tomorrow   ·   A familiar voice'][d.channel+1],
      d.wrong?'Try one day ahead of today.':'Tune a day at a time, then listen.');
     options(['Earlier','Listen','Later']);break;
-   case 'dial':
-    art('dial','Borrowed midnight',clue);
-    lines('Move the shadow to midnight.','The reflection runs backwards.',
-     'Reflected time   ·   '+['11:58 pm','11:59 pm','12:00 am','12:01 am'][d.minute+2],
-     d.wrong?'Turn back to move the reflection ahead.':'One turn moves one minute.');
-    options(['Back','Set time','Forward']);break;
    case 'lamp':
     art('lamp','Nell’s window',clue);
     if(!d.lit){
@@ -295,11 +284,6 @@ const mirrorShoals=(()=>{
      options(['One flash','Three flashes','Reset'])
     }
     break;
-   case 'whale':
-    art('whale','A song in the ribs',clue);
-    lines('The glass whale sings the bell song.','Middle   ·   Small   ·   Large',
-     'Play the notes in reverse to answer.',d.wrong?'Start with the largest bell.':score()||'The last note hangs in the air.');
-    options(['Small','Middle','Large']);break;
    case 'orrery':
     art('orrery','The missing star',clue);
     lines('A star is missing from the sky.','Point it under the boat, then lock it.',
@@ -333,8 +317,11 @@ const mirrorShoals=(()=>{
       'The clerk stamps your ticket.','“Your friend’s already signed for it.”','Iona’s signature is dated yesterday.']
     ][d.n];
     art(stops[d.n].page,title,clue);lines(...copy);
-    if(d.replay)action('Back to clues',()=>openPanel('map',{tab:3}),'');
-    else action(roadGoal().title,follow);
+    if(d.replay){
+     const index=boards[stops[d.n].kind],back=()=>openPanel('map',{tab:3});
+     if(index===undefined)action('Back to clues',back,'');
+     else action('Replay puzzle',()=>starlightPuzzles.practice(index),'Back to clues',back)
+    }else action(roadGoal().title,follow);
     break
    }
    case 'rest':
