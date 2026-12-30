@@ -151,8 +151,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
         import("./cloud-save.mjs?v=20261230-starter1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261229-roster72"),
-        import("./cloud-autosave.mjs?v=20261229-roster72")
+        import("./account-storage.mjs?v=20261230-starter1"),
+        import("./cloud-autosave.mjs?v=20261230-starter1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
