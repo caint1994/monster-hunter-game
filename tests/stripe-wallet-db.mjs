@@ -1,3 +1,4 @@
+import {checkCheckoutGateway} from './checkout-gateway-db.mjs';
 import {checkMonitoring} from './stripe-monitor-db.mjs';
 import {checkControls} from './stripe-controls-db.mjs';
 // Only used by the embedded Postgres suite. The fake Stripe transport holds
@@ -149,7 +150,8 @@ export async function checkStripeWallet(ctx) {
       create role wallet_fixture nologin;
       create role issuer_fixture nologin;
       grant usage on schema scanborn_payments to wallet_fixture,issuer_fixture;
-      grant execute on function scanborn_payments.reserve(uuid,uuid,text),
+      grant execute on function scanborn_payments.checkout_view(uuid,uuid,uuid),
+        scanborn_payments.reserve(uuid,uuid,text),
         scanborn_payments.bind_session(uuid,uuid,text,text,integer,bigint,jsonb) to issuer_fixture;
       grant execute on function scanborn_payments.order_state(text,uuid),
         scanborn_payments.mark_expired(uuid,text,text,integer,bigint),
@@ -446,6 +448,7 @@ export async function checkStripeWallet(ctx) {
     });
 
     const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions,first,second,issuerA,issuerB};
+    await checkCheckoutGateway({...fixtures,secret,records,reviews});
     await checkMonitoring({...fixtures,reviews});
     await checkPurchaseLimits(fixtures);
     await checkControls(fixtures);

@@ -305,6 +305,20 @@ export function cloudTransport(client, bindToken) {
           if (error || typeof data !== "boolean") throw Error("Request unavailable");
           return data;
         },
+        async purchase(body) {
+          if (location.origin !== "https://scanbornmonsters.com" || window.top !== window.self ||
+              !["availability","quote","checkout","status","cancel"].includes(body?.action))
+            throw Error("Checkout unavailable");
+          const request = await verify(userId);
+          const {data,error} = await request.functions.invoke("scanborn-checkout",
+            {body:{...body,expectedUser:userId}});
+          if (error || !data || typeof data !== "object" || data.error) {
+            const code = !error && ["disabled","limit","declined"].includes(data?.error)
+              ? data.error : "unavailable";
+            throw Object.assign(Error("Checkout unavailable"),{code});
+          }
+          return data;
+        },
         async sandbox(body) {
           if (location.origin !== "https://scanbornmonsters.com" || window.top !== window.self ||
               !["wallet","checkout","cancel"].includes(body.action)) throw Error("Test checkout unavailable");

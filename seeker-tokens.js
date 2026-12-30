@@ -105,26 +105,68 @@
     if (!toggle) return;
     const supplies = document.getElementById("marketSupplies");
     const purchases = el("Purchases");
-    let receipts = null, opening = 0;
+    const packs = el("Packs");
+    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-checkout1");
+    let receipts = null, opening = 0, loading = false;
+    let saleCheck = 0, checked = false, restorePreview = null;
+    let pendingOrders = new Map();
+    function previewOnly(recheck=true) {
+      saleCheck++;
+      checked = !recheck;
+      restorePreview?.();
+      restorePreview = null;
+    }
+    function inShop() {
+      return showing() && packs.open && location.origin==="https://scanbornmonsters.com" &&
+        window.self===window.top && typeof window.crypto?.randomUUID==="function" &&
+        typeof account?.purchases?.purchase==="function";
+    }
+    async function checkPacks() {
+      if (!inShop() || locked() || checked) return;
+      checked = true;
+      const current = ++saleCheck;
+      try {
+        const result = await account.purchases.purchase({action:"availability"});
+        if (current !== saleCheck || !inShop() || result?.enabled!==true) return;
+        const {offerPacks} = await purchaseModule();
+        if (current !== saleCheck || !inShop()) return;
+        restorePreview = offerPacks(packs,openReceipts);
+        controls();
+      } catch {
+        // The static price preview remains available when sales cannot be verified.
+      }
+    }
+    packs.ontoggle = () => {
+      previewOnly();
+      if (packs.open) void checkPacks();
+    };
     function closeReceipts() {
       opening++;
+      loading = false;
       receipts?.close();
       receipts = null;
     }
-    if (purchases) purchases.onclick = async () => {
-      if (!account?.purchases || !showing() || locked() || dialog.open) return;
+    async function openReceipts(pack=null) {
+      if (!account?.purchases || !showing() || locked() || dialog.open || loading ||
+          el("PurchasesDialog") || (pack && (!restorePreview || !inShop()))) return;
       const token = ++opening;
-      purchases.disabled = true;
+      loading = true;
+      controls();
       try {
-        const {openPurchases} = await import("./seeker-purchases.mjs?v=20261229-receipts1");
+        const {openPurchases} = await purchaseModule();
         if (token !== opening || !showing() || locked() || dialog.open) return;
-        receipts = openPurchases(el("Panel"),account.purchases,refresh);
+        if (pack && (!restorePreview || !inShop())) return;
+        receipts = openPurchases(el("Panel"),account.purchases,refresh,{
+          pack, pendingOrders, enabled:!!restorePreview, disable:()=>previewOnly(false)
+        });
       } catch {
         if (token === opening) report("Couldn’t open purchases. Please try again.");
       } finally {
+        if (token === opening) loading = false;
         controls();
       }
-    };
+    }
+    if (purchases) purchases.onclick = () => openReceipts();
     const dialog = el("Confirm");
     let account = null, wallet = null, draft = null, order = null;
     let active = false, busy = false, needsReload = false, generation = 0, reviewId = 0;
@@ -365,8 +407,11 @@
       const unavailable = locked();
       if (purchases) {
         purchases.hidden = !account?.purchases;
-        purchases.disabled = unavailable;
+        purchases.disabled = unavailable || loading;
       }
+      if (restorePreview) {
+        for (const button of packs.querySelectorAll("button")) button.disabled = unavailable || loading;
+      } else if (!unavailable && packs.open) void checkPacks();
       el("Refresh").hidden = !account;
       el("Refresh").disabled = busy || needsReload || navigator.onLine === false;
       el("Reload").hidden = !needsReload;
@@ -463,7 +508,10 @@
       el("Remaining").textContent = "";
     }
     function showTokens(on) {
-      if (!on) dismiss();
+      if (!on) {
+        previewOnly();
+        dismiss();
+      }
       supplies.hidden = on;
       el("Panel").hidden = !on;
       el("ShowTokens").setAttribute("aria-pressed", String(on));
@@ -474,6 +522,8 @@
     function disconnect() {
       generation++;
       account = wallet = order = null;
+      pendingOrders = new Map();
+      previewOnly();
       needsReload = false;
       busy = false;
       dismiss();
@@ -658,7 +708,7 @@
     }
     el("ShowSupplies").onclick = () => showTokens(false);
     el("ShowTokens").onclick = () => showTokens(true);
-    el("Refresh").onclick = refresh;
+    el("Refresh").onclick = () => { previewOnly(); void refresh(); };
     el("Reload").onclick = () => location.reload();
     el("BuyFeather").onclick = () => review("sovereign_feather");
     el("BuyStone").onclick = () => review("stone");
@@ -674,6 +724,7 @@
     // Only a confirmed order is retried. Keep its original ID and wallet version.
     el("Retry").onclick = exchange;
     window.addEventListener("offline", () => {
+      previewOnly();
       if (!account || needsReload) return;
       dismiss();
       report("Reconnect to check your balance.");
@@ -693,7 +744,7 @@
         selectTab(tab === "bundles" ? "Bundles" : tab === "shards" ? "Shards" : "Items");
         showTokens(["tokens","shards","bundles"].includes(tab));
       },
-      leave() { if (active) { active = false; dismiss(); clearTimeout(boostTimer); } }
+      leave() { if (active) { active = false; previewOnly(); dismiss(); clearTimeout(boostTimer); } }
     };
   }
   window.ScanbornTokens = Object.freeze({mount});

@@ -1,5 +1,5 @@
-// Account receipts are read-only. Only the tester service can return a hosted
-// link, and its orders never enter the game's wallet or its recovery queue.
+// Game and test checkouts have separate transports, links and receipts.
+// Only a verified game receipt can trigger a game balance refresh.
 const catalog = [[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]]
   .map(([units,pence])=>({id:"st_"+units,units,pence}));
 const packs = new Map(catalog.map(p=>[p.id,p]));
@@ -84,6 +84,16 @@ function hosted(result,id) {
     url.pathname!=="/" && !/cs_live_/i.test(decodeURIComponent(url.href)));
   return url.href;
 }
+function gameLink(result,id) {
+  ensure(allowed() && result?.orderId===id && (result.testMode===undefined || result.testMode===false) &&
+    typeof result.url==="string" && result.url.length<=8192 && !/[\s\\]/.test(result.url));
+  const url=new URL(result.url);
+  ensure(url.origin==="https://checkout.stripe.com" && url.protocol==="https:" &&
+    !url.username && !url.password && /^\/c\/pay\/cs_live_[a-zA-Z0-9]{1,200}$/.test(url.pathname) &&
+    result.url.startsWith(url.origin+url.pathname));
+  // Stripe owns the fragment. Do not decode or re-encode it.
+  return result.url;
+}
 
 function node(tag,text,cls) {
   const e=document.createElement(tag);
@@ -115,11 +125,37 @@ function valueRow(label,value) {
   return row;
 }
 
-export function openPurchases(panel,api,refreshWallet) {
+// Installed only after a positive, account-scoped availability response.
+export function offerPacks(details,start) {
+  const badge=details.querySelector("summary span"), note=details.querySelector("p");
+  const preview=details.querySelector("ul"), list=node("ul",null,"sp-packs");
+  const originalBadge=badge.textContent, originalNote=note.textContent;
+  for (const pack of catalog) {
+    const row=node("li");
+    const choice=button("review-pack",null,()=>start(pack.id));
+    choice.dataset.pack=pack.id;
+    choice.setAttribute("aria-label","Review "+tokens(pack.units)+" for "+price(pack.pence));
+    choice.append(mark(pack),node("strong",tokens(pack.units)),node("b",price(pack.pence)+"  ›"));
+    row.append(choice);
+    list.append(row);
+  }
+  badge.textContent="GBP";
+  note.textContent="Choose a pack to review its price before paying on Stripe.";
+  preview.replaceWith(list);
+  return ()=>{
+    badge.textContent=originalBadge;
+    note.textContent=originalNote;
+    list.replaceWith(preview);
+  };
+}
+
+export function openPurchases(panel,api,refreshWallet,shop={}) {
+  const pendingOrders=shop.pendingOrders ?? new Map();
+  let salesEnabled=shop.enabled===true && allowed() && typeof api.purchase==="function";
   const dialog=node("dialog");
   dialog.id="stPurchasesDialog";
   dialog.setAttribute("aria-labelledby","spTitle");
-  const title=node("h3","Purchases");
+  const title=node("h3",shop.pack?"Buy tokens":"Purchases");
   title.id="spTitle";
   const header=node("header");
   const heading=node("div");
@@ -139,22 +175,26 @@ export function openPurchases(panel,api,refreshWallet) {
   dialog.append(header,tabs,status,body);
   panel.append(dialog);
   let alive=true, busy=false, sandbox=false;
-  let access=false, waiting=null;
+  let access=false, waiting=null, returning=null;
   function dispose() {
     if (!alive) return;
     alive=false;
     document.removeEventListener("visibilitychange",onReturn);
+    window.removeEventListener("focus",onReturn);
     window.removeEventListener("pagehide",dispose);
     if (dialog.open) dialog.close();
     dialog.replaceChildren();
     dialog.remove();
   }
   function onReturn() {
-    if (!document.hidden && waiting && sandbox && !busy) void testPage(waiting);
+    if (!alive || document.hidden || busy) return;
+    if (returning) void orderStatus(returning);
+    else if (waiting && sandbox) void testPage(waiting);
   }
   dialog.oncancel=dispose;
   dialog.onclose=dispose;
   window.addEventListener("pagehide",dispose);
+  window.addEventListener("focus",onReturn);
   document.addEventListener("visibilitychange",onReturn);
   dialog.showModal();
 
@@ -164,6 +204,7 @@ export function openPurchases(panel,api,refreshWallet) {
     if (!dialog.contains(document.activeElement)) body.focus({preventScroll:true});
   }
   function mode(isTest) {
+    returning=null;
     sandbox=isTest;
     game.setAttribute("aria-pressed",String(!sandbox));
     test.setAttribute("aria-pressed",String(sandbox));
@@ -233,7 +274,9 @@ export function openPurchases(panel,api,refreshWallet) {
     return card;
   }
   function gameReceipt(o) {
+    title.textContent="Purchases";
     const pack=packs.get(o.pack);
+    if (o.status!=="pending" && pendingOrders.get(o.pack)===o.orderId) pendingOrders.delete(o.pack);
     const card=receipt(o);
     const copy={
       pending:o.paymentReview===true ? "Payment is being reviewed. Check status later. You don’t need to pay again." :
@@ -254,7 +297,9 @@ export function openPurchases(panel,api,refreshWallet) {
     if (o.status==="pending" && !o.requested) {
       controls.push(button("recover","Request payment check",()=>gamePage(null,o.orderId,true),"sp-primary"));
     }
-    render(card,node("p",copy[o.status]),...controls,button("check","Check status",()=>gamePage(null,o.orderId)),
+    const tracked=o.status==="pending" && !o.paymentReview && (salesEnabled || pendingOrders.get(o.pack)===o.orderId);
+    render(card,node("p",copy[o.status]),...controls,button("check","Check status",()=>tracked ?
+      orderStatus({orderId:o.orderId,pack:o.pack}) : gamePage(null,o.orderId)),
       reference(o),button("back","All purchases",()=>gamePage()));
   }
   function gamePage(before=null,id=null,ask=false) {
@@ -281,7 +326,8 @@ export function openPurchases(panel,api,refreshWallet) {
       else items.push(node("p","No game purchases yet. You can still earn ST in the shop.","sp-empty"));
       if (page.next) items.push(button("older","Older purchases",()=>gamePage(page.next)));
       if (before) items.push(button("latest","Latest purchases",()=>gamePage()));
-      items.push(node("p","Real-money sales are disabled. Select a pending order to request a payment check.","sp-note"));
+      items.push(node("p",(salesEnabled?"":"Real-money sales are disabled. ")+
+        "Select a pending order to request a payment check.","sp-note"));
       render(...items);
     },()=>gamePage(before,id));
   }
@@ -366,7 +412,7 @@ export function openPurchases(panel,api,refreshWallet) {
     render(node("h4","Personal limits"),feedback,
       node("p","Verified adults have no default spending limit. Leave a field blank to remove that limit. Each period rolls forward continuously."),
       form,button("back","Game receipts",()=>gamePage()),
-      node("p","Real-money sales are disabled. Test orders are separate.","sp-note"));
+      node("p",(salesEnabled?"":"Real-money sales are disabled. ")+"Test orders are separate.","sp-note"));
   }
   function reviewLimits(current,change) {
     const card=node("div",null,"sp-card sp-limits-review");
@@ -379,10 +425,138 @@ export function openPurchases(panel,api,refreshWallet) {
     }
     render(node("h4","Review personal limits"),card,
       node("p","Limits include pending orders and gross spend before refunds. They apply to new checkouts. Existing checkout links can’t be cancelled here.","sp-note"),
-      node("p",removing?"Saving will remove the limits you cleared.":"Real-money sales are disabled.","sp-warning"),
+      node("p",removing?"Saving will remove the limits you cleared.":salesEnabled?"":"Real-money sales are disabled.","sp-warning"),
       button("save-limits",removing?"Confirm removal and save":"Confirm and save limits",()=>limitsPage(change),"sp-primary"),
       button("edit-limits","Edit limits",()=>editLimits(current,change)),
       button("back","Discard changes",()=>gamePage()));
+  }
+
+  // The game accepts no success or cancellation data from a return URL.
+  // A focus event only requests a fresh status for the bound account order.
+  const stages={
+    pending:["Payment pending","If you’ve already paid, wait for verification before trying again."],
+    awaiting:["Checking delivery","Stripe received your payment. Check again for your tokens. Don’t pay again."],
+    review:["Under review","Your payment is being reviewed. You don’t need to pay again."],
+    failed:["Payment failed","No delivery confirmed. Check the order or retry with another card."],
+    unbound:["Checkout incomplete","Your checkout isn’t ready. Retry the same order."],
+    expired:["Checkout expired","This checkout expired without payment."],
+    cancelled:["Order cancelled","Checkout closed without payment. No tokens were delivered."],
+    closed:["Order closed","This order is closed. Choose another pack to start a new order."],
+    disabled:["Purchases unavailable","Sales are unavailable for this account. You can still view your receipts."],
+    limit:["Personal limit reached","This pack would exceed one of your personal limits."],
+    unknown:["Checkout unavailable","We couldn’t verify this order. Check your connection and retry the same order."]
+  };
+  function orderCard(request,stage,label) {
+    const pack=packs.get(request.pack);
+    const card=node("div",null,"sp-card");
+    const heading=node("strong",label);
+    heading.dataset.state=stage;
+    card.append(mark(pack),heading,node("h4",tokens(pack.units)),valueRow("Total",price(pack.pence)));
+    return card;
+  }
+  function checkButton(request) {
+    return button("check","Check status",()=>orderStatus(request));
+  }
+  function cancelButton(request) {
+    return button("cancel","Cancel checkout",()=>orderStatus(request,true));
+  }
+  function orderResult(request,stage) {
+    const {pack,orderId}=request;
+    if (["expired","cancelled","closed"].includes(stage) && pendingOrders.get(pack)===orderId) {
+      pendingOrders.delete(pack);
+    }
+    const [label,detail]=stages[stage];
+    const actions=[];
+    const open=["failed","pending"].includes(stage);
+    if (salesEnabled && (open || stage==="unbound" || stage==="unknown")) {
+      actions.push(button(open?"resume":"retry",open?"Resume checkout":"Retry same order",
+        ()=>quoteOrder(request),"sp-primary"));
+    }
+    if (open || ["unknown","review","awaiting"].includes(stage) ||
+        (pendingOrders.get(pack)===orderId && ["disabled","limit"].includes(stage))) {
+      actions.push(checkButton(request));
+    }
+    if (open) actions.push(cancelButton(request));
+    if (stage==="awaiting") actions.push(button("recover","Request payment check",()=>gamePage(null,orderId,true)));
+    render(orderCard(request,stage==="awaiting"?"pending":stage,label),node("p",detail),...actions,
+      reference(request),button("back","Back to shop",dispose));
+  }
+  function purchaseStep(request,label,operation) {
+    if (!alive || busy || !allowed() || sandbox) return;
+    returning=null;
+    return run(label,async()=>{
+      try {
+        await operation();
+      } catch (e) {
+        if (!alive) return;
+        if (e?.code==="disabled") {
+          salesEnabled=false;
+          shop.disable?.();
+          orderResult(request,"disabled");
+        } else if (e?.code==="limit") orderResult(request,"limit");
+        else if (e?.code==="declined") orderResult(request,"failed");
+        else orderResult(request,"unknown");
+      }
+    },()=>orderStatus(request));
+  }
+  function quoteOrder(request) {
+    if (!salesEnabled) return;
+    return purchaseStep(request,"Checking the pack price…",async()=>{
+      const quote=await api.purchase({action:"quote",...request});
+      if (!alive) return;
+      const pack=packs.get(request.pack);
+      ensure(quote?.orderId===request.orderId && quote.pack===pack.id && quote.units===pack.units &&
+        quote.pence===pack.pence && quote.currency==="gbp");
+      const confirmation={...request,units:quote.units,pence:quote.pence,currency:quote.currency,confirmed:true};
+      render(orderCard(request,"quote","Review purchase"),
+        node("p","One-time purchase for this account. You’ll pay in GBP on Stripe. Tokens arrive after payment verification."),
+        button("confirm-order","Confirm "+price(pack.pence)+" and continue",()=>checkout(confirmation),"sp-primary"),
+        button("back","Back to shop",dispose));
+    });
+  }
+  function checkout(confirmation) {
+    if (!salesEnabled) return;
+    const {pack,orderId}=confirmation;
+    const request={pack,orderId};
+    return purchaseStep(request,"Preparing Stripe Checkout…",async()=>{
+      // Keep the original ID even on a lost reply or when the dialog closes.
+      pendingOrders.set(pack,orderId);
+      const result=await api.purchase({action:"checkout",confirmation});
+      if (!alive) return;
+      const link=node("a","Open Stripe Checkout","sp-primary");
+      link.href=gameLink(result,orderId);
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+      link.dataset.action="launch";
+      link.onclick=e=>{
+        if (!alive || busy || returning || !link.isConnected || !allowed()) return e.preventDefault();
+        returning=request;
+      };
+      render(orderCard(request,"ready","Ready for payment"),
+        node("p","Stripe opens in a new tab. Return here to check delivery."),
+        link,checkButton(request),cancelButton(request));
+    });
+  }
+  function orderStatus(request,cancel=false) {
+    return purchaseStep(request,cancel?"Cancelling checkout…":"Verifying payment…",async()=>{
+      const result=await api.purchase({action:cancel?"cancel":"status",orderId:request.orderId});
+      if (!alive) return;
+      ensure(result?.orderId===request.orderId &&
+        ["pending","failed","cancelled","expired","paid","review","closed","unbound"].includes(result.status));
+      if (result.status!=="paid") return orderResult(request,result.status);
+      // Stripe capture can precede webhook delivery. An incomplete or delayed
+      // receipt must never present a second purchase link.
+      let page;
+      try { page=await api.history(null,request.orderId); } catch { /* recheck below */ }
+      if (!alive) return;
+      const o=page?.orders?.[0];
+      if (!validPage(page?.orders,false) || page.orders.length!==1 || o.orderId!==request.orderId ||
+          o.pack!==request.pack || !o.creditedAt && o.status!=="refunded") {
+        return orderResult(request,o?.orderId===request.orderId && o.paymentReview===true?"review":"awaiting");
+      }
+      gameReceipt(o);
+      if (o.creditedAt) void refreshWallet();
+    });
   }
 
   function testNote() {
@@ -469,7 +643,12 @@ export function openPurchases(panel,api,refreshWallet) {
 
   // A fresh, allowlisted wallet response is the only way to reveal test tools.
   // Separately load account receipts so a sandbox outage cannot hide them.
-  if (allowed()) {
+  if (shop.pack) {
+    ensure(salesEnabled && packs.has(shop.pack));
+    const orderId=pendingOrders.get(shop.pack);
+    if (orderId) void orderStatus({pack:shop.pack,orderId});
+    else void quoteOrder({pack:shop.pack,orderId:crypto.randomUUID()});
+  } else if (allowed() && typeof api.sandbox==="function") {
     void api.sandbox({action:"wallet"}).then(data=>{
       if (!alive) return;
       validateTest(data,null);
@@ -477,6 +656,6 @@ export function openPurchases(panel,api,refreshWallet) {
       tabs.hidden=false;
     }).catch(()=>{ if (alive) clearAccess(); });
   }
-  void gamePage();
+  if (!shop.pack) void gamePage();
   return {close:dispose};
 }

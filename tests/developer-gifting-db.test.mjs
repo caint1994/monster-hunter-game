@@ -34,7 +34,8 @@ const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigrat
   || name.endsWith('_four_scanborn.sql') || name.endsWith('_insect_warrior.sql')
   || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql')
   || name.endsWith('_species_068_072.sql') || name.endsWith('_sovereign_feather.sql') || name.endsWith('_stripe_recovery.sql')
-  || name.endsWith('_purchase_history.sql') || name.endsWith('_purchase_controls.sql');
+  || name.endsWith('_purchase_history.sql') || name.endsWith('_purchase_controls.sql')
+  || name.endsWith('_checkout_gateway.sql');
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',

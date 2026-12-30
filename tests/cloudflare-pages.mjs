@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {checkStripeSandbox} from './stripe-sandbox-browser.mjs';
+import {checkProductionPurchases,checkCheckoutReturn} from './production-purchases-browser.mjs';
 import {checkPurchases} from './purchases-browser.mjs';
 import {mkdtempSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -15,6 +16,8 @@ export async function checkCloudflarePages(page) {
   const read = name => readFileSync(join(output,name),'utf8');
   try {
     execFileSync(process.execPath, ['--test',fileURLToPath(new URL('./stripe-sandbox.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./stripe-provider.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./checkout-runtime.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./stripe-risk.test.mjs',import.meta.url))],
       {stdio:'inherit'});
     build(output);
@@ -22,7 +25,11 @@ export async function checkCloudflarePages(page) {
       'assets/.env.js','chart/secret.test.js','tests/account-flow-browser.mjs','supabase/save-protection.sql',
       'sandbox/keys.mjs','sandbox/checkout.js','supabase/functions/scanborn-stripe-test/service.mjs',
       'supabase/functions/scanborn-stripe-test/index.ts','docs/stripe-sandbox.md',
-      'supabase/functions/_shared/stripe-risk.mjs',
+      'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
+      'supabase/functions/scanborn-payments-webhook/index.ts','supabase/functions/scanborn-payments-webhook/service.mjs',
+      'supabase/functions/_shared/stripe-provider.mjs','supabase/functions/_shared/checkout-runtime.mjs',
+      'supabase/functions/_shared/payment-http.mjs','supabase/migrations/20261230003000_checkout_gateway.sql',
+      'supabase/operations/pause-checkout.sql','supabase/functions/_shared/stripe-risk.mjs',
       'supabase/functions/_shared/stripe-wallet.mjs','supabase/functions/_shared/stripe-adjustments.mjs',
       'supabase/migrations/20261229225000_purchase_history.sql','docs/stripe-wallet.md',
       'supabase/migrations/20261229231500_purchase_controls.sql','supabase/checks/stripe-readiness.sql',
@@ -30,6 +37,7 @@ export async function checkCloudflarePages(page) {
       assert.ok(!isPublicFile(file) && !existsSync(join(output,file)),file);
     }
     for (const file of ['script.js','account-session.mjs','account-storage.mjs','cloud-save.mjs','story-save.mjs',
+      'checkout-return.html','checkout-return.mjs','checkout-return.css',
       'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
       'seeker-tokens.js','seeker-purchases.mjs','scanner-encounter.js','chart/index.html','chart/host.js','balance/dashboard.mjs',
       'assets/beta/trailer.mp4','assets/seeker/end/OFL.txt','artwork/scanborn-wordmark.webp']) {
@@ -42,6 +50,7 @@ export async function checkCloudflarePages(page) {
     assert.match(headers,/X-Frame-Options: SAMEORIGIN/);
     assert.doesNotMatch(headers,/Clear-Site-Data/i);
     assert.match(headers,/\/sandbox\/\*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
+    assert.match(headers,/\/checkout-return\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
     assert.match(headers,/frame-ancestors 'none'/);
     assert.doesNotMatch(read('sandbox/checkout.mjs') + read('sandbox/checkout.html'),
       /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_/);
@@ -57,6 +66,8 @@ export async function checkCloudflarePages(page) {
       /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_|scanborn-stripe-live/i);
     await checkStripeSandbox(page.context().browser());
     await checkPurchases(page.context().browser());
+    await checkProductionPurchases(page.context().browser());
+    await checkCheckoutReturn(page.context().browser());
 
     // Model Pages' extensionless URL. Reuse only the existing fake auth transport.
     const authRequests = [];

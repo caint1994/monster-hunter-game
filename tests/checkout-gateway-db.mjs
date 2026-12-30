@@ -1,0 +1,299 @@
+// Full HTTP handlers + Stripe request encoder + isolated PostgreSQL. Network
+// dependencies terminate in this fixture. Never consult a real account.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createCheckoutHandler,pauseAndExpire} from '../supabase/functions/scanborn-checkout/service.mjs';
+import {createWebhookHandler} from '../supabase/functions/scanborn-payments-webhook/service.mjs';
+import {createStripeProvider} from '../supabase/functions/_shared/stripe-provider.mjs';
+import {playerAuth} from '../supabase/functions/_shared/checkout-runtime.mjs';
+
+const site='https://scanbornmonsters.com';
+const supabase='https://fixture.supabase.co';
+const packs=[[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]];
+const id=prefix=>prefix+randomUUID().replaceAll('-','');
+const json=data=>Response.json(data);
+
+export async function checkCheckoutGateway({check,owner,ids,issuerA,issuerB,first,second,secret,sessions,
+  records,reviews,pay,wallet,rpc,event,enabled,refund,notify,dispute}) {
+  const logins={};
+  await owner.query('create table auth.sessions (id uuid primary key,user_id uuid,not_after timestamptz)');
+  for (const [user,uid] of Object.entries(ids)) {
+    logins[user]=randomUUID();
+    await owner.query('insert into auth.sessions values($1,$2,null)',[logins[user],uid]);
+  }
+  const expires=Math.floor(Date.now()/1000)+600;
+  function bearer(user) {
+    const claims={sub:ids[user],role:'authenticated',session_id:logins[user],exp:expires};
+    return 'Bearer fixture.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.signed';
+  }
+  const authenticate=playerAuth({supabase,anon:'sb_publishable_'+'Fixture'.repeat(5),request:async(url,options)=>{
+    assert.equal(url,supabase+'/auth/v1/user');
+    const name=Object.keys(ids).find(n=>bearer(n).split('.')[1]===options.headers.Authorization.split('.')[1]);
+    return json({id:ids[name],role:'authenticated',email_confirmed_at:'now',is_anonymous:false});
+  }});
+  const setup=()=>{
+    const made=new Map(),traffic=[],controls={};
+    async function request(url,options) {
+      const req=new Request(url,options), u=new URL(url), path=u.pathname;
+      assert.equal(u.origin,'https://api.stripe.com');
+      assert.equal(req.redirect,'error');
+      const sid=path.split('/')[4];
+      traffic.push([req.method,path]);
+      if (path==='/v1/checkout/sessions' && req.method==='POST') {
+        const key=req.headers.get('idempotency-key'),body=await req.text(),form=new URLSearchParams(body);
+        const ref=form.get('client_reference_id');
+        if (made.has(ref)) {
+          const prior=made.get(ref);
+          assert.equal(key,prior.key);
+          assert.equal(body,prior.body);
+          return json(prior.s);
+        }
+        const metadata={};
+        for (const field of ['order_id','pack_id','purpose']) {
+          metadata[field]=form.get('metadata['+field+']');
+          assert.equal(form.get('payment_intent_data[metadata]['+field+']'),metadata[field]);
+        }
+        const sid=id('cs_live_');
+        const s={object:'checkout.session',livemode:true,mode:form.get('mode'),metadata,
+          client_reference_id:ref,id:sid,created:Math.floor(Date.now()/1000),expires_at:+form.get('expires_at'),
+          success_url:form.get('success_url'),cancel_url:form.get('cancel_url'),
+          payment_method_types:[form.get('allowed_payment_method_types[0]')],recovered_from:null,after_expiration:null,
+          payment_method_options:{card:{request_three_d_secure:form.get('payment_method_options[card][request_three_d_secure]')}},
+          currency:form.get('line_items[0][price_data][currency]'),amount_total:+form.get('line_items[0][price_data][unit_amount]'),
+          url:'https://checkout.stripe.com/c/pay/'+sid+'?locale=en-GB#fixture%2Btest',
+          status:'open',payment_status:'unpaid',payment_intent:null};
+        made.set(ref,{body,key,s,form});
+        sessions.set(sid,s);
+        await controls.created?.(s);
+        return json(s);
+      }
+      const s=sessions.get(sid);
+      if (path==='/v1/checkout/sessions/'+sid && req.method==='GET' && s) return json(s);
+      if (path==='/v1/checkout/sessions/'+sid+'/expire' && req.method==='POST' && s) {
+        await controls.expiring?.(s);
+        if (s.status!=='open') return new Response(null,{status:400});
+        s.status='expired';
+        s.payment_intent=null;
+        return json(s);
+      }
+      if (path==='/v1/refunds' || path==='/v1/disputes') {
+        const facts=records.get(u.searchParams.get('charge'))||[];
+        return json({object:'list',data:facts.filter(r=>path==='/v1/'+r.object+'s'),has_more:false});
+      }
+      if (path.startsWith('/v1/reviews/')) return json(reviews.get(path.split('/').pop()));
+      if (path.startsWith('/v1/charges/')) {
+        const pi=[...sessions.values()].map(s=>s.payment_intent).find(p=>p?.latest_charge?.id===path.split('/').pop());
+        return json({...pi.latest_charge,payment_intent:pi});
+      }
+      throw new Error('Unexpected offline provider operation');
+    }
+    const provider=role=>createStripeProvider({key:id('rk_live_'),role,request});
+    const stripe=provider('issuer');
+    const make=(db,enabled)=>createCheckoutHandler({db,stripe,authenticate,enabled});
+    const primary=make(issuerA,true), other=make(issuerB,true), off=make(issuerA);
+    const call=async(body,user='alice',handler=primary)=>{
+      const response=await handler(new Request(supabase+'/functions/v1/scanborn-checkout',{
+        method:'POST',headers:{Origin:site,Authorization:bearer(user),'Content-Type':'application/json'},
+        body:JSON.stringify({expectedUser:ids[user],...body})
+      }));
+      assert.equal(response.headers.get('cache-control'),'no-store');
+      return response.json();
+    };
+    const hooks=[first,second].map(db=>createWebhookHandler({db,stripe:provider('verifier'),signingSecret:secret}));
+    const hook=async([body,signature],i=0)=>{
+      const res=await hooks[i](new Request(supabase+'/functions/v1/scanborn-payments-webhook',{
+        method:'POST',headers:{'Stripe-Signature':signature,'Content-Type':'application/json'},body
+      }));
+      assert.deepEqual(await res.json(),{received:res.ok});
+      return res.status;
+    };
+    const offer=async(units=100,user='alice')=>{
+      const orderId=randomUUID(),pack='st_'+units;
+      const quote=await call({action:'quote',orderId,pack},user);
+      assert.deepEqual(quote,{orderId,pack,pence:new Map(packs).get(units),units,currency:'gbp'});
+      return {action:'checkout',confirmation:{...quote,confirmed:true}};
+    };
+    async function start(units=100,user='alice') {
+      const body=await offer(units,user),result=await call(body,user);
+      const {orderId}=body.confirmation;
+      assert.equal(result.orderId,orderId);
+      const {s}=made.get(orderId);
+      assert.deepEqual(result,{orderId,url:s.url});
+      return s;
+    }
+    const status=(s,action='status',user='alice',handler=primary)=>
+      call({action,orderId:s.client_reference_id},user,handler).then(r=>r.status);
+    return {call,hook,offer,start,status,traffic,made,controls,off,other,stripe};
+  };
+
+  await check('real checkout stays closed by default and requires a current adult login even with sales enabled',async()=>{
+    const {call,offer,traffic,off}=setup();
+    const access={action:'availability'};
+    assert.deepEqual(await call(access,'alice',off),{enabled:false});
+    assert.deepEqual(await call(await offer(),'alice',off),{error:'disabled'});
+    assert.deepEqual(await call(access),{enabled:true});
+    assert.deepEqual(await call(access,'developer'),{enabled:false});
+    assert.deepEqual(await call({...access,expectedUser:ids.bob}),{error:'disabled'});
+    await owner.query("update auth.sessions set not_after=now()-interval '1 hour' where user_id=$1",[ids.alice]);
+    assert.deepEqual(await call(access),{error:'disabled'});
+    await owner.query('update auth.sessions set not_after=null where user_id=$1',[ids.alice]);
+    await enabled(false);
+    assert.deepEqual(await call(access),{enabled:false});
+    assert.equal(traffic.length,0);
+  });
+
+  await check('all five server quotes, hosted links and signed deliveries credit the game wallet exactly once',async()=>{
+    const {call,offer,hook,made,status}=setup();
+    let total=0;
+    for (const [units,pence] of packs) {
+      const body=await offer(units), {orderId}=body.confirmation;
+      const {url}=await call(body);
+      const {form,key,s}=made.get(orderId);
+      assert.ok(key.endsWith(orderId));
+      assert.equal(url,s.url);
+      assert.equal(s.amount_total,pence);
+      assert.equal(s.metadata.pack_id,'st_'+units);
+      assert.equal(form.get('line_items[0][quantity]'),'1');
+      assert.equal(form.get('managed_payments[enabled]'),'false');
+      assert.equal(form.get('adaptive_pricing[enabled]'),'false');
+      assert.equal(s.success_url,site+'/checkout-return#return/'+orderId);
+      assert.equal(s.cancel_url,site+'/checkout-return#back/'+orderId);
+      assert.ok(s.expires_at-s.created>=1800 && s.expires_at-s.created<=2700);
+      assert.equal(await status(s),'pending');
+      assert.equal((await wallet()).balance,total);
+      const delivery=event(pay(s));
+      assert.equal(await status(s),'paid');
+      assert.equal((await wallet()).balance,total);
+      assert.deepEqual(await Promise.all([hook(delivery),hook(delivery,1)]),[200,200]);
+      total+=units;
+      assert.equal((await wallet()).balance,total);
+      assert.equal((await rpc('alice','scanborn_purchase_history',[ids.alice,null,orderId])).orders[0].status,'delivered');
+      assert.ok(!(await call(body)).url);
+    }
+    assert.equal(total,11450);
+    assert.equal((await wallet()).version,5);
+    assert.equal((await wallet('bob')).balance,0);
+    assert.equal((await owner.query('select * from private.stripe_test_orders')).rowCount,0);
+  });
+
+  await check('looking at packs is free, tampered confirmations never reserve funds, personal limits apply before Stripe',async()=>{
+    const {call,offer,traffic}=setup();
+    await rpc('alice','scanborn_set_purchase_limits',[ids.alice,0,99,null,1]);
+    const body=await offer();
+    for (const extra of [{units:7000},{currency:'usd'},{confirmed:false},{pence:1},{pack:'st_2600'},
+      {orderId:'x'},{recipient:ids.bob},{redirect:'https://example.invalid/'}]) {
+      assert.ok(!(await call({...body,confirmation:{...body.confirmation,...extra}})).url);
+    }
+    assert.deepEqual(await call(await offer(550)),{error:'limit'});
+    assert.equal(traffic.length,0);
+    assert.equal((await owner.query('select * from scanborn_payments.orders')).rowCount,0);
+    assert.ok((await call(body)).url);
+    assert.deepEqual(await call(await offer()),{error:'limit'});
+  });
+
+  await check('lost create response and concurrent retries reuse a stable payload, session and one reservation',async()=>{
+    const {call,offer,made,other,controls}=setup();
+    const body=await offer();
+    controls.created=()=>{throw Error('connection interrupted');};
+    assert.deepEqual(await call(body),{error:'unavailable'});
+    assert.equal(await call({action:'status',orderId:body.confirmation.orderId}).then(r=>r.status),'unbound');
+    const [one,two]=await Promise.all([call(body),call(body,'alice',other)]);
+    assert.ok(one.url);
+    assert.deepEqual(two,one);
+    assert.equal(made.size,1);
+    assert.equal((await owner.query('select * from scanborn_payments.orders where confirmed_at is not null')).rowCount,1);
+  });
+
+  await check('decline, retry, cross-account access and verified cancellation leave no delivery',async()=>{
+    const {start,call,status,traffic,hook}=setup();
+    const s=await start(),orderId=s.client_reference_id;
+    const before=traffic.length;
+    for (const action of ['cancel','status']) assert.equal(await status(s,action,'bob'),'unbound');
+    assert.equal(traffic.length,before);
+    s.payment_intent={object:'payment_intent',id:id('pi_'),livemode:true,metadata:s.metadata,amount:s.amount_total,
+      amount_received:0,currency:'gbp',status:'requires_payment_method',last_payment_error:{code:'card_declined'}};
+    assert.equal(await status(s),'failed');
+    const quote=await call({action:'quote',orderId,pack:'st_100'});
+    assert.equal((await call({action:'checkout',confirmation:{...quote,confirmed:true}})).url,s.url);
+    assert.equal(await status(s,'cancel'),'cancelled');
+    assert.equal(await hook(event(s,{type:'checkout.session.expired'})),200);
+    assert.equal(await status(s),'expired');
+    assert.equal((await wallet()).balance,0);
+  });
+
+  await check('a payment racing cancel still settles with the issuer off, then reversals continue',async()=>{
+    const {start,status,hook,controls,off}=setup();
+    const s=await start(550);
+    await enabled(false);
+    controls.expiring=pay;
+    assert.equal(await status(s,'cancel','alice',off),'paid');
+    assert.equal(await hook(event(s)),200);
+    assert.equal((await wallet()).balance,550);
+    refund(s,99);
+    assert.equal(await hook(notify(s)),200);
+    assert.equal((await wallet()).balance,441);
+    const d=dispute(s,400);
+    assert.equal(await hook(event(d,{type:'charge.dispute.created'})),200);
+    assert.equal((await wallet()).balance,0);
+    d.status='won';
+    assert.equal(await hook(event(d,{type:'charge.dispute.closed'})),200);
+    assert.equal((await wallet()).balance,441);
+  });
+
+  await check('webhook rejects unsigned, sandbox and corrupt notifications and retries a failed lookup',async()=>{
+    const {start,hook}=setup();
+    const s=pay(await start()), msg=event(s);
+    assert.equal(await hook([Buffer.concat([msg[0],Buffer.from(' ')]),msg[1]]),400);
+    assert.equal(await hook(event(s,{livemode:false})),400);
+    sessions.delete(s.id);
+    assert.equal(await hook(msg),503);
+    assert.equal((await wallet()).balance,0);
+    sessions.set(s.id,s);
+    assert.equal(await hook(msg),200);
+    assert.equal((await wallet()).balance,100);
+  });
+
+  for (const [name,mutate] of [
+    ['wrong host',s=>{s.url='https://checkout.stripe.com.invalid/c/pay/'+s.id;}],
+    ['another session',s=>{s.url='https://checkout.stripe.com/c/pay/cs_live_other';}],
+    ['wrong total',s=>{s.amount_total++;}],
+    ['different currency',s=>{s.currency='eur';}],
+    ['managed payments',s=>{s.managed_payments={enabled:true};}],
+    ['missing URL',s=>{s.url=null;}],
+    ['changed return',s=>{s.success_url=site+'/';}]
+  ]) await check('no link or binding when Stripe returns '+name,async()=>{
+    const {controls,offer,call,made}=setup();
+    controls.created=mutate;
+    assert.deepEqual(await call(await offer()),{error:'unavailable'});
+    assert.equal(made.size,1);
+    assert.equal((await owner.query('select * from scanborn_payments.orders where session_id is not null')).rowCount,0);
+    assert.equal((await wallet()).balance,0);
+  });
+
+  await check('an account revoked during Stripe creation cannot receive a link',async()=>{
+    const {controls,offer,call}=setup();
+    controls.created=()=>owner.query('update scanborn_payments.purchase_grants set revoked_at=now() where user_id=$1',[ids.alice]);
+    assert.deepEqual(await call(await offer()),{error:'disabled'});
+    assert.equal((await owner.query('select * from scanborn_payments.orders where session_id is not null')).rowCount,0);
+  });
+
+  await check('operator pause blocks new and resumed links, expires open orders and keeps paid orders recoverable',async()=>{
+    const {start,offer,call,stripe,hook,controls}=setup();
+    const open=await start(),paid=pay(await start(1200)),before=await offer();
+    const quote=await call({action:'quote',orderId:open.client_reference_id,pack:'st_100'});
+    for (const db of [issuerA,first]) await assert.rejects(db.query('select scanborn_payments.pause_checkout()'),{code:'42501'});
+    await assert.rejects(owner.query('select * from scanborn_payments.paused_sessions(null)'),{code:'42501'});
+    controls.expiring=()=>{throw Error('Retry expiration');};
+    const failed=await pauseAndExpire({db:owner,stripe});
+    assert.deepEqual(failed.results.map(r=>r.status).sort(),['paid','pending']);
+    assert.deepEqual(await call(before),{error:'disabled'});
+    assert.deepEqual(await call({action:'checkout',confirmation:{...quote,confirmed:true}}),{error:'disabled'});
+    delete controls.expiring;
+    const stopped=await pauseAndExpire({db:owner,stripe});
+    assert.deepEqual(stopped.results.map(r=>r.status).sort(),['cancelled','paid']);
+    assert.equal(await hook(event(open,{type:'checkout.session.expired'})),200);
+    assert.equal(await hook(event(paid)),200);
+    assert.equal((await wallet()).balance,1200);
+    assert.deepEqual(await pauseAndExpire({db:owner,stripe}),{results:[],next:null});
+  });
+}

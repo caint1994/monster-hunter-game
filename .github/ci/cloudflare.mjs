@@ -6,7 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const origin = 'https://scanbornmonsters.com';
-const pages = new Set(['index','account','balance','beta','beta-feedback','club-blocking',
+const pages = new Set(['index','account','balance','beta','beta-feedback','checkout-return','club-blocking',
   'families','gifts','player-blocking','player-safety','privacy'].map(name => name + '.html'));
 
 // Only tracked static files can enter the upload. Never include a server function.
@@ -66,6 +66,11 @@ function headers(cloud) {
 /account
   Cache-Control: no-store
 
+/checkout-return
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
 /sandbox/*
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow
@@ -89,6 +94,7 @@ export function build(output = join(root, 'dist')) {
   const files = new Set(paths);
   for (const path of [...pages,'script.js','chart/index.html','chart/launcher.js','cloud-save.mjs',
     'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
+    'checkout-return.mjs','checkout-return.css',
     'story-save.mjs','account-session.mjs','seeker-tokens.js','scanner-encounter.js','assets/beta/cover.jpg']) {
     assert.ok(files.has(path), 'Missing ' + path);
   }

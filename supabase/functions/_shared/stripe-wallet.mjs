@@ -51,7 +51,7 @@ async function session(stripe, id, expand) {
 const binding = s => [s.client_reference_id,s.metadata.pack_id,s.id,s.amount_total];
 
 // The issuer has no webhook signing secret or permission to credit a wallet.
-// A future host must re-bind before it releases any new or resumed link.
+// The host must re-bind before it releases any new or resumed link.
 export function createCheckoutIssuer({db,stripe}) {
   requireMatch(typeof db?.query==='function' && typeof stripe?.checkout?.sessions?.retrieve==='function');
   // Only the trusted server can supply buyer from its verified account session.
@@ -65,7 +65,7 @@ export function createCheckoutIssuer({db,stripe}) {
       payment_method_options:{card:{request_three_d_secure:'automatic'}}};
   }
 
-  async function bind(buyer, order, id, confirmation) {
+  async function bind(buyer, order, id, confirmation, validateSession) {
     requireMatch(confirmation?.confirmed===true && confirmation.orderId===order);
     const s = await session(stripe,id,false);
     requireMatch(s.client_reference_id === order && s.status === 'open' && s.payment_status === 'unpaid');
@@ -78,8 +78,10 @@ export function createCheckoutIssuer({db,stripe}) {
       ['automatic','any','challenge'].includes(s.payment_method_options?.card?.request_three_d_secure) &&
       cardsOnly(s.payment_method_types ?? s.allowed_payment_method_types) &&
       (s.allowed_payment_method_types==null || cardsOnly(s.allowed_payment_method_types)));
+    if (validateSession) await validateSession(s);
     await db.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6,$7)',
       [buyer,...binding(s),s.expires_at,JSON.stringify(confirmation)]);
+    return s;
   }
 
   return Object.freeze({reserve,bind});
@@ -194,8 +196,13 @@ export function createWalletBridge({db, stripe, signingSecret}) {
   }
 
   async function receive(raw, signature) {
-    const event = verifiedEvent(raw,signature,signingSecret);
-    requireMatch(event?.object === 'event' && event.livemode === true && !event.account && !event.context);
+    let event;
+    try {
+      event = verifiedEvent(raw,signature,signingSecret);
+      requireMatch(event?.object === 'event' && event.livemode === true && !event.account && !event.context);
+    } catch {
+      throw Object.assign(new Error('Unverified wallet payment'),{code:'INVALID_EVENT'});
+    }
     const review = reviewHint(event);
     if (review) return adjustment({...review,kind:'charge',id:review.chargeId});
     const hint = adjustmentHint(event);

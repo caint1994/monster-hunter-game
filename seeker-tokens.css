@@ -271,6 +271,15 @@
 .inventory-card.sovereign-card button { grid-column:1/-1; margin:0; min-height:44px }
 .sovereign-bonus strong,.sovereign-card strong { color:#ffe4a0 }
 
+/* Verified game packs share the shop's token stacks and price hierarchy. */
+#stPanel #stPacks .sp-packs li { padding:3px 0; border:0 }
+#stPanel #stPacks .sp-packs button {
+  width:100%; display:flex; align-items:center; gap:8px; min-height:54px;
+  background:linear-gradient(110deg,#1b3c59,#12233d); border-color:#355479; text-align:left;
+}
+#stPanel #stPacks .sp-packs button:disabled { opacity:.6 }
+#stPanel #stPacks .sp-packs button:focus-visible { outline:2px solid white; outline-offset:-3px }
+#stPanel #stPacks .sp-packs b { margin-left:auto; color:var(--st-mint) }
 /* Purchase receipts have their own account boundary and scroll area. */
 #stPanel #stPurchases { color:var(--st-mint); background:#11283d; font-size:.82rem }
 #stPurchasesDialog {
@@ -307,9 +316,9 @@
 #stPanel #stPurchasesDialog button.sp-row:hover { border-color:var(--st-mint); background:#18354c }
 #stPurchasesDialog .sp-row b { margin-left:auto; color:var(--st-mint); font-size:.78rem; text-align:right }
 #stPurchasesDialog .sp-row small { display:block; margin-top:5px; font-size:.73rem; font-weight:500; color:#b2c8df }
-#stPurchasesDialog .sp-mark { display:inline-flex; align-items:center; justify-content:center; margin:0; width:55px }
-#stPurchasesDialog .sp-mark svg { width:29px; height:29px; flex:none; filter:drop-shadow(1px 2px 3px #0d1026) }
-#stPurchasesDialog .sp-mark svg+svg { margin-left:-23px }
+#stPanel .sp-mark { display:inline-flex; align-items:center; justify-content:center; margin:0; width:55px }
+#stPanel .sp-mark svg { width:29px; height:29px; flex:none; filter:drop-shadow(1px 2px 3px #0d1026) }
+#stPanel .sp-mark svg+svg { margin-left:-23px }
 #stPurchasesDialog .sp-card {
   display:flex; align-items:center; flex-direction:column; gap:6px; text-align:center; padding:16px;
   border-radius:16px; background:radial-gradient(ellipse at 50% 0,#21538a,transparent 75%),#132540;
@@ -337,6 +346,7 @@
 #stPurchasesDialog .sp-ref code { display:block; padding-top:4px; user-select:all; font-size:.74rem; overflow-wrap:anywhere }
 #stPanel #stPurchasesDialog [data-state] { color:#ffda98 }
 #stPanel #stPurchasesDialog :is([data-state=paid],[data-state=delivered]) { color:#79f3d4 }
+#stPanel #stPurchasesDialog :is([data-state=failed],[data-state=unknown]) { color:#ffb799 }
 #stPanel #stPurchasesDialog .sp-primary { display:grid; place-items:center; min-height:46px; border-radius:12px; color:#072236; font-weight:800; font-size:.9rem; background:#7ff5e2; text-align:center; text-decoration:none; border:0; padding:10px }
 #stPurchasesDialog :is(button,a):focus-visible { outline:2px solid white; outline-offset:-3px }
 @media(max-width:355px) {

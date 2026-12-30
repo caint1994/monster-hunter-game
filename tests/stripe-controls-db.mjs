@@ -22,7 +22,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     const allowed = async role => (await owner.query(`select proname from pg_proc
       where pronamespace='scanborn_payments'::regnamespace
       and has_function_privilege($1::name,oid,'execute') order by proname`,[role])).rows.map(r=>r.proname);
-    assert.deepEqual(await allowed('issuer_fixture'),['bind_session','reserve']);
+    assert.deepEqual(await allowed('issuer_fixture'),['bind_session','checkout_view','reserve']);
     assert.deepEqual(await allowed('wallet_fixture'),['mark_expired','order_state','reconcile_checked','recovery_page','requested_page']);
     for (const db of [first,issuerA]) {
       await assert.rejects(db.query('update scanborn_payments.purchase_grants set revoked_at=null'),denied);
