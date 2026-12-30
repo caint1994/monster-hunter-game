@@ -12,9 +12,9 @@ function stamp(value) {
   return new Date(millis).toJSON()===millis;
 }
 
-// The private confirmation is authoritative. Check its UK-01 test format
-// before passing the exact, unmodified text to the simulated inbox.
-function validDocument(text) {
+// The private confirmation is authoritative. Only the loopback rehearsal
+// supplies an additional, immutable copy of the expected UK-02 wording.
+function validDocument(text,sandboxTerms) {
   if (typeof text!=='string' || text.length>16000 ||
       /[\x00-\x09\x0b-\x1f\x7f<>]|https?:|\b(?:cs|ch|pi|re|sk|rk|whsec)_/i.test(text)) return false;
   const [title,ref,paid,pack,status,gap,agreed,supply,cancel,space,terms,notice]=text.split('\n',12);
@@ -28,13 +28,17 @@ function validDocument(text) {
     agreed?.startsWith('Choices agreed ') && stamp(accepted) && accepted<=verified &&
     supply?.startsWith('Yes — I want Scanborn to supply these tokens ') &&
     cancel?.startsWith('Yes — I understand that once supply starts ') && space==='' &&
-    terms==='Scanborn UK purchase terms · UK-01 · Review only' &&
+    (sandboxTerms===undefined ? terms==='Scanborn UK purchase terms · UK-01 · Review only' :
+      terms==='Scanborn UK purchase terms · UK-02 · Review only' &&
+      supply==='Yes — '+sandboxTerms.earlySupply && cancel==='Yes — '+sandboxTerms.cancelRight &&
+      text.split('\n').slice(10).join('\n')===sandboxTerms.text) &&
     notice?.startsWith('This is an isolated rehearsal.') && notice.endsWith('No real charge.') &&
     text.endsWith('Never send a card number, ID, password, login code or private link.');
 }
 
-export function createReceiptDelivery({db,inbox,limit=5,timeoutMs=5000}={}) {
+export function createReceiptDelivery({db,inbox,limit=5,timeoutMs=5000,sandboxTerms}={}) {
   if (typeof db?.query!=='function' || typeof inbox?.send!=='function' || inbox.send===globalThis.fetch ||
+      (sandboxTerms!==undefined && (sandboxTerms?.version!=='UK-02' || !Object.isFrozen(sandboxTerms))) ||
       !Number.isInteger(limit) || limit<1 || limit>25 ||
       !Number.isInteger(timeoutMs) || timeoutMs<1 || timeoutMs>10000)
     throw Error('Invalid receipt worker configuration');
@@ -48,7 +52,7 @@ export function createReceiptDelivery({db,inbox,limit=5,timeoutMs=5000}={}) {
 
   async function submit(message) {
     const {deliveryId,to,document}=message;
-    if (Object.keys(message).length!==3 || !uuid(deliveryId) || !mailbox(to) || !validDocument(document))
+    if (Object.keys(message).length!==3 || !uuid(deliveryId) || !mailbox(to) || !validDocument(document,sandboxTerms))
       return 'review';
     const controller=new AbortController();
     let timer;

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {randomUUID,createHmac} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {setTimeout as pause} from 'node:timers/promises';
 import {startSandbox} from './server.mjs';
 import {openSandboxDatabase} from './database.mjs';
 import {createSandboxProvider,createStripeProvider} from '../../supabase/functions/_shared/stripe-provider.mjs';
@@ -39,14 +40,34 @@ test('the database independently rejects live IDs and separates issuer and verif
   const ref=randomUUID(), pack='st_100', denied={code:'42501'};
   await assert.rejects(db.verifier.query('select scanborn_payments.reserve($1,$2,$3)',[id,ref,pack]),denied);
   await assert.rejects(db.issuer.query('select scanborn_payments.order_state(null,$1)',[ref]),denied);
-  for (const client of [db.verifier,db.issuer]) {
+  for (const client of [db.verifier,db.issuer,db.delivery]) {
     await assert.rejects(client.query('select * from scanborn_payments.orders'),denied);
     await assert.rejects(client.query('update scanborn_payments.settings set accept_orders=true'),denied);
+    await assert.rejects(client.query("select scanborn_payments.sandbox_review($1,'closed')",[ref]),denied);
+    await assert.rejects(client.query("select scanborn_payments.advance_refund_request($1,'closed')",[ref]),denied);
+    if (client!==db.delivery) await assert.rejects(client.query('select scanborn_payments.claim_receipt()'),denied);
   }
+  // Audit grants without exposing the private review connection.
+  for (const [role,grants] of [
+    ['sandbox_delivery',['claim_receipt','finish_receipt','read_receipt']],
+    ['sandbox_reviewer',['sandbox_review']]
+  ]) {
+    const {rows}=await db.issuer.query(`
+      select proname from pg_proc where pronamespace='scanborn_payments'::regnamespace
+        and has_function_privilege($1,oid,'EXECUTE') order by proname`,[role]);
+    assert.deepEqual(rows.map(row=>row.proname),grants);
+    const tables=await db.issuer.query(`
+      select relname from pg_class where relnamespace='scanborn_payments'::regnamespace
+        and relkind='r' and has_table_privilege($1,oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')`,[role]);
+    assert.deepEqual(tables.rows,[]);
+  }
+  assert.equal(await db.receipt(ref),null);
+  assert.equal(await db.refund(ref,'cancel'),null);
+  assert.equal(await db.review(ref,'reviewing'),false);
   await db.issuer.query('select scanborn_payments.reserve($1,$2,$3)',[id,ref,pack]);
   const {rows:[{view}]}=await db.issuer.query('select scanborn_payments.checkout_view($1,$2,$3) as view',
     [id,sessionId,ref]);
-  const consent={confirmed:true,termsVersion:'UK-01',earlySupply:true,cancelRight:true,
+  const consent={confirmed:true,termsVersion:view.terms.version,earlySupply:true,cancelRight:true,
     orderId:ref,pack,units:100,currency:'gbp',pence:99};
   await assert.rejects(db.issuer.query('select scanborn_payments.bind_session($1,$2,$3,$4,$5,$6,$7)',
     [id,ref,pack,'cs_live_Example',99,view.order.expires,JSON.stringify(consent)]),{code:'23514'});
@@ -125,7 +146,7 @@ function fixture(keys) {
 
 test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:90000},async t=>{
   const keys=config(), stripe=fixture(keys);
-  const {origin,token,close}=await startSandbox({...keys,request:stripe.request});
+  const {origin,token,close,review,deliveryCount}=await startSandbox({...keys,request:stripe.request});
   t.after(close);
   const headers={'Content-Type':'application/json',Origin:origin,Authorization:'Bearer '+token};
   const post=(body,extra={})=>fetch(origin+'/api',{method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)});
@@ -138,6 +159,11 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
   const {userId:expectedUser,balance}=await wallet();
   assert.equal(balance,0);
   const order=(action,options)=>call({action,expectedUser,...options});
+  async function delivered(count) {
+    // No browser action is needed to send an original confirmation.
+    for (let i=0;i<100 && deliveryCount()<count;i++) await pause(50);
+    assert.equal(deliveryCount(),count);
+  }
   async function hook(object,type='checkout.session.completed',live=false,tamper=false) {
     const body=JSON.stringify({object:'event',id:id('evt_'),type,livemode:live,data:{object}},null,2);
     const now=Math.floor(Date.now()/1000);
@@ -148,6 +174,7 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
   async function open(units,pence) {
     const orderId=randomUUID(),pack='st_'+units;
     const {terms,...price}=await order('quote',{orderId,pack});
+    assert.equal(terms.version,'UK-02');
     assert.deepEqual(price,{orderId,pack,units,pence,currency:'gbp'});
     const confirmation={...price,confirmed:true,termsVersion:terms.version,earlySupply:true,cancelRight:true};
     const link=await order('checkout',{confirmation}), s=stripe.find(orderId);
@@ -164,6 +191,12 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
     assert.equal((await post({action:'recover',userId:randomUUID()})).status,400);
     assert.equal((await post({action:'availability',expectedUser:randomUUID()})).status,401);
     assert.equal((await fetch(origin+'/server.mjs')).status,404);
+    assert.equal((await fetch(origin+'/terms.sql')).status,404);
+    assert.equal((await post({action:'checkout',text:'sample'.repeat(500)})).status,413);
+    const {terms,...price}=await order('quote',{orderId:randomUUID(),pack:'st_100'});
+    const accepted={...price,confirmed:true,termsVersion:terms.version,earlySupply:true,cancelRight:true};
+    for (const changed of [{termsVersion:'UK-01'},{cancelRight:false},{earlySupply:false},{terms:'edited'}])
+      assert.equal((await post({action:'checkout',expectedUser,confirmation:{...accepted,...changed}})).status,400);
     assert.equal(stripe.calls.length,0);
   });
 
@@ -185,6 +218,13 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
       });
       await page.goto(origin+'/#token='+token);
       await page.locator('#packs button').first().click();
+      await page.locator('#review').waitFor();
+      const draft=await page.textContent('#terms');
+      assert.match(draft,/individual trading as Scanborn/);
+      assert.match(draft,/within 24 hours of payment/);
+      assert.match(draft,/Optional cancellation form/);
+      assert.equal(await page.isChecked('#supply'),false);
+      assert.equal(await page.isChecked('#rights'),false);
       await page.check('#supply');
       await page.check('#rights');
       await page.click('#confirm');
@@ -199,10 +239,24 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
       assert.equal(await hook(s,undefined,true),400);
       assert.equal(await hook(s,undefined,false,true),400);
       assert.equal((await wallet()).balance,0);
+      assert.equal(deliveryCount(),0);
       assert.deepEqual(await Promise.all([hook(s),hook(s)]),[200,200]);
       await page.click('#refresh');
       await page.locator('#balance').filter({hasText:'100 ST'}).waitFor();
       assert.equal(await page.textContent('#balance'),'100 ST');
+      await delivered(1);
+      await page.getByText('View receipt').click();
+      await page.locator('#inbox').filter({hasText:'delivered automatically'}).waitFor();
+      assert.ok((await page.textContent('#document')).endsWith(draft));
+      await page.selectOption('#reason','cancel');
+      await page.click('#reviewRefund');
+      await page.click('#submitRefund');
+      await page.locator('#caseStatus').filter({hasText:'Request received'}).waitFor();
+      assert.ok(await page.isVisible('#requestCopy'));
+      const detail=await order('receipt',{orderId:s.client_reference_id});
+      assert.equal(detail.refundRequest.kind,'cancel');
+      assert.equal(detail.confirmation,detail.inbox);
+      assert.equal((await wallet()).balance,100);
     } finally { await browser.close(); }
   });
 
@@ -241,17 +295,71 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
     assert.equal(stripe.sessions.size,5);
   });
 
+  await t.test('five automatic original copies, private intake and one stable acknowledgement',async()=>{
+    await delivered(5);
+    for (const s of stripe.all()) {
+      const orderId=s.client_reference_id;
+      const item=await order('receipt',{orderId});
+      assert.equal(item.inbox,item.confirmation);
+      assert.equal(item.confirmation.split('\n')[1],'Reference '+orderId);
+      assert.ok(item.inbox.includes(s.metadata.pack_id.slice(3)+' ST · GBP £'+(s.amount_total/100).toFixed(2)));
+      assert.ok(!item.inbox.includes(s.id));
+    }
+    const orderId=stripe.all()[1].client_reference_id;
+    const body={action:'refund',orderId,expectedUser,reason:'duplicate'};
+    for (const change of [{reason:''},{reason:'unrecognised'},{recipient:'wrong'},{amount:499},
+      {action:'review'},{action:'receipt'},{orderId:null}])
+      assert.equal((await post({...body,...change})).status,400);
+    for (const request of [body,{action:'receipt',orderId,expectedUser}]) {
+      assert.equal((await post(request,{Authorization:''})).status,403);
+      assert.equal((await post({...request,expectedUser:randomUUID()})).status,401);
+      assert.equal((await post({...request,orderId:randomUUID()})).status,404);
+    }
+    const calls=stripe.calls.length;
+    const [first,retry]=await Promise.all([call(body),call(body)]);
+    assert.deepEqual(first,retry);
+    assert.deepEqual(await call({...body,reason:'cancel'}),first);
+    assert.equal(first.refundRequest.kind,'refund');
+    assert.equal(first.refundRequest.status,'requested');
+    assert.equal(await review(orderId,'closed'),false);
+    assert.equal(await review(orderId,'reviewing'),true);
+    assert.equal(await review(orderId,'reviewing'),false);
+    assert.equal(await review(orderId,'closed'),false);
+    const current=await order('receipt',{orderId});
+    assert.deepEqual(current.refundRequest,{...first.refundRequest,status:'reviewing'});
+    assert.equal(current.inbox,first.inbox);
+    assert.equal((await wallet()).balance,11450);
+    assert.equal(stripe.calls.length,calls);
+  });
+
   await t.test('refunds and disputes use the fresh test charge and adjustment history',async()=>{
+    const orderId=stripe.all()[1].client_reference_id;
+    const before=await order('receipt',{orderId});
     const charge=stripe.all()[1].payment_intent.latest_charge;
     const refund={object:'refund',id:id('re_'),charge:charge.id,payment_intent:charge.payment_intent,
-      amount:499,status:'succeeded',currency:'gbp'};
-    Object.assign(charge,{amount_refunded:499,refunded:true});
+      amount:100,status:'pending',currency:'gbp'};
     stripe.facts.set(charge.id,[refund]);
     assert.equal(await hook(refund,'refund.created'),200);
+    assert.equal((await wallet()).balance,11450);
+    assert.equal(await review(orderId,'closed'),false);
+    // A successful partial refund is insufficient to close the case.
+    refund.status='succeeded';
+    charge.amount_refunded=100;
     assert.equal(await hook(refund,'refund.updated'),200);
+    assert.equal((await wallet()).balance,11340);
+    assert.equal(await review(orderId,'closed'),false);
+    const remainder={...refund,id:id('re_'),amount:399};
+    Object.assign(charge,{amount_refunded:499,refunded:true});
+    stripe.facts.set(charge.id,[refund,remainder]);
+    assert.equal(await hook(remainder,'refund.created'),200);
+    assert.equal(await hook(remainder,'refund.updated'),200);
     const result=await wallet();
     assert.equal(result.balance,10900);
     assert.equal(result.receipts.find(r=>r.pack==='st_550').status,'refunded');
+    assert.equal(await review(orderId,'closed'),true);
+    assert.equal(await review(orderId,'closed'),false);
+    assert.deepEqual(await order('receipt',{orderId}),{...before,refundRequest:{...before.refundRequest,status:'closed'}});
+    assert.equal(deliveryCount(),5);
     const other=stripe.all()[2].payment_intent.latest_charge;
     const dispute={object:'dispute',id:id('du_'),charge:other.id,payment_intent:other.payment_intent,
       amount:999,status:'needs_response',currency:'gbp',livemode:true};
@@ -275,6 +383,8 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
     assert.equal((await order('cancel',{orderId})).status,'cancelled');
     assert.equal(await hook(s,'checkout.session.expired'),200);
     assert.equal((await wallet()).balance,10900);
+    assert.equal(deliveryCount(),5);
+    assert.equal((await post({action:'refund',expectedUser,orderId,reason:'cancel'})).status,404);
   });
 
   await t.test('a failed first lookup leaves older orders usable and later pages recoverable',async()=>{

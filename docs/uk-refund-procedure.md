@@ -1,6 +1,6 @@
 # Scanborn UK refunds and payment problems
 
-**Operator rehearsal for PR #286. Sales remain disabled.** Use fictional cases, the in-memory provider and disposable database only. The payment verifier can read Stripe records and reconcile Seeker Tokens (ST). It cannot send money or respond to a dispute. This draft grants no authority to do either.
+**Operator rehearsal for PR #286. Sales remain disabled.** Use fictional cases and a disposable database with the simulated provider or the dedicated Stripe sandbox described below. The payment verifier can read Stripe records and reconcile Seeker Tokens (ST). It cannot send money or respond to a dispute. This draft grants no authority to do either.
 
 See also the [draft buyer terms](uk-purchase-terms.md) and [purchase privacy notice](uk-purchase-privacy.md).
 
@@ -9,6 +9,12 @@ See also the [draft buyer terms](uk-purchase-terms.md) and [purchase privacy not
 1. Record when the customer sent the message and when it arrived. Preserve any clear request to cancel even if the buyer cannot sign in or has no receipt. Acknowledge it promptly in a form they can keep. Give a case reference and a specific next update.
 2. Ask for the order reference from **Market → Seeker Tokens → Purchases → Game receipts**, if available. Otherwise use the approximate time, pack and GBP amount to investigate. Never request a card number, ID document, login code, checkout link or full bank statement. Keep case data out of GitHub.
 3. Verify account ownership before disclosing account details. A receipt reference alone proves nothing about ownership. Accept reports from cardholders and parents without disclosing another player's history. If someone reports a payment they did not authorise, advise them to [contact their bank immediately](https://www.fca.org.uk/consumers/fraudulent-payments). Escalate suspected account compromise and failed age controls at once. An adult check cannot prove who authorised a card payment.
+
+## UK-02 delayed deliveries
+
+The proposed human review window is 24 hours from payment, including weekends. Start from the earliest reliable payment time. If the time is uncertain, investigate immediately. Do not restart the clock when an email arrives or a webhook is retried. Check for missed payments, holds and any missing confirmation separately. Assign a person to review and update the buyer within the window, escalating in advance if the deadline is at risk. Keep the original statutory notice time for a cancellation. A delivery review is separate from any repayment deadline.
+
+The rehearsal does not staff a queue or operate an alert service. Before release, verify the payment timestamp source, weekend cover, responsibility for overdue cases and a fallback if the payment provider or messaging service is down.
 
 ## Missing confirmation
 
@@ -19,6 +25,10 @@ See also the [draft buyer terms](uk-purchase-terms.md) and [purchase privacy not
 ## Private request queue
 
 The [intake migration](../supabase/migrations/20261230170000_refund_requests.sql) supports delivered and partly refunded orders with no active or lost dispute or token shortfall. The verified buyer chooses cancellation, duplicate charge, unauthorised payment, faulty content or another reason, then reviews and confirms. No free text, attachments or payment details are collected. The first submission preserves its timestamp and reason. A retry returns the current stage. A changed reason, closed case, missing receipt or other issue can go straight to private support. Do not require someone to use the in-game option before helping them.
+
+**Local wallet exercise.** Follow the [private terminal steps](verified-sandbox.md#review-a-test-request). The local version gives the buyer a saveable acknowledgement with the order, original timestamp and request type. It records a cancellation without an explanation. It only demonstrates full-refund closure after verified payment evidence. A declined claim, partial settlement, dispute, subsequent reversal or corrected cancellation needs separate human handling. The tester sends no email and cannot move money.
+
+**Separate database exercise.** The earlier UK-01 procedure below uses synthetic data only.
 
 1. In the disposable owner session, check the [aggregate readiness report](../supabase/checks/stripe-readiness.sql) for new and reviewing cases and the age of the oldest open case. Review outstanding rows in the private refund_requests table in request time order. Keep identifiers out of logs, chat and public issue trackers.
 2. Take ownership using `scanborn_payments.advance_refund_request(order_id,'reviewing')` and check that it returned true. A false result needs a fresh read. The browser can only show the stage and first request time. Confirm receipt privately in a form the buyer can keep. The case table alone sends no acknowledgement.
@@ -39,7 +49,7 @@ The [intake migration](../supabase/migrations/20261230170000_refund_requests.sql
 This rehearsal assumes a distance contract for digital content supplied electronically. Before launch, obtain a UK review of the classification of packs, items and ongoing services, the point of contract formation and the effect of mixed earned and paid balances. Consider each applicable remedy separately.
 
 - **Change of mind.** Normally allow cancellation through the end of the 14th day after the contract date. Any clear statement sent in time can count. Never insist on a particular form or a reason. Missing cancellation information can extend the period by up to 12 months. Check the dates under [regulations 30–32](https://www.legislation.gov.uk/uksi/2013/3134/part/3).
-- **Early delivery.** Check for express consent to early supply and acknowledgement that cancellation rights will be lost once supply starts. Both must precede supply. Verify actual delivery and a durable contract confirmation covering both choices. The current [pack confirmation](../seeker-purchases.mjs) records the price and quantity. It does not establish those choices. If records are incomplete, escalate instead of refusing. Where [regulation 37](https://www.legislation.gov.uk/uksi/2013/3134/regulation/37) applies to a valid cancellation and the required consent, acknowledgement or [confirmation](https://www.legislation.gov.uk/uksi/2013/3134/regulation/16) was missing, charge nothing for the early supply.
+- **Early delivery.** Check for express consent to early supply and acknowledgement that cancellation rights will be lost once supply starts. Both must precede supply. Verify actual delivery and a durable contract confirmation covering both choices. Inspect the stored wording, both choices, their timestamps and the original confirmation for this order. Never infer consent from a quoted price or from today’s terms. If records are incomplete, escalate instead of refusing. Where [regulation 37](https://www.legislation.gov.uk/uksi/2013/3134/regulation/37) applies to a valid cancellation and the required consent, acknowledgement or [confirmation](https://www.legislation.gov.uk/uksi/2013/3134/regulation/16) was missing, charge nothing for the early supply.
 - **Valid cancellation.** Reimburse promptly and no later than the end of 14 days after the day the trader was informed. The clock runs from notice, even if an internal review starts later. See [regulation 34](https://www.legislation.gov.uk/uksi/2013/3134/regulation/34).
 - **Faulty or misdescribed content.** Cancellation rules leave these rights intact. Where applicable, provide repair or replacement at no cost within a reasonable time and without significant inconvenience. If neither is available, or the trader fails that standard, consider an appropriate price reduction up to the full price. If the trader lacked the right to supply, refund the affected content. Pay refunds under sections 44 and 45 promptly, within 14 days counting the date the trader agrees entitlement as day one. See the [Consumer Rights Act 2015, sections 33–47](https://www.legislation.gov.uk/ukpga/2015/15/part/1/chapter/3).
 

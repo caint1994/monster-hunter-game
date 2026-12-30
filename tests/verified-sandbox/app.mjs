@@ -26,6 +26,10 @@ async function request(action, fields = {}) {
   });
   if (response.status === 401 || response.status === 403) {
     sessionStorage.removeItem('tester');
+    closeQuote();
+    closeDetail();
+    byId('receipts').replaceChildren();
+    byId('balance').textContent = '—';
     controls.hidden = true;
     throw new Error('Session closed');
   }
@@ -63,7 +67,16 @@ function button(text, action) {
   return element;
 }
 
+function setDownload(id, text) {
+  const link = byId(id);
+  if (link.hasAttribute('href')) URL.revokeObjectURL(link.href);
+  link.hidden = !text;
+  if (text) link.href = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  else link.removeAttribute('href');
+}
+
 function closeQuote() {
+  setDownload('offer');
   quote = null;
   byId('review').hidden = true;
   byId('shop').hidden = false;
@@ -77,7 +90,7 @@ async function choose(pack, orderId = crypto.randomUUID()) {
   const q = await request('quote',{orderId,pack});
   const terms = q.terms;
   check(q.orderId === orderId && q.pack === pack && q.units === units && q.pence === pence &&
-    q.currency === 'gbp' && terms?.version === 'UK-01' && terms.earlySupply !== terms.cancelRight &&
+    q.currency === 'gbp' && ['UK-01','UK-02'].includes(terms?.version) && terms.earlySupply !== terms.cancelRight &&
     [terms.text,terms.earlySupply,terms.cancelRight].every(s=>typeof s === 'string' && s.trim()));
   closeQuote();
   quote = {pack,orderId,units,pence,currency:'gbp',termsVersion:terms.version};
@@ -85,6 +98,12 @@ async function choose(pack, orderId = crypto.randomUUID()) {
   byId('terms').textContent = terms.text;
   byId('earlySupply').textContent = terms.earlySupply;
   byId('cancelRight').textContent = terms.cancelRight;
+  setDownload('offer',[
+    'Scanborn test offer · No order placed by saving this copy',
+    'Reference '+orderId, st(units)+' · '+price(pence)+' GBP', '',
+    'Draft terms '+terms.version, terms.text, '',
+    'Choices before checkout', terms.earlySupply, terms.cancelRight
+  ].join('\n'));
   byId('shop').hidden = true;
   byId('review').hidden = false;
   message('Review the test order and confirm both choices.');
@@ -115,7 +134,112 @@ byId('confirm').onclick = () => run(async()=>{
   location.assign(hosted.href);
 });
 
-function receipt({orderId,pack,status}) {
+const caseStates = new Map([
+  ['requested','Request received'], ['reviewing','Under review'], ['closed','Case closed']
+]);
+const reason = byId('reason');
+const wording = new Map([
+  ['cancel', reason.querySelector('[value="cancel"]').textContent],
+  ['refund', 'I want a refund for this order']
+]);
+let selected, reviewed;
+
+function closeDetail() {
+  setDownload('download');
+  setDownload('requestCopy');
+  byId('document').textContent = byId('reference').textContent = byId('summary').textContent = '';
+  byId('copy').open = false;
+  byId('detail').hidden = byId('checkRefund').hidden = byId('requestRefund').hidden = true;
+  byId('shop').hidden = byId('history').hidden = false;
+  byId('reviewRefund').disabled = true;
+  selected = reviewed = null;
+  reason.value = '';
+}
+
+// Keep the original document apart from changeable delivery and case status.
+// Only mark inbox delivery when both copies match exactly.
+async function openReceipt(record, requestReason) {
+  const {orderId,pack,status} = record;
+  const detail = requestReason ? await request('refund',{orderId,reason:requestReason}) :
+    await request('receipt',{orderId});
+  const {confirmation,inbox,refundRequest:claim} = detail;
+  check(detail.orderId === orderId && (confirmation === null ||
+    (typeof confirmation === 'string' && confirmation.split('\n',2)[1] === 'Reference '+orderId)) &&
+    (inbox === null || inbox === confirmation) &&
+    (claim === null || (caseStates.has(claim?.status) && wording.has(claim.kind) &&
+      typeof claim.requestedAt === 'string' && Number.isFinite(Date.parse(claim.requestedAt)))));
+  closeQuote();
+  closeDetail();
+  selected = record;
+  const {units,pence} = packs.get(pack);
+  byId('history').hidden = byId('shop').hidden = true;
+  byId('detail').hidden = false;
+  byId('detailTitle').textContent = st(units)+' · '+price(pence)+' · '+statuses.get(status);
+  byId('reference').textContent = 'Order '+orderId;
+  byId('inbox').textContent = (inbox ? 'Original confirmation delivered automatically.' :
+    'No copy yet. Refresh this receipt to check again.')+' No real email is sent.';
+  byId('copy').hidden = !confirmation;
+  byId('document').textContent = confirmation ?? '';
+  setDownload('download',confirmation);
+  // Rebuild the same acknowledgement from the persisted request even after
+  // review or a wallet adjustment. A request alone does not prove a refund.
+  if (claim) setDownload('requestCopy',[
+    'Scanborn test request received', 'Reference '+orderId, 'Received '+claim.requestedAt,
+    wording.get(claim.kind)+'.', 'This acknowledges receipt only. No real money is involved.'
+  ].join('\n'));
+  const eligible = ['delivered','partial'].includes(status) && !claim && !requestReason;
+  byId('requestRefund').hidden = !eligible;
+  byId('caseStatus').textContent = claim ?
+    caseStates.get(claim.status)+' · “'+wording.get(claim.kind)+'” · '+new Date(claim.requestedAt).toLocaleString('en-GB')+
+      '. Check the wallet for any adjustment.' :
+    eligible ? 'Ask for a private review of this test order.' :
+      'No request available for this order. Refresh to check its current status.';
+  message('Test receipt · No real email or refund.');
+  requestAnimationFrame(()=>byId('detailTitle').focus());
+}
+
+byId('orders').onclick = () => {
+  closeDetail();
+  message('Choose a pack or check an existing order.');
+  byId('refresh').focus();
+};
+byId('updateReceipt').onclick = () => run(async()=>{
+  const orderId = selected.orderId;
+  const orders = await refresh();
+  const current = orders.find(r=>r.orderId === orderId);
+  check(current);
+  await openReceipt(current);
+});
+reason.onchange = () => { byId('reviewRefund').disabled = !reason.value; };
+byId('reviewRefund').onclick = () => {
+  if (!selected || !reason.value || byId('requestRefund').hidden) return;
+  reviewed = reason.value;
+  const cancel = reviewed === 'cancel';
+  byId('summary').textContent = 'Order '+selected.orderId.slice(0,8)+' · '+st(packs.get(selected.pack).units)+
+    ' · '+(cancel ? wording.get('cancel') : wording.get('refund')+' · '+reason.selectedOptions[0].textContent);
+  byId('submitRefund').textContent = cancel ? 'Send cancellation request' : 'Send refund request';
+  byId('requestRefund').hidden = true;
+  byId('checkRefund').hidden = false;
+  byId('submitRefund').focus();
+};
+byId('editRefund').onclick = () => {
+  reviewed = null;
+  byId('checkRefund').hidden = true;
+  byId('requestRefund').hidden = false;
+  reason.focus();
+};
+byId('submitRefund').onclick = () => run(async()=>{
+  check(selected && reviewed && !byId('checkRefund').hidden);
+  const submitted = reviewed;
+  reviewed = null;
+  byId('checkRefund').hidden = true;
+  byId('caseStatus').textContent = 'Refresh this receipt to check whether the request arrived.';
+  await openReceipt(selected,submitted);
+});
+window.addEventListener('pagehide',()=>{ closeQuote(); closeDetail(); });
+
+function receipt(record) {
+  const {orderId,pack,status} = record;
   check(uuid(orderId) && packs.has(pack) && statuses.has(status));
   const item = document.createElement('li');
   const ref = document.createElement('small');
@@ -128,7 +252,7 @@ function receipt({orderId,pack,status}) {
       button('Resume',()=>inspect(orderId,'resume',pack)),
       button('Cancel checkout',()=>inspect(orderId,'cancel')));
     item.append(actions);
-  }
+  } else if (status !== 'expired') item.append(button('View receipt',()=>openReceipt(record)));
   return item;
 }
 
@@ -139,6 +263,7 @@ async function refresh(action = 'wallet') {
   const items = receipts.map(receipt);
   buyer = userId;
   closeQuote();
+  closeDetail();
   byId('balance').textContent = st(balance);
   byId('receipts').replaceChildren(...(items.length ? items : ['No test orders yet.']));
   controls.hidden = false;

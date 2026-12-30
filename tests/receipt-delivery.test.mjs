@@ -153,3 +153,22 @@ test('the rehearsal waits for new orders and stops after its current submission'
     assert.deepEqual(await worker.tick(),counts({accepted:1}));
   } finally { clearTimeout(stop); controller.abort(); }
 });
+
+test('the loopback worker pins the complete UK-02 text and both choices independently of UK-01',async()=>{
+  const fixture=await readFile(new URL('./verified-sandbox/terms.sql',import.meta.url),'utf8');
+  const text=fixture.split('$terms$')[1];
+  const sandboxTerms=Object.freeze({version:'UK-02',text,
+    earlySupply:choice('earlySupply').slice(6),cancelRight:choice('cancelRight').slice(6)});
+  const original=document.replace(terms,text);
+  const expected={...message,document:original};
+  const legacy=queue([expected]);
+  assert.deepEqual(await createReceiptDelivery(legacy).tick(),counts({review:1}));
+  const q=queue([message,expected,...[
+    original.replace('within 24 hours','within 48 hours'),
+    original.replace('these tokens','additional tokens'),
+    original.replace('my 14-day right','all rights')
+  ].map(document=>({...message,document}))]);
+  assert.throws(()=>createReceiptDelivery({...q,sandboxTerms:{...sandboxTerms}}));
+  assert.deepEqual(await createReceiptDelivery({...q,sandboxTerms}).tick(),counts({accepted:1,review:4}));
+  assert.deepEqual(q.attempts.map(m=>m.text),[original]);
+});

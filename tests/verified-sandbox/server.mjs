@@ -8,6 +8,7 @@ import {createSandboxBridge} from '../../supabase/functions/_shared/stripe-walle
 import {createSandboxCheckout} from '../../supabase/functions/scanborn-checkout/service.mjs';
 import {createSandboxWebhook} from '../../supabase/functions/scanborn-payments-webhook/service.mjs';
 import {reply} from '../../supabase/functions/_shared/payment-http.mjs';
+import {createReceiptDelivery} from '../../supabase/functions/_shared/receipt-delivery.mjs';
 import {openSandboxDatabase} from './database.mjs';
 
 const host='127.0.0.1';
@@ -29,7 +30,36 @@ async function readBody(req,limit) {
   return Buffer.concat(chunks);
 }
 
-function routes(origin,token,db,issuer,verifier,signingSecret) {
+const uuid=value=>typeof value==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
+const reasons=new Set(['cancel','duplicate','unauthorised','faulty','other']);
+
+function testInbox(db) {
+  // Keep copies in this process only. A delivery retry may repeat the same
+  // handoff, never overwrite an original or create a second copy.
+  const byKey=new Map(), byOrder=new Map();
+  const inbox={async send({idempotencyKey:key,to,text}) {
+    if (to!=='buyer@scanborn.invalid') return 'review';
+    const ref=text.split('\n',2)[1].slice('Reference '.length);
+    if (byKey.has(key)) return byKey.get(key)===text?'accepted':'review';
+    if (byOrder.has(ref)) return 'review';
+    byKey.set(key,text);
+    byOrder.set(ref,text);
+    return 'accepted';
+  }};
+  const worker=createReceiptDelivery({db:db.delivery,inbox,sandboxTerms:db.terms});
+  const stop=new AbortController();
+  const done=worker.watch(stop.signal,250);
+  return {
+    copy(item) {
+      const text=byOrder.get(item.orderId);
+      return text && text===item.confirmation?text:null;
+    },
+    count:()=>byOrder.size,
+    close:()=>{ stop.abort(); return done; }
+  };
+}
+
+function routes(origin,token,db,issuer,verifier,signingSecret,inbox) {
   const authenticate=async header=>{
     if (header!=='Bearer '+token) throw new Error('Invalid tester');
     return db.user;
@@ -65,6 +95,14 @@ function routes(origin,token,db,issuer,verifier,signingSecret) {
     let body;
     try { body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)); }
     catch { return reply({},400); }
+    if (body?.action==='receipt' || body?.action==='refund') {
+      if (body.expectedUser!==db.user.id) return reply({},401);
+      const refund=body.action==='refund';
+      if (!uuid(body.orderId) || Object.keys(body).length!==(refund?4:3) ||
+          (refund && !reasons.has(body.reason))) return reply({},400);
+      const item=refund ? await db.refund(body.orderId,body.reason) : await db.receipt(body.orderId);
+      return item ? reply({...item,inbox:inbox.copy(item)}) : reply({error:'unavailable'},404);
+    }
     if (!['wallet','recover'].includes(body?.action)) return checkout(request);
     if (Object.keys(body).length!==1) return reply({},400);
     if (body.action==='recover') {
@@ -85,7 +123,7 @@ export async function startSandbox({issuerKey,verifierKey,signingSecret,request,
   const verifier=createSandboxProvider({role:'verifier',key:verifierKey,request});
   const db=await openSandboxDatabase();
   const token=randomUUID();
-  let handle;
+  let handle, inbox;
   const server=createServer({requestTimeout:15000},async(req,res)=>{
     res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
     res.setHeader('Referrer-Policy','no-referrer');
@@ -102,13 +140,16 @@ export async function startSandbox({issuerKey,verifierKey,signingSecret,request,
   });
   async function close() {
     if (server.listening) await new Promise(resolve=>server.close(resolve));
+    await inbox?.close();
     await db.close();
   }
   try {
     await new Promise((resolve,reject)=>server.once('error',reject).listen(port,host,resolve));
     const origin='http://'+host+':'+server.address().port;
-    handle=routes(origin,token,db,issuer,verifier,signingSecret);
-    return {origin,token,close};
+    inbox=testInbox(db);
+    handle=routes(origin,token,db,issuer,verifier,signingSecret,inbox);
+    // Local process capabilities only. No review or inbox listing over HTTP.
+    return {origin,token,close,review:db.review,deliveryCount:inbox.count};
   } catch (error) {
     await close();
     throw error;

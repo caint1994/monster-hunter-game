@@ -22,7 +22,7 @@ button:disabled { cursor: default; opacity: .55; }
 .primary { background: #84f4d0; border-color: #84f4d0; color: #092824; }
 :focus-visible { outline: 3px solid #ffdb89; outline-offset: 3px; }
 summary { padding: .55rem 0; color: #84f4d0; }
-#terms { max-height: 15rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background: #142232; }
+#terms, #document { max-height: 15rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background: #142232; }
 label { display: flex; gap: .7rem; padding: .7rem 0; cursor: pointer; }
 input { flex: none; width: 1.35rem; height: 1.35rem; accent-color: #84f4d0; margin: 0; }
 .actions { margin-top: .7rem; }
@@ -32,3 +32,8 @@ ul { padding: 0; margin-top: 1rem; }
 li { border-top: 1px solid #304153; }
 li small { font-variant-numeric: tabular-nums; color: #aabed3; }
 li .actions { width: 100%; margin: 0; }
+#reference { color: #aabed3; overflow-wrap: anywhere; font-size: .875rem; }
+#detail h3 { margin: 1.25rem 0 .4rem; border-top: 1px solid #304153; padding-top: 1rem; font-size: 1rem; }
+a[download]:not([hidden]) { display: inline-block; min-height: 44px; padding: .6rem 0; color: #84f4d0; }
+#reason { width: 100%; min-height: 44px; font: inherit; padding: .4rem; background: #172839; color: inherit; border: 1px solid #465c76; border-radius: .55rem; }
+#summary { color: #ffdb89; margin: .6rem 0; }

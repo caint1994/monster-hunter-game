@@ -25,6 +25,7 @@
       <section id="review" hidden>
         <h2 tabindex="-1" id="total"></h2>
         <details><summary>Read the draft UK terms</summary><div id="terms" tabindex="0"></div></details>
+        <a id="offer" download="Scanborn-test-offer.txt" hidden>Save offer and terms (.txt)</a>
         <label><input type="checkbox" id="supply"><span id="earlySupply"></span></label>
         <label><input type="checkbox" id="rights"><span id="cancelRight"></span></label>
         <div class="actions">
@@ -39,6 +40,46 @@
           <button id="recover">Recheck with Stripe</button>
         </div>
         <ul id="receipts"></ul>
+      </section>
+      <section id="detail" hidden aria-labelledby="detailTitle">
+        <h2 id="detailTitle" tabindex="-1"></h2>
+        <p id="reference"></p>
+        <div class="actions">
+          <button id="orders">Back to orders</button>
+          <button id="updateReceipt">Refresh receipt</button>
+        </div>
+        <h3>Local test inbox</h3>
+        <p id="inbox"></p>
+        <details id="copy">
+          <summary>Original order confirmation</summary>
+          <div id="document" tabindex="0"></div>
+        </details>
+        <a id="download" download="Scanborn-test-confirmation.txt">Save confirmation (.txt)</a>
+        <h3>Cancellation or refund</h3>
+        <p id="caseStatus" role="status"></p>
+        <a id="requestCopy" download="Scanborn-test-request.txt" hidden>Save request receipt (.txt)</a>
+        <div id="requestRefund" hidden>
+          <label for="reason">What would you like to do?</label>
+          <select id="reason">
+            <option value="">Choose a request</option>
+            <option value="cancel">I want to cancel this order</option>
+            <optgroup label="Request a refund">
+              <option value="duplicate">Duplicate charge</option>
+              <option value="unauthorised">Unauthorised purchase</option>
+              <option value="faulty">Missing or faulty content</option>
+              <option value="other">Other or prefer not to say</option>
+            </optgroup>
+          </select>
+          <div class="actions"><button id="reviewRefund" disabled>Review request</button></div>
+        </div>
+        <div id="checkRefund" hidden>
+          <p id="summary"></p>
+          <p>This sends a private test request for review. No money or tokens will move.</p>
+          <div class="actions">
+            <button id="submitRefund" class="primary">Confirm test request</button>
+            <button id="editRefund">Go back and edit</button>
+          </div>
+        </div>
       </section>
     </div>
   </main>

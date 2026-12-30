@@ -15,7 +15,7 @@ function quote(orderId,pack) {
   check(uuid(orderId) && prices.has(pack));
   return {orderId,pack,units:Number(pack.slice(3)),pence:prices.get(pack),currency:'gbp'};
 }
-function validate(body) {
+function validate(body,version) {
   const base=['action','expectedUser'];
   if (!uuid(body?.expectedUser)) return false;
   switch (body.action) {
@@ -28,7 +28,7 @@ function validate(body) {
       if (!keys(body,[...base,'confirmation']) || !uuid(c?.orderId) || !prices.has(c.pack)) return false;
       const expected=quote(c.orderId,c.pack);
       return keys(c,[...Object.keys(expected),'confirmed','termsVersion','earlySupply','cancelRight']) &&
-        c.confirmed===true && c.earlySupply===true && c.cancelRight===true && c.termsVersion==='UK-01' &&
+        c.confirmed===true && c.earlySupply===true && c.cancelRight===true && c.termsVersion===version &&
         Object.entries(expected).every(([k,v])=>c[k]===v);
     }
     default: return false;
@@ -130,6 +130,7 @@ export function createSandboxCheckout(options,origin) {
 }
 
 function checkout({db,stripe,authenticate,enabled=false},mode,origin) {
+  const version=mode.live?'UK-01':'UK-02';
   const issuer=mode.live?createCheckoutIssuer({db,stripe}):createSandboxIssuer({db,stripe});
   const back=origin+'/checkout-return#';
   const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS',
@@ -150,7 +151,7 @@ function checkout({db,stripe,authenticate,enabled=false},mode,origin) {
     try {
       check(/^application\/json(?:;|$)/i.test(req.headers.get('content-type')??''));
       body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBytes(req,2048)));
-      check(validate(body));
+      check(validate(body,version));
     } catch { return result({error:'unavailable'},400); }
     const {action}=body;
     const inspecting=action==='status' || action==='cancel';
@@ -173,7 +174,7 @@ function checkout({db,stripe,authenticate,enabled=false},mode,origin) {
       const pack=body.pack ?? body.confirmation.pack;
       if (order && (order.pack!==pack || !['unbound','bound'].includes(order.state))) return unavailable();
       // No session or reservation on missing, retired or incomplete terms.
-      if (terms?.version!=='UK-01' || ![terms.text,terms.earlySupply,terms.cancelRight].every(
+      if (terms?.version!==version || ![terms.text,terms.earlySupply,terms.cancelRight].every(
         s=>typeof s==='string' && s.trim().length>0) || terms.earlySupply===terms.cancelRight) return disabled();
       if (action==='quote') return result({...quote(ref,pack),terms});
       if (body.confirmation.termsVersion!==terms.version) return disabled();

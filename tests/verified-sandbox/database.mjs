@@ -44,7 +44,8 @@ async function install(owner,user) {
       add constraint sandbox_session_only check (session_id ~ '^cs_test_[a-zA-Z0-9]{1,200}$');
     create table auth.sessions (id uuid primary key,user_id uuid references auth.users,not_after timestamptz);
     update scanborn_payments.settings set age_reviewed_until=now()+interval '1 day',
-      reviewed_until=now()+interval '1 day',purchase_terms_version='UK-01';`);
+      reviewed_until=now()+interval '1 day';`);
+  await owner.query(await readFile(new URL('./terms.sql',import.meta.url),'utf8'));
   await owner.query("insert into auth.users(id,email,email_confirmed_at) values($1,'buyer@scanborn.invalid',now())",[user.id]);
   await owner.query("insert into auth.sessions values($1,$2,now()+interval '1 day')",[user.sessionId,user.id]);
 
@@ -58,7 +59,7 @@ async function install(owner,user) {
   assert.equal((await age('bind',ref,session)).status,'pending');
   assert.equal((await age('approved',ref,session)).status,'verified');
   await owner.query(`
-    grant usage on schema scanborn_payments to sandbox_issuer,sandbox_verifier;
+    grant usage on schema scanborn_payments to sandbox_issuer,sandbox_verifier,sandbox_delivery,sandbox_reviewer;
     grant execute on function scanborn_payments.checkout_view(uuid,uuid,uuid),
       scanborn_payments.reserve(uuid,uuid,text),
       scanborn_payments.bind_session(uuid,uuid,text,text,integer,bigint,jsonb) to sandbox_issuer;
@@ -67,6 +68,29 @@ async function install(owner,user) {
       scanborn_payments.recovery_page(uuid,integer,boolean),
       scanborn_payments.requested_page(uuid,integer),
       scanborn_payments.reconcile_checked(uuid,text,text,integer,text,text,bigint,jsonb,text,boolean,text) to sandbox_verifier;
+    grant execute on function scanborn_payments.claim_receipt(),
+      scanborn_payments.read_receipt(uuid),scanborn_payments.finish_receipt(uuid,text) to sandbox_delivery;
+
+    -- Private support can advance the case, never issue a refund. Lock the
+    -- order while checking verifier evidence. A dispute or a zero balance
+    -- alone does not establish that Stripe refunded the buyer.
+    create function scanborn_payments.sandbox_review(ref uuid,stage text)
+    returns boolean language plpgsql security definer set search_path='' as $$
+    declare
+      o scanborn_payments.orders;
+    begin
+      if stage is null or stage not in ('reviewing','closed') then return false; end if;
+      select * into o from scanborn_payments.orders where order_id=ref
+        and user_id is not null and credited_at is not null and session_id ~ '^cs_test_' for update;
+      if not found then return false; end if;
+      if stage='closed' and (o.review_st>0 or o.pence<>(
+          select coalesce(sum(f.amount),0) from jsonb_to_recordset(o.facts) as f(kind text,status text,amount integer)
+          where f.kind='refund' and f.status='succeeded'
+      )) then return false; end if;
+      return scanborn_payments.advance_refund_request(ref,stage);
+    end $$;
+    revoke all on function scanborn_payments.sandbox_review(uuid,text) from public,anon,authenticated,service_role;
+    grant execute on function scanborn_payments.sandbox_review(uuid,text) to sandbox_reviewer;
     grant authenticated to sandbox_buyer;
     update scanborn_payments.settings set accept_orders=true where singleton;`);
 }
@@ -111,10 +135,14 @@ export async function openSandboxDatabase() {
     await postgres.initialise();
     await postgres.start();
     const owner=await connect('postgres',password);
-    const secrets={sandbox_issuer:randomUUID(),sandbox_verifier:randomUUID(),sandbox_buyer:randomUUID()};
+    const secrets={sandbox_issuer:randomUUID(),sandbox_verifier:randomUUID(),sandbox_buyer:randomUUID(),
+      sandbox_delivery:randomUUID(),sandbox_reviewer:randomUUID()};
     for (const [role,key] of Object.entries(secrets))
       await owner.query('create role '+role+' login password '+escapeLiteral(key));
     await install(owner,user);
+    const {rows:[{terms}]}=await owner.query('select scanborn_payments.purchase_terms() as terms');
+    assert.equal(terms.version,'UK-02');
+    Object.freeze(terms);
     await owner.end();
     clients.delete(owner);
 
@@ -125,8 +153,26 @@ export async function openSandboxDatabase() {
     };
     const issuer=await privateClient('sandbox_issuer');
     const verifier=await privateClient('sandbox_verifier');
+    const delivery=await privateClient('sandbox_delivery');
+    const reviewer=await privateClient('sandbox_reviewer');
     const buyer=await connect('sandbox_buyer',secrets.sandbox_buyer);
     await buyer.query("select set_config('request.jwt.claim.sub',$1,false)",[user.id]);
+    async function receipt(orderId) {
+      if (!orderId) return null;
+      const {rows:[{item}]}=await buyer.query(
+        "select public.scanborn_purchase_history($1,null,$2)#>'{orders,0}' as item",[user.id,orderId]);
+      if (item?.orderId!==orderId) return null;
+      return {orderId,confirmation:item.confirmation??null,refundRequest:item.refundRequest??null};
+    }
+    async function refund(orderId,reason) {
+      const {rows:[{request}]}=await buyer.query('select public.scanborn_request_refund($1,$2,$3) as request',
+        [user.id,orderId,reason]);
+      return request?receipt(orderId):null;
+    }
+    async function review(orderId,status) {
+      const {rows:[{ok}]}=await reviewer.query('select scanborn_payments.sandbox_review($1,$2) as ok',[orderId,status]);
+      return ok;
+    }
     async function wallet() {
       // Read every page in one snapshot. Older pending orders must stay
       // reachable for cancellation after ten newer receipts have arrived.
@@ -143,7 +189,7 @@ export async function openSandboxDatabase() {
         ({orderId,pack,status:paymentReview && status==='pending'?'review':status}));
       return {balance:rows[0].balance,userId:user.id,receipts};
     }
-    return Object.freeze({issuer,verifier,user,wallet,close});
+    return Object.freeze({issuer,verifier,delivery,terms,user,wallet,receipt,refund,review,close});
   } catch (error) {
     await close();
     throw error;

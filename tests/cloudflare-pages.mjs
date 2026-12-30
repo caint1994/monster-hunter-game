@@ -57,6 +57,7 @@ export async function checkCloudflarePages(page) {
       'tests/verified-sandbox/index.html','tests/verified-sandbox/start.mjs','tests/verified-sandbox/app.mjs',
       'tests/verified-sandbox/server.mjs','tests/verified-sandbox/database.mjs','tests/verified-sandbox/style.css',
       'docs/verified-sandbox.md','tests/gifting/migrations.mjs','tests/verified-sandbox/integration.mjs',
+      'tests/verified-sandbox/terms.sql',
       'supabase/functions/_shared/payment-http.mjs','supabase/migrations/20261230003000_checkout_gateway.sql',
       'supabase/operations/pause-checkout.sql','supabase/functions/_shared/stripe-risk.mjs',
       'supabase/functions/_shared/stripe-wallet.mjs','supabase/functions/_shared/stripe-adjustments.mjs',
