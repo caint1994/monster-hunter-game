@@ -67,9 +67,31 @@ export async function checkCloudflarePages(page) {
     assert.match(headers,/frame-ancestors 'none'/);
     assert.doesNotMatch(read('sandbox/checkout.mjs') + read('sandbox/checkout.html'),
       /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_/);
+    assert.equal(headers.match(/scanborn_first_hunt_v2 /g)?.length,2);
     assert.equal(headers.match(/scanborn_guest_roll; form-action 'none'/g)?.length,2);
     assert.match(read('privacy.html'),/Cloudflare Pages delivers/);
     const home = read('index.html');
+    const routes = read('_redirects').trim().split('\n');
+    const tagScript = home.match(/<script id="signupSourceLinks">([\s\S]+?)<\/script>/)[1];
+    const links = home.match(/<a [^>]*href="account\.html[^"]*"[^>]*>/g);
+    assert.ok(links.length>=7);
+    for(const network of ['tiktok','instagram','youtube']){
+      for(const suffix of ['','/'])assert.ok(routes.includes('/'+network+suffix+' /?via='+network+' 302'));
+      const via = new URL('/?via='+network+'&extra=ignored','https://scanbornmonsters.com');
+      await page.route(via.href,route=>route.fulfill({contentType:'text/html',
+        body:links.join('account</a>')+'account</a><a id="other" href="https://example.org/account.html">Other</a><script>'+tagScript+'</script>'}));
+      await page.goto(via.href);
+      const destinations=await page.locator('a:not(#other)').evaluateAll(nodes=>nodes.map(a=>a.href));
+      assert.equal(destinations.length,links.length);
+      for(const href of destinations){
+        const params=new URL(href).searchParams;
+        assert.equal(params.get('via'),network);
+        assert.equal(params.has('extra'),false);
+      }
+      assert.ok(destinations.some(href=>new URL(href).searchParams.get('clubs')==='1'));
+      assert.equal(await page.getAttribute('#other','href'),'https://example.org/account.html');
+      await page.unroute(via.href);
+    }
     assert.match(home,/id="stShowEarn"/);
     assert.match(home,/Buy as often as you like with Seeker Tokens/);
     assert.match(home,/Sales off/);

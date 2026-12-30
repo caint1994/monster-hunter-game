@@ -30,7 +30,7 @@ try {
         },
         async getSession(){return {data:{session}}},
         async getUser(){return {data:{user}}},
-        async signUp(){window.actions.push('signup');return {data:{session:null}}},
+        async signUp({options}){window.registrationOptions=options;window.actions.push('signup');return {data:{session:null}}},
         async resetPasswordForEmail(){window.actions.push('reset');return {error:null}},
         async verifyOtp({type,token}){
           window.actions.push('verify');
@@ -82,6 +82,24 @@ try {
   await page.waitForSelector('#confirmationHelp');
   assert.equal(await page.isVisible('#forgot'),false);
   assert.deepEqual(await page.evaluate(()=>window.actions),['signup']);
+  for(const remove of [true,false]){
+    await page.goto(url+'?via=youtube&clubs=1');
+    await page.waitForSelector('#signupSourceNote');
+    assert.equal(await page.innerText('#signupSourceLabel'),'YouTube');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(remove){
+      await page.tap('#removeSignupSource');
+      assert.equal(await page.isVisible('#signupSourceNote'),false);
+      assert.equal(page.url(),url+'?clubs=1');
+      assert.equal(new URL(await page.getAttribute('#returnGuest','href')).searchParams.has('via'),false);
+    }
+    await page.fill('#email','player@example.invalid');
+    await page.fill('#password','mock registration password');
+    await page.tap('[value=register]');
+    await page.waitForSelector('#confirmationHelp');
+    assert.deepEqual(await page.evaluate(()=>window.registrationOptions),
+      remove?{emailRedirectTo:url}:{emailRedirectTo:url,data:{scanborn_source:'youtube'}});
+  }
   await checkCloudflarePages(page);
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }

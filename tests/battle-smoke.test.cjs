@@ -193,6 +193,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     async clear() { this.cleared = true; }
   }
   const mock = {
+    firstHuntRoll: options.firstHuntRoll || (async()=>({starterId:null,familyId:"water",name:"Tideclaw",radiant:false})),
     guestScanRoll: options.guestScanRoll || (async()=>({radiant:false})),
     crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++fixtureRequest).padStart(12,"0"),getRandomValues(values){
       const index=fixtureSeedCounts.get(fixturePhysical)||0;
@@ -252,6 +253,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       "window.shopTest={applyShopWallet,shopBattleMultiplier,reward:()=>currentBattle?.rewardXP};recoveryReady=true;");
   }
   // Replace only the network boundary of guest scans in this isolated VM.
+  fixtureScript=fixtureScript.replace(/const guestFirstHunt = async id => [^;]+;/,"const guestFirstHunt = firstHuntRoll;");
   fixtureScript=fixtureScript.replace(/const guestRoll = async id => [^;]+;/,"const guestRoll = guestScanRoll;");
   vm.runInNewContext(fixtureScript, mock, { filename: "script.js" });
   for (const callback of doc.listeners.DOMContentLoaded || []) callback();
@@ -1011,7 +1013,7 @@ test("First Hunt awards one Common starter and 25 Seeker EXP without recording a
   await app.el("scanFirstHunt").click();
   assert.ok(findText(app.el("monsterPanel"), "Common | Level 1"));
 
-  // A reload and a different scan method retain Lyra’s canonical starter.
+  // A reload and a different scan method retain the server's starter draw.
   const expansion = JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(savedMonsters(app).length,1);
   const retry = createGame("[]", "", () => 0.98, null, null, null, null, null, null, {expansion});
@@ -1057,22 +1059,23 @@ test("First Hunt awards one Common starter and 25 Seeker EXP without recording a
   assert.equal(JSON.parse(afterDismissal.storage.get("monsterHunterMissions")).seekerXP,25,"Dismissing the starter cannot reset Seeker progression");
 });
 
-test("First Hunt matches Lyra’s Tideclaw across saves and restores the opening step for empty saves that previously skipped it", async () => {
+test("First Hunt uses the server draw even for empty saves that previously skipped it", async () => {
   for (const [roll, pendingFamily] of [[0,undefined],[0.26,"fire"],[0.51,"electric"],[0.99,"water"]]) {
     const expansion = {claims: {}, equipped: {}, eggs: {}, skins: {}, firstHuntDismissed: true, firstHuntFamily:pendingFamily};
-    const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion});
+    const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion,
+      firstHuntRoll:async()=>({starterId:"54563eef-855e-4f4e-bc77-a187fa078f9d",familyId:"pangavolt",name:"Pangavolt",radiant:false})});
     assert.equal(app.el("firstHuntSection").style.display, "block");
     await app.el("scanFirstHunt").click();
     assert.ok(findText(app.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
     const [starter] = savedMonsters(app);
     assert.equal(savedMonsters(app).length, 1);
-    assert.equal(starter.barcode, "FIRST-HUNT");
-    assert.equal(starter.name, "Tideclaw");
-    assert.equal(starter.familyId, "water");
+    assert.equal(starter.barcode, "FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d");
+    assert.equal(starter.name, "Pangavolt");
+    assert.equal(starter.familyId, "pangavolt");
     assert.equal(starter.rarity, "Common");
     assert.equal(starter.level, 1);
     assert.equal(starter.xp, 50);
-    assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).firstHuntFamily, "water");
+    assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).firstHuntFamily, "pangavolt");
     assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP, 25);
   }
 });

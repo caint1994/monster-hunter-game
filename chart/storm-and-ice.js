@@ -1582,7 +1582,7 @@ function radioReply(who){
  if(!s.reply){s.reply=who;remember()}
  const lines=s.reply==='terra'?
   ['I felt the door shudder as soon as you sent that. The knocks have stopped.','The roots point to Frostlock Pass. Someone carved your scanner’s serial number into the ice.']:
-  ['That pattern matches the signal I heard when I gave you Tideclaw.','It’s coming from Frostlock Pass. Someone up there was calling for Tideclaw before we even met.'];
+  ['That pattern matches the signal I heard when you met Tideclaw in my lab.','It’s coming from Frostlock Pass. Someone up there was calling for Tideclaw before we even met.'];
  talk(s.reply,lines,'See Stormspire',()=>openPanel('skyEnd',{started:now}))
 }
 // A board shared by the route and the city advances exactly one objective.

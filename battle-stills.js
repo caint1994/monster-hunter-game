@@ -365,17 +365,7 @@ async function closeUp(img,canvas){
    }
    draw.glow(0,0,64,'#fff3b5db');g.restore();
   }
-  for(let j=0;j<(element==='light'?0:element==='fire'?2:3);j++){
-   const p=C(u*1.36-.105*j),alpha=P(p,0,.24,.38,.96);
-   if(!alpha)continue;
-   g.save();g.translate(22+j*24+26*p,255+j*31+59*p);g.rotate(-.31+p*.41);
-   if(element==='fire'){g.translate(18,14);g.rotate(-.30+.56*p);g.scale(.94,1.08);}
-   g.globalAlpha=.88*alpha;
-   g.beginPath();g.moveTo(-12,-150);g.quadraticCurveTo(-4,78,215,92);
-   g.quadraticCurveTo(2,53,-12,-150);g.fillStyle=accent;g.fill();
-   g.beginPath();g.moveTo(-12,-150);g.quadraticCurveTo(-1,63,215,92);
-   g.lineWidth=2.3;g.strokeStyle='#fff';g.stroke();g.restore();
-  }
+  // Keep the scanner's small impact particles, leaving the attack pose clear of slashes.
   const q=C((u-.1)/.87);
   if(q){
    g.globalAlpha=1-q;

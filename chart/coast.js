@@ -881,7 +881,7 @@ function journal(){
  const steps=inFinale()?finaleLog():inOrigin()?originLog():inKiln()?kilnLog():inDeep()?deepLog():inStar()?starLog():inDusk()?duskLog():inFen()?fenLog():inIron()?ironLog():inWind()?windLog():inSnow()?snowLog():onMountain()?stormLog():forest?treeSteps():mountain?craterSteps():reef?reefLog():later?[
   [progress.sailed,'Cross the bay'],[coastalBonds()===3,'Wild marks  ·  '+coastalBonds()+'/3'],
   [progress.forged,'Collect the striker'],[progress.rang||progress.field?.brine?.lit.length===3,'Harbour chimes  ·  '+(progress.rang?3:progress.field?.brine?.lit.length||0)+'/3'],[progress.rang,'Ring the cove bell'],[progress.shell,'Angler’s keepsake']
- ]:[[progress.stage>=1,'Find Tideclaw at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.field?.cleared.includes(0),'Stop Cindercub at Sunwake Quay'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
+ ]:[[progress.stage>=1,'Meet Dr. Lyra at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.field?.cleared.includes(0),'Stop Cindercub at Sunwake Quay'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
  const rh=slim?38:45,yd=b-3*(rh+8)-11;
  if(!slim){
   const gap=Math.min(31,(yd-y-(card?161:yd-y>287?154:118))/(steps.length-1));

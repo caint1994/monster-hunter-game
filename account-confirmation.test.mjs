@@ -240,3 +240,35 @@ test('reset code preserves configured lengths and leading zeros without truncati
  assert.equal(calls.length,before);
  assert.equal(el.resetForm.hidden,true);
 });
+
+test('only an unambiguous social label enters new account metadata and never the callback',async()=>{
+ for (const via of ['instagram','youtube','tiktok']) {
+  const scene=await setup(undefined,{pageUrl:publicRedirectTo+'?via='+via+'&unrelated=ignored#extra'});
+  assert.equal(scene.el.signupSourceNote.hidden,false);
+  assert.equal(new URL(scene.el.returnGuest.href).searchParams.get('via'),via);
+  assert.equal(new URL(scene.el.playAccount.children.a.href).searchParams.has('via'),false);
+  scene.el.email.value='test@example.com';scene.el.password.value='mock password';
+  await scene.el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
+  assert.equal(scene.calls[0][0],'signup');
+  assert.deepEqual(JSON.parse(JSON.stringify(scene.calls[0][1].options)),{
+   emailRedirectTo:publicRedirectTo,data:{scanborn_source:via}
+  });
+ }
+});
+
+test('direct, unknown, duplicate and off-site links, and existing logins, send no platform data',async()=>{
+ for (const pageUrl of [publicRedirectTo,publicRedirectTo+'?via=other',publicRedirectTo+'?via=tiktok&via=youtube',
+    publicRedirectTo+'?via=__proto__',publicRedirectTo+'?via=Instagram',redirectTo+'?via=youtube']) {
+  const scene=await setup(undefined,{pageUrl});
+  assert.equal(scene.el.signupSourceNote.hidden,true);
+  scene.el.email.value='test@example.com';scene.el.password.value='mock password';
+  await scene.el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
+  assert.equal(scene.calls[0][0],'signup');
+  assert.equal('data' in scene.calls[0][1].options,false);
+ }
+ const login=await setup(undefined,{pageUrl:publicRedirectTo+'?via=tiktok'});
+ login.el.email.value='test@example.com';login.el.password.value='mock password';
+ await login.el.accountForm.events.submit({preventDefault(){},submitter:{value:'login'}});
+ assert.equal(login.calls[0][0],'login');
+ assert.deepEqual(Object.keys(login.calls[0][1]).sort(),['email','password']);
+});

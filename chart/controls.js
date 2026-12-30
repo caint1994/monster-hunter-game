@@ -30,7 +30,7 @@ function para(str,x,y,w,size=16,color=cream,leading=size*1.38){
  return y
 }
 function drawImageFit(id,x,y,w,h,flip=false){
- const pic=images[id];if(!pic||!pic.width)return;
+ const pic=typeof id==='string'?images[id]:id;if(!pic||!pic.width)return;
  const s=Math.min(w/pic.width,h/pic.height),a=pic.width*s,b=pic.height*s;
  g.save();g.translate(x+w/2,y+h);if(flip)g.scale(-1,1);g.imageSmoothingEnabled=true;g.drawImage(pic,-a/2,-b,a,b);g.restore()
 }
@@ -372,13 +372,14 @@ function scanScreen(d){
 function celebrate(found){
  const short=H<440;
  let {x,y,w,h,cx,b}=centered(430,found?476:412);
- text(found?(modal.owned?'DR. LYRA’S STARTER':'GENESIS LAB'):'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
- text(found?(modal.owned?'Tideclaw':'Team ready'):'The First Signal',cx,y+59,short?22:28,cream,'center',900);
+ const starter=found&&modal.owned;
+ text(starter?'DR. LYRA’S STARTER':found?'GENESIS LAB':'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
+ text(starter?(modal.radiant?'Radiant ':'')+modal.name:found?'Team ready':'The First Signal',cx,y+59,short?22:28,starter&&modal.radiant?gold:cream,'center',900,w-24);
  let ay=y+78,ah=h-(short?187:211);
  if(ah>10){
   const rad=Math.min((w-25)/2,ah*.54);
   disk(cx,ay+ah*.5,rad,'#27465f');disk(cx,ay+ah*.5,rad*.85,'#326174');
-  if(found)drawImageFit(modal.owned?'Tideclaw':'lyra',x+14,ay,w-28,ah);
+  if(found)drawImageFit(starter?towns.portrait(modal.name,modal.radiant):'lyra',x+14,ay,w-28,ah);
   else drawImageFit('marina',x+18,ay,w-36,ah);
   for(let i=0;i<9;i++){
    let a=i*.698+now*(reduced?0:.00013),m=rad*(1.06+i%3*.07);
@@ -387,8 +388,8 @@ function celebrate(found){
    box(u-4,v-1,8,2,0,gold);box(u-1,v-4,2,8,0,gold)
   }
  }
- text(found?(modal.owned?'Aqua  ·  Story partner':'Choose your partner in Team'):'3 / 3 relays restored',cx,b-99,16,aqua,'center',800);
- text(found?(modal.owned?'Tideclaw is now in your collection.':'Your existing collection is unchanged.'):'Sunwake Pier awaits on Route 01.',cx,b-78,14,cream,'center',600,w-22);
+ text(starter?'Your first partner':found?'Choose your partner in Team':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800,w-22);
+ text(starter?'Scan real barcodes to meet more Scanborn.':found?'Your existing collection is unchanged.':'Sunwake Pier awaits on Route 01.',cx,b-78,14,cream,'center',600,w-22);
  if(found)button(x+13,b-60,w-26,43,'Walk to Riven’s arena',()=>go('arena'));
  else{
   button(x+13,b-60,(w-34)*.53,43,'Walk Route 01',()=>sail('coast'));

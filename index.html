@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261230-adult2">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261230-payops1">
   <link rel="stylesheet" href="weather-effects.css?v=20261228-visuals1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -315,6 +315,28 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <a id="betaFeedbackLink" href="beta-feedback.html">Report an issue</a>
       <a href="privacy.html">Privacy &amp; support</a>
     </div>
+    <script id="signupSourceLinks">
+      // Carry one platform label through guest play. Never copy unrelated URL fields.
+      (()=>{
+        if(location.origin!=="https://scanbornmonsters.com")return;
+        const sources=new URL(location.href).searchParams.getAll("via");
+        if(sources.length!==1||!["tiktok","instagram","youtube"].includes(sources[0]))return;
+        function tag(link){
+          if(!link)return;
+          const url=new URL(link.href);
+          if(url.origin!==location.origin||!["/account.html","/account"].includes(url.pathname))return;
+          url.searchParams.set("via",sources[0]);
+          link.href=url.href;
+        }
+        document.addEventListener("DOMContentLoaded",()=>{
+          document.querySelectorAll('a[href^="account.html"]').forEach(tag);
+        },{once:true});
+        // A club invitation can replace the sign-in link during the game.
+        const follow=event=>tag(event.target.closest?.("a[href]"));
+        document.addEventListener("click",follow,true);
+        document.addEventListener("auxclick",follow,true);
+      })();
+    </script>
     <script>
       document.addEventListener("DOMContentLoaded",()=>{
         const link=document.getElementById("betaFeedbackLink");
@@ -570,7 +592,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="gameHelpTopics">
     <details class="inventory-card" data-keywords="starter first hunt tutorial beginning">
       <summary>Getting started</summary>
-      <p>First Hunt gives you a Common Scanborn using a free starter barcode. No camera is required. Once you have a Scanborn, try your first battle and earn EXP. The starter cannot be collected again.</p>
+      <p>Tap Dr. Lyra’s free First Hunt barcode while online. No camera or Scanner Energy is needed. You get one random Level 1 Common partner per save, with a 1 in 250 chance of a Radiant. You can scan products right away to grow your team.</p>
       <button type="button" onclick="showSection('homeSection')">Open Home</button>
     </details>
     <details class="inventory-card" data-keywords="barcode camera permission energy recharge photo upload iphone duplicate">
@@ -611,7 +633,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="firstHuntSection" class="home-hero" aria-labelledby="firstHuntHeading" style="display:none">
   <h2 id="firstHuntHeading">First Hunt</h2>
   <div id="firstHuntSignal">
-    <p>Scan Dr. Lyra’s starter barcode to collect Tideclaw. Tap the button below — no camera or second device needed.</p>
+    <p>Tap below to meet your first Scanborn. Every scannable species has an equal chance. Your Level 1 Common partner has a 1 in 250 chance of being Radiant.</p>
     <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
     <button id="scanFirstHunt" class="home-scan" type="button">Scan my starter barcode</button>
     <button id="firstHuntCamera" class="secondary" type="button">Use camera or photo</button>
@@ -1561,7 +1583,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="signatures.js?v=20261228-sfx2"></script>
 <script src="reactions.js?v=20261221-poses2"></script>
 <script src="radiant-stills.js?v=20261227-radiant1"></script>
-<script src="battle-stills.js?v=20261229-roster72"></script>
+<script src="battle-stills.js?v=20261229-scanner2"></script>
 <script src="roster-still-frames.js?v=20261223-roster52"></script>
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
 <script src="artwork-loading.js?v=20261229-roster72"></script>
@@ -1577,7 +1599,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20261229-roster72"></script>
+<script src="chart/launcher.js?v=20261230-starter1"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1585,11 +1607,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="radiant-stones.js?v=20261229-save1"></script>
 <script src="ascension-session.js?v=20261229-save1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261230-kws1"></script>
+<script src="seeker-tokens.js?v=20261230-payops1"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261230-kws1"></script>
+<script src="script.js?v=20261230-payops1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2122,7 +2144,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261230-kws1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261230-payops1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

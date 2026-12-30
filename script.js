@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261230-kws1")
+          import("./cloud-save.mjs?v=20261230-payops1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -115,11 +115,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
   let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildPresentation = null, secureWildMode = "unknown", secureWildError = "";
   let wildSetupTask = "";
-  async function wildSetupRequest(request){
+  async function withRequestTimeout(request){
     let timer;
     try{
       return await Promise.race([request,new Promise((_,reject)=>{
-        timer=setTimeout(()=>reject(Error("Encounter request timed out")),15000);
+        timer=setTimeout(()=>reject(Error("Request timed out")),15000);
       })]);
     }finally{clearTimeout(timer);}
   }
@@ -129,6 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountClubRequest = null, accountClubHub = null, accountClubHQ = null, accountClubRaid = null, accountClubCup = null, accountClubWar = null, closeClubHub = null;
   let accountGiftRequest = null;
   let giftRefreshBusy = false;
+  let requestAccountStarter = null;
   let requestInviteReward = null;
   let inviteIssueChecked = false;
   let accountBossRequest = null;
@@ -148,10 +149,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261230-kws1"),
+        import("./cloud-save.mjs?v=20261230-payops1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261230-kws1"),
-        import("./cloud-autosave.mjs?v=20261230-kws1")
+        import("./account-storage.mjs?v=20261230-payops1"),
+        import("./cloud-autosave.mjs?v=20261230-payops1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -175,6 +176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountClubWar = null;
           closeClubHub?.();
           accountGiftRequest = null;
+          requestAccountStarter = null;
           requestInviteReward = null;
           accountBossRequest = null;
           readBossBadge = null;
@@ -273,7 +275,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           request: body => {
             if (accountEnded) throw Error("Account changed");
             const request=transport.wildBattle(userId, body);
-            return ["start","flee","status"].includes(body.operation)?wildSetupRequest(request):request;
+            return ["start","flee","status"].includes(body.operation)?withRequestTimeout(request):request;
           }
         });
         secureWildRead = () => transport.read(userId);
@@ -283,7 +285,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return accountEnded?{status:"stopped"}:result;
         };
         secureWildReload = async receipt => {
-          const remote = await wildSetupRequest(secureWildRead());
+          const remote = await withRequestTimeout(secureWildRead());
           // A status read after a lost Run reply has no revision. In either
           // case require the exact encounter barcode in the cloud save.
           const encounter=secureWild.view().encounter;
@@ -394,6 +396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountGiftRequest = () => transport.pendingGifts(userId);
       const giftLink = document.getElementById("accountGiftLink");
       if (giftLink) giftLink.hidden = false;
+      requestAccountStarter = id => transport.firstHunt(userId, id);
       requestInviteReward = (action, value) => transport.inviteReward(userId, action, value);
       accountClubRequest = async (action, value, name) => {
         const result = await transport.hunterClub(userId, action, value, name);
@@ -586,7 +589,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-kws1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-payops1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -1140,7 +1143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const button=document.createElement("button");button.type="button";button.textContent=label;
     button.onclick=action;panel.append(hint,button);return panel;
   }
-  let firstHuntCamera = false;
+  let firstHuntCamera = false, firstHuntPending = false;
   let scannerRevealActive=false, scannerRevealAcknowledged=false;
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
@@ -5428,7 +5431,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const monster of recipients) {
       const option = document.createElement("option");
       option.value = monster.barcode;
-      option.textContent = (monster.nickname || monster.name) + " • Level " + monster.level + " • " + monster.barcode;
+      option.textContent = (monster.nickname || monster.name) + " • Level " + monster.level + " • " + displayBarcode(monster);
       recipient.append(option);
     }
     recipient.value = recipients.find(monster => monster.barcode === preferredBarcode)?.barcode ??
@@ -6256,7 +6259,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       for(const match of candidates){
         const option=document.createElement("option");
         option.value=match.barcode;
-        option.textContent=(match.nickname||match.name)+" • Level "+match.level+" • "+match.rarity+" • "+(match.reserved?"Sanctuary":"Active")+" • "+match.barcode;
+        option.textContent=(match.nickname||match.name)+" • Level "+match.level+" • "+match.rarity+" • "+(match.reserved?"Sanctuary":"Active")+" • "+displayBarcode(match);
         select.append(option);
       }
       select.value=candidates.some(m=>m.barcode===previous)?previous:candidates[0]?.barcode||"";
@@ -6279,7 +6282,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         cell.scope = "col";
         cell.textContent = candidate.nickname ? candidate.nickname + " (" + candidate.name + ")" : candidate.name;
         const barcode = document.createElement("small");
-        barcode.textContent = candidate.barcode;
+        barcode.textContent = displayBarcode(candidate);
         cell.append(barcode);
         heading.append(cell);
       }
@@ -6704,7 +6707,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     quickActions.append(gearLink);
     radiantStones?.mount(quickActions,monster,()=>collectionWritable && collection.includes(monster) && !monsterBusy(monster) && !secureWildPending());
     const barcode = document.createElement("p");
-    barcode.textContent = `Barcode: ${monster.barcode}`;
+    barcode.textContent = `Barcode: ${displayBarcode(monster)}`;
 
     const progress = createProgressBar(monster);
 
@@ -7467,7 +7470,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         },
         stoneStatus:()=>radiantStones?.status()||"guest",
         canPlay(){
-          if(onlineNativeActive||scannerRevealActive||scannerStarting||scannerBusy)return false;
+          if(onlineNativeActive||scannerRevealActive||scannerStarting||scannerBusy||firstHuntPending)return false;
           if(currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block")return false;
           if(document.getElementById("useCloudSave")?.hidden===false||document.getElementById("useDeviceSave")?.hidden===false)return false;
           if(secureWildPending()||pendingWildEncounter||expansion.pendingWildBarcode){
@@ -7485,13 +7488,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         plan:(id,roadWins)=>storyOpponentPlan(id,roadWins),
         // Read the saved look, including legacy profiles, without sharing the profile or editor draft.
         appearance:()=>window.ScanbornSeekerAvatar?.fromProfile(expansion.profile),
-        details:()=>({
-          wins:missionState.lifetimeWins,discoveries:uniqueDiscoveryCount(),
-          name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
-          starterClaimed:firstHuntClaimed(),
-          starterTideclaw:collection.some(m=>m.barcode===firstHuntMonsterId&&m.name==="Tideclaw"),
-          owned:collection.length,seen:visibleBestiaryForms().size,total:dexRoster.length
-        }),
+        details(){
+          const partner=collection.find(isFirstHuntPartner);
+          return {
+            wins:missionState.lifetimeWins,discoveries:uniqueDiscoveryCount(),
+            name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
+            starterClaimed:firstHuntClaimed(),starterName:partner?.name||"",starterRadiant:partner?.radiant===true,
+            owned:collection.length,seen:visibleBestiaryForms().size,total:dexRoster.length
+          };
+        },
         visit(key){
           // The world may request only the existing First Hunt screen. It
           // cannot grant a monster or bypass the normal scan/save guards.
@@ -10047,7 +10052,7 @@ function selectBattleMode(mode) {
       row.setAttribute("aria-pressed",String(selected));
       const name=document.createElement("strong");name.textContent=monster.nickname?monster.nickname+" ("+monster.name+")":monster.name;
       const trait=geneticTrait(monster);
-      const meta=document.createElement("small");meta.textContent="Lv. "+monster.level+" · "+monster.rarity+(trait?" · "+trait:"")+" · "+(monster.reserved?"Sanctuary":"Active")+" · "+monster.barcode;
+      const meta=document.createElement("small");meta.textContent="Lv. "+monster.level+" · "+monster.rarity+(trait?" · "+trait:"")+" · "+(monster.reserved?"Sanctuary":"Active")+" · "+displayBarcode(monster);
       const detail=document.createElement("small");detail.textContent=protectedReason||reward.name+" · "+reward.xp+" XP"+((bySpecies.get(canonicalForm(monster.name))||0)>1?" · "+bySpecies.get(canonicalForm(monster.name))+" owned":"");
       const check=document.createElement("span");check.className="bulk-release-check";check.setAttribute("aria-hidden","true");check.textContent=protectedReason?"🔒":selected?"✓":"□";
       const info=document.createElement("div");info.append(name,meta,detail);row.append(check,info);
@@ -10130,6 +10135,16 @@ function selectBattleMode(mode) {
   const firstHuntBarcode = "0200000000035";
   const firstHuntMonsterId = "FIRST-HUNT";
 
+  function isFirstHuntPartner({barcode}) {
+    return barcode === firstHuntMonsterId ||
+      (barcode?.startsWith(firstHuntMonsterId+"-") && scanUUID(barcode.slice(firstHuntMonsterId.length+1)));
+  }
+
+  // Keep the long server identity out of mobile cards and selectors.
+  function displayBarcode(monster) {
+    return isFirstHuntPartner(monster) ? firstHuntMonsterId : monster.barcode;
+  }
+
   // Existing collection history is authoritative, even if the original starter
   // was released. Never grant a second starter when reopening the story.
   function firstHuntClaimed() {
@@ -10141,7 +10156,7 @@ function selectBattleMode(mode) {
 
   function firstBattleMonster() {
     const available = activeMonsters().filter(monster => !onExpedition(monster));
-    return available.find(monster => monster.barcode === firstHuntMonsterId) ?? available[0];
+    return available.find(isFirstHuntPartner) ?? available[0];
   }
 
   function startFirstBattle() {
@@ -10157,7 +10172,29 @@ function selectBattleMode(mode) {
     startArenaBattle(true);
   }
 
-  function showFirstHuntDiscovery() {
+  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20261230-payops1")).requestGuestFirstHunt(id);
+  function firstHuntMonster(draw) {
+    // The server draws a species, not a family. Only the historic save alias
+    // for Luminala differs from the scanner's current species names.
+    const name = draw?.name==="Luminox" ? "Luminala" : draw?.name;
+    const family = ordinaryFamilies.find(f=>f.id===draw?.familyId);
+    if (!family?.forms.some(form=>form.name===name) || typeof draw.radiant!=="boolean" ||
+        (draw.starterId!==null && (!scanUUID(draw.starterId) || draw.starterId!==draw.starterId.toLowerCase())) ||
+        (guestSave && draw.radiant ? !scanUUID(draw.token) : draw.token!=null)) return null;
+    // A permanent server ID gives the usual personality, genetics and six
+    // potential rolls. Only pre-upgrade receipts use the shared identity.
+    const monster = {
+      barcode:draw.starterId===null ? firstHuntMonsterId : firstHuntMonsterId+"-"+draw.starterId,
+      familyId:family.id, name, rarity:"Common",
+      level:1, xp:0, attack:18, defence:17,
+      ...(draw.radiant ? {radiant:true, ...(guestSave ? {radiantToken:draw.token} : {})} : {})
+    };
+    updateMonsterForm(monster);
+    return monster;
+  }
+
+  async function showFirstHuntDiscovery() {
+    if (firstHuntPending) return;
     barcodeNumber.textContent = firstHuntBarcode;
     if (!firstHuntAvailable()) {
       monsterPanel.replaceChildren();
@@ -10166,19 +10203,38 @@ function selectBattleMode(mode) {
     }
     window.showSection("firstHuntSection");
     const status = document.getElementById("firstHuntStatus");
-    // Lyra's story partner and the existing First Hunt receipt are one monster.
-    // Pin the species explicitly; family-only selection could choose Riptalon instead.
-    const family = ordinaryFamilies.find(entry => entry.forms.some(form => form.name === "Tideclaw"));
-    if (!family || (expansion.firstHuntFamily !== family.id &&
-        !saveExpansion({...expansion, firstHuntFamily: family.id}))) {
-      status.textContent = "Could not save your starter. Try scanning this barcode again.";
+    const request = guestSave ? guestFirstHunt : requestAccountStarter;
+    const scan = document.getElementById("scanFirstHunt");
+    const camera = document.getElementById("firstHuntCamera");
+    firstHuntPending = scan.disabled = camera.disabled = true;
+    status.textContent = "Finding your first partner…";
+    let monster;
+    try {
+      // Persist the request before going online. A lost response, reload or
+      // failed collection write must replay the same partner and attributes.
+      const id = expansion.firstHuntRequest ?? crypto.randomUUID();
+      if (!scanUUID(id) || (!expansion.firstHuntRequest && !saveExpansion({...expansion,firstHuntRequest:id}))) {
+        status.textContent = "Could not save your starter request. Check device storage and try again.";
+        return;
+      }
+      const draw = await withRequestTimeout(request(id));
+      if (!scanProgressCurrent() || !firstHuntAvailable() || expansion.firstHuntRequest!==id ||
+          (!guestSave && request!==requestAccountStarter)) {
+        status.textContent = "Your save changed. Reload before continuing First Hunt.";
+        return;
+      }
+      monster = firstHuntMonster(draw);
+      if (!monster) throw Error("Invalid First Hunt receipt");
+      if (!saveExpansion({...expansion,firstHuntFamily:monster.familyId})) {
+        status.textContent = "Could not save your starter. Check device storage and try again.";
+        return;
+      }
+    } catch {
+      status.textContent = "First Hunt couldn’t connect. Check your connection and tap again to retry the same draw.";
       return;
+    } finally {
+      firstHuntPending = scan.disabled = camera.disabled = false;
     }
-    const monster = {
-      barcode: firstHuntMonsterId, familyId: family.id, name: "Tideclaw", rarity: "Common",
-      level: 1, xp: 0, attack: 18, defence: 17
-    };
-    updateMonsterForm(monster);
     monsterPanel.style.display = "block";
     status.textContent = "First Hunt signal found!";
     // Keep the starter controls available until the collection write succeeds.
@@ -10230,7 +10286,7 @@ function selectBattleMode(mode) {
 
       if (firstHunt) {
         const seekerAwarded=awardSeekerXP(25);
-        status.textContent = `${monster.name} joined your BornDex!`+(seekerAwarded?" +25 Seeker EXP":"");
+        status.textContent = `${displayName} joined your BornDex!`+(seekerAwarded?" +25 Seeker EXP":"");
         const battle = document.createElement("button");
         battle.textContent = "Start your first battle";
         battle.onclick = startFirstBattle;
@@ -10736,7 +10792,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-kws1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-payops1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -10931,8 +10987,7 @@ function selectBattleMode(mode) {
     const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.
     if (barcode === firstHuntBarcode) {
-      showFirstHuntDiscovery();
-      return;
+      return showFirstHuntDiscovery();
     }
     if (firstHuntCamera) {
       statusText.textContent = "Scan the starter barcode to discover your first Scanborn.";
@@ -15245,8 +15300,12 @@ function launchArenaEncounter(plan,team,finished,preview){
   }
   // A solo starter must be able to recover from a lost fight by training.
   const soloTraining=plan.training&&team.length===1;
-  const pressure=soloTraining?(plan.rare?.75:.60):plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
-  const relief=soloTraining?(plan.rare?.10:.20):id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
+  // Let a lone first partner learn Guard and charged attacks against Emberfang.
+  // Only this opening spar scales with Pyro effectiveness, including dual types.
+  const opening = id==="riven" && !preview && team.length===1 && team[0].level===1 &&
+    isFirstHuntPartner(team[0]) ? typeFactor("fire",battleElements(team[0])) : 0;
+  const pressure=opening>1 ? .30 : opening===1 ? .65 : soloTraining?(plan.rare?.75:.60):plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
+  const relief=soloTraining?(plan.rare?.10:.20):id==="riven" ? (opening>1 ? .50 : .18) : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
   // The optional summit rematch asks a little more of a full squad.
   // A lone starter still gets the normal solo trainer adjustment.
   const hpScale=(id==="dawn:riven"?[0,.30,.60,.95]:[0,.30,.55,.82])[team.length];
@@ -17592,7 +17651,7 @@ async function handleWildSetup(operation){
       result=await secureWild.flee();
       if(result.allowed){await secureWildReload(result);return;}
     }else{
-      const remote=await wildSetupRequest(secureWildRead());
+      const remote=await withRequestTimeout(secureWildRead());
       if(!remote)throw Error("Save unavailable");
       result=await secureWild.start(squad,remote.revision);
       if(result.allowed&&secureWild.view().battle)return;

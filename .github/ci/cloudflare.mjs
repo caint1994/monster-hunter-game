@@ -56,7 +56,7 @@ function headers(cloud) {
   const service = cloud.match(/const url = "(https:\/\/[a-z0-9]+\.supabase\.co)"/)?.[1];
   assert.ok(service && cloud.includes('/rest/v1/rpc/scanborn_guest_roll'), 'Check the guest scanner endpoint');
   const preview = `  X-Robots-Tag: noindex
-  Content-Security-Policy: connect-src 'self' ${service}/rest/v1/rpc/scanborn_guest_roll; form-action 'none'`;
+  Content-Security-Policy: connect-src 'self' ${service}/rest/v1/rpc/scanborn_first_hunt_v2 ${service}/rest/v1/rpc/scanborn_guest_roll; form-action 'none'`;
   return `/*
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Referrer-Policy: no-referrer
@@ -105,6 +105,9 @@ export function build(output = join(root, 'dist')) {
   }
   const extras = new Map([
     ['_headers', headers(read('cloud-save.mjs'))],
+    // Keep public profile links easy to type. These are fixed, same-site destinations.
+    ['_redirects', ['tiktok', 'instagram', 'youtube'].map(name =>
+      '/' + name + ' /?via=' + name + ' 302\n/' + name + '/ /?via=' + name + ' 302\n').join('')],
     ['release.json', JSON.stringify({commit})+'\n'],
     ['404.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scanborn</title><h1>Page not found</h1><a href="/">Return to Scanborn</a></html>']
   ]);
