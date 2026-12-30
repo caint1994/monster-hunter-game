@@ -270,6 +270,99 @@ export function cloudTransport(client, bindToken) {
       validateSnapshot(data.payload);
       return data;
     },
+    // No client-supplied buyer, balance or delivery action. Pin every request
+    // to the verified account, including lookups after returning from Checkout.
+    purchaseAccess(userId) {
+      return Object.freeze({
+        async ageCheck(body) {
+          const action=body?.action, start=action==="start";
+          if (location.origin!=="https://scanbornmonsters.com" || window.top!==window.self ||
+              !["status","start","cancel"].includes(action) || !Object.hasOwn(body,"action") ||
+              Object.keys(body).length!==(start?2:1) ||
+              (start && (!Object.hasOwn(body,"consent") ||
+                (body.consent!==true && body.consent!=="kws-gb-id-v1"))))
+            throw Error("Age check unavailable");
+          // The provider session and age result never come from the browser.
+          const request=await verify(userId);
+          const input={action,expectedUser:userId};
+          if (start) input.consent=body.consent;
+          const {data,error}=await request.functions.invoke("scanborn-age-check",{body:input});
+          if (error || !data || typeof data!=="object") throw Error("Age check unavailable");
+          // Do not display a private link if the account changed during the call.
+          await verify(userId);
+          return data;
+        },
+        async limits() {
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_purchase_limits",{p_expected_user:userId});
+          if (error) throw error;
+          return data;
+        },
+        async saveLimits({dailyPence,monthlyPence,hourlyOrders,version}) {
+          if (!Number.isSafeInteger(version) || version < 0 ||
+              ![dailyPence,monthlyPence,hourlyOrders].every(n =>
+                n === null || (Number.isInteger(n) && n > 0 && n <= 2147483647)))
+            throw Error("Invalid personal limits");
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_set_purchase_limits",
+            {p_expected_user:userId,p_version:version,p_daily_pence:dailyPence,
+              p_monthly_pence:monthlyPence,p_hourly_orders:hourlyOrders});
+          if (error) throw error;
+          return data;
+        },
+        async history(before=null,order=null) {
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_purchase_history",
+            {p_expected_user:userId,p_before:before,p_order:order});
+          if (error) throw error;
+          // Do not expose private documents if the account changed in flight.
+          await verify(userId);
+          return data;
+        },
+        async request(order) {
+          if (!shopUUID(order)) throw Error("Invalid receipt");
+          const request = await verify(userId);
+          const {data,error} = await request.rpc("scanborn_request_payment_check",
+            {p_expected_user:userId,p_order:order});
+          if (error || typeof data !== "boolean") throw Error("Request unavailable");
+          return data;
+        },
+        async requestRefund(order,reason) {
+          if (location.origin!=="https://scanbornmonsters.com" || window.top!==window.self ||
+              !shopUUID(order) || !["cancel","duplicate","unauthorised","faulty","other"].includes(reason))
+            throw Error("Invalid refund request");
+          const request=await verify(userId);
+          const {data,error}=await request.rpc("scanborn_request_refund",
+            {p_expected_user:userId,p_order:order,p_reason:reason});
+          if (error) throw Error("Refund request unavailable");
+          await verify(userId);
+          return data;
+        },
+        async purchase(body) {
+          if (location.origin !== "https://scanbornmonsters.com" || window.top !== window.self ||
+              !["availability","quote","checkout","status","cancel"].includes(body?.action))
+            throw Error("Checkout unavailable");
+          const request = await verify(userId);
+          const {data,error} = await request.functions.invoke("scanborn-checkout",
+            {body:{...body,expectedUser:userId}});
+          if (error || !data || typeof data !== "object" || data.error) {
+            const code = !error && ["disabled","limit","declined"].includes(data?.error)
+              ? data.error : "unavailable";
+            throw Object.assign(Error("Checkout unavailable"),{code});
+          }
+          await verify(userId);
+          return data;
+        },
+        async sandbox(body) {
+          if (location.origin !== "https://scanbornmonsters.com" || window.top !== window.self ||
+              !["wallet","checkout","cancel"].includes(body.action)) throw Error("Test checkout unavailable");
+          const request = await verify(userId);
+          const {data,error} = await request.functions.invoke("scanborn-stripe-test",{body});
+          if (error) throw error;
+          return data;
+        }
+      });
+    },
     async shopWallet(userId) {
       const request = await verify(userId);
       const {data,error} = await request.rpc("scanborn_ascension_wallet",{p_expected_user:userId});

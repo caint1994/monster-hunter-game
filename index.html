@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261229-roster72">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261230-buyers1">
   <link rel="stylesheet" href="weather-effects.css?v=20261228-visuals1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -934,7 +934,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </div>
   <div id="stPanel" hidden>
     <div class="st-wallet">
-      <svg viewBox="0 0 100 100" aria-hidden="true" class="st-coin">
+      <svg viewBox="0 0 100 100" aria-hidden="true" class="st-coin" id="stTokenArt">
         <defs>
           <linearGradient id="stRim" x1="0" y1="0" x2=".65" y2="1">
             <stop stop-color="#fffbce"/><stop offset=".28" stop-color="#84fffc"/>
@@ -956,6 +956,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div class="st-status">
       <p id="stMessage" role="status" aria-live="polite"></p>
       <a id="stSignIn" href="account.html" hidden>Sign in</a>
+      <button type="button" id="stPurchases" hidden>Purchases</button>
       <button type="button" id="stRetry" hidden>Retry same exchange</button>
       <button type="button" id="stReload" hidden>Reload game</button>
     </div>
@@ -1606,11 +1607,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="radiant-stones.js?v=20261229-save1"></script>
 <script src="ascension-session.js?v=20261229-save1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261229-roster72"></script>
+<script src="seeker-tokens.js?v=20261230-buyers1"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261230-traits1"></script>
+<script src="script.js?v=20261230-buyers1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2143,7 +2144,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261230-traits1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261230-buyers1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

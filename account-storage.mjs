@@ -1,4 +1,4 @@
-import {SAVE_KEYS, snapshot, validateSnapshot, sameSnapshot} from "./cloud-save.mjs?v=20261230-traits1";
+import {SAVE_KEYS, snapshot, validateSnapshot, sameSnapshot} from "./cloud-save.mjs?v=20261230-buyers1";
 
 import {unpackStory, validateStory, chartKey, partyKey, importedWinKey, equalValue} from "./story-save.mjs?v=20261229-save1";
 

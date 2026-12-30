@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261230-traits1")
+          import("./cloud-save.mjs?v=20261230-buyers1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -149,10 +149,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261230-traits1"),
+        import("./cloud-save.mjs?v=20261230-buyers1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261230-traits1"),
-        import("./cloud-autosave.mjs?v=20261230-traits1")
+        import("./account-storage.mjs?v=20261230-buyers1"),
+        import("./cloud-autosave.mjs?v=20261230-buyers1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -352,6 +352,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         tokenMarket?.connect({
           hasAureign: () => barcodeClaimed(aureignCode),
           read: () => transport.shopWallet(userId),
+          purchases: transport.purchaseAccess?.(userId),
           bundle: exchangeBundle,
           spend: (...args) => transport.shopAction(userId, "spend", ...args),
           equip: (...args) => transport.shopAction(userId, "equip", ...args),
@@ -588,7 +589,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-traits1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-buyers1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -10171,7 +10172,7 @@ function selectBattleMode(mode) {
     startArenaBattle(true);
   }
 
-  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20261230-traits1")).requestGuestFirstHunt(id);
+  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20261230-buyers1")).requestGuestFirstHunt(id);
   function firstHuntMonster(draw) {
     // The server draws a species, not a family. Only the historic save alias
     // for Luminala differs from the scanner's current species names.
@@ -10791,7 +10792,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-traits1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-buyers1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
