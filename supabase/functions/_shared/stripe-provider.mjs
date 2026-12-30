@@ -38,7 +38,7 @@ async function readJSON(response) {
 
 export function createStripeProvider({key,request=fetch,role,timeoutMs=8000}={}) {
   check(['issuer','verifier'].includes(role) && typeof request==='function' &&
-    typeof key==='string' && /^(sk|rk)_live_[a-zA-Z0-9]{16,256}$/.test(key) &&
+    typeof key==='string' && /^rk_live_[a-zA-Z0-9]{16,256}$/.test(key) &&
     Number.isInteger(timeoutMs) && timeoutMs>0 && timeoutMs<=8000);
 
   // A timeout covers receiving the body too. No hidden retries or upstream

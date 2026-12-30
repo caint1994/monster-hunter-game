@@ -12,13 +12,14 @@ const provider=(role,request,options={})=>createStripeProvider({role,key,request
 test('only explicitly assigned live roles with a server key can construct a transport',()=>{
   const request=()=>assert.fail('Unexpected request');
   for (const bad of [undefined,null,'',{},'rk_live_short',key+'\r\n',key.replace('live','test'),
-      key.replace('rk_','pk_'),[key]]) {
-    assert.throws(()=>provider('issuer',request,{key:bad}),failed);
+      key.replace('rk_','pk_'),key.replace('rk_','sk_'),[key]]) {
+    for (const role of ['issuer','verifier'])
+      assert.throws(()=>provider(role,request,{key:bad}),failed);
   }
   for (const role of ['both','',undefined,'VERIFIER']) assert.throws(()=>provider(role,request),failed);
   for (const timeoutMs of [0,1.5,8001,Infinity]) assert.throws(()=>provider('issuer',request,{timeoutMs}),failed);
   const issuer=provider('issuer',request);
-  const verifier=provider('verifier',request,{key:key.replace('rk_','sk_')});
+  const verifier=provider('verifier',request);
   assert.deepEqual(Object.keys(issuer),['checkout']);
   assert.deepEqual(Object.keys(verifier.checkout.sessions),['retrieve']);
   assert.ok(Object.isFrozen(verifier.checkout.sessions));

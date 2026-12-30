@@ -205,8 +205,12 @@ export async function checkProductionPurchases(browser) {
     assert.equal(await sales.locator('a').count(),0);
     assert.ok(await sales.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await choose(packs[0]);
+    const detail=await dialog.locator('h4:focus').evaluate(h=>h.getAttribute('aria-describedby')
+      .split(' ').map(id=>document.getElementById(id).textContent).join(' '));
+    assert.match(detail,/Review purchase.*£0\.99.*One-time purchase/);
     await action('back').click();
     await dialog.waitFor({state:'detached'});
+    assert.ok(await packButton('st_100').evaluate(b=>b.matches(':focus')));
     assert.equal(count('checkout'),0);
 
     for (const pack of packs) {

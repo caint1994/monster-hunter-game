@@ -20,7 +20,7 @@
 
 ## Draft private enquiry
 
-Follow [Epic’s support instructions](https://dev.epicgames.com/docs/kids-web-services/kws-support) at [EOS Developer Support](https://eoshelp.epicgames.com/s/eos-case-page?casetype=Private) and choose **Create Private Discussion → Kids Web Services**.
+Use [Developer Issue Reporting](https://developerissuereporting.epicgames.com/s/) and check **My Cases** first. Follow up privately on the existing case if listed. For a new enquiry choose **Kids Web Services**, the Scanborn organisation, **General Inquiry** and **Age Verification**. Keep any case number and reply private.
 
 > Can you confirm whether Scanborn, a UK-first free browser game at scanbornmonsters.com, qualifies for KWS Age Verification solely to restrict real-money Seeker Token purchases to adults aged 18+? Sales are disabled. Guests of all ages can play. Online features include player-chosen names, preset club messages, reporting and blocking.
 >

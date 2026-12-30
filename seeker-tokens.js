@@ -106,7 +106,7 @@
     const supplies = document.getElementById("marketSupplies");
     const purchases = el("Purchases");
     const packs = el("Packs");
-    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-kws1");
+    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-payops1");
     let receipts = null, opening = 0, loading = false;
     let saleCheck = 0, checked = false, restorePreview = null;
     let pendingOrders = new Map();
@@ -146,7 +146,7 @@
       receipts?.close();
       receipts = null;
     }
-    async function openReceipts(pack=null) {
+    async function openReceipts(pack=null,trigger=purchases) {
       if (!account?.purchases || !showing() || locked() || dialog.open || loading ||
           el("PurchasesDialog") || (pack && (!restorePreview || !inShop()))) return;
       const token = ++opening;
@@ -158,6 +158,11 @@
         if (pack && (!restorePreview || !inShop())) return;
         receipts = openPurchases(el("Panel"),account.purchases,refresh,{
           pack, pendingOrders, enabled:!!restorePreview, disable:()=>previewOnly(false),
+          // Loading disables the opener before showModal can remember it.
+          returnFocus() {
+            if (token !== opening || !showing() || document.hidden) return;
+            (trigger?.isConnected ? trigger : purchases)?.focus();
+          },
           async recheck() {
             previewOnly();
             await checkPacks();
@@ -165,13 +170,19 @@
           }
         });
       } catch {
-        if (token === opening) report("Couldn’t open purchases. Please try again.");
+        if (token === opening) {
+          previewOnly(false);
+          report("Couldn’t open purchases. Reload the game and try again.",true);
+        }
       } finally {
         if (token === opening) loading = false;
         controls();
       }
     }
-    if (purchases) purchases.onclick = () => openReceipts();
+    if (purchases) {
+      purchases.setAttribute("aria-haspopup","dialog");
+      purchases.onclick = () => openReceipts();
+    }
     const dialog = el("Confirm");
     let account = null, wallet = null, draft = null, order = null;
     let active = false, busy = false, needsReload = false, generation = 0, reviewId = 0;

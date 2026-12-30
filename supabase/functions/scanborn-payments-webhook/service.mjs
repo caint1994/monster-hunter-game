@@ -14,7 +14,10 @@ export function createWebhookHandler({db,stripe,signingSecret}) {
     try { bytes=await readBytes(req,262144); }
     catch { return reply({received:false},400); }
     try {
-      await bridge.receive(bytes,signature);
+      const status=await bridge.receive(bytes,signature);
+      // A signed event can arrive before the corresponding change is readable.
+      // Ordinary polling can wait quietly, but a 2xx here would stop redelivery.
+      if (status==='unpaid') return reply({received:false},503);
       return reply({received:true});
     } catch (err) {
       // Never acknowledge failed verification, missing evidence or a DB outage.

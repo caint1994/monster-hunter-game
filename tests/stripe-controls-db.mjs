@@ -7,7 +7,7 @@ const invalid = {code:'22023'};
 const reportSql = await readFile(new URL('../supabase/checks/stripe-readiness.sql',import.meta.url),'utf8');
 
 export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,wallet,open,pay,event,
-                                      refund,notify,enabled}) {
+                                      refund,notify,dispute,enabled}) {
   const report = async () => (await owner.query(reportSql)).rows[0];
   const retry = s => a.reserve(ids.alice,s.client_reference_id,s.metadata.pack_id);
   const bind = s => a.bind(ids.alice,s.client_reference_id,s.id);
@@ -170,12 +170,36 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     await assert.rejects(open(),denied);
   });
 
+  await check('report separates stranded orders, actionable requests and unresolved disputes with sales paused',async()=>{
+    const orphan=await open(),requested=await open(),stale=await open('bob','st_550',false);
+    await queue(orphan);
+    await queue(requested);
+    const paid=pay(await open('bob','st_550'));
+    await enabled(false);
+    assert.equal(await a.reconcile(paid.id),'credited');
+    const claim=dispute(paid,99);
+    await a.reconcile(paid.id);
+    await owner.query("update scanborn_payments.orders set requested_at=now()-interval '11 minutes' where requested_at is not null");
+    await owner.query("update scanborn_payments.orders set user_id=null,session_expires_at=now()-interval '1 minute' where session_id=$1",[orphan.id]);
+    await owner.query("update scanborn_payments.orders set created_at=now()-interval '12 minutes' where order_id=$1",[stale.client_reference_id]);
+    const r=await report();
+    assert.deepEqual([r.accepting_orders,r.outstanding,r.overdue,r.orphaned_outstanding,r.orphaned_overdue,
+      r.stale_unbound,r.requested,r.oldest_request_minutes,r.disputed_orders],[false,2,1,1,1,1,1,11,1]);
+    assert.deepEqual((await a.recoverRequested()).results,[{orderId:requested.client_reference_id,status:'unpaid'}]);
+    claim.status='won';
+    await a.reconcile(paid.id);
+    assert.equal((await report()).disputed_orders,0);
+    assert.equal((await wallet('bob')).balance,550);
+  });
+
   await check('readiness report is aggregate-only, read-only and flags privilege or queue problems',async()=>{
     await enabled(false);
     await owner.query('begin read only');
     try {
       assert.deepEqual(await report(),{accepting_orders:false,current_policy:true,unsafe_api_roles:0,
-        current_approvals:2,outstanding:0,overdue:0,requested:0,shortfalls:0,
+        age_policy_current:false,kws_selected:false,current_approvals:2,outstanding:0,overdue:0,
+        orphaned_outstanding:0,orphaned_overdue:0,stale_unbound:0,requested:0,
+        oldest_request_minutes:null,disputed_orders:0,shortfalls:0,
         payment_holds:0,risk_flags:0,rapid_orders:0,high_value_orders:0});
     } finally { await owner.query('rollback'); }
     await owner.query('begin');

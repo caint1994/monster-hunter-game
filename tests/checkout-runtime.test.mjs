@@ -224,12 +224,30 @@ test('a paused issuer can inspect a bound order through the live-only transport 
   assert.equal(f.requests.length,2);
 });
 
+test('no connection or lookup with unrestricted Stripe keys or a verifier pointed at another project',async()=>{
+  const pooled=issuerDsn.replace('scanborn_checkout','scanborn_verifier');
+  const unrestricted=stripeKey.replace('rk_','sk_');
+  for (const [role,override] of [
+    ['issuer',{SCANBORN_ISSUER_STRIPE_KEY:unrestricted}],
+    ['verifier',{SCANBORN_VERIFIER_STRIPE_KEY:unrestricted}],
+    ['verifier',{SUPABASE_URL:''}],
+    ['verifier',{SUPABASE_URL:'https://another.supabase.co'}],
+    ['verifier',{SCANBORN_VERIFIER_DATABASE_URL:pooled.replace('.fixture:','.other:')}]
+  ]) {
+    const f=fixture({role,override});
+    await response(await f.send({}),503,{error:'disabled'});
+    assert.deepEqual([f.pools,f.requests,f.queries],[[],[],[]]);
+  }
+  const f=fixture({role:'verifier',override:{SCANBORN_VERIFIER_DATABASE_URL:pooled}});
+  assert.equal(f.pools[0].user,'scanborn_verifier.fixture');
+});
+
 test('webhook rejects malformed, tampered and sandbox events before touching any provider or wallet',async()=>{
   const f=fixture({role:'verifier'});
   const no={received:false};
   assert.equal(f.pools[0].user,'scanborn_verifier');
   assert.equal(f.pools[0].ssl.rejectUnauthorized,true);
-  assert.ok(f.settings.every(k=>k.startsWith('SCANBORN_VERIFIER_')));
+  assert.ok(f.settings.every(k=>k==='SUPABASE_URL' || k.startsWith('SCANBORN_VERIFIER_')));
   await response(await f.send(null,{method:'GET'}),405,no);
   await response(await f.send({}),400,no);
   const signature=body=>{

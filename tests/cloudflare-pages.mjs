@@ -20,6 +20,8 @@ export async function checkCloudflarePages(page) {
       fileURLToPath(new URL('./stripe-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./checkout-runtime.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./adult-provider.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./payment-recovery.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./kws-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./stripe-risk.test.mjs',import.meta.url))],
       {stdio:'inherit'});
     build(output);
@@ -32,6 +34,9 @@ export async function checkCloudflarePages(page) {
       'docs/adult-verification.md','tests/adult-gateway-db.mjs',
       'docs/age-check-review.md','tests/adult-checkout-staging.mjs',
       'supabase/functions/_shared/kws-provider.mjs','docs/kws-eligibility.md',
+      'supabase/functions/_shared/payment-recovery.mjs','tests/payment-recovery.test.mjs',
+      'supabase/operations/age-retention-prune.sql','supabase/operations/age-retention-review.sql',
+      'docs/age-retention.md','tests/age-retention-db.mjs','supabase/checks/stripe-readiness.sql',
       'tests/kws-gateway-db.mjs','tests/kws-provider.test.mjs',
       'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
       'supabase/functions/scanborn-payments-webhook/index.ts','supabase/functions/scanborn-payments-webhook/service.mjs',

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 
-export async function checkRecovery({check,owner,ids,wallet,open,pay,event,a,b,refund,enabled,sessions}) {
+import {createPaymentRecovery} from '../supabase/functions/_shared/payment-recovery.mjs';
+
+export async function checkRecovery({check,owner,ids,rpc,wallet,open,pay,event,a,b,refund,enabled,sessions}) {
   const result = (s,status) => ({orderId:s.client_reference_id,status});
   const sweep = {includeSettled:true};
   const empty = {results:[],next:null};
@@ -64,6 +66,35 @@ export async function checkRecovery({check,owner,ids,wallet,open,pay,event,a,b,r
     assert.deepEqual(await b.recover(),empty);
     assert.deepEqual(await b.recover(sweep),{results:[result(s,'replayed')],next:null});
     assert.equal((await wallet()).balance,0);
+  });
+
+  await check('recovery worker clears missing deliveries and a missed reversal while the shop stays paused',async()=>{
+    const requested=await open('alice','st_550');
+    await rpc('alice','scanborn_request_payment_check',[ids.alice,requested.client_reference_id]);
+    const pending=await open('bob','st_1200');
+    const previous=pay(await open('alice','st_100'));
+    await a.reconcile(previous.id);
+    await enabled(false);
+    pay(requested);
+    pay(pending);
+    refund(previous,previous.amount_total);
+    let time=0;
+    const {tick}=createPaymentRecovery({bridge:a,now:()=>time});
+    assert.deepEqual(await tick(),{queue:'requested',state:'complete',counts:{credited:1}});
+    assert.deepEqual(await tick(),{queue:'pending',state:'complete',counts:{credited:1}});
+    assert.deepEqual(await tick(),{queue:'audit',state:'complete',counts:{replayed:2,adjusted:1}});
+    assert.deepEqual(await tick(),{state:'idle',waitMs:60000});
+    assert.equal((await wallet()).balance,550);
+    assert.equal((await wallet('bob')).balance,1200);
+    // Worker state can be lost. Restarting on another connection is safe.
+    const restarted=createPaymentRecovery({bridge:b,now:()=>time});
+    assert.deepEqual((await restarted.tick()).counts,{});
+    assert.deepEqual((await restarted.tick()).counts,{});
+    assert.deepEqual((await restarted.tick()).counts,{replayed:3});
+    assert.equal((await wallet()).version,3);
+    assert.equal((await wallet('bob')).version,1);
+    assert.equal((await owner.query('select accept_orders from scanborn_payments.settings')).rows[0].accept_orders,false);
+    await assert.rejects(open(),{code:'42501'});
   });
 
   await check('recovery rejects invalid bounds and cursors before touching the wallet',async()=>{

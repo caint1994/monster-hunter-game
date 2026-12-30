@@ -281,6 +281,33 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     assert.equal((await wallet()).balance,441);
   });
 
+  await check('signed completion ahead of provider lookup retries and credits once during a pause',async()=>{
+    const {start,hook}=setup();
+    const s=await start(550),open=structuredClone(s);
+    const msg=event(pay(s));
+    sessions.set(s.id,open);
+    await enabled(false);
+    assert.equal(await hook(msg),503);
+    assert.equal((await wallet()).balance,0);
+    sessions.set(s.id,s);
+    assert.deepEqual(await Promise.all([hook(msg),hook(msg,1)]),[200,200]);
+    assert.equal((await wallet()).balance,550);
+    assert.equal((await wallet()).version,1);
+  });
+
+  await check('early expiry notice waits until the bound session is verifiably unpaid and expired',async()=>{
+    const {start,hook,status}=setup();
+    const s=await start();
+    const msg=event({...s,status:'expired'},{type:'checkout.session.expired'});
+    assert.equal(await hook(msg),503);
+    assert.equal(await status(s),'pending');
+    s.status='expired';
+    assert.equal(await hook(msg),200);
+    assert.equal(await hook(msg,1),200);
+    assert.equal(await status(s),'expired');
+    assert.equal((await wallet()).balance,0);
+  });
+
   await check('webhook rejects unsigned, sandbox and corrupt notifications and retries a failed lookup',async()=>{
     const {start,hook}=setup();
     const s=pay(await start()), msg=event(s);

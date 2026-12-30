@@ -51,10 +51,9 @@ export function paymentDatabase(Pool,dsn,role,supabase) {
       (url.hostname.endsWith('.pooler.supabase.com') && url.port==='6543' &&
        url.username.startsWith(login+'.') && /^[a-z0-9]+$/.test(url.username.slice(login.length+1))) ||
       (/^db\.[a-z0-9]+\.supabase\.co$/.test(url.hostname) && url.username===login && url.port==='5432')));
-  if (role==='issuer' || role==='age') {
-    const ref=url.port==='6543' ? url.username.slice(login.length+1) : url.hostname.split('.')[1];
-    requireValue(supabase==='https://'+ref+'.supabase.co');
-  }
+  // The verifier also writes to the wallet. Pin every role to the same project.
+  const ref=url.port==='6543' ? url.username.slice(login.length+1) : url.hostname.split('.')[1];
+  requireValue(supabase==='https://'+ref+'.supabase.co');
   const pool=new Pool({host:url.hostname,port:Number(url.port),user:url.username,
     password:decodeURIComponent(url.password),database:'postgres',ssl:{rejectUnauthorized:true},
     max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:5000,query_timeout:8000});
@@ -70,7 +69,7 @@ export function paymentRuntime({role,env,Pool,handler,request=fetch}) {
     const issuer=role==='issuer';
     const prefix=issuer?'SCANBORN_ISSUER_':'SCANBORN_VERIFIER_';
     const stripe=createStripeProvider({key:env(prefix+'STRIPE_KEY'),role,request});
-    const supabase=issuer?env('SUPABASE_URL'):undefined;
+    const supabase=env('SUPABASE_URL');
     const db=paymentDatabase(Pool,env(prefix+'DATABASE_URL'),role,supabase);
     if (issuer) return handler({db,stripe,enabled:env('SCANBORN_ORDERS')==='enabled',
       authenticate:playerAuth({supabase,anon:env('SUPABASE_ANON_KEY'),request})});

@@ -363,7 +363,17 @@
 #stPanel #stPurchasesDialog :is([data-state=paid],[data-state=delivered]) { color:#79f3d4 }
 #stPanel #stPurchasesDialog :is([data-state=failed],[data-state=unknown]) { color:#ffb799 }
 #stPanel #stPurchasesDialog .sp-primary { display:grid; place-items:center; min-height:46px; border-radius:12px; color:#072236; font-weight:800; font-size:.9rem; background:#7ff5e2; text-align:center; text-decoration:none; border:0; padding:10px }
-#stPurchasesDialog :is(button,a):focus-visible { outline:2px solid white; outline-offset:-3px }
+#stPurchasesDialog :is(button,a,summary,input,h4,.sp-notice):focus-visible { outline:2px solid white; outline-offset:-3px }
+#stPurchasesDialog :is(h4,.sp-notice):focus-visible { outline-offset:1px }
+#stPurchasesDialog .sp-primary:focus-visible { outline-color:#072236 }
+#stPurchasesDialog :is(.sp-row,.sp-funds,.sp-line,.sp-bar) { flex-wrap:wrap; overflow-wrap:anywhere }
+#stPurchasesDialog .sp-age { grid-template-columns:minmax(0,1fr) }
+.scanborn-large-text #stPanel #stPurchasesDialog :is(button,a,summary,p,input,.sp-line,.sp-row :is(b,small)) { font-size:1.06rem }
+.scanborn-high-contrast #stPurchasesDialog :is(.sp-age,.sp-card,.sp-limits input) { border-color:white }
+@media(max-height:380px) {
+  #stPurchasesDialog header { padding-block:5px }
+  #stPurchasesDialog .sp-notice { max-height:22dvh; overflow:auto }
+}
 @media(max-width:355px) {
   #stPurchasesDialog .sp-body { padding:2px 11px 14px }
   #stPanel #stPurchasesDialog button.sp-row { font-size:.8rem; padding:9px 8px }

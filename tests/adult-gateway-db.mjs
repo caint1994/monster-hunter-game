@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {ageRuntime} from '../supabase/functions/scanborn-age-check/service.mjs';
 import {checkAdultCheckoutStaging} from './adult-checkout-staging.mjs';
+import {checkAgeRetention} from './age-retention-db.mjs';
 import {checkKwsGateway} from './kws-gateway-db.mjs';
 
 const site='https://scanbornmonsters.com';
@@ -265,6 +266,7 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
       assert.equal((await grants()).rowCount,0);
     });
     await checkKwsGateway({test,review,owner,newClient,clients,ids,logins,setup,wallet,rpc,grants,attempts});
+    await checkAgeRetention({test,owner,ids,clients,first,issuerA,review,logins});
     await test('mobile staging covers eligibility, all packs, revocation and reversals',()=>
       checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,review,fixture,setup,pay,event,packs,refund,notify,dispute}));
   } finally { await Promise.all(clients.map(c=>c.end())); }

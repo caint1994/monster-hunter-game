@@ -288,6 +288,32 @@ export async function checkAdultVerification(browser) {
     const kwsStart={action:'start',consent:'kws-gb-id-v1',expectedUser:buyer};
     const starts=count('start');
     const firstKws=calls.length;
+    // Keyboard-only consent on a small phone. Dismissing, reopening and
+    // reading the notice must not count as agreement or send an email.
+    await page.evaluate(()=>document.body.classList.add('scanborn-large-text','scanborn-high-contrast'));
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'stPurchases');
+    await page.keyboard.press('Enter');
+    await action('age').waitFor();
+    assert.equal(await dialog.locator('h4:focus').textContent(),'Purchase history');
+    reply=kws('unverified');
+    await page.keyboard.press('Tab');
+    assert.ok(await action('refresh').evaluate(b=>b.matches(':focus')));
+    await page.keyboard.press('Tab');
+    assert.ok(await action('age').evaluate(b=>b.matches(':focus')));
+    await page.keyboard.press('Enter');
+    await state('unverified');
+    assert.equal(await dialog.locator('h4:focus').textContent(),'Age check');
+    await page.keyboard.press('Tab');
+    assert.ok(await dialog.locator('summary').evaluate(s=>s.matches(':focus-visible')));
+    await page.keyboard.press('Tab');
+    assert.ok(await start.evaluate(b=>b.matches(':focus-visible') &&
+      document.getElementById(b.getAttribute('aria-describedby')).textContent.includes('account email')));
+    assert.equal(count('start'),starts);
+    await privateView();
+    await action('back').click();
+    await page.evaluate(()=>document.body.classList.remove('scanborn-large-text','scanborn-high-contrast'));
     await open('unverified','kws');
     const notice=await dialog.innerText();
     assert.match(notice,/Kids Web Services/);
@@ -328,6 +354,8 @@ export async function checkAdultVerification(browser) {
       reply=bad;
       await start.click();
       await action('retry').waitFor();
+      assert.equal(await action('retry').textContent(),'Check age status');
+      assert.ok(await dialog.locator('.sp-notice').evaluate(note=>note.matches(':focus')));
       assert.deepEqual(calls.at(-1),kwsStart);
       assert.equal(await launch.count(),0);
       assert.equal(await dialog.locator('[data-age-state=verified]').count(),0);

@@ -24,7 +24,7 @@ export async function checkPurchases(browser) {
   assert.ok(market);
   const errors = [], requests = [], attempts = [], external = [];
   let inHistory = true, allowed = false, requested = false, delivered = false, testOrder = null, url = hosted, delay;
-  let paymentReview=false;
+  let paymentReview=false, loseCheckReply=false;
   const dialog = page.locator('#stPurchasesDialog');
   const open = page.locator('#stPurchases');
   const action = name => dialog.locator('[data-action="'+name+'"]');
@@ -60,6 +60,7 @@ export async function checkPurchases(browser) {
     await page.exposeFunction('requestCheck',id=>{
       requests.push(id);
       requested=true;
+      if (loseCheckReply) throw Error('Connection lost after queueing');
       return true;
     });
     await page.exposeFunction('testWallet',async body=>{
@@ -270,6 +271,7 @@ export async function checkPurchases(browser) {
     await action('review-limits').click();
     await action('save-limits').click();
     await action('retry').waitFor();
+    assert.equal(await action('retry').textContent(),'Check current limits');
     const saves=await page.evaluate(()=>window.limitSaves.length);
     await action('retry').click();
     assert.equal(await daily.inputValue(),'20.50');
@@ -311,6 +313,20 @@ export async function checkPurchases(browser) {
     assert.equal(await action('recover').count(),0);
 
     delivered=false;
+    // A queued request can lose its reply. Recheck the same receipt with a
+    // read, even if the user double taps, and never repeat the write.
+    requested=false;
+    loseCheckReply=true;
+    await mount();
+    await row(pending.orderId).click();
+    await twice(action('recover'));
+    assert.equal(await action('retry').textContent(),'Recheck receipt');
+    await twice(action('retry'));
+    await dialog.getByText(/payment check requested/i).waitFor();
+    assert.equal(await action('recover').count(),0);
+    assert.deepEqual(requests,[pending.orderId,pending.orderId]);
+    assert.equal(attempts.length,0);
+    loseCheckReply=false;
     allowed=true;
     await mount();
     await action('test-tab').click();

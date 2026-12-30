@@ -173,8 +173,9 @@ export function offerPacks(details,start) {
   const originalBadge=badge.textContent, originalNote=note.textContent;
   for (const pack of catalog) {
     const row=node("li");
-    const choice=button("review-pack",null,()=>start(pack.id));
+    const choice=button("review-pack",null,()=>start(pack.id,choice));
     choice.dataset.pack=pack.id;
+    choice.setAttribute("aria-haspopup","dialog");
     choice.setAttribute("aria-label","Review "+tokens(pack.units)+" for "+price(pack.pence));
     choice.append(mark(pack),node("strong",tokens(pack.units)),node("b",price(pack.pence)+"  ›"));
     row.append(choice);
@@ -210,9 +211,9 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   tabs.append(game,test);
   tabs.hidden=true;
   const body=node("div",null,"sp-body");
-  body.tabIndex=-1;
   const status=node("p",null,"sp-notice");
   status.setAttribute("role","status");
+  status.setAttribute("aria-atomic","true");
   dialog.append(header,tabs,status,body);
   panel.append(dialog);
   let alive=true, busy=false, sandbox=false;
@@ -226,6 +227,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     if (dialog.open) dialog.close();
     dialog.replaceChildren();
     dialog.remove();
+    shop.returnFocus?.();
   }
   function onReturn() {
     if (!alive || document.hidden || busy) return;
@@ -243,7 +245,22 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   function render(...elements) {
     body.replaceChildren(...elements);
     body.scrollTop=0;
-    if (!dialog.contains(document.activeElement)) body.focus({preventScroll:true});
+    if (!elements.length) return;
+    // Start each new view at its heading, never at consent or payment.
+    // Keep the visible status, totals and instructions associated with it.
+    body.removeAttribute("aria-busy");
+    const heading=body.querySelector("h4") ?? status;
+    if (heading!==status) {
+      const notes=[...body.querySelectorAll(".sp-card > strong, .sp-line, .sp-age p, .sp-funds")];
+      const detail=body.querySelector(":scope > p:not(:empty)");
+      if (detail) notes.push(detail);
+      if (notes.length) {
+        notes.forEach((note,i)=>{ note.id="spDetail"+i; });
+        heading.setAttribute("aria-describedby",notes.map(note=>note.id).join(" "));
+      }
+    }
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
   }
   function mode(isTest) {
     ageReturn=false;
@@ -257,7 +274,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     waiting=null;
     tabs.hidden=true;
   }
-  async function run(label,operation,retry) {
+  async function run(label,operation,retry,retryLabel="Try again") {
     if (busy || !alive) return;
     busy=game.disabled=test.disabled=true;
     status.textContent=label;
@@ -273,7 +290,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       status.textContent=denied ? "Access unavailable. Check your account." :
         "Couldn’t verify this request. Check your connection and try again.";
       render(denied ? button("back","Game receipts",()=>gamePage()) :
-        button("retry","Try again",retry,"sp-primary"));
+        button("retry",retryLabel,retry,"sp-primary"));
     } finally {
       if (alive) {
         busy=game.disabled=test.disabled=false;
@@ -377,7 +394,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       items.push(node("p",(salesEnabled?"":"Real-money sales are disabled. ")+
         "Select a pending order to request a payment check.","sp-note"));
       render(...items);
-    },()=>gamePage(before,id));
+    },()=>gamePage(before,id),ask?"Recheck receipt":"Try again");
   }
 
   // Never infer approval from a callback, a new tab or client-side account data.
@@ -398,7 +415,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
           if (!alive) return;
         }
         showAge(data);
-      },()=>agePage("status",expectedKws));
+      },()=>agePage("status",expectedKws),"Check age status");
   }
   function ageHelp(kws) {
     const details=node("details",null,"sp-age-help");
@@ -441,15 +458,17 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     } else if (kws && pending) {
       items.push(node("p","Finish within 15 minutes. Don’t forward the link. Cancelling here stops this check in Scanborn.","sp-note"),ageHelp(true));
     } else if (pending || ["unverified","expired","cancelled","error"].includes(state)) {
+      const consent=node("p",kws ?
+        "You confirm you’re in the UK and agree to share your account email, country (UK) and language (English) with KWS and your result with Scanborn. No payment is taken." :
+        "By continuing, you agree to share your result. No payment is taken.","sp-note");
+      consent.id="spAgeConsent";
+      const agree=button(pending?"age-resume":"age-start",kws?"Agree and email me":pending?"Agree and reopen link":"Agree and start check",
+        ()=>agePage("start",kws),"sp-primary");
+      agree.setAttribute("aria-describedby",consent.id);
       items.push(node("p",kws ?
         "Epic’s Kids Web Services (KWS) will email you a link. You may need your photo ID and a matching selfie. Scanborn saves your 18+ result for purchases." :
         "Yoti Digital ID checks your age in a new tab. Scanborn saves your 18+ result for purchase access. We don’t receive your date of birth or ID."),
-        ageHelp(kws),
-        node("p",kws ?
-          "You confirm you’re in the UK and agree to share your account email, country (UK) and language (English) with KWS and your result with Scanborn. No payment is taken." :
-          "By continuing, you agree to share your result. No payment is taken.","sp-note"),
-        button(pending?"age-resume":"age-start",kws?"Agree and email me":pending?"Agree and reopen link":"Agree and start check",
-          ()=>agePage("start",kws),"sp-primary"));
+        ageHelp(kws),consent,agree);
     }
     if (pending || state==="waiting") items.push(button("age-check","Check status",()=>agePage("status",kws)),
       button("age-cancel","Cancel check",()=>agePage("cancel",kws)));
@@ -485,7 +504,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
           node("p","Only verified adults can set personal limits. Real-money sales are disabled."),
           button("back","Game receipts",()=>gamePage()));
       }
-    },()=>limitsPage());
+    },()=>limitsPage(),"Check current limits");
   }
   function editLimits(current,draft,notice="") {
     const form=node("form",null,"sp-limits");
