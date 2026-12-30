@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {createCheckoutHandler,pauseAndExpire} from '../supabase/functions/scanborn-checkout/service.mjs';
 import {createWebhookHandler} from '../supabase/functions/scanborn-payments-webhook/service.mjs';
 import {createStripeProvider} from '../supabase/functions/_shared/stripe-provider.mjs';
+import {checkPaymentShutdown} from './payment-shutdown-db.mjs';
 import {checkAdultGateway} from './adult-gateway-db.mjs';
 import {playerAuth} from '../supabase/functions/_shared/checkout-runtime.mjs';
 
@@ -22,7 +23,7 @@ function accept({terms,...price}) {
   return {...price,confirmed:true,termsVersion:terms.version,earlySupply:true,cancelRight:true};
 }
 
-export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,issuerB,first,second,secret,sessions,
+export async function checkCheckoutGateway({check,newClient,owner,ids,a,issuerA,issuerB,first,second,secret,sessions,
   records,reviews,pay,wallet,rpc,event,enabled,refund,notify,dispute}) {
   const logins={};
   await owner.query('create table auth.sessions (id uuid primary key,user_id uuid,not_after timestamptz)');
@@ -140,6 +141,8 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
       call({action,orderId:s.client_reference_id},user,handler).then(r=>r.status);
     return {call,hook,offer,start,status,traffic,made,controls,off,other,stripe};
   };
+
+  await checkPaymentShutdown({check,setup,newClient,owner,event,pay,wallet,enabled,ids,issuerA,first,a});
 
   await checkAdultGateway({check,newClient,owner,ids,issuerA,first,logins,setup,enabled,wallet,rpc,
     pay,event,packs,refund,notify,dispute});
@@ -445,16 +448,19 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     for (const db of [issuerA,first]) await assert.rejects(db.query('select scanborn_payments.pause_checkout()'),{code:'42501'});
     await assert.rejects(owner.query('select * from scanborn_payments.paused_sessions(null)'),{code:'42501'});
     controls.expiring=()=>{throw Error('Retry expiration');};
-    const failed=await pauseAndExpire({db:owner,stripe});
-    assert.deepEqual(failed.results.map(r=>r.status).sort(),['paid','pending']);
-    assert.deepEqual(await call(before),{error:'disabled'});
-    assert.deepEqual(await call({action:'checkout',confirmation:accept(quote)}),{error:'disabled'});
-    delete controls.expiring;
-    const stopped=await pauseAndExpire({db:owner,stripe});
-    assert.deepEqual(stopped.results.map(r=>r.status).sort(),['cancelled','paid']);
-    assert.equal(await hook(event(open,{type:'checkout.session.expired'})),200);
-    assert.equal(await hook(event(paid)),200);
-    assert.equal((await wallet()).balance,1200);
-    assert.deepEqual(await pauseAndExpire({db:owner,stripe}),{results:[],next:null});
+    const observer=await newClient();
+    try {
+      const failed=await pauseAndExpire({db:owner,observer,stripe});
+      assert.deepEqual(failed.results.map(r=>r.status).sort(),['paid','pending']);
+      assert.deepEqual(await call(before),{error:'disabled'});
+      assert.deepEqual(await call({action:'checkout',confirmation:accept(quote)}),{error:'disabled'});
+      delete controls.expiring;
+      const stopped=await pauseAndExpire({db:owner,observer,stripe});
+      assert.deepEqual(stopped.results.map(r=>r.status).sort(),['cancelled','paid']);
+      assert.equal(await hook(event(open,{type:'checkout.session.expired'})),200);
+      assert.equal(await hook(event(paid)),200);
+      assert.equal((await wallet()).balance,1200);
+      assert.deepEqual(await pauseAndExpire({db:owner,observer,stripe}),{results:[],next:null});
+    } finally {await observer.end();}
   });
 }

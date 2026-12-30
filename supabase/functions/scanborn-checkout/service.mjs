@@ -184,10 +184,29 @@ export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
 
 // Operator process only. No HTTP endpoint exposes these privileges. Each
 // page is bounded and can be repeated. Only the verifier can release holds.
-export async function pauseAndExpire({db,stripe,after=null}) {
+export async function pauseAndExpire({db,observer,stripe,after=null}) {
   check(after===null || uuid(after));
-  await db.query('select scanborn_payments.pause_checkout()');
+  // Do the stop first. A broken observer or missing provider cannot prevent
+  // the write. An open transaction is unsafe even if sales were already off.
+  const write=await db.query(`select scanborn_payments.pause_checkout(),
+    pg_current_xact_id()::text as xid,pg_backend_pid() as writer`);
+  const proof=write.rows[0];
+  check(write.rows.length===1 && typeof proof.xid==='string' && /^[0-9]+$/.test(proof.xid) &&
+    Number.isInteger(proof.writer) && proof.writer>0 && observer && db!==observer);
+  const seen=await observer.query(`select pg_xact_status($1::xid8) as outcome,
+    pg_backend_pid()<>$2 and not pg_is_in_recovery() as independent,accept_orders
+    from scanborn_payments.settings where singleton`,[proof.xid,proof.writer]);
+  check(seen.rows.length===1 && seen.rows[0].independent===true &&
+    seen.rows[0].outcome==='committed' && seen.rows[0].accept_orders===false);
   const {rows}=await db.query('select * from scanborn_payments.paused_sessions($1)',[after]);
+  check(Array.isArray(rows) && rows.length<=26);
+  let cursor=after;
+  for (const r of rows) {
+    check(uuid(r.order_id) && (cursor===null || cursor<r.order_id) &&
+      typeof r.session_id==='string' && /^cs_live_[a-zA-Z0-9]{1,200}$/.test(r.session_id) &&
+      prices.has(r.pack) && r.pence===prices.get(r.pack));
+    cursor=r.order_id;
+  }
   const results=[];
   for (const r of rows.slice(0,25)) {
     let status;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createPaymentMonitor} from '../supabase/functions/_shared/payment-monitor.mjs';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
@@ -187,6 +188,12 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     const r=await report();
     assert.deepEqual([r.accepting_orders,r.outstanding,r.overdue,r.orphaned_outstanding,r.orphaned_overdue,
       r.stale_unbound,r.requested,r.oldest_request_minutes,r.disputed_orders],[false,2,1,1,1,1,1,11,1]);
+    assert.deepEqual([r.unsettled_links,r.overdue_links,r.orphaned_links,r.recent_unbound],[2,1,1,1]);
+    const monitor=createPaymentMonitor({read:report});
+    const sample=await monitor.tick();
+    assert.deepEqual(sample.opened,['paused_links','overdue_links','orphaned_links','binding_pending','request_delay','dispute']);
+    assert.equal(sample.state,'critical');
+    assert.deepEqual((await monitor.tick()).opened,[]);
     assert.deepEqual((await a.recoverRequested()).results,[{orderId:requested.client_reference_id,status:'unpaid'}]);
     claim.status='won';
     await a.reconcile(paid.id);
@@ -194,11 +201,32 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     assert.equal((await wallet('bob')).balance,550);
   });
 
+  await check('monitor retains warnings through lost visibility and clears them only on fresh evidence',async()=>{
+    const monitor=createPaymentMonitor({read:report});
+    assert.deepEqual((await monitor.tick()).opened,['sales_enabled']);
+    await owner.query('begin');
+    try {
+      await owner.query('delete from scanborn_payments.settings');
+      assert.equal(await report(),undefined);
+      const missing=await monitor.tick();
+      assert.equal(missing.state,'unknown');
+      assert.deepEqual(missing.alerts,['sales_enabled','report_unavailable']);
+      assert.deepEqual(missing.cleared,[]);
+    } finally {await owner.query('rollback');}
+    await enabled(false);
+    const recovered=await monitor.tick();
+    assert.equal(recovered.state,'clear');
+    assert.deepEqual(recovered.cleared,['sales_enabled','report_unavailable']);
+  });
+
   await check('readiness report is aggregate-only, read-only and flags privilege or queue problems',async()=>{
     await enabled(false);
     await owner.query('begin read only');
     try {
-      assert.deepEqual(await report(),{accepting_orders:false,current_policy:true,unsafe_api_roles:0,
+      const {sampled_at_ms,...row}=await report();
+      assert.ok(Number.isSafeInteger(sampled_at_ms));
+      assert.deepEqual(row,{accepting_orders:false,current_policy:true,unsafe_api_roles:0,
+        unsettled_links:0,overdue_links:0,orphaned_links:0,recent_unbound:0,
         age_policy_current:false,kws_selected:false,current_approvals:2,outstanding:0,overdue:0,
         orphaned_outstanding:0,orphaned_overdue:0,stale_unbound:0,requested:0,
         oldest_request_minutes:null,disputed_orders:0,shortfalls:0,
@@ -227,7 +255,11 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     assert.equal((await report()).refund_waiting,1);
     await owner.query("select scanborn_payments.advance_refund_request($1,'reviewing')",[paid.orderId]);
     await owner.query("update scanborn_payments.refund_requests set requested_at=now()-interval '65 minutes'");
+    await enabled(false);
     const monitored=await report();
+    assert.equal(monitored.outstanding,1);
+    assert.equal(monitored.unsettled_links,0);
+    assert.deepEqual((await createPaymentMonitor({read:report}).tick()).alerts,['payment_hold']);
     assert.deepEqual([monitored.receipts_pending,monitored.receipts_sending,monitored.receipts_review,
       monitored.oldest_pending_receipt_minutes],[5,0,0,0]);
     assert.deepEqual([monitored.refund_waiting,monitored.refund_reviewing,monitored.oldest_open_refund_minutes],[0,1,65]);

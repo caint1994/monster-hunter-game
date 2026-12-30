@@ -2,10 +2,13 @@
 -- environment. It displays no account, order, charge or session identifiers.
 -- A clean result does not approve live payments or test external services.
 with policy as (
-  select exists(select 1 from scanborn_payments.settings where accept_orders) as accepting_orders,
-         exists(select 1 from scanborn_payments.settings where reviewed_until>statement_timestamp()) as current_policy,
-         exists(select 1 from scanborn_payments.settings where age_reviewed_until>statement_timestamp()) as age_policy_current,
-         exists(select 1 from scanborn_payments.settings where kws_id_only) as kws_selected
+  -- A missing settings row yields no report. Never translate it to a safe pause.
+  select floor(extract(epoch from statement_timestamp())*1000)::double precision as sampled_at_ms,
+         accept_orders as accepting_orders,
+         coalesce(reviewed_until>statement_timestamp(),false) as current_policy,
+         coalesce(age_reviewed_until>statement_timestamp(),false) as age_policy_current,
+         coalesce(kws_id_only,false) as kws_selected
+    from scanborn_payments.settings where singleton
 ), receipts as (
   select count(*) filter (where state='pending')::integer as receipts_pending,
          count(*) filter (where state='sending')::integer as receipts_sending,
@@ -41,10 +44,21 @@ with policy as (
   select o.*,
          session_id is not null and credited_at is null and expired_at is null and
            refunded_before_credit_at is null as pending,
+         -- Match paused_sessions. A capture on hold is a payment review,
+         -- not a checkout link that an operator can still expire.
+         session_id is not null and expired_at is null and credited_at is null
+           and observed_payment is null as unsettled,
          session_expires_at is null or session_expires_at<=statement_timestamp() as past_deadline
     from scanborn_payments.orders o
 ), orders as (
-  select count(*) filter (where pending)::integer as outstanding,
+  select count(*) filter (where unsettled)::integer as unsettled_links,
+         count(*) filter (where unsettled and past_deadline)::integer as overdue_links,
+         count(*) filter (where unsettled and user_id is null)::integer as orphaned_links,
+         -- A creation response can be lost before binding. The hosted deadline
+         -- is 45 minutes even though the local reservation closes after ten.
+         count(*) filter (where session_id is null and created_at>statement_timestamp()-interval '45 minutes')::integer
+           as recent_unbound,
+         count(*) filter (where pending)::integer as outstanding,
          count(*) filter (where pending and past_deadline)::integer as overdue,
          count(*) filter (where pending and user_id is null)::integer as orphaned_outstanding,
          count(*) filter (where pending and user_id is null and past_deadline)::integer as orphaned_overdue,
