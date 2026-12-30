@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {createCheckoutHandler,pauseAndExpire} from '../supabase/functions/scanborn-checkout/service.mjs';
 import {createWebhookHandler} from '../supabase/functions/scanborn-payments-webhook/service.mjs';
 import {createStripeProvider} from '../supabase/functions/_shared/stripe-provider.mjs';
+import {checkAdultGateway} from './adult-gateway-db.mjs';
 import {playerAuth} from '../supabase/functions/_shared/checkout-runtime.mjs';
 
 const site='https://scanbornmonsters.com';
@@ -13,7 +14,7 @@ const packs=[[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]];
 const id=prefix=>prefix+randomUUID().replaceAll('-','');
 const json=data=>Response.json(data);
 
-export async function checkCheckoutGateway({check,owner,ids,issuerA,issuerB,first,second,secret,sessions,
+export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,issuerB,first,second,secret,sessions,
   records,reviews,pay,wallet,rpc,event,enabled,refund,notify,dispute}) {
   const logins={};
   await owner.query('create table auth.sessions (id uuid primary key,user_id uuid,not_after timestamptz)');
@@ -131,6 +132,8 @@ export async function checkCheckoutGateway({check,owner,ids,issuerA,issuerB,firs
       call({action,orderId:s.client_reference_id},user,handler).then(r=>r.status);
     return {call,hook,offer,start,status,traffic,made,controls,off,other,stripe};
   };
+
+  await checkAdultGateway({check,newClient,owner,ids,issuerA,first,logins,setup,enabled,wallet,rpc});
 
   await check('real checkout stays closed by default and requires a current adult login even with sales enabled',async()=>{
     const {call,offer,traffic,off}=setup();

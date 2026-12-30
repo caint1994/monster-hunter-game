@@ -448,7 +448,7 @@ export async function checkStripeWallet(ctx) {
     });
 
     const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions,first,second,issuerA,issuerB};
-    await checkCheckoutGateway({...fixtures,secret,records,reviews});
+    await checkCheckoutGateway({...fixtures,secret,records,reviews,newClient});
     await checkMonitoring({...fixtures,reviews});
     await checkPurchaseLimits(fixtures);
     await checkControls(fixtures);

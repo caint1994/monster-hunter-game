@@ -329,6 +329,17 @@
 #stPanel #stPurchasesDialog .sp-card h4 { font-size:1.6rem; line-height:1.1; letter-spacing:-.025em }
 #stPurchasesDialog :is(.sp-card small,.sp-line span,.sp-ref span) { color:#b5cde8 }
 #stPurchasesDialog .sp-line { padding-top:8px; margin-top:6px; width:100%; border-top:1px solid #7295bf50 }
+#stPurchasesDialog .sp-preferences { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:7px }
+#stPanel #stPurchasesDialog .sp-preferences button { padding:8px 5px; font-size:.82rem }
+#stPurchasesDialog .sp-age {
+  display:grid; gap:7px; border:1px solid #385d82; border-radius:15px; padding:15px;
+  background:linear-gradient(120deg,#183c60,#132541);
+}
+#stPurchasesDialog .sp-age small { font-size:.7rem; letter-spacing:.12em; font-weight:800; color:#abdafa }
+#stPanel #stPurchasesDialog .sp-age h4 { font-size:1.16rem; line-height:1.25 }
+#stPurchasesDialog .sp-age[data-age-state=verified] { background:linear-gradient(120deg,#14474d,#112c40); border-color:#338381 }
+#stPurchasesDialog .sp-age[data-age-state=verified] small { color:var(--st-mint) }
+#stPanel #stPurchasesDialog .sp-age p { color:#d9e7f9 }
 #stPurchasesDialog .sp-limits { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:0 }
 #stPurchasesDialog .sp-limits>div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:.86rem; font-weight:700 }
 #stPurchasesDialog .sp-limits input {

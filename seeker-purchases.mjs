@@ -95,6 +95,38 @@ function gameLink(result,id) {
   return result.url;
 }
 
+const ageStates={
+  unverified:["Age check","You must be 18 or over to buy Seeker Tokens."],
+  pending:["Check in progress","Return here after completing the check in Yoti."],
+  waiting:["Check already started","Check the status in the original game tab. You can also cancel here."],
+  verified:["Age verified","Purchase access also depends on the shop’s sales settings."],
+  expired:["Age check expired","You’ll need a new check before buying Seeker Tokens."],
+  revoked:["Approval withdrawn","Purchases are unavailable for this account."],
+  declined:["Age not verified","Purchases are unavailable for this account."],
+  cancelled:["Check cancelled","This check no longer counts towards purchase access."],
+  limited:["Checks temporarily paused","Please wait before requesting another check."],
+  disabled:["Age checks unavailable","Age checks are currently switched off."],
+  error:["Check incomplete","Yoti couldn’t complete this check."]
+};
+function ageResult(data,action) {
+  ensure(allowed() && typeof data?.status==="string" && Object.hasOwn(ageStates,data.status));
+  const extra=data.status==="verified" ? "until" : data.status==="pending" && action==="start" ? "url" : null;
+  ensure(Object.hasOwn(data,"status") && Object.keys(data).length===(extra?2:1) &&
+    (!extra || Object.hasOwn(data,extra)));
+  if (extra==="until") {
+    ensure(validTime(data.until) && Date.parse(data.until)>Date.now() &&
+      new Date(data.until).toISOString()===data.until);
+  }
+  if (extra==="url") {
+    ensure(typeof data.url==="string" && data.url.length<200);
+    const url=new URL(data.url);
+    const session=url.searchParams.get("sessionId"), sdk=url.searchParams.get("sdkId");
+    ensure(uuid(session) && uuid(sdk) &&
+      data.url==="https://age.yoti.com/yoti?sessionId="+session+"&sdkId="+sdk);
+  }
+  return data;
+}
+
 function node(tag,text,cls) {
   const e=document.createElement(tag);
   if (text) e.textContent=text;
@@ -175,7 +207,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   dialog.append(header,tabs,status,body);
   panel.append(dialog);
   let alive=true, busy=false, sandbox=false;
-  let access=false, waiting=null, returning=null;
+  let access=false, waiting=null, returning=null, ageReturn=false;
   function dispose() {
     if (!alive) return;
     alive=false;
@@ -188,7 +220,8 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   }
   function onReturn() {
     if (!alive || document.hidden || busy) return;
-    if (returning) void orderStatus(returning);
+    if (ageReturn) void agePage();
+    else if (returning) void orderStatus(returning);
     else if (waiting && sandbox) void testPage(waiting);
   }
   dialog.oncancel=dispose;
@@ -204,6 +237,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     if (!dialog.contains(document.activeElement)) body.focus({preventScroll:true});
   }
   function mode(isTest) {
+    ageReturn=false;
     returning=null;
     sandbox=isTest;
     game.setAttribute("aria-pressed",String(!sandbox));
@@ -319,9 +353,14 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
         return;
       }
       const items=[section("Purchase history",()=>gamePage())];
-      if (typeof api.limits==="function" && typeof api.saveLimits==="function") {
-        items.push(button("limits","Personal limits",()=>limitsPage()));
+      const options=node("div",null,"sp-preferences");
+      if (allowed() && typeof api.ageCheck==="function") {
+        options.append(button("age","Age check",()=>agePage()));
       }
+      if (typeof api.limits==="function" && typeof api.saveLimits==="function") {
+        options.append(button("limits","Personal limits",()=>limitsPage()));
+      }
+      if (options.childElementCount) items.push(options);
       if (page.orders.length) items.push(historyRows(page.orders));
       else items.push(node("p","No game purchases yet. You can still earn ST in the shop.","sp-empty"));
       if (page.next) items.push(button("older","Older purchases",()=>gamePage(page.next)));
@@ -330,6 +369,59 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
         "Select a pending order to request a payment check.","sp-note"));
       render(...items);
     },()=>gamePage(before,id));
+  }
+
+  // Never infer approval from a callback, a new tab or client-side account data.
+  // If a write loses its reply, retry only the status lookup.
+  function agePage(action="status") {
+    if (!alive || busy || sandbox || !allowed()) return;
+    mode(false);
+    salesEnabled=false;
+    shop.disable?.();
+    return run(action==="start"?"Preparing age check…":action==="cancel"?"Cancelling age check…":"Checking age status…",
+      async()=>{
+        const body=action==="start"?{action,consent:true}:{action};
+        const data=ageResult(await api.ageCheck(body),action);
+        if (!alive) return;
+        if (data.status==="verified") {
+          // Only a separate, fresh server availability check may show packs.
+          salesEnabled=await shop.recheck?.()===true;
+          if (!alive) return;
+        }
+        showAge(data);
+      },()=>agePage());
+  }
+  function showAge({status:state,until,url}) {
+    const [label,note]=ageStates[state];
+    const card=node("div",null,"sp-age");
+    card.dataset.ageState=state;
+    card.append(node("small","18+  ·  PURCHASES"),node("h4",label),node("p",note));
+    if (until) card.append(node("p","Valid until "+formatDate.format(new Date(until))+"."));
+    const items=[card,node("p","You can still play and earn ST for free.","sp-note")];
+    const pending=state==="pending";
+    if (url) {
+      const link=node("a","Open Yoti Digital ID ↗","sp-primary");
+      link.dataset.action="age-launch";
+      link.href=url;
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+      link.onclick=e=>{
+        if (!alive || busy || sandbox || ageReturn || !link.isConnected || !allowed()) return e.preventDefault();
+        ageReturn=true;
+      };
+      items.push(link);
+    } else if (pending || ["unverified","expired","cancelled","error"].includes(state)) {
+      items.push(node("p","Yoti Digital ID checks your age in a new tab. Scanborn saves the result and expiry. We don’t receive your birth date or ID document."),
+        node("p","By continuing, you agree to share your 18+ result with Scanborn. No payment is taken.","sp-note"),
+        button(pending?"age-resume":"age-start",pending?"Agree and reopen link":"Agree and start check",
+          ()=>agePage("start"),"sp-primary"));
+    }
+    if (pending || state==="waiting") items.push(button("age-check","Check status",()=>agePage()),
+      button("age-cancel","Cancel check",()=>agePage("cancel")));
+    if (state==="verified" && typeof api.limits==="function" && typeof api.saveLimits==="function") {
+      items.push(button("limits","Personal limits",()=>limitsPage()));
+    }
+    render(...items,button("back","Game receipts",()=>gamePage()));
   }
 
   async function loadLimits(change) {

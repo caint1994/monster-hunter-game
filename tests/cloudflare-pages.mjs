@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {checkStripeSandbox} from './stripe-sandbox-browser.mjs';
 import {checkProductionPurchases,checkCheckoutReturn} from './production-purchases-browser.mjs';
+import {checkAdultVerification,checkAgeReturn} from './adult-verification-browser.mjs';
 import {checkPurchases} from './purchases-browser.mjs';
 import {mkdtempSync, readFileSync, rmSync, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -18,6 +19,7 @@ export async function checkCloudflarePages(page) {
     execFileSync(process.execPath, ['--test',fileURLToPath(new URL('./stripe-sandbox.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./stripe-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./checkout-runtime.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./adult-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./stripe-risk.test.mjs',import.meta.url))],
       {stdio:'inherit'});
     build(output);
@@ -25,6 +27,9 @@ export async function checkCloudflarePages(page) {
       'assets/.env.js','chart/secret.test.js','tests/account-flow-browser.mjs','supabase/save-protection.sql',
       'sandbox/keys.mjs','sandbox/checkout.js','supabase/functions/scanborn-stripe-test/service.mjs',
       'supabase/functions/scanborn-stripe-test/index.ts','docs/stripe-sandbox.md',
+      'supabase/functions/scanborn-age-check/index.ts','supabase/functions/scanborn-age-check/service.mjs',
+      'supabase/functions/_shared/adult-provider.mjs','supabase/migrations/20261230012551_adult_verification.sql',
+      'docs/adult-verification.md','tests/adult-gateway-db.mjs',
       'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
       'supabase/functions/scanborn-payments-webhook/index.ts','supabase/functions/scanborn-payments-webhook/service.mjs',
       'supabase/functions/_shared/stripe-provider.mjs','supabase/functions/_shared/checkout-runtime.mjs',
@@ -37,6 +42,7 @@ export async function checkCloudflarePages(page) {
       assert.ok(!isPublicFile(file) && !existsSync(join(output,file)),file);
     }
     for (const file of ['script.js','account-session.mjs','account-storage.mjs','cloud-save.mjs','story-save.mjs',
+      'age-return.html','age-return.js',
       'checkout-return.html','checkout-return.mjs','checkout-return.css',
       'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
       'seeker-tokens.js','seeker-purchases.mjs','scanner-encounter.js','chart/index.html','chart/host.js','balance/dashboard.mjs',
@@ -51,6 +57,9 @@ export async function checkCloudflarePages(page) {
     assert.doesNotMatch(headers,/Clear-Site-Data/i);
     assert.match(headers,/\/sandbox\/\*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
     assert.match(headers,/\/checkout-return\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
+    assert.match(headers,/\/age-return\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
+    assert.doesNotMatch(read('seeker-purchases.mjs')+read('cloud-save.mjs')+read('age-return.js'),
+      /SCANBORN_AGE_|Yoti-SDK-Id|age\.yoti\.com\/api/);
     assert.match(headers,/frame-ancestors 'none'/);
     assert.doesNotMatch(read('sandbox/checkout.mjs') + read('sandbox/checkout.html'),
       /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_/);
@@ -68,6 +77,8 @@ export async function checkCloudflarePages(page) {
     await checkPurchases(page.context().browser());
     await checkProductionPurchases(page.context().browser());
     await checkCheckoutReturn(page.context().browser());
+    await checkAdultVerification(page.context().browser());
+    await checkAgeReturn(page.context().browser());
 
     // Model Pages' extensionless URL. Reuse only the existing fake auth transport.
     const authRequests = [];

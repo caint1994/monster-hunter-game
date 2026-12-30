@@ -272,6 +272,23 @@ export function cloudTransport(client, bindToken) {
     // to the verified account, including lookups after returning from Checkout.
     purchaseAccess(userId) {
       return Object.freeze({
+        async ageCheck(body) {
+          const action=body?.action, start=action==="start";
+          if (location.origin!=="https://scanbornmonsters.com" || window.top!==window.self ||
+              !["status","start","cancel"].includes(action) || !Object.hasOwn(body,"action") ||
+              Object.keys(body).length!==(start?2:1) ||
+              (start && (!Object.hasOwn(body,"consent") || body.consent!==true)))
+            throw Error("Age check unavailable");
+          // The provider session and age result never come from the browser.
+          const request=await verify(userId);
+          const input={action,expectedUser:userId};
+          if (start) input.consent=true;
+          const {data,error}=await request.functions.invoke("scanborn-age-check",{body:input});
+          if (error || !data || typeof data!=="object") throw Error("Age check unavailable");
+          // Do not display a private link if the account changed during the call.
+          await verify(userId);
+          return data;
+        },
         async limits() {
           const request = await verify(userId);
           const {data,error} = await request.rpc("scanborn_purchase_limits",{p_expected_user:userId});

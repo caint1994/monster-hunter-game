@@ -1,4 +1,4 @@
-# Seeker Token purchases · Phases 3A–4A
+# Seeker Token purchases · Phases 3A–4B
 
 **Review only. Real-money sales stay disabled.** This branch adds the checkout and webhook code. It does not deploy either service, create login roles, provision secrets, approve buyers, connect an age provider or open the shop. The existing Stripe sandbox has a separate endpoint, orders and balance. Test tokens cannot enter the game wallet.
 
@@ -53,7 +53,7 @@ Open **Market → Seeker Tokens → Purchases** while signed in with a verified 
 
 This unmerged draft adds a private gateway migration after the purchase controls. No approved buyers are provisioned. Prices and item exchanges in the existing game shop are unchanged.
 
-- **Sales start closed.** The server needs the order switch, a current finite review date, and an active verified account. An operator must also record an unrevoked, time-limited adult purchase approval in the private `purchase_grants` table. This project has no age-assurance provider. Email verification, self-reported information, developer privileges, Arena access and test access never issue approval. No date of birth or identity document is stored here.
+- **Sales start closed.** The server needs the order switch, a current finite review date, an active verified account and an unrevoked, time-limited adult approval in the private `purchase_grants` table. The proposed [18+ check](adult-verification.md) can record that approval after server verification. It is disabled and has no provider account connected. Email verification, self-reported information, developer privileges, Arena access and test access never issue approval. No date of birth or identity document is stored here.
 - **Verified adults start with no spending or order frequency cap.** Only player-selected limits are enforced. They apply to new checkouts and reissued links. Changing a limit cannot cancel an already issued link. Gross spend uses integer GBP pence over rolling 24-hour and 720-hour windows, starting when delivery is recorded or a held payment is fully refunded before delivery. Successful refunds and chargebacks do not replenish the allowance. The hourly limit counts recently accepted orders, including abandoned and expired orders. The same order reference uses one slot.
 - **Pending checkouts reserve the full price.** An unbound reservation lapses after ten minutes and its ID cannot be reused. Once bound, it counts until payment or verified expiry, including across spending windows. Each reservation, retry and binding checks the budget inside the transaction. Concurrent checkouts for the same buyer serialise on their approval record. Game item exchanges, earned tokens and sandbox orders do not use this budget.
 - **Use short sessions.** Bind only a card-only session with a lifetime of 30–60 minutes, no recovery link and no recovered origin. Its expiry cannot outlast either approval. An existing link must pass binding checks again before being reissued. No local timer, Stripe redirect or email can establish payment or expire a bound order.
@@ -82,12 +82,12 @@ Run from the repository root with Node 22 or newer.
 ```sh
 npm ci --prefix tests/gifting --no-audit --no-fund
 node --test tests/developer-gifting-db.test.mjs
-node --test tests/stripe-sandbox.test.mjs tests/stripe-risk.test.mjs tests/stripe-provider.test.mjs tests/checkout-runtime.test.mjs
+node --test tests/stripe-sandbox.test.mjs tests/stripe-risk.test.mjs tests/stripe-provider.test.mjs tests/checkout-runtime.test.mjs tests/adult-provider.test.mjs
 ```
 
 The database suite starts disposable PostgreSQL with synthetic players and applies the game migrations. An in-memory Stripe client returns signed fixtures shaped like live payments. No Stripe credentials, project connection or real purchases are required. The five fixtures deliver 100, 550, 1,200, 2,600 and 7,000 ST, totalling 11,450 ST. Other cases cover replay, concurrent payments and spends, invalid and unpaid events, account changes, a forced write failure, stale saves, sandbox isolation, proportional reversals, holds, late events and paginated recovery.
 
-The account workflow runs `tests/production-purchases-browser.mjs`, `tests/purchases-browser.mjs` and the sandbox UI checks via `tests/cloudflare-pages.mjs`. Playwright intercepts every request. The checks exercise phone-width screens, access restrictions, receipt paging and recovery, duplicate taps, returning from test checkout, cancellation and a sign-out during checkout. The database suite covers receipt privacy, tied timestamps, pending checks and settlement, refunds, disputes and review amounts.
+The account workflow runs `tests/production-purchases-browser.mjs`, `tests/purchases-browser.mjs`, `tests/adult-verification-browser.mjs` and the sandbox UI checks via `tests/cloudflare-pages.mjs`. Playwright intercepts every request. The checks exercise phone-width screens, age-check consent and cancellation, forged return links, access restrictions, receipt paging and recovery, duplicate taps, returning from test checkout and a sign-out during checkout. The database suite covers receipt privacy, tied timestamps, pending checks and settlement, refunds, disputes and review amounts.
 
 The controls tests cover closed defaults, adult approval and revocation, separate issuer and verifier privileges, explicit confirmation, uncapped purchases, optional limits, concurrent spending, expired checkouts, risk assessments and the operator report. Monitoring cases cover duplicate and conflicting reviews, approval, refunds before and after delivery, simultaneous purchases and rolling windows. All payment data and purchase approvals are synthetic.
 

@@ -106,7 +106,7 @@
     const supplies = document.getElementById("marketSupplies");
     const purchases = el("Purchases");
     const packs = el("Packs");
-    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-checkout1");
+    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-adult1");
     let receipts = null, opening = 0, loading = false;
     let saleCheck = 0, checked = false, restorePreview = null;
     let pendingOrders = new Map();
@@ -157,7 +157,12 @@
         if (token !== opening || !showing() || locked() || dialog.open) return;
         if (pack && (!restorePreview || !inShop())) return;
         receipts = openPurchases(el("Panel"),account.purchases,refresh,{
-          pack, pendingOrders, enabled:!!restorePreview, disable:()=>previewOnly(false)
+          pack, pendingOrders, enabled:!!restorePreview, disable:()=>previewOnly(false),
+          async recheck() {
+            previewOnly();
+            await checkPacks();
+            return !!restorePreview;
+          }
         });
       } catch {
         if (token === opening) report("Couldn’t open purchases. Please try again.");

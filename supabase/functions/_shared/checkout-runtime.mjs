@@ -44,14 +44,14 @@ export function playerAuth({supabase,anon,request=fetch}) {
 
 export function paymentDatabase(Pool,dsn,role,supabase) {
   const url=new URL(dsn);
-  const login=role==='issuer'?'scanborn_checkout':'scanborn_verifier';
-  requireValue(['issuer','verifier'].includes(role) &&
+  const login=role==='issuer'?'scanborn_checkout':role==='age'?'scanborn_age':'scanborn_verifier';
+  requireValue(['issuer','verifier','age'].includes(role) &&
     ['postgresql:','postgres:'].includes(url.protocol) && url.pathname==='/postgres' &&
     !url.search && !url.hash && url.password && (
       (url.hostname.endsWith('.pooler.supabase.com') && url.port==='6543' &&
        url.username.startsWith(login+'.') && /^[a-z0-9]+$/.test(url.username.slice(login.length+1))) ||
       (/^db\.[a-z0-9]+\.supabase\.co$/.test(url.hostname) && url.username===login && url.port==='5432')));
-  if (role==='issuer') {
+  if (role==='issuer' || role==='age') {
     const ref=url.port==='6543' ? url.username.slice(login.length+1) : url.hostname.split('.')[1];
     requireValue(supabase==='https://'+ref+'.supabase.co');
   }
@@ -66,6 +66,7 @@ export function paymentDatabase(Pool,dsn,role,supabase) {
 // A paused issuer can still check the status of an existing order.
 export function paymentRuntime({role,env,Pool,handler,request=fetch}) {
   try {
+    requireValue(role==='issuer' || role==='verifier');
     const issuer=role==='issuer';
     const prefix=issuer?'SCANBORN_ISSUER_':'SCANBORN_VERIFIER_';
     const stripe=createStripeProvider({key:env(prefix+'STRIPE_KEY'),role,request});
