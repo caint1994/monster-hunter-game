@@ -6,6 +6,15 @@ with policy as (
          exists(select 1 from scanborn_payments.settings where reviewed_until>statement_timestamp()) as current_policy,
          exists(select 1 from scanborn_payments.settings where age_reviewed_until>statement_timestamp()) as age_policy_current,
          exists(select 1 from scanborn_payments.settings where kws_id_only) as kws_selected
+), receipts as (
+  select count(*) filter (where state='pending')::integer as receipts_pending,
+         count(*) filter (where state='sending')::integer as receipts_sending,
+         count(*) filter (where lease_until<=statement_timestamp())::integer as receipts_abandoned,
+         count(*) filter (where state='review')::integer as receipts_review,
+         count(*) filter (where state='accepted')::integer as receipts_accepted,
+         floor(extract(epoch from statement_timestamp() -
+           min(created_at) filter (where state in ('pending','sending')))/60)::integer as oldest_pending_receipt_minutes
+    from scanborn_payments.receipt_delivery
 ), support as (
   select count(*) filter (where reviewing_at is null)::integer as refund_waiting,
          count(*) filter (where reviewing_at is not null and closed_at is null)::integer as refund_reviewing,
@@ -55,4 +64,4 @@ with policy as (
          count(*) filter (where high_spend)::integer as high_value_orders
     from queue
 )
-select * from policy cross join privileges cross join approvals cross join orders cross join support;
+select * from policy cross join privileges cross join approvals cross join orders cross join support cross join receipts;

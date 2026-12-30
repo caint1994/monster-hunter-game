@@ -21,6 +21,7 @@ export async function checkCloudflarePages(page) {
       fileURLToPath(new URL('./checkout-runtime.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./adult-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./payment-recovery.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./receipt-delivery.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./kws-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./stripe-risk.test.mjs',import.meta.url))],
       {stdio:'inherit'});
@@ -35,6 +36,8 @@ export async function checkCloudflarePages(page) {
       'docs/age-check-review.md','tests/adult-checkout-staging.mjs',
       'supabase/functions/_shared/kws-provider.mjs','docs/kws-eligibility.md',
       'supabase/functions/_shared/payment-recovery.mjs','tests/payment-recovery.test.mjs',
+      'supabase/functions/_shared/receipt-delivery.mjs','tests/receipt-delivery.test.mjs',
+      'supabase/migrations/20261230180000_receipt_delivery.sql','tests/receipt-delivery-db.mjs',
       'supabase/operations/age-retention-prune.sql','supabase/operations/age-retention-review.sql',
       'supabase/migrations/20261230165000_payment_sources.sql','supabase/migrations/20261230170000_refund_requests.sql',
       'supabase/migrations/20261230171000_purchase_confirmations.sql','tests/stripe-purchase-support-db.mjs',

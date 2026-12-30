@@ -10,6 +10,12 @@ See also the [draft buyer terms](uk-purchase-terms.md) and [purchase privacy not
 2. Ask for the order reference from **Market → Seeker Tokens → Purchases → Game receipts**, if available. Otherwise use the approximate time, pack and GBP amount to investigate. Never request a card number, ID document, login code, checkout link or full bank statement. Keep case data out of GitHub.
 3. Verify account ownership before disclosing account details. A receipt reference alone proves nothing about ownership. Accept reports from cardholders and parents without disclosing another player's history. If someone reports a payment they did not authorise, advise them to [contact their bank immediately](https://www.fca.org.uk/consumers/fraudulent-payments). Escalate suspected account compromise and failed age controls at once. An adult check cannot prove who authorised a card payment.
 
+## Missing confirmation
+
+- First check the order and payment status. A missing email alone is no reason to pay again. A buyer who can sign in can open their individual game receipt and choose **Save confirmation (.txt)**. Continue to accept cancellations and complaints if the buyer cannot sign in.
+- Check the [receipt queue](stripe-wallet.md#automatic-receipt-rehearsal) privately after verifying ownership. For a pending submission, allow the existing retry to finish. If the result is uncertain, check the original delivery key with the approved provider before considering a resend. Keep payment verification, token delivery and mail delivery separate.
+- For an address change, rejection or expired attempt window, arrange a private, accessible alternative after verifying the recipient. Never redirect to an address supplied in a support message. Preserve the original terms and timestamps. Record the action in the private case. The rehearsal has no live provider, manual resend control or automated support reply.
+
 ## Private request queue
 
 The [intake migration](../supabase/migrations/20261230170000_refund_requests.sql) supports delivered and partly refunded orders with no active or lost dispute or token shortfall. The verified buyer chooses cancellation, duplicate charge, unauthorised payment, faulty content or another reason, then reviews and confirms. No free text, attachments or payment details are collected. The first submission preserves its timestamp and reason. A retry returns the current stage. A changed reason, closed case, missing receipt or other issue can go straight to private support. Do not require someone to use the in-game option before helping them.

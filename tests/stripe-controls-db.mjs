@@ -116,6 +116,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     assert.equal(await queue(s),true);
     await owner.query("update scanborn_payments.orders set session_expires_at=now()-interval '1 hour'");
     assert.equal((await report()).overdue,1);
+    assert.equal((await owner.query('select * from scanborn_payments.receipt_routes')).rowCount,1);
     await assert.rejects(open(),denied);
     await assert.rejects(retry(s),denied);
     assert.equal(await observe({...s,status:'expired'}),'unpaid');
@@ -132,6 +133,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     await assert.rejects(open(),denied);
     await enabled(false);
     assert.deepEqual(await Promise.all([observe(s),a.reconcile(s.id)]),['expired','expired']);
+    assert.equal((await owner.query('select * from scanborn_payments.receipt_routes')).rowCount,0);
     assert.deepEqual(await a.recoverRequested(),{results:[],next:null});
     assert.deepEqual(await b.recover({includeSettled:true}),{results:[],next:null});
     assert.equal(await queue(s),false);
@@ -201,6 +203,8 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
         orphaned_outstanding:0,orphaned_overdue:0,stale_unbound:0,requested:0,
         oldest_request_minutes:null,disputed_orders:0,shortfalls:0,
         refund_waiting:0,refund_reviewing:0,oldest_open_refund_minutes:null,
+        receipts_pending:0,receipts_sending:0,receipts_abandoned:0,receipts_review:0,
+        receipts_accepted:0,oldest_pending_receipt_minutes:null,
         payment_holds:0,risk_flags:0,rapid_orders:0,high_value_orders:0});
     } finally { await owner.query('rollback'); }
     await owner.query('begin');
@@ -224,6 +228,8 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     await owner.query("select scanborn_payments.advance_refund_request($1,'reviewing')",[paid.orderId]);
     await owner.query("update scanborn_payments.refund_requests set requested_at=now()-interval '65 minutes'");
     const monitored=await report();
+    assert.deepEqual([monitored.receipts_pending,monitored.receipts_sending,monitored.receipts_review,
+      monitored.oldest_pending_receipt_minutes],[5,0,0,0]);
     assert.deepEqual([monitored.refund_waiting,monitored.refund_reviewing,monitored.oldest_open_refund_minutes],[0,1,65]);
     await owner.query("select scanborn_payments.advance_refund_request($1,'closed')",[paid.orderId]);
     assert.equal((await report()).oldest_open_refund_minutes,null);

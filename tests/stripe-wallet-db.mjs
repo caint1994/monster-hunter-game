@@ -1,3 +1,4 @@
+import {checkReceiptDelivery} from './receipt-delivery-db.mjs';
 import {checkCheckoutGateway} from './checkout-gateway-db.mjs';
 import {checkMonitoring} from './stripe-monitor-db.mjs';
 import {checkControls} from './stripe-controls-db.mjs';
@@ -97,7 +98,8 @@ export async function checkStripeWallet(ctx) {
     records.clear();
     reviews.clear();
     lookups.length=0;
-    await owner.query(`truncate scanborn_payments.adjustments,scanborn_payments.confirmations,
+    await owner.query(`truncate scanborn_payments.receipt_delivery,scanborn_payments.receipt_routes,
+      scanborn_payments.adjustments,scanborn_payments.confirmations,
       scanborn_payments.refund_requests,scanborn_payments.paid_sources,scanborn_payments.paid_spends,
       scanborn_payments.price_reductions,scanborn_payments.orders,private.stripe_test_orders`);
     await owner.query('truncate scanborn_payments.purchase_grants');
@@ -151,7 +153,10 @@ export async function checkStripeWallet(ctx) {
     await owner.query(`
       create role wallet_fixture nologin;
       create role issuer_fixture nologin;
-      grant usage on schema scanborn_payments to wallet_fixture,issuer_fixture;
+      create role receipt_fixture nologin;
+      grant usage on schema scanborn_payments to wallet_fixture,issuer_fixture,receipt_fixture;
+      grant execute on function scanborn_payments.claim_receipt(),scanborn_payments.read_receipt(uuid),
+        scanborn_payments.finish_receipt(uuid,text) to receipt_fixture;
       grant execute on function scanborn_payments.checkout_view(uuid,uuid,uuid),
         scanborn_payments.reserve(uuid,uuid,text),
         scanborn_payments.bind_session(uuid,uuid,text,text,integer,bigint,jsonb) to issuer_fixture;
@@ -455,6 +460,7 @@ export async function checkStripeWallet(ctx) {
 
     const fixtures = {check:run,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sign,sessions,first,second,issuerA,issuerB};
     await checkCheckoutGateway({...fixtures,secret,records,reviews,newClient});
+    await checkReceiptDelivery({...fixtures,newClient});
     await checkMonitoring({...fixtures,reviews});
     await checkPurchaseLimits(fixtures);
     await checkControls(fixtures);

@@ -51,7 +51,11 @@ To cancel, send a clear statement to the email or postal address above before th
 
 ## Release checks
 
-**Operator notes only.** The wording above assumes the proposed shop. This branch rehearses the buyer choices, saved confirmations, refund intake and token adjustments in isolation. The checks below still require a launch review. Do not enable sales on the strength of these drafts.
+**Operator notes only.** The wording above assumes the proposed shop. This branch rehearses the buyer choices, saved confirmations, [automatic delivery to a simulated inbox](stripe-wallet.md#automatic-receipt-rehearsal), refund intake and token adjustments in isolation. The checks below still require a launch review. Do not enable sales on the strength of these drafts.
+
+Proposed wording for a future version, subject to delivery testing and approval. Keep the UK-01 checkout text unchanged.
+
+> **Your order copy.** We plan to send the original confirmation to your verified account email. You can also choose **Save confirmation (.txt)** on the individual game receipt. If your email changes or you cannot find your copy, contact us privately. A payment confirmation can arrive while token delivery is under review. Check the receipt for current status.
 
 - **Seller and scope.** Verify the contracting seller against the [beta operator draft](beta-terms-and-community-rules-draft.md) and Stripe arrangements. Supply the lawful geographic address, complaints route, applicable telephone, register, VAT, dispute resolution and other required details privately for publication review. Never put an unapproved home address in a public pull request. Confirm territories including Northern Ireland, acceptable card types, tax-inclusive prices, the acceptance point, delivery deadline, browser support, updates, access duration, account closure and unused balances. Replace every placeholder.
 - **Review the product.** Confirm the legal classification of ST and each downstream use. Review the paid energy route separately with UK advisers, the payment provider and Epic. Show real-money costs, odds and material restrictions wherever relevant before a decision. Avoid pressure on children. If the random reward route cannot be cleared, keep it closed to purchased value. A shared wallet makes that a technical change. Test shared devices and access after sign-out. Approval of an account does not identify the person holding a device.
