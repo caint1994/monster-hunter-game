@@ -1,6 +1,10 @@
-# Seeker Token purchases · Phases 3A–4E
+# Seeker Token purchases · Phases 3A–4F
 
 **Review only. Real-money sales stay disabled.** This branch adds the checkout and webhook code. It does not deploy either service, create login roles, provision secrets, approve buyers, connect an age provider or open the shop. The existing Stripe sandbox has a separate endpoint, orders and balance. Test tokens cannot enter the game wallet.
+
+## UK buyer information for review
+
+Read the [purchase terms](uk-purchase-terms.md), [privacy supplement](uk-purchase-privacy.md) and [refund procedure](uk-refund-procedure.md) together. The drafts are excluded from the Cloudflare site. The shop still lacks a reliable record of the buyer’s immediate supply choices, a durable contract confirmation and a way to preserve tokens when a remedy requires it. Keep both checkout switches closed until these and the other [release checks](uk-purchase-terms.md#release-checks) have been addressed.
 
 ## From the market to the wallet
 

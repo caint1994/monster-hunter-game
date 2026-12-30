@@ -36,6 +36,7 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/_shared/kws-provider.mjs','docs/kws-eligibility.md',
       'supabase/functions/_shared/payment-recovery.mjs','tests/payment-recovery.test.mjs',
       'supabase/operations/age-retention-prune.sql','supabase/operations/age-retention-review.sql',
+      'docs/uk-purchase-terms.md','docs/uk-purchase-privacy.md','docs/uk-refund-procedure.md',
       'docs/age-retention.md','tests/age-retention-db.mjs','supabase/checks/stripe-readiness.sql',
       'tests/kws-gateway-db.mjs','tests/kws-provider.test.mjs',
       'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
@@ -75,6 +76,13 @@ export async function checkCloudflarePages(page) {
     assert.equal(headers.match(/scanborn_first_hunt_v2 /g)?.length,2);
     assert.equal(headers.match(/scanborn_guest_roll; form-action 'none'/g)?.length,2);
     assert.match(read('privacy.html'),/Cloudflare Pages delivers/);
+    // Keep the private help route consistent without publishing the review drafts.
+    const inbox=read('privacy.html').match(/id="privateSupportEmail" href="mailto:([^"]+)"/)?.[1];
+    assert.ok(inbox);
+    for (const name of ['uk-purchase-terms','uk-purchase-privacy']) {
+      const draft=readFileSync(new URL('../docs/'+name+'.md',import.meta.url),'utf8');
+      assert.ok(draft.includes(inbox),name+' must use the current private support address');
+    }
     const home = read('index.html');
     const routes = read('_redirects').trim().split('\n');
     const tagScript = home.match(/<script id="signupSourceLinks">([\s\S]+?)<\/script>/)[1];

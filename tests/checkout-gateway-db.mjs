@@ -2,6 +2,7 @@
 // dependencies terminate in this fixture. Never consult a real account.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
 import {createCheckoutHandler,pauseAndExpire} from '../supabase/functions/scanborn-checkout/service.mjs';
 import {createWebhookHandler} from '../supabase/functions/scanborn-payments-webhook/service.mjs';
 import {createStripeProvider} from '../supabase/functions/_shared/stripe-provider.mjs';
@@ -150,6 +151,21 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     await enabled(false);
     assert.deepEqual(await call(access),{enabled:false});
     assert.equal(traffic.length,0);
+  });
+
+  await check('UK terms list the same one-off GBP prices as the issuer without reserving a purchase',async()=>{
+    const terms=await readFile(new URL('../docs/uk-purchase-terms.md',import.meta.url),'utf8');
+    const rows=[...terms.matchAll(/^\| ([0-9,]+) ST \| £(\d+)\.(\d{2}) \|$/gm)]
+      .map(([,amount,pounds,pennies])=>[Number(amount.replaceAll(',','')),Number(pounds)*100+Number(pennies)]);
+    assert.deepEqual(rows,packs);
+    const {call,traffic}=setup();
+    for (const [units,pence] of rows) {
+      const orderId=randomUUID(), pack='st_'+units;
+      assert.deepEqual(await call({action:'quote',orderId,pack}),{orderId,pack,pence,units,currency:'gbp'});
+      const reserved=await owner.query('select 1 from scanborn_payments.orders where order_id=$1',[orderId]);
+      assert.equal(reserved.rowCount,0);
+    }
+    assert.deepEqual(traffic,[]);
   });
 
   await check('all five server quotes, hosted links and signed deliveries credit the game wallet exactly once',async()=>{
