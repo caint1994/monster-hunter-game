@@ -37,6 +37,27 @@ function matches(metadata, order, pack) {
   return metadata?.purpose === purpose && metadata.order_id === order && metadata.pack_id === pack;
 }
 
+// The caller has already matched the session to the order. A previous
+// decline can remain attached after cancellation. A charge ID alone is
+// inconclusive. Only the verifier requests the expanded charge from Stripe.
+export function verifiedUnpaidExpiry(s) {
+  if (s.status!=='expired' || s.payment_status!=='unpaid') return false;
+  const intent=s.payment_intent;
+  if (intent===null) return true;
+  if (!(intent?.object==='payment_intent' && intent.livemode===true &&
+      typeof intent.id==='string' && /^pi_[a-zA-Z0-9]{1,200}$/.test(intent.id) &&
+      intent.status==='canceled' && intent.currency==='gbp' &&
+      intent.amount===s.amount_total && intent.amount_received===0 &&
+      matches(intent.metadata,s.client_reference_id,s.metadata.pack_id))) return false;
+  const charge=intent.latest_charge;
+  if (charge===null) return true;
+  return intent.amount_capturable===0 && charge?.object==='charge' && charge.livemode===true &&
+    typeof charge.id==='string' && /^ch_[a-zA-Z0-9]{1,200}$/.test(charge.id) &&
+    charge.payment_intent===intent.id && charge.currency==='gbp' && charge.amount===intent.amount &&
+    charge.status==='failed' && charge.paid===false && charge.captured===false &&
+    charge.amount_captured===0 && charge.amount_refunded===0 && charge.refunded===false && charge.disputed===false;
+}
+
 async function session(stripe, id, expand) {
   requireMatch(typeof id === 'string' && sessionId.test(id));
   const s = await stripe.checkout.sessions.retrieve(id,
@@ -110,12 +131,7 @@ export function createWalletBridge({db, stripe, signingSecret}) {
     if (!hint && s.status==='expired' && s.payment_status==='unpaid') {
       // The verifier accepts no contradictory payment evidence. Anything
       // ambiguous stays reserved for investigation instead of freeing spend.
-      const intent=s.payment_intent;
-      requireMatch(intent===null || (intent?.object==='payment_intent' &&
-        typeof intent.id==='string' && /^pi_[a-zA-Z0-9]{1,200}$/.test(intent.id) &&
-        intent.livemode===true && intent.status==='canceled' && intent.currency==='gbp' &&
-        intent.amount===s.amount_total && intent.amount_received===0 && intent.latest_charge===null &&
-        matches(intent.metadata,s.client_reference_id,s.metadata.pack_id)));
+      requireMatch(verifiedUnpaidExpiry(s));
       const {rows} = await db.query('select scanborn_payments.mark_expired($1,$2,$3,$4,$5) as receipt',
         [...binding(s),current.revision]);
       if (rows[0].receipt!=='refresh') return rows[0].receipt;

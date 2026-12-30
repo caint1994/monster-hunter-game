@@ -440,6 +440,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     failed:["Payment failed","No delivery confirmed. Check the order or retry with another card."],
     unbound:["Checkout incomplete","Your checkout isn’t ready. Retry the same order."],
     expired:["Checkout expired","This checkout expired without payment."],
+    closing:["Checking cancellation","Checkout has closed. Check status again while we verify the final payment. You don’t need to pay again."],
     cancelled:["Order cancelled","Checkout closed without payment. No tokens were delivered."],
     closed:["Order closed","This order is closed. Choose another pack to start a new order."],
     disabled:["Purchases unavailable","Sales are unavailable for this account. You can still view your receipts."],
@@ -472,7 +473,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       actions.push(button(open?"resume":"retry",open?"Resume checkout":"Retry same order",
         ()=>quoteOrder(request),"sp-primary"));
     }
-    if (open || ["unknown","review","awaiting"].includes(stage) ||
+    if (open || ["unknown","review","awaiting","closing"].includes(stage) ||
         (pendingOrders.get(pack)===orderId && ["disabled","limit"].includes(stage))) {
       actions.push(checkButton(request));
     }
@@ -542,7 +543,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       const result=await api.purchase({action:cancel?"cancel":"status",orderId:request.orderId});
       if (!alive) return;
       ensure(result?.orderId===request.orderId &&
-        ["pending","failed","cancelled","expired","paid","review","closed","unbound"].includes(result.status));
+        ["pending","failed","cancelled","closing","expired","paid","review","closed","unbound"].includes(result.status));
       if (result.status!=="paid") return orderResult(request,result.status);
       // Stripe capture can precede webhook delivery. An incomplete or delayed
       // receipt must never present a second purchase link.

@@ -68,12 +68,18 @@ export async function checkCheckoutGateway({check,owner,ids,issuerA,issuerB,firs
         return json(s);
       }
       const s=sessions.get(sid);
-      if (path==='/v1/checkout/sessions/'+sid && req.method==='GET' && s) return json(s);
+      if (path==='/v1/checkout/sessions/'+sid && req.method==='GET' && s) {
+        const pi=s.payment_intent;
+        if (u.searchParams.get('expand[]')==='payment_intent' && pi?.latest_charge?.id)
+          return json({...s,payment_intent:{...pi,latest_charge:pi.latest_charge.id}});
+        return json(s);
+      }
       if (path==='/v1/checkout/sessions/'+sid+'/expire' && req.method==='POST' && s) {
         await controls.expiring?.(s);
         if (s.status!=='open') return new Response(null,{status:400});
         s.status='expired';
-        s.payment_intent=null;
+        if (controls.retainDecline) s.payment_intent.status='canceled';
+        else s.payment_intent=null;
         return json(s);
       }
       if (path==='/v1/refunds' || path==='/v1/disputes') {
@@ -218,6 +224,37 @@ export async function checkCheckoutGateway({check,owner,ids,issuerA,issuerB,firs
     assert.equal(await status(s,'cancel'),'cancelled');
     assert.equal(await hook(event(s,{type:'checkout.session.expired'})),200);
     assert.equal(await status(s),'expired');
+    assert.equal((await wallet()).balance,0);
+  });
+
+  await check('a retained decline releases the personal allowance only after verifying zero capture',async()=>{
+    const {start,call,offer,status,hook,controls}=setup();
+    await rpc('alice','scanborn_set_purchase_limits',[ids.alice,0,99,null,null]);
+    const s=await start(),next=await offer(),intent=id('pi_');
+    const failed={object:'charge',id:id('ch_'),payment_intent:intent,livemode:true,status:'failed',currency:'gbp',
+      amount:99,paid:false,captured:false,amount_captured:0,amount_refunded:0,refunded:false,disputed:false};
+    s.payment_intent={object:'payment_intent',id:intent,livemode:true,metadata:s.metadata,amount:99,
+      amount_received:0,amount_capturable:0,currency:'gbp',status:'requires_payment_method',
+      last_payment_error:{code:'card_declined'},latest_charge:failed};
+    controls.retainDecline=true;
+    assert.equal(await status(s),'failed');
+    assert.equal(await status(s,'cancel'),'closing');
+    assert.deepEqual(await call(next),{error:'limit'});
+    const msg=event(s,{type:'checkout.session.expired'});
+    for (const override of [{payment_intent:id('pi_')},{livemode:false},{status:'pending'},{amount:98},
+        {currency:'usd'},{paid:true},{captured:true},{amount_captured:1},{amount_refunded:1},{disputed:true}]) {
+      s.payment_intent.latest_charge={...failed,...override};
+      assert.equal(await hook(msg),503);
+      assert.equal(await status(s),'closing');
+    }
+    s.payment_intent.latest_charge=failed;
+    s.payment_intent.amount_capturable=99;
+    assert.equal(await hook(msg),503);
+    assert.deepEqual(await call(next),{error:'limit'});
+    s.payment_intent.amount_capturable=0;
+    assert.deepEqual(await Promise.all([hook(msg),hook(msg,1)]),[200,200]);
+    assert.equal(await status(s),'expired');
+    assert.ok((await call(next)).url);
     assert.equal((await wallet()).balance,0);
   });
 

@@ -1,6 +1,6 @@
 // A bearer token establishes the buyer. The browser supplies a stable order
 // UUID and confirms a quote. It cannot specify a recipient or Stripe session.
-import {createCheckoutIssuer} from '../_shared/stripe-wallet.mjs';
+import {createCheckoutIssuer,verifiedUnpaidExpiry} from '../_shared/stripe-wallet.mjs';
 import {readBytes,reply} from '../_shared/payment-http.mjs';
 
 const origin='https://scanbornmonsters.com';
@@ -94,10 +94,9 @@ async function examine(stripe,ref,row,cancel) {
   }
   if (s.status==='complete' && s.payment_status==='paid') return 'paid';
   if (s.status==='expired' && s.payment_status==='unpaid') {
-    const pi=s.payment_intent;
-    if (pi===null || (pi?.status==='canceled' && pi.amount_received===0 && !pi.latest_charge))
-      return cancel?'cancelled':'expired';
-    return 'pending';
+    if (verifiedUnpaidExpiry(s)) return cancel?'cancelled':'expired';
+    // A linked charge requires the independent verifier. No retry link.
+    return 'closing';
   }
   const pi=s.payment_intent;
   if (s.status==='open' && s.payment_status==='unpaid' && pi?.object==='payment_intent' &&

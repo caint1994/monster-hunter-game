@@ -162,7 +162,7 @@ export async function checkProductionPurchases(browser) {
           if (checkoutPatch?.error) return {data:checkoutPatch};
           return {data:{orderId:body.confirmation.orderId,url:hosted,...checkoutPatch}};
         case 'status': return {data:{orderId:body.orderId,status:paymentStatus}};
-        case 'cancel': return {data:{orderId:body.orderId,status:paymentStatus==='paid'?'paid':'cancelled'}};
+        case 'cancel': return {data:{orderId:body.orderId,status:['paid','closing'].includes(paymentStatus)?paymentStatus:'cancelled'}};
         default: errors.push('Unexpected checkout action'); return {error:{status:403}};
       }
     });
@@ -273,9 +273,15 @@ export async function checkProductionPurchases(browser) {
     assert.equal(last('quote').orderId,retry);
     assert.equal(count('checkout'),6);
     await prepare(packs[1],retry);
+    paymentStatus='closing';
     const cancellations=count('cancel');
     await twice(action('cancel'));
-    await state('cancelled');
+    await state('closing');
+    for (const forbidden of ['launch','retry','resume','cancel']) assert.equal(await action(forbidden).count(),0);
+    await balance();
+    paymentStatus='expired';
+    await action('check').click();
+    await state('expired');
     assert.equal(count('cancel'),cancellations+1);
     assert.deepEqual(last('cancel'),{action:'cancel',orderId:retry,expectedUser:buyer});
     assert.equal(await action('resume').count(),0);
