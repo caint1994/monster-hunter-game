@@ -44,6 +44,7 @@ function drawing(g,dims){
 }
 function sheetURL({name,radiant}){return (radiant?'assets/radiant/':'assets/stills/')+name.toLowerCase()+'.webp?v='+(!radiant&&name==='Nebuloom'?'2':'1');}
 function load(rig){
+ if(rig.remake)return rig.sheet;
  const {name,radiant}=rig;
  if(sheets.has(rig))return sheets.get(rig);
  const img=new Image();
@@ -60,6 +61,11 @@ function load(rig){
 function rigFor(img){
  if(!img)return;
  const name=String(img.alt||'').replace(/^Radiant /,''),base=registry.get(name);
+ const radiant=img.dataset?.radiant==='true'||name!==img.alt;
+ const active=w.ScanbornRemakes?.get(name,radiant);
+ if(active){active.lookup??=indexMoves(active.moves);return active}
+ // Keep a visible fighter mounted even when a separate close-up evicts the warm cache.
+ for(const slot of slots.values())if(slot.img===img&&slot.rig.remake&&slot.rig.name===name&&slot.rig.radiant===radiant)return slot.rig;
  if(img.dataset?.radiant!=='true'&&name===img.alt)return base;
  if(!variants.has(name)){
   const variant=base?.makeRadiant?.()||w.ScanbornRadiantStills?.make(name,base);
@@ -69,6 +75,7 @@ function rigFor(img){
  return variants.get(name);
 }
 function restore(p){
+ if(p.scene)w.ScanbornRemakes.clearScene(p);
  p.img.style.visibility='';p.layer.style.visibility='hidden';
  p.host.style.zIndex=p.baseZ;
 }
@@ -82,6 +89,10 @@ function mount(host){
  if(!g)return;
  const side=host===hosts[0]?1:-1;
  layer.className='battle-still-layer';layer.setAttribute('aria-hidden','true');
+ if(rig.remake){
+  layer.dataset.remake="true";
+  if(rig.name==="Emberfang"&&!rig.radiant)layer.classList.add("emberfang-still-layer");
+ }
  layer.style.cssText='display:block;position:absolute;pointer-events:none;visibility:hidden;max-width:none!important;max-height:none!important;z-index:2;top:50%;left:50%';
  layer.style.setProperty('transform','translate(-50%,-50%) scaleX('+(-side)+')','important');
  art.append(layer);
@@ -109,7 +120,7 @@ function register(name,moves,names,dims,frame,makeRadiant){
 }
 // Slot 21 is a dedicated role action. Only victory and defeat end playback.
 const terminal=i=>i===19||i===20;
-const attacking=i=>(i>0&&i<16)||i===21;
+const attacking=i=>(i>0&&i<16)||i===21||i>=23;
 function start(p,index,delay=0,from=0,cinema=false){
  if(!p||p.terminal||reduced()||d.hidden)return false;
  const at=now()+Math.max(0,delay),job={index,at,from,cinema,reactionPending:index>=17&&index<=20};
@@ -158,6 +169,12 @@ function paint(p,clock){
  const box=art.getBoundingClientRect();
  if(!box.width||!box.height)return;
  const other=hosts[side===1?1:0].querySelector('.battle-artwork')?.getBoundingClientRect();
+ const previous=p.index;
+ if(rig.remake){
+  const name=w.ScanbornRemakes.paint(p,clock,box,other);
+  reaction(p,previous);
+  present(p,clock,name);return;
+ }
  const scale=Math.min(box.width/339,box.height/321,.83);
  const distance=other?.width?Math.abs(other.left+other.width/2-box.left-box.width/2):box.width;
  const gap=Math.min(distance,scale*700);
@@ -171,18 +188,8 @@ function paint(p,clock){
  layer.style.setProperty('width',width+'px','important');
  layer.style.setProperty('height',height+'px','important');
  layer.style.left='calc(50% + '+(side*gap/2)+'px)';
- const previous=p.index;
  const frame=sample(p,Math.max(0,clock-p.at)),{k,x,y,ghost,fx,under}=frame;
- // A delayed reaction only sounds if its first frame actually plays. Leave
- // the entrance clear for the cry and play one idle sound on returning.
- const firstRest=previous!==0&&p.index===0&&!p.playedRest;
- if(firstRest||p.reactionPending){
-  p.reactionPending=false;
-  if(firstRest)p.playedRest=true;
-  if(p.index===previous||firstRest){
-   try{w.ScanbornBattleAudio?.reaction?.(rig.name,!!rig.radiant,p.index,side===1?'player':'enemy')}catch{}
-  }
- }
+ reaction(p,previous);
  const dw=frame.width;
  g.resetTransform();g.clearRect(0,0,cw,ch);
  // Source poses face left. Mirror the entire player canvas, including attack trails.
@@ -210,10 +217,27 @@ function paint(p,clock){
  // Hit and defeat previews include a demonstration attacker. Live battles already have one.
  if(frame.reactionFX||rig.reactionFX||(p.index!==17&&p.index!==20))for(const f of fx)f();
  w.ScanbornNormalFX?.energyAccent?.(rig,p.index,clock-p.at,g,p.draw);
+ present(p,clock,rig.names[k]);
+}
+function reaction(p,previous){
+ const {rig,side}=p;
+ // A delayed reaction only sounds if its first frame actually plays. Leave
+ // the entrance clear for the cry and play one idle sound on returning.
+ const firstRest=previous!==0&&p.index===0&&!p.playedRest;
+ if(firstRest||p.reactionPending){
+  p.reactionPending=false;
+  if(firstRest)p.playedRest=true;
+  if(p.index===previous||firstRest){
+   try{w.ScanbornBattleAudio?.reaction?.(rig.name,!!rig.radiant,p.index,side===1?'player':'enemy')}catch{}
+  }
+ }
+}
+function present(p,clock,pose){
+ const {art,layer,rig}=p;
  p.host.style.zIndex=attacking(p.index)?'4':p.baseZ;
- layer.dataset.pose=rig.names[k];layer.dataset.move=rig.moves[p.index].name;
+ layer.dataset.pose=pose;layer.dataset.move=rig.moves[p.index].name;
  layer.style.visibility='visible';p.img.style.visibility='hidden';art.dataset.battleStills='true';
- p.next=clock+(p.index===0?90:32);
+ p.next=clock+(p.index===0?(rig.remake?66:90):32);
 }
 function tick(t){
  raf=0;
@@ -241,7 +265,9 @@ function move(target,source,title){
  let i=p.rig.lookup.get(key);
  if(key==='soul drain')i=12;
  if(own){
-  if((i===12||i===21)&&p.rig.moves[i].self===true){if(p.rig.moves[i].guard)p.guardUntil=now()+3100}
+  if(p.rig.remake&&i!==undefined&&(p.rig.moves[i].self||[16,18].includes(i)||i===21&&/fortify|team heal/.test(key))){
+   if(i===16||p.rig.moves[i].guard||key==='fortify')p.guardUntil=now()+3100;
+  }else if((i===12||i===21)&&p.rig.moves[i].self===true){if(p.rig.moves[i].guard)p.guardUntil=now()+3100}
   else if(i===12&&/guard|healing|^starfall shift$/.test(key)){if(key.includes('guard'))p.guardUntil=now()+3100}
   else if(/guard|block|brace|shield|fortify|firewall/.test(key)){i=16;p.guardUntil=now()+3100}
   else if(/heal|reconstruct|renewal|reboot|focus|amplify|battery|accelerate/.test(key)){
@@ -252,7 +278,7 @@ function move(target,source,title){
   if(i===15&&now()<p.signatureUntil)return true;
   if(i===undefined)i=/heavy attack/.test(key)?4:/attack|quick strike|physical/.test(key)?1:/energy|special/.test(key)?2:undefined;
   if(i===undefined)return false;
-  p.guardUntil=0;
+  p.guardUntil=p.rig.moves[i]?.guard?now()+3100:0;
  }
  return start(p,i);
 }
@@ -260,7 +286,7 @@ function hit(host,delay){
  const p=mount(host);if(!p)return;
  const guarded=now()+delay<p.guardUntil;
  p.guardUntil=0;
- start(p,guarded?16:17,delay,guarded?.99:0);
+ start(p,guarded?(p.rig.remake?22:16):17,delay,guarded?.99:0);
 }
 function finish(winner,loser){
  for(const [art,i] of [[winner,19],[loser,20]]){
@@ -289,7 +315,7 @@ function surge(name,source,done,signalTaken){
 }
 const originalSurge=w.scanbornSurges?.play;
 if(originalSurge)w.scanbornSurges.play=function(name,title,source,target,audio,done,signalTaken){
- if(!registry.has(name)&&!variants.has(name))return originalSurge.apply(this,arguments);
+ if(!registry.has(name)&&!variants.has(name)&&!mount(source)?.rig.remake)return originalSurge.apply(this,arguments);
  return surge(name,source,done,signalTaken);
 };
 function overlay(g,source,target,title){
@@ -300,6 +326,12 @@ function overlay(g,source,target,title){
 // The scanner and training share a close-up camera. Neither owns a battle slot.
 async function closeUp(img,canvas){
  const name=img.alt.replace(/^Radiant /,''),radiant=img.dataset.radiant==='true'||img.alt!==name;
+ if(w.ScanbornRemakes?.has(name)){
+  try{
+   const current=await w.ScanbornRemakes.prepare(name,radiant);
+   return w.ScanbornRemakes.closeUp(current,canvas);
+  }catch{ /* The original close-up remains available on slow or failed connections. */ }
+ }
  const ember=name==='Emberfang'&&!radiant;
  const atlas=new Image(),g=canvas.getContext('2d');
  if(!g)return null;
@@ -307,6 +339,7 @@ async function closeUp(img,canvas){
  atlas.src=ember?'assets/emberfang/poses.webp?v=20261221-stills1':sheetURL({name,radiant});
  await Promise.all([atlas.decode(),ember?null:w.ScanbornArtwork?.loadMotion(name,radiant)]);
  const rig=ember?null:rigFor(img);
+ if(rig?.remake)return w.ScanbornRemakes.closeUp(rig,canvas);
  if(!ember&&!rig)return null;
  const draw=drawing(g,rig?.dims);
  function pose(i,ms){
@@ -485,7 +518,7 @@ function training(canvas,{name,radiant}){
  sync();
  return {play,destroy};
 }
-w.ScanbornStills=Object.freeze({register,move,hit,finish,surge,overlay,scanner,training});
+w.ScanbornStills=Object.freeze({refresh,register,move,hit,finish,surge,overlay,scanner,training});
 for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-radiant','alt']});
 new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
 media.addEventListener?.('change',preference);

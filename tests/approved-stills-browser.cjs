@@ -147,4 +147,5 @@ const server=http.createServer((req,res)=>{
  assert.deepEqual(errors,[]);
  console.log('PASS mirrored slots, switching, surge completion, persistent results and reduced motion');
  }finally{await browser?.close();server.close()}
+ await require('./roster-remakes-browser.cjs')();
 })().catch(e=>{console.error(e);process.exitCode=1});
