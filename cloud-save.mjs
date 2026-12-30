@@ -35,7 +35,7 @@ const key = "sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr";
 
 // Guest odds are verified without sending the barcode, camera data or account session.
 export const requestGuestRoll = requestId => guestDraw("/rest/v1/rpc/scanborn_guest_roll", requestId);
-export const requestGuestFirstHunt = requestId => guestDraw("/rest/v1/rpc/scanborn_first_hunt", requestId);
+export const requestGuestFirstHunt = requestId => guestDraw("/rest/v1/rpc/scanborn_first_hunt_v2", requestId);
 async function guestDraw(path, requestId) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
@@ -603,7 +603,7 @@ export function cloudTransport(client, bindToken) {
     },
     async firstHunt(userId, requestId) {
       const request = await verify(userId);
-      const {data, error} = await request.rpc("scanborn_first_hunt", {p_request:requestId});
+      const {data, error} = await request.rpc("scanborn_first_hunt_v2", {p_request:requestId});
       if (error) throw error;
       return data;
     },

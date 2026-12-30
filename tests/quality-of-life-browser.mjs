@@ -33,7 +33,7 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
   await context.route("**/*",async route=>{
     const url=route.request().url();
-    if(url.endsWith("/rest/v1/rpc/scanborn_first_hunt"))return route.fulfill({json:{familyId:"spirlock",name:"Spirlock",radiant:true,token:"feadbabe-0000-4000-8000-000000000001"}});
+    if(url.endsWith("/rest/v1/rpc/scanborn_first_hunt_v2"))return route.fulfill({json:{starterId:"54563eef-855e-4f4e-bc77-a187fa078f9d",familyId:"spirlock",name:"Spirlock",radiant:true,token:"feadbabe-0000-4000-8000-000000000001"}});
     if(url.endsWith("/rest/v1/rpc/scanborn_guest_roll"))return route.fulfill({json:{radiant:false}});
     if(!url.startsWith(origin+"/"))return route.abort();
     if(betaScope&&new URL(url).pathname==="/script.js"){
@@ -1643,7 +1643,7 @@ test("First Hunt can be retried after a temporary collection save failure withou
   assert.equal(owned.length,1);assert.equal(owned[0].familyId,family);
   assert.equal(owned[0].name,"Spirlock");assert.equal(owned[0].radiant,true);
   assert.equal(owned[0].radiantToken,"feadbabe-0000-4000-8000-000000000001");
-  assert.equal(owned[0].barcode,"FIRST-HUNT");
+  assert.equal(owned[0].barcode,"FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d");
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),false);
   assert.equal((await missionBalances(page)).missions.seekerXP,25);
   await acknowledgeDiscovery(page);
@@ -1661,7 +1661,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
  const errors=[];
  try{
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
-  await context.route("**/rest/v1/rpc/scanborn_first_hunt",route=>route.fulfill({json:{familyId:"water",name:"Tideclaw",radiant:false}}));
+  await context.route("**/rest/v1/rpc/scanborn_first_hunt_v2",route=>route.fulfill({json:{starterId:"54563eef-855e-4f4e-bc77-a187fa078f9d",familyId:"water",name:"Tideclaw",radiant:false}}));
   await context.route("**/rest/v1/rpc/scanborn_guest_roll",route=>route.fulfill({json:{radiant:false}}));
   await context.addInitScript(()=>{
    const realGetRandomValues=crypto.getRandomValues.bind(crypto);
@@ -1682,7 +1682,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   await page.locator("#scanFirstHunt").click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem("monsterCollection")||"[]").length===1);
   const starter=JSON.parse((await saved(page)).collection)[0];
-  assert.equal(starter.barcode,"FIRST-HUNT");assert.equal(starter.level,1);
+  assert.equal(starter.barcode,"FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d");assert.equal(starter.level,1);
   await acknowledgeDiscovery(page);
   await page.locator("#monsterPanel").getByRole("button",{name:"Start your first battle"}).click();
   await page.locator("#battleArena").waitFor({state:"visible"});await fits();
@@ -1722,7 +1722,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   const download=await downloaded,raw=await readFile(await download.path());
   assert.equal(download.suggestedFilename(),"scanborn-recovery-latest.json");
   const checkpoint=JSON.parse(raw);
-  assert.equal(JSON.parse(checkpoint.data.monsterCollection)[0].barcode,"FIRST-HUNT");
+  assert.equal(JSON.parse(checkpoint.data.monsterCollection)[0].barcode,"FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d");
   assert.equal(JSON.parse(checkpoint.data.monsterInventory).crystal,1);
   // Restore the exported checkpoint via the actual file input and confirmation.
   const dialogs=[];

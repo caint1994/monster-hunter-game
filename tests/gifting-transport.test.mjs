@@ -211,10 +211,10 @@ test("Upgrade Bundles bind choices, account and revision to a single verified ex
 });
 
 test("First Hunt sends only a request ID under the verified account", async () => {
-  const draw = {name:"Riptalon",familyId:"water",radiant:true};
+  const draw = {starterId:"54563eef-855e-4f4e-bc77-a187fa078f9d",name:"Riptalon",familyId:"water",radiant:true};
   const {transport,calls} = fixture({data:draw});
   await assert.rejects(transport.firstHunt(giftId,giftId), /Verified account/);
   assert.deepEqual(calls, []);
   assert.deepEqual(await transport.firstHunt(userId,giftId), draw);
-  assert.deepEqual(calls, [{name:"scanborn_first_hunt",args:{p_request:giftId}}]);
+  assert.deepEqual(calls, [{name:"scanborn_first_hunt_v2",args:{p_request:giftId}}]);
 });

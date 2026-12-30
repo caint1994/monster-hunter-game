@@ -17,16 +17,55 @@ const script = `
   document.getElementById("lostChartDialog").showModal=function(){this.open=true};
   document.getElementById("lostChartDialog").close=function(){this.open=false};
   ${source("chart/launcher.js")}
-  ${source("script.js").replace("recoveryReady=true;", "window.scanFamilies=ordinaryFamilies;recoveryReady=true;")}
+  ${source("script.js").replace("recoveryReady=true;", `
+    window.starterTest={ordinaryFamilies,firstHuntMonster,monsterPersonality,geneticTrait,individualPotential,
+      player:()=>currentBattle.player};
+    recoveryReady=true;`)}
 `;
 const createGame = vm.runInNewContext(smoke.slice(begin, end) + "\ncreateGame", {
   vm, script, assert, URLSearchParams, queueMicrotask
 });
-const starters = createGame("[]").browserWindow.scanFamilies.flatMap(family =>
+const api = createGame("[]").browserWindow.starterTest;
+const starters = api.ordinaryFamilies.flatMap(family =>
   family.forms.map(({name}) => ({name, familyId:family.id})));
+const stats = ["hp", "attack", "defence", "specialAttack", "specialDefence", "speed"];
+const token = "594fbe13-04af-41ef-8727-0123456789ab";
+const starterId = n => "9a43ae87-86b8-4187-a729-" + n.toString(16).padStart(12, "0");
+const potential = m => stats.map(key => api.individualPotential(m, key));
 
-async function duel(draw, seed) {
-  const label = (draw.radiant ? "Radiant " : "") + draw.name;
+// These UUIDs roll the minimum in all six stats at once. Gifted gives no
+// battle bonus to compensate for the attack or defence penalties. Each
+// receipt is paired across species and forms, with no stats overridden.
+const lowest = [
+  ["Brave",       "Fierce",    0x7a9],
+  ["Loyal",       "Resilient", 0x241],
+  ["Curious",     "Mutated",   0x4d1],
+  ["Fierce",      "Adaptable", 0x5a3],
+  ["Calm",        "Gifted",    0xf25],
+  ["Mischievous", "Energetic", 0x24e],
+  ["Wise",        "Gifted",    0x5db],
+  ["Wild",        "Gifted",    0x006]
+];
+
+test("First Hunt identities cover every potential value in all six stats and keep Radiant floors", () => {
+  const rolls = stats.map(() => new Set());
+  for (let i = 1; i <= 256; i++) {
+    const draw = {...starters[0], starterId:starterId(i)};
+    const standard = api.firstHuntMonster({...draw, radiant:false});
+    const radiant = api.firstHuntMonster({...draw, radiant:true, token});
+    assert.equal(standard.barcode, "FIRST-HUNT-" + draw.starterId);
+    assert.equal(radiant.barcode, standard.barcode);
+    assert.equal(api.monsterPersonality(standard).name, api.monsterPersonality(radiant).name);
+    const values = potential(standard);
+    values.forEach((value, j) => rolls[j].add(value));
+    assert.deepEqual(potential(radiant), values.map(value => Math.max(5, value)));
+  }
+  rolls.forEach((observed, j) => assert.deepEqual([...observed].sort(), [3,4,5,6,7,8], stats[j]));
+});
+
+async function duel(draw, personality, trait, seed) {
+  const legacy = draw.starterId === null;
+  const label = (draw.radiant ? "Radiant " : "") + draw.name + " " + (legacy ? "legacy" : personality + "/" + trait);
   let state = Math.imul(seed, 0x9e3779b9);
   const random = seed === 0 ? () => .6 :
     () => ((state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32);
@@ -44,7 +83,7 @@ async function duel(draw, seed) {
   await back.click();
   const saved = JSON.parse(app.storage.get("monsterCollection"));
   assert.equal(saved.length, 1, label);
-  assert.equal(saved[0].barcode, "FIRST-HUNT", label);
+  assert.equal(saved[0].barcode, legacy ? "FIRST-HUNT" : "FIRST-HUNT-" + draw.starterId, label);
   assert.equal(saved[0].radiantToken, draw.token, label);
   assert.equal(saved[0].rarity, "Common", label);
   assert.equal(saved[0].familyId, draw.familyId, label);
@@ -61,6 +100,12 @@ async function duel(draw, seed) {
   state = Math.imul(seed, 0x9e3779b9);
   assert.equal(bridge.battle("riven", won => result.push(won)), true, label);
   assert.match(app.el("battleLog").textContent, /Riven.*Emberfang/, label);
+  const player = app.browserWindow.starterTest.player();
+  assert.equal(player.barcode, saved[0].barcode, label);
+  assert.equal(api.monsterPersonality(player).name, personality, label);
+  assert.equal(api.geneticTrait(player), trait, label);
+  const values = legacy ? [4,4,3,5,3,6] : stats.map(() => 3);
+  assert.deepEqual(potential(player), draw.radiant ? values.map(n => Math.max(5, n)) : values, label);
   let turns = 0;
   while (!result.length && turns < 60) {
     // New player strategy: basic strike until the energy attack is available.
@@ -76,9 +121,11 @@ async function duel(draw, seed) {
   return {label, seed, won:result[0], turns, hp:after.hp};
 }
 
-test("every Standard and Radiant First Hunt can beat Riven alone at Level 1", async () => {
+test("every Level 1 starter can beat Riven solo with any personality and minimum potential", async () => {
   assert.equal(new Set(starters.map(m => m.name)).size, 67);
   assert.ok(starters.every(m => !m.familyId.startsWith("myth")));
+  assert.equal(new Set(lowest.map(([personality]) => personality)).size, 8);
+  assert.equal(new Set(lowest.map(([,trait]) => trait)).size, 6);
   // The default roll matches story-arena. Optional varied rolls measure
   // misses, critical hits and status effects without requiring a perfect record.
   const samples = Number(process.env.RIVEN_SAMPLES || 0);
@@ -86,11 +133,17 @@ test("every Standard and Radiant First Hunt can beat Riven alone at Level 1", as
   for (const radiant of [false, true]) {
     const fixed = [], varied = [];
     for (const starter of starters) {
-      const draw = {...starter, radiant};
-      if (radiant) draw.token = "594fbe13-04af-41ef-8727-0123456789ab";
-      fixed.push(await duel(draw, 0));
-      for (let seed = 1; seed <= samples; seed++) varied.push(await duel(draw, seed));
+      const draw = {...starter, radiant, starterId:null};
+      if (radiant) draw.token = token;
+      fixed.push(await duel(draw, "Calm", "Energetic", 0));
+      for (const [personality, trait, id] of lowest) {
+        const receipt = {...draw, starterId:starterId(id)};
+        fixed.push(await duel(receipt, personality, trait, 0));
+        // Different sequences per case, matched between Standard and Radiant.
+        for (let i = 0; i < samples; i++) varied.push(await duel(receipt, personality, trait, varied.length + 1));
+      }
     }
+    assert.equal(fixed.length, 67 * (8 + 1));
     const range = key => Math.min(...fixed.map(row => row[key])) + "–" + Math.max(...fixed.map(row => row[key]));
     console.log(radiant ? "Radiant" : "Standard", fixed.length, "starters, turns", range("turns"), "remaining HP", range("hp"));
     if (varied.length) {

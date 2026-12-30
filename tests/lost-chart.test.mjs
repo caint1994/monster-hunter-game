@@ -532,15 +532,15 @@ test('world reports actual current district, named route, and preview rather tha
 test('First Hunt retries one server draw and grants exactly one verified starter',async()=>{
   const src=source('script.js');
   const nodes=new Map();
-  const id='fedcba98-7654-4321-8000-000000000001',requests=[];
+  const id='fedcba98-7654-4321-8000-000000000001',starterId='54563eef-855e-4f4e-bc77-a187fa078f9d',requests=[];
   function get(id){if(!nodes.has(id))nodes.set(id,{style:{},replaceChildren(){},hidden:false});return nodes.get(id)}
   const ctx=vm.createContext({testMode:false,collectionWritable:true,expansionWritable:true,
     missionState:{lifetimeWins:0},collection:[],donatedMonsters:[],expansion:{firstHuntFamily:'fire'},
     crypto:{randomUUID:()=>id},scanProgressCurrent:()=>true,guestSave:false,firstHuntPending:false,withRequestTimeout:r=>r,
-    scanUUID:s=>s===id,requestAccountStarter:async request=>{
+    scanUUID:s=>s===id||s===starterId||s===starterId.toUpperCase(),requestAccountStarter:async request=>{
       requests.push(request);
       if(requests.length===1)throw Error('connection lost');
-      return {familyId:'water',name:'Riptalon',radiant:true};
+      return {starterId,familyId:'water',name:'Riptalon',radiant:true};
     },
     ordinaryFamilies:[{id:'fire',forms:[{name:'Emberfang'}]},{id:'water',forms:[{name:'Tideclaw'},{name:'Riptalon'}]}],
     barcodeNumber:get('barcodeNumber'),monsterPanel:get('monsterPanel'),statusText:get('statusText'),
@@ -568,10 +568,17 @@ test('First Hunt retries one server draw and grants exactly one verified starter
   assert.equal(ctx.calls,0);
   for(const draw of [{name:'Krakenor',familyId:'mythwater',radiant:false},
      {name:'Riptalon',familyId:'fire',radiant:false},{name:'Riptalon',familyId:'water',radiant:'true'}]){
-    assert.equal(ctx.firstHuntMonster(draw),null);
+    assert.equal(ctx.firstHuntMonster({...draw,starterId}),null);
   }
+  const partner={name:'Riptalon',familyId:'water',radiant:false};
+  for(const malformed of [undefined,'',false,42,'FIRST-HUNT',starterId.toUpperCase()]){
+    assert.equal(ctx.firstHuntMonster({...partner,starterId:malformed}),null);
+  }
+  assert.equal(ctx.firstHuntMonster({...partner,starterId:null}).barcode,'FIRST-HUNT');
+  assert.ok(ctx.isFirstHuntPartner({barcode:'FIRST-HUNT'}));
+  assert.ok(!ctx.isFirstHuntPartner({barcode:'FIRST-HUNT-invented'}));
   ctx.guestSave=true;
-  assert.equal(ctx.firstHuntMonster({name:'Riptalon',familyId:'water',radiant:true}),null);
+  assert.equal(ctx.firstHuntMonster({...partner,starterId,radiant:true}),null);
   ctx.guestSave=false;
   await vm.runInContext('showFirstHuntDiscovery()',ctx);
   assert.equal(ctx.collection.length,0);assert.equal(get('firstHuntSignal').hidden,false);
@@ -580,7 +587,8 @@ test('First Hunt retries one server draw and grants exactly one verified starter
   assert.deepEqual(requests,[id,id,id]);
   assert.equal(ctx.expansion.firstHuntFamily,'water');
   assert.equal(get('barcodeNumber').textContent,'0200000000035');
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.collection)),[{barcode:'FIRST-HUNT',familyId:'water',name:'Riptalon',rarity:'Common',level:1,xp:0,attack:18,defence:17,radiant:true}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.collection)),[{barcode:'FIRST-HUNT-'+starterId,familyId:'water',name:'Riptalon',rarity:'Common',level:1,xp:0,attack:18,defence:17,radiant:true}]);
+  assert.ok(ctx.isFirstHuntPartner(ctx.collection[0]));
   assert.equal(get('firstHuntSignal').hidden,true);
   await vm.runInContext('showFirstHuntDiscovery()',ctx);
   assert.equal(ctx.collection.length,1);assert.equal(ctx.calls,2);

@@ -65,7 +65,7 @@ const cloudMock = `let session=null;
 async function isolate(context) {
  await context.route('**/*',route=>{
   const url=route.request().url();
-  if(url.endsWith('/rest/v1/rpc/scanborn_first_hunt'))return route.fulfill({json:{familyId:'water',name:'Tideclaw',radiant:false}});
+  if(url.endsWith('/rest/v1/rpc/scanborn_first_hunt_v2'))return route.fulfill({json:{starterId:null,familyId:'water',name:'Tideclaw',radiant:false}});
   if(url.includes('html5-qrcode@')) return route.fulfill({contentType:'text/javascript',body:scannerMock});
   if(url.includes('/@supabase/supabase-js@'))return route.fulfill({contentType:'text/javascript',body:'export function createClient(){}'});
   if(url.startsWith(origin+'/cloud-save.mjs') && route.request().frame().url().startsWith(origin+'/account.html'))return route.fulfill({contentType:'text/javascript',body:cloudMock});
@@ -187,13 +187,13 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   for(let i=0;i<3;i++)await world.press('e');
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
   phase='collecting a Radiant starter';
-  await page.route('**/rest/v1/rpc/scanborn_first_hunt',route=>route.fulfill({json:{
-   familyId:'pangavolt',name:'Pangavolt',radiant:true,token:'156b8ffa-df18-4515-b38b-8e165b1af76e'
+  await page.route('**/rest/v1/rpc/scanborn_first_hunt_v2',route=>route.fulfill({json:{
+   starterId:'54563eef-855e-4f4e-bc77-a187fa078f9d',familyId:'pangavolt',name:'Pangavolt',radiant:true,token:'156b8ffa-df18-4515-b38b-8e165b1af76e'
   }}));
   await page.locator('#scanFirstHunt').click();
   await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
   const starter=await collection(page);
-  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');
+  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d');
   assert.equal(starter[0].name,'Pangavolt');assert.equal(starter[0].rarity,'Common');
   assert.equal(starter[0].radiant,true);assert.equal(starter[0].level,1);
   phase='returning to Lyra';
