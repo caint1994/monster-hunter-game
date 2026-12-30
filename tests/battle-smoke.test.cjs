@@ -193,7 +193,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     async clear() { this.cleared = true; }
   }
   const mock = {
-    firstHuntRoll: options.firstHuntRoll || (async()=>({familyId:"water",name:"Tideclaw",radiant:false})),
+    firstHuntRoll: options.firstHuntRoll || (async()=>({starterId:null,familyId:"water",name:"Tideclaw",radiant:false})),
     guestScanRoll: options.guestScanRoll || (async()=>({radiant:false})),
     crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++fixtureRequest).padStart(12,"0"),getRandomValues(values){
       const index=fixtureSeedCounts.get(fixturePhysical)||0;
@@ -1063,13 +1063,13 @@ test("First Hunt uses the server draw even for empty saves that previously skipp
   for (const [roll, pendingFamily] of [[0,undefined],[0.26,"fire"],[0.51,"electric"],[0.99,"water"]]) {
     const expansion = {claims: {}, equipped: {}, eggs: {}, skins: {}, firstHuntDismissed: true, firstHuntFamily:pendingFamily};
     const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion,
-      firstHuntRoll:async()=>({familyId:"pangavolt",name:"Pangavolt",radiant:false})});
+      firstHuntRoll:async()=>({starterId:"54563eef-855e-4f4e-bc77-a187fa078f9d",familyId:"pangavolt",name:"Pangavolt",radiant:false})});
     assert.equal(app.el("firstHuntSection").style.display, "block");
     await app.el("scanFirstHunt").click();
     assert.ok(findText(app.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
     const [starter] = savedMonsters(app);
     assert.equal(savedMonsters(app).length, 1);
-    assert.equal(starter.barcode, "FIRST-HUNT");
+    assert.equal(starter.barcode, "FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d");
     assert.equal(starter.name, "Pangavolt");
     assert.equal(starter.familyId, "pangavolt");
     assert.equal(starter.rarity, "Common");

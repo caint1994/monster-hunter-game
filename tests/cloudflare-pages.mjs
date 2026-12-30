@@ -39,7 +39,7 @@ export async function checkCloudflarePages(page) {
     assert.match(headers,/frame-ancestors 'none'/);
     assert.doesNotMatch(read('sandbox/checkout.mjs') + read('sandbox/checkout.html'),
       /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_/);
-    assert.equal(headers.match(/scanborn_first_hunt /g)?.length,2);
+    assert.equal(headers.match(/scanborn_first_hunt_v2 /g)?.length,2);
     assert.equal(headers.match(/scanborn_guest_roll; form-action 'none'/g)?.length,2);
     assert.match(read('privacy.html'),/Cloudflare Pages delivers/);
     const home = read('index.html');

@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261230-starter1")
+          import("./cloud-save.mjs?v=20261230-traits1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -149,10 +149,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261230-starter1"),
+        import("./cloud-save.mjs?v=20261230-traits1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261230-starter1"),
-        import("./cloud-autosave.mjs?v=20261230-starter1")
+        import("./account-storage.mjs?v=20261230-traits1"),
+        import("./cloud-autosave.mjs?v=20261230-traits1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -588,7 +588,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-starter1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-traits1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -5430,7 +5430,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const monster of recipients) {
       const option = document.createElement("option");
       option.value = monster.barcode;
-      option.textContent = (monster.nickname || monster.name) + " • Level " + monster.level + " • " + monster.barcode;
+      option.textContent = (monster.nickname || monster.name) + " • Level " + monster.level + " • " + displayBarcode(monster);
       recipient.append(option);
     }
     recipient.value = recipients.find(monster => monster.barcode === preferredBarcode)?.barcode ??
@@ -6258,7 +6258,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       for(const match of candidates){
         const option=document.createElement("option");
         option.value=match.barcode;
-        option.textContent=(match.nickname||match.name)+" • Level "+match.level+" • "+match.rarity+" • "+(match.reserved?"Sanctuary":"Active")+" • "+match.barcode;
+        option.textContent=(match.nickname||match.name)+" • Level "+match.level+" • "+match.rarity+" • "+(match.reserved?"Sanctuary":"Active")+" • "+displayBarcode(match);
         select.append(option);
       }
       select.value=candidates.some(m=>m.barcode===previous)?previous:candidates[0]?.barcode||"";
@@ -6281,7 +6281,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         cell.scope = "col";
         cell.textContent = candidate.nickname ? candidate.nickname + " (" + candidate.name + ")" : candidate.name;
         const barcode = document.createElement("small");
-        barcode.textContent = candidate.barcode;
+        barcode.textContent = displayBarcode(candidate);
         cell.append(barcode);
         heading.append(cell);
       }
@@ -6706,7 +6706,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     quickActions.append(gearLink);
     radiantStones?.mount(quickActions,monster,()=>collectionWritable && collection.includes(monster) && !monsterBusy(monster) && !secureWildPending());
     const barcode = document.createElement("p");
-    barcode.textContent = `Barcode: ${monster.barcode}`;
+    barcode.textContent = `Barcode: ${displayBarcode(monster)}`;
 
     const progress = createProgressBar(monster);
 
@@ -7488,7 +7488,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Read the saved look, including legacy profiles, without sharing the profile or editor draft.
         appearance:()=>window.ScanbornSeekerAvatar?.fromProfile(expansion.profile),
         details(){
-          const partner=collection.find(m=>m.barcode===firstHuntMonsterId);
+          const partner=collection.find(isFirstHuntPartner);
           return {
             wins:missionState.lifetimeWins,discoveries:uniqueDiscoveryCount(),
             name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
@@ -10051,7 +10051,7 @@ function selectBattleMode(mode) {
       row.setAttribute("aria-pressed",String(selected));
       const name=document.createElement("strong");name.textContent=monster.nickname?monster.nickname+" ("+monster.name+")":monster.name;
       const trait=geneticTrait(monster);
-      const meta=document.createElement("small");meta.textContent="Lv. "+monster.level+" · "+monster.rarity+(trait?" · "+trait:"")+" · "+(monster.reserved?"Sanctuary":"Active")+" · "+monster.barcode;
+      const meta=document.createElement("small");meta.textContent="Lv. "+monster.level+" · "+monster.rarity+(trait?" · "+trait:"")+" · "+(monster.reserved?"Sanctuary":"Active")+" · "+displayBarcode(monster);
       const detail=document.createElement("small");detail.textContent=protectedReason||reward.name+" · "+reward.xp+" XP"+((bySpecies.get(canonicalForm(monster.name))||0)>1?" · "+bySpecies.get(canonicalForm(monster.name))+" owned":"");
       const check=document.createElement("span");check.className="bulk-release-check";check.setAttribute("aria-hidden","true");check.textContent=protectedReason?"🔒":selected?"✓":"□";
       const info=document.createElement("div");info.append(name,meta,detail);row.append(check,info);
@@ -10134,6 +10134,16 @@ function selectBattleMode(mode) {
   const firstHuntBarcode = "0200000000035";
   const firstHuntMonsterId = "FIRST-HUNT";
 
+  function isFirstHuntPartner({barcode}) {
+    return barcode === firstHuntMonsterId ||
+      (barcode?.startsWith(firstHuntMonsterId+"-") && scanUUID(barcode.slice(firstHuntMonsterId.length+1)));
+  }
+
+  // Keep the long server identity out of mobile cards and selectors.
+  function displayBarcode(monster) {
+    return isFirstHuntPartner(monster) ? firstHuntMonsterId : monster.barcode;
+  }
+
   // Existing collection history is authoritative, even if the original starter
   // was released. Never grant a second starter when reopening the story.
   function firstHuntClaimed() {
@@ -10145,7 +10155,7 @@ function selectBattleMode(mode) {
 
   function firstBattleMonster() {
     const available = activeMonsters().filter(monster => !onExpedition(monster));
-    return available.find(monster => monster.barcode === firstHuntMonsterId) ?? available[0];
+    return available.find(isFirstHuntPartner) ?? available[0];
   }
 
   function startFirstBattle() {
@@ -10161,16 +10171,20 @@ function selectBattleMode(mode) {
     startArenaBattle(true);
   }
 
-  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20261230-starter1")).requestGuestFirstHunt(id);
+  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20261230-traits1")).requestGuestFirstHunt(id);
   function firstHuntMonster(draw) {
     // The server draws a species, not a family. Only the historic save alias
     // for Luminala differs from the scanner's current species names.
     const name = draw?.name==="Luminox" ? "Luminala" : draw?.name;
     const family = ordinaryFamilies.find(f=>f.id===draw?.familyId);
     if (!family?.forms.some(form=>form.name===name) || typeof draw.radiant!=="boolean" ||
+        (draw.starterId!==null && (!scanUUID(draw.starterId) || draw.starterId!==draw.starterId.toLowerCase())) ||
         (guestSave && draw.radiant ? !scanUUID(draw.token) : draw.token!=null)) return null;
+    // A permanent server ID gives the usual personality, genetics and six
+    // potential rolls. Only pre-upgrade receipts use the shared identity.
     const monster = {
-      barcode:firstHuntMonsterId, familyId:family.id, name, rarity:"Common",
+      barcode:draw.starterId===null ? firstHuntMonsterId : firstHuntMonsterId+"-"+draw.starterId,
+      familyId:family.id, name, rarity:"Common",
       level:1, xp:0, attack:18, defence:17,
       ...(draw.radiant ? {radiant:true, ...(guestSave ? {radiantToken:draw.token} : {})} : {})
     };
@@ -10196,7 +10210,7 @@ function selectBattleMode(mode) {
     let monster;
     try {
       // Persist the request before going online. A lost response, reload or
-      // failed collection write must replay the same species and Radiant roll.
+      // failed collection write must replay the same partner and attributes.
       const id = expansion.firstHuntRequest ?? crypto.randomUUID();
       if (!scanUUID(id) || (!expansion.firstHuntRequest && !saveExpansion({...expansion,firstHuntRequest:id}))) {
         status.textContent = "Could not save your starter request. Check device storage and try again.";
@@ -10777,7 +10791,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-starter1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-traits1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -15288,7 +15302,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   // Let a lone first partner learn Guard and charged attacks against Emberfang.
   // Only this opening spar scales with Pyro effectiveness, including dual types.
   const opening = id==="riven" && !preview && team.length===1 && team[0].level===1 &&
-    team[0].barcode===firstHuntMonsterId ? typeFactor("fire",battleElements(team[0])) : 0;
+    isFirstHuntPartner(team[0]) ? typeFactor("fire",battleElements(team[0])) : 0;
   const pressure=opening>1 ? .30 : opening===1 ? .65 : soloTraining?(plan.rare?.75:.60):plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
   const relief=soloTraining?(plan.rare?.10:.20):id==="riven" ? (opening>1 ? .50 : .18) : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
   // The optional summit rematch asks a little more of a full squad.

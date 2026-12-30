@@ -25,12 +25,12 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
   await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
   const requests=[];
-  await context.route('**/rest/v1/rpc/scanborn_first_hunt',route=>{
+  await context.route('**/rest/v1/rpc/scanborn_first_hunt_v2',route=>{
    const body=route.request().postDataJSON();
    assert.deepEqual(Object.keys(body),['p_request']);
    requests.push(body.p_request);
    if(requests.length===1)return route.abort();
-   return route.fulfill({json:{familyId:'orcaldera',name:'Orcaldera',radiant:true,token:'86ab8bda-53ab-4023-9a68-284e415989d4'}});
+   return route.fulfill({json:{starterId:'54563eef-855e-4f4e-bc77-a187fa078f9d',familyId:'orcaldera',name:'Orcaldera',radiant:true,token:'86ab8bda-53ab-4023-9a68-284e415989d4'}});
   });
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   // Fixed random stream for reproducible guest-only smoke testing.
@@ -51,7 +51,7 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
   assert.equal(requests.length,2);assert.equal(requests[0],requests[1]);
   const starter=await readCollection(page);
-  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');assert.equal(starter[0].rarity,'Common');
+  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d');assert.equal(starter[0].rarity,'Common');
   assert.equal(starter[0].name,'Orcaldera');assert.equal(starter[0].radiant,true);assert.equal(starter[0].level,1);
   assert.equal(starter[0].radiantToken,'86ab8bda-53ab-4023-9a68-284e415989d4');
   // Simulate a phone/browser refresh while the reveal is open. Reward already
