@@ -1,0 +1,23 @@
+name: Beta security hardening checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-security-test
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify security migration against disposable fixtures
+        run: |
+          cat tests/pvp/auth-fixture.sql tests/security-hardening-before.sql supabase/save-protection.sql supabase/beta-security-hardening.sql tests/security-hardening-after.sql | docker exec -i -e PGPASSWORD=local-security-test ${{ job.services.postgres.id }} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1
