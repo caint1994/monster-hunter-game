@@ -1722,7 +1722,7 @@ const book={
  Briarhorn:{element:'Leaf',special:'Thorn Rush',hint:'Look near the eastern stream in Verdant Hollow.'},
  Emberfang:{element:'Pyro',special:'Fang Strike',hint:'It flits over the trail south of the inn.'},
  Blazetail:{element:'Pyro',special:'Flame Rush',hint:'Look east of the forge in Emberfall.'},
- Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Your partner from Genesis Lab.'},
+ Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Dr. Lyra’s guide from Genesis Lab.'},
  Gustrel:{element:'Wind',special:'Gale Dive',hint:'It circles the palms north of the market.'},
  Coralith:{element:'Aqua',special:'Reef Break',hint:'It shelters in the pools west of Rescue Station.'},
  Razorfinn:{element:'Aqua',special:'Fin Slash',hint:'It patrols the beach south of Storm Tower.'}
@@ -2151,7 +2151,7 @@ function meet(o){
  }
  if(o.type==='wild'){openPanel('wild',{kind:o.kind});return true}
  if(o.kind==='marina'&&progress.stage===4){
-  talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Your Tideclaw can help us track it.'],'Sail to Tidal Coast',()=>sail('coast'));return true
+  talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Tideclaw can help us track it.'],'Sail to Tidal Coast',()=>sail('coast'));return true
  }
  if(o.kind==='captain'){talk('captain',['Next boat to Genesis City. You can come back whenever you like.'],'Return to Genesis City',()=>sail('city'));return true}
  return false

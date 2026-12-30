@@ -65,6 +65,7 @@ const cloudMock = `let session=null;
 async function isolate(context) {
  await context.route('**/*',route=>{
   const url=route.request().url();
+  if(url.endsWith('/rest/v1/rpc/scanborn_first_hunt'))return route.fulfill({json:{familyId:'water',name:'Tideclaw',radiant:false}});
   if(url.includes('html5-qrcode@')) return route.fulfill({contentType:'text/javascript',body:scannerMock});
   if(url.includes('/@supabase/supabase-js@'))return route.fulfill({contentType:'text/javascript',body:'export function createClient(){}'});
   if(url.startsWith(origin+'/cloud-save.mjs') && route.request().frame().url().startsWith(origin+'/account.html'))return route.fulfill({contentType:'text/javascript',body:cloudMock});
@@ -185,16 +186,22 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
   for(let i=0;i<3;i++)await world.press('e');
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
-  phase='collecting Tideclaw';
+  phase='collecting a Radiant starter';
+  await page.route('**/rest/v1/rpc/scanborn_first_hunt',route=>route.fulfill({json:{
+   familyId:'pangavolt',name:'Pangavolt',radiant:true,token:'156b8ffa-df18-4515-b38b-8e165b1af76e'
+  }}));
   await page.locator('#scanFirstHunt').click();
   await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
   const starter=await collection(page);
   assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');
-  assert.equal(starter[0].name,'Tideclaw');assert.equal(starter[0].rarity,'Common');
+  assert.equal(starter[0].name,'Pangavolt');assert.equal(starter[0].rarity,'Common');
+  assert.equal(starter[0].radiant,true);assert.equal(starter[0].level,1);
   phase='returning to Lyra';
   await page.locator('#scannerRevealNext').click();
   await dialog.waitFor({state:'visible'});
   await frame.waitForFunction(()=>progress.stage===1&&modal?.type==='found'&&modal.owned===true);
+  assert.equal(await frame.evaluate(()=>modal.name),'Pangavolt');
+  assert.equal(await frame.evaluate(()=>modal.radiant),true);
   assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
   phase='accepting First watch';
   const visitLookout=async target=>{
@@ -217,8 +224,9 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
    await battle.locator('#'+id).waitFor({state:'visible'});
   }
   assert.match(await page.locator('#battleLog').textContent(),/Riven.*Emberfang/);
-  assert.match(await page.locator('#attackButton').textContent(),/FIN SNAP/);
-  assert.match(await page.locator('#elementalButton').textContent(),/BUBBLE JET/);
+  assert.match(await page.locator('#playerBattleMonster').textContent(),/Pangavolt/i);
+  assert.match(await page.locator('#attackButton').textContent(),/QUARRY CLAW/);
+  assert.match(await page.locator('#elementalButton').textContent(),/ARC LASH/);
   const press=target=>options.hasTouch?target.tap():target.click();
   // Take real turns in the same Arena used by Standard. Never bypass the
   // final attack, the creature animations or the normal item / XP save path.

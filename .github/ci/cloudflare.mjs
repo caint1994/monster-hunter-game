@@ -56,7 +56,7 @@ function headers(cloud) {
   const service = cloud.match(/const url = "(https:\/\/[a-z0-9]+\.supabase\.co)"/)?.[1];
   assert.ok(service && cloud.includes('/rest/v1/rpc/scanborn_guest_roll'), 'Check the guest scanner endpoint');
   const preview = `  X-Robots-Tag: noindex
-  Content-Security-Policy: connect-src 'self' ${service}/rest/v1/rpc/scanborn_guest_roll; form-action 'none'`;
+  Content-Security-Policy: connect-src 'self' ${service}/rest/v1/rpc/scanborn_first_hunt ${service}/rest/v1/rpc/scanborn_guest_roll; form-action 'none'`;
   return `/*
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
   Referrer-Policy: no-referrer

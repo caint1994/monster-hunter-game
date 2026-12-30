@@ -1,4 +1,5 @@
 const test=require("node:test");
+require("./riven-starters.test.cjs");
 const assert=require("node:assert/strict");
 const engine=require("../balance/engine.cjs")();
 const levels=[5,10,25,35,50,65];

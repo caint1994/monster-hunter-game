@@ -142,9 +142,9 @@ const fieldMenu=(()=>{
         collection.flags()+' / 14 Perfect Move flags. Clear each story puzzle, then perfect both modes to earn '+badge+'.';
     }
     if(key==='journal')help=objective().title+'. Follow this quest or check your map.';
-    if(key==='scanner'&&info.firstHunt)help=progress.stage===0&&!previewMode?'Visit Dr. Lyra to scan your first partner, Tideclaw.':'Collect your First Hunt starter, then scan real barcodes to find more.';
+    if(key==='scanner'&&info.firstHunt)help=progress.stage===0&&!previewMode?'Visit Dr. Lyra to discover your first partner.':'Collect your First Hunt starter, then scan real barcodes to find more.';
     if(key==='monsters'&&!info.owned)help='Meet Dr. Lyra and scan her starter barcode to begin your collection.';
-    if(key==='battles'&&info.firstHunt)help='Meet Dr. Lyra to get Tideclaw, then train with Riven in the story.';
+    if(key==='battles'&&info.firstHunt)help='Meet Dr. Lyra for your First Hunt, then train with Riven in the story.';
     if(key==='train'&&progress.stage<2)help='Win your first battle with Riven to unlock wild training.';
     if(key==='train'&&previewMode)help='Return to your saved story to earn EXP from wild training.';
     if(key==='dex')byId('fieldLabel').textContent='BornDex  ·  '+info.seen+' / '+info.total;
