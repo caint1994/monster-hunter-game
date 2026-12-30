@@ -168,8 +168,8 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   assert.ok(frame);
   const world=frame.locator('#world');
   const original=await world.elementHandle();
-  // Start beside the tutorial NPCs to avoid timing a long walk. Neither
-  // progress nor collection records nor battle outcomes are injected.
+  // Start inside the lab. Follow the real route to Riven from Lyra's card.
+  // Neither progress nor collection records nor battle outcomes are injected.
   phase='walking to Lyra';
   await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
@@ -203,6 +203,36 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   assert.equal(await frame.evaluate(()=>modal.name),'Pangavolt');
   assert.equal(await frame.evaluate(()=>modal.radiant),true);
   assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  const press=(target,position)=>options.hasTouch?target.tap({position}):target.click({position});
+  async function chooseStarterAction(label){
+   const point=await frame.waitForFunction(label=>{
+    if(scene!=='lab'||modal?.type!=='found')return;
+    const button=buttons.find(b=>b.label===label);
+    return button&&{x:button.x+button.w/2,y:button.y+button.h/2};
+   },label);
+   await press(world,await point.jsonValue());
+  }
+  phase='opening the regular scanner before Riven';
+  await chooseStarterAction('Scan another barcode');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#scannerSection #startButton').waitFor({state:'visible'});
+  assert.equal(await page.locator('#firstHuntSection').isVisible(),false);
+  assert.equal(await page.locator('#firstHuntCameraGuide').isVisible(),false);
+  await noOverflow(page,'Scanner before Riven');
+  phase='returning to the starter choices without scanning';
+  await press(page.locator('#storyReturn'));
+  await dialog.waitFor({state:'visible'});
+  await frame.waitForFunction(()=>modal?.type==='found');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.stage,modal.owned,modal.name,modal.radiant]),
+   ['lab',1,true,'Pangavolt',true]);
+  assert.deepEqual(await collection(page),starter);
+  assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  phase='following Lyra’s route to the arena';
+  await chooseStarterAction('Continue to Riven');
+  await frame.waitForFunction(()=>scene==='arena');
+  assert.deepEqual(await frame.evaluate(()=>[progress.stage,JSON.parse(chartHost.read()).stage]),[1,1]);
+  assert.equal(await page.locator('#battleArena').isVisible(),false,'Travel must not start the fight');
+  assert.deepEqual(await collection(page),starter);
   phase='accepting First watch';
   const visitLookout=async target=>{
    await target.evaluate(()=>{closePanel();place('city',22,22,'left');go('residentA')});
@@ -227,7 +257,6 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   assert.match(await page.locator('#playerBattleMonster').textContent(),/Pangavolt/i);
   assert.match(await page.locator('#attackButton').textContent(),/QUARRY CLAW/);
   assert.match(await page.locator('#elementalButton').textContent(),/ARC LASH/);
-  const press=target=>options.hasTouch?target.tap():target.click();
   // Take real turns in the same Arena used by Standard. Never bypass the
   // final attack, the creature animations or the normal item / XP save path.
   const result=page.locator('#battleResult');

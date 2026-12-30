@@ -61,6 +61,33 @@ async function returnToWorld(app){
   assert.equal(app.el("lostChartViewport").children.length,1,"Resume the same frame");
 }
 
+test("Scanning a monster or an item at Lyra's lab keeps the original starter and Riven checkpoint",async()=>{
+  for(const [code,count] of [["9900000000011",2],["9900000000097",1]]){
+    const app=world([],{firstHuntRoll:async()=>({familyId:"water",name:"Tideclaw",radiant:false,
+      starterId:"54563eef-855e-4f4e-bc77-a187fa078f9d"})});
+    assert.equal(app.bridge.visit("starter"),true);
+    await app.el("scanFirstHunt").click();
+    await app.el("monsterPanel").children.find(b=>b.textContent==="Return to story").click();
+    const [partner]=collection(app);
+    assert.equal(app.bridge.visit("scanner"),true);
+    await app.el("startButton").click();
+    await app.scanners.at(-1).callback(code);
+    await app.el("storyReturn").click();
+    assert.equal(app.bridge.paused,false);
+    assert.equal(collection(app).length,count);
+    assert.deepEqual(collection(app)[0],partner);
+    if(count===2)assert.equal(collection(app)[1].name,"Infernodrake");
+    else assert.equal(app.read("monsterInventory").battery,2);
+    assert.deepEqual(app.read("monsterHunterDailyScans").codes,[code]);
+    assert.equal(app.bridge.visit("starter"),false);
+    assert.equal(app.read("scanbornLostChartV1").stage,1);
+    const outcomes=open(app);
+    await fight(app);
+    assert.deepEqual(outcomes,[true]);
+    await returnToWorld(app);
+  }
+});
+
 test("Lyra to Riven uses the Standard Arena controls, rewards, collection and guarded story return",async()=>{
   const app=world([]);
   assert.equal(app.bridge.visit("starter"),true);
