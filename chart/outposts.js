@@ -73,6 +73,11 @@ const towns=(()=>{
  }
  refresh();
  function lead(){return previewMode?'Tideclaw':leader?.name}
+ function partnerLabel(battle=false){
+  const m=battle?memberList().find(member=>member.hp>0):leader;
+  if(previewMode||!m?.name)return 'your partner';
+  return (m.name==='Tideclaw'?'your ':'')+(m.radiant?'Radiant ':'')+m.name
+ }
  function memberList(){return squad?.order.map(code=>squad.roster.find(m=>m.code===code)).filter(Boolean)||[]}
  function healthy(){return memberList().some(m=>m.hp>0)}
  function area(){return districtIndex()}
@@ -361,7 +366,7 @@ const towns=(()=>{
    const saved=chartHost.party('order',next);
    team(saved?'':'Choose up to three available Scanborn, including at most one Mythical.')
   }
-  node('p',msg||'Your first Scanborn follows you. The first healthy member opens each battle.',msg?'warning':'note',body);
+  node('p',msg||'Your lead follows you alongside Lyra’s guide. Your first healthy Scanborn opens each battle.',msg?'warning':'note',body);
   for(const [j,m] of memberList().entries()){
    const row=member(m,j,body),tools=node('div',null,'tools',row);
    const others=order.filter(code=>code!==m.code);
@@ -397,6 +402,9 @@ const towns=(()=>{
  }
  function shop(){close();if(!chartHost.visit('market'))toast('Shop unavailable.')}
  // Native walking sprites only depict Standard forms.
+ function drawLead(c,x,y,dir,t,walk=0){
+  if(!previewMode&&leader)creature(c,{kind:leader.name,x,y,dir,walk},t)
+ }
  function creature(c,a,t){
   const name=a.kind;
   const radiant=!a.local&&!previewMode&&leader?.name===name&&leader?.radiant===true;
@@ -459,5 +467,5 @@ const towns=(()=>{
   text(m.hp?m.hp+' / '+m.max+' HP':'Fainted',x,y+18,11,m.hp?aqua:'#ff9477','center',800,w-6);
   hit(x-w/2,y-18,w,47,'My team',()=>team())
  }
- return {positions,meet,shop,clinic,cityGuide,team,train,directory,lead,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLocal,label,hud}
+ return {positions,meet,shop,clinic,cityGuide,team,train,directory,lead,partnerLabel,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLead,drawLocal,label,hud}
 })();

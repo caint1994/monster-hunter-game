@@ -1422,7 +1422,7 @@ function atlasInfo(d){
   }
   if(!chartBeta&&i===districts.length-1&&progress.finale?.done){
    info.top='REGION 16   ·   JOURNEY COMPLETE';
-   info.line='Tideclaw has come home.';
+   info.line='Lyra’s Tideclaw has come home.';
    info.detail=s.notes.length===crossings.length?'The Lost Chart is whole. All 15 scraps found.':'Return to any route to finish the chart.'
   }
   if(here){info.action='Area map';info.fn=()=>openPanel('map')}

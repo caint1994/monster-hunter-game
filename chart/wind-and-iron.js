@@ -1514,7 +1514,7 @@ function windMeet(o){
   case 'sora':
    if(!s.met)talk('sora',[
     progress.roads.cloud?.step===8?'You opened Mum’s case on Cloudwalk? Those little brass wings were for me. I waited at berth seven until the lamps went out.':'That chart from Frostlock belonged to my mum, Pilot Iona. She flew Flight 07 into the eye of the storm.',
-    'The sorting office just found a bag of her mail. Help me find the letter with my wings inside.',
+    'The sorting office found a bag of Mum’s mail. Will you and '+playerPartner()+' help me look for the letter with my wings inside?',
     'I know that call! That Gustrel from your notes grew up here. It used to race Zephyris between the two windmills.',
     'Find Zephyris on the west island. Then call Gustrel’s flock on the east. We need both mills to lift us above the clouds.'
    ],'Find the letter',()=>{s.met=true;remember();go(windGoal().target)});
@@ -3296,7 +3296,7 @@ function reunion(){
  talk('iona',[
   'Sora! You remembered our knock. I kept tapping it until my hands went numb. Then I heard you answer.',
   progress.storm.reply==='terra'?'I followed Terra’s roots beneath the track. Something in the marsh is turning them into glass.':'Lyra’s scanner picked up a second heartbeat. I traced its wire through the tunnel to a marsh full of glass reeds.',
-  'Steelarchon caught the carriage when the rails gave way. I owe you all a ride home. Then we need to tell the people of Glassfen what’s coming.'
+  'Steelarchon caught us when the rails gave way. You and '+playerPartner()+' can ride up front. We’ve got to warn Glassfen.'
  ],'Give Sora her wings',ironRail.family)
 }
 ;

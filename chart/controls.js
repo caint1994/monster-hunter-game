@@ -137,6 +137,13 @@ function drawWorld(){
  actors.push(...visibleHerd().map(wildPoint));
  for(const o of localPeople())actors.push({...o,x:px(o.x),y:py(o.y)});
  const lead=progress.stage&&towns.lead();
+ if(guideTile&&!previewMode&&progress.stage){
+  const target=step?.guideTo||guideTile;
+  const guide=lead?pos(guideTile,target):f;
+  if(!same(guide,p)&&(!lead||!same(guide,f)))actors.push({...guide,kind:'labGuide',
+   dir:lead?target.dir:step?facing(follower,player):follower.dir,
+   walk:step&&(!lead||!same(guideTile,target))?1+walkCycle:0})
+ }
  if(lead&&!(p.x===f.x&&p.y===f.y))actors.push({...f,partner:true,kind:lead,dir:step?facing(follower,player):follower.dir,walk:step?1+walkCycle:0});
  actors.push({...p,kind:'hero',dir:player.dir,walk:step?1+walkCycle:0});
  for(let d of world.decor)actors.push({...d,x:px(d.x),y:py(d.y),i:towers.findIndex(b=>same(b,d))});
@@ -381,7 +388,7 @@ function celebrate(found){
   const inset=Math.max(0,(h-268)/2);
   y+=inset;b-=inset
  }
- text(starter?'DR. LYRA’S STARTER':found?'GENESIS LAB':'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
+ text(starter?'YOUR FIRST HUNT':found?'GENESIS LAB':'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
  text(starter?(modal.radiant?'Radiant ':'')+modal.name:found?'Team ready':'The First Signal',cx,y+59,short?22:28,starter&&modal.radiant?gold:cream,'center',900,w-24);
  const ah=landscape?Math.min(h-50,artW-42):h-(choice?(short?238:266):short?187:211);
  const ay=landscape?(H-ah)/2:y+78;

@@ -255,7 +255,7 @@ const tidal=(()=>{
   text('Signal restored  ·  Crew safe',W/2,y+15,14,aqua,'center');
   if(ms>(reduced?800:3800)){
    const goal=objective();
-   talk('marina',['They’ve raised the green flag! The crew is safe. Now we can get the cove bell ringing again.'],goal.title,()=>go(goal.target))
+   talk('marina',['See that green flag? You and '+playerPartner()+' got the crew past the reef! Now let’s get the cove bell ringing again.'],goal.title,()=>go(goal.target))
   }
  }
  // Scalloped shell motif shared between the discovery card and map.

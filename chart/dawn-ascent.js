@@ -247,7 +247,7 @@ const dawnAscent=(()=>{
    });
    if(a===riven){
     if(win){
-     lines('Riven winds his scarf around the rail.','“So I can find this spot again.','When we get back, you and me,','same place. Bring Tideclaw.”');
+     lines('Riven winds his scarf around the rail.','“So I can find this spot again.','Rematch here when we get back?','Bring '+playerPartner()+'.”');
      action('To the Citadel',()=>go('eastRoad'))
     }else{
      lines(won(a)?'“I’ve been practising. Ready?”':'“Remember our first practice match?”',

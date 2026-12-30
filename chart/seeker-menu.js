@@ -6,7 +6,7 @@ const fieldMenu=(()=>{
   const byId=id=>document.getElementById(id);
   const root=byId('seekerMenu'),list=byId('fieldList'),hint=byId('fieldHint');
   const main=[
-    ['team','Team','Choose up to three Scanborn. Your first partner follows you.'],
+    ['team','Team','Choose up to three Scanborn. Your lead follows you.'],
     ['train','Train','Battle wild Scanborn nearby for EXP. You can train as often as you like.'],
     ['town','Town','Find the Healing Centre, shop, escaped Scanborn and local requests.'],
     ['dex','BornDex','Look up the creatures you’ve discovered and the ones still missing.'],

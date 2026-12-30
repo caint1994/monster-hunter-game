@@ -310,7 +310,7 @@ const quay=(()=>{
    if(a.delay>0)continue;
    const t={x:a.x+Math.sign(a.dx)*a.delta,y:a.y+Math.sign(a.dy)*a.delta};
    if(distance(t,a.start)>a.dx+a.dy||t.x<a.start.x||t.y<a.start.y||!walkable(t.x,t.y)||
-      same(player,t)||same(follower,t)||step&&same(step.to,t)||route.some(o=>same(o,t))){
+      same(player,t)||same(follower,t)||guideTile&&same(guideTile,t)||step&&same(step.to,t)||route.some(o=>same(o,t))){
     a.delay=560;a.delta*=-1;a.dir='down';continue
    }
    a.dir=facing(a,t);a.to=t;a.f=0

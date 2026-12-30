@@ -606,7 +606,7 @@ function tutorialFixture(){
   const src=source('chart/world.js');
   const state={info:{firstHunt:true,starterClaimed:false},visits:[],toasts:[],writes:0,allowed:true,battles:0};
   const ctx=vm.createContext({
-    scene:'lab',progress:{stage:0,lead:null},previewMode:false,follower:null,player:{x:7,y:5},
+    scene:'lab',progress:{stage:0,lead:null},previewMode:false,follower:null,player:{x:7,y:5},resetFollowers(){},
     chartHost:{details:()=>state.info,visit:key=>{state.visits.push(key);return state.allowed}},
     remember:()=>state.writes++,modal:null,now:100,stageFade:0,draw(){},
     openPanel:(type,info)=>ctx.modal={type,...info},closePanel:()=>ctx.modal=null,
@@ -1929,4 +1929,66 @@ test('wild training follows every district and route, can repeat and never finis
  towns.train();find('Find a wild Scanborn').onclick();player.hp=0;
  settle(false);towns.refreshAfterBattle();
  assert.ok(find('My team'));assert.ok(!find('Train again'),'heal or switch first')
+});
+
+test('the gold scarf belongs only to Lyra’s guide, in every direction and walking pose',()=>{
+  const draw=renderer(),scarf=pixels=>pixels.some(p=>p[4]==='#ffbf36');
+  for(const dir of ['left','right','up','down'])for(const step of [0,1,2]){
+    assert.ok(scarf(spriteFrame(draw,'labGuide',dir,step)),dir+' '+step);
+    assert.ok(!scarf(spriteFrame(draw,'tideclaw',dir,step)));
+  }
+});
+
+test('story names follow every selected species and form, independently of First Hunt and battle order',()=>{
+  const host=source('script.js'),world=source('chart/world.js');
+  const names=vm.runInNewContext(host.slice(host.indexOf('const families = ['),host.indexOf('// Preserve issued draws.'))+
+    'families.flatMap(f=>f.forms.map(m=>m.name))');
+  const squad={order:['scan','starter'],roster:[{code:'starter',name:'Emberfang',hp:12}]};
+  const ctx=vm.createContext({chartHost:{party:()=>squad},previewMode:false,progress:{stage:1},modal:null,
+    document:{getElementById:()=>({addEventListener(){}})},
+    species:[],fireSpecies:[],leafKinds:[],sparks:[],frostKinds:[],metalKinds:[],toxicKinds:[]});
+  const evaluate=code=>vm.runInContext(code,ctx);
+  evaluate(source('chart/outposts.js'));
+  evaluate(world.slice(world.indexOf('function playerPartner('),world.indexOf('function talk(')));
+  assert.ok(names.length>=72);
+  for(const name of names)for(const radiant of [false,true]){
+    squad.roster[1]={code:'scan',name,radiant,hp:10};
+    const label=(name==='Tideclaw'?'your ':'')+(radiant?'Radiant ':'')+name;
+    evaluate('towns.refreshAfterBattle()');
+    assert.equal(evaluate('playerPartner()'),label);
+    assert.equal(evaluate('playerPartner(true)'),label);
+    squad.roster[1].hp=0;
+    assert.equal(evaluate('playerPartner()'),label);
+    assert.equal(evaluate('playerPartner(true)'),'Emberfang');
+  }
+  assert.equal(evaluate('previewMode=true;playerPartner()'),'your partner');
+  squad.order=[];
+  assert.equal(evaluate('previewMode=false;towns.refreshAfterBattle();playerPartner()'),'your partner');
+  assert.equal(squad.roster.length,2);
+});
+
+test('the guide follows turns, waits on reversals and reforms the trail at a new doorway',()=>{
+  const world=source('chart/world.js'),genesis=source('chart/genesis.js');
+  const ctx=vm.createContext({previewMode:false,progress:{stage:0},scene:'city',player:{x:4,y:4,dir:'right'},
+    world:{W:12,H:12,blocked:new Set(['2,4'])},beings:()=>[],localPeople:()=>[],visibleHerd:()=>[],
+    outsideMap:()=>true,onRoad:()=>false,reefRooms:[],modal:null,hasMoved:false});
+  const evaluate=code=>vm.runInContext(code,ctx);
+  evaluate(world.slice(world.indexOf('const dirs='),world.indexOf('let canSave='))+
+    'let follower,step=null,route=[],pressed=[],padDir="",arrive=null,routeTarget=null,walkCycle=0;'+
+    world.slice(world.indexOf('function walkable('),world.indexOf('function nearObject('))+
+    world.slice(world.indexOf('function facing('),world.indexOf('function pathTo('))+
+    world.slice(world.indexOf('function moveFrame('),world.indexOf('function useAction('))+
+    genesis.slice(genesis.indexOf('let guideTile='),genesis.indexOf('function loadSlot(')));
+  assert.equal(evaluate('resetFollowers();guideTile'),null);
+  evaluate('progress.stage=1;resetFollowers()');
+  assert.equal(evaluate('keyFor(follower)'),'3,4');
+  assert.ok(evaluate('walkable(guideTile.x,guideTile.y)'));
+  const trail=()=>evaluate('[player,follower,guideTile].map(keyFor).join(" ")');
+  for(const [x,y,expected] of [[5,4,'5,4 4,4 3,4'],[5,5,'5,5 5,4 4,4'],[5,4,'5,4 5,5 4,4'],[5,3,'5,3 5,4 5,5']]){
+    evaluate('route=[loc('+x+','+y+')];moveFrame(0);moveFrame(150)');
+    assert.equal(trail(),expected);
+  }
+  evaluate("player={x:7,y:9,dir:'up'};resetFollowers()");
+  assert.equal(trail(),'7,9 7,10 7,11');
+  assert.equal(evaluate('previewMode=true;resetFollowers();guideTile'),null);
 });
