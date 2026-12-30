@@ -42,12 +42,13 @@ function routes(origin,token,db,issuer,verifier,signingSecret) {
   async function recover() {
     // Only this one synthetic buyer exists. Include previously settled orders
     // to discover refunds, disputes and review decisions after lost events.
-    let after=null;
+    let after=null, incomplete=false;
     do {
       const page=await bridge.recover({after,limit:25,includeSettled:true});
-      if (page.results.some(r=>r.status==='error')) throw new Error('Incomplete recovery');
+      if (page.results.some(r=>r.status==='error')) incomplete=true;
       after=page.next;
     } while (after);
+    return incomplete;
   }
   return async req=>{
     if (req.headers.host!==new URL(origin).host) return reply({},403);
@@ -68,7 +69,8 @@ function routes(origin,token,db,issuer,verifier,signingSecret) {
     if (Object.keys(body).length!==1) return reply({},400);
     if (body.action==='recover') {
       recovering??=recover().finally(()=>{recovering=null;});
-      await recovering;
+      const incomplete=await recovering;
+      return reply({...await db.wallet(),incomplete});
     }
     return reply(await db.wallet());
   };

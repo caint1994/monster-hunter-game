@@ -133,7 +133,7 @@ function receipt({orderId,pack,status}) {
 }
 
 async function refresh(action = 'wallet') {
-  const {balance,userId,receipts} = await request(action);
+  const {balance,userId,receipts,incomplete} = await request(action);
   check(uuid(userId) && (!buyer || userId === buyer) && Number.isSafeInteger(balance) && balance >= 0 &&
     Array.isArray(receipts));
   const items = receipts.map(receipt);
@@ -142,7 +142,8 @@ async function refresh(action = 'wallet') {
   byId('balance').textContent = st(balance);
   byId('receipts').replaceChildren(...(items.length ? items : ['No test orders yet.']));
   controls.hidden = false;
-  message(action === 'recover' ? 'Recheck complete. See the latest wallet records below.' : 'Test wallet loaded.');
+  if (incomplete) message('Some orders could not be checked. Recheck with Stripe before paying again.');
+  else message(action === 'recover' ? 'Recheck complete. See the latest wallet records below.' : 'Test wallet loaded.');
   return receipts;
 }
 

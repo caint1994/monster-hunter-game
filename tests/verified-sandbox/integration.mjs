@@ -276,4 +276,28 @@ test('verified Stripe sandbox on loopback with disposable PostgreSQL',{timeout:9
     assert.equal(await hook(s,'checkout.session.expired'),200);
     assert.equal((await wallet()).balance,10900);
   });
+
+  await t.test('a failed first lookup leaves older orders usable and later pages recoverable',async()=>{
+    const pending=[];
+    for(let i=0;i<27;i++) pending.push(await open(100,99));
+    const sorted=[...pending].sort((a,b)=>a.client_reference_id.localeCompare(b.client_reference_id));
+    const first=sorted[0], last=sorted.at(-1);
+    // The first page has one inconsistent response. A later page holds
+    // a valid payment whose delivery notification never arrived.
+    first.livemode=true;
+    stripe.capture(last);
+    const page=await call({action:'recover'});
+    assert.equal(page.incomplete,true);
+    assert.equal(page.balance,11000);
+    assert.equal(page.receipts.length,33);
+    assert.equal(page.receipts.find(r=>r.orderId===last.client_reference_id).status,'delivered');
+    first.livemode=false;
+    const oldest=pending.find(s=>s!==last).client_reference_id;
+    assert.equal(page.receipts.find(r=>r.orderId===oldest).status,'pending');
+    assert.equal((await order('cancel',{orderId:oldest})).status,'cancelled');
+    const retry=await call({action:'recover'});
+    assert.equal(retry.incomplete,false);
+    assert.equal(retry.balance,11000);
+    assert.equal(retry.receipts.find(r=>r.orderId===oldest).status,'expired');
+  });
 });

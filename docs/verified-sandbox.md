@@ -41,7 +41,7 @@ Use a dedicated [Stripe sandbox](https://docs.stripe.com/testing) with test data
 | Pay once for each pack | 100, 550, 1,200, 2,600 and 7,000 ST total 11,450 ST for £85.95 in test payments. |
 | Return before the webhook arrives | The wallet remains unchanged until independent verification. A return link proves nothing. |
 | Decline, interrupt or complete a 3D Secure challenge | No delivery without a complete payment and matching captured charge. Resume an unpaid session with fresh consent. |
-| Miss a notification | **Recheck with Stripe** retrieves the actual sandbox records for bound orders, including settled orders. Repeat it and check that no balance changes twice. |
+| Miss a notification | **Recheck with Stripe** retrieves the actual sandbox records for bound orders, including settled orders. One failed lookup flags an incomplete recheck while later pages still run. Repeat it and check that no balance changes twice. |
 | Fully refund the 550 ST pack in Stripe | After starting with all five packs, 10,900 ST remain. Replaying the event leaves that balance unchanged. |
 | Cancel an open order | Verify the expired state via webhook or recheck. No tokens arrive. |
 

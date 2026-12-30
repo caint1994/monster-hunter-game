@@ -128,11 +128,20 @@ export async function openSandboxDatabase() {
     const buyer=await connect('sandbox_buyer',secrets.sandbox_buyer);
     await buyer.query("select set_config('request.jwt.claim.sub',$1,false)",[user.id]);
     async function wallet() {
-      const {rows:[row]}=await buyer.query(`
-        select public.scanborn_ascension_wallet($1)->'balance' as balance,
-          public.scanborn_purchase_history($1,null,null)->'orders' as receipts`,[user.id]);
-      return {balance:row.balance,userId:user.id,receipts:row.receipts.map(({orderId,pack,status,paymentReview})=>
-        ({orderId,pack,status:paymentReview && status==='pending'?'review':status}))};
+      // Read every page in one snapshot. Older pending orders must stay
+      // reachable for cancellation after ten newer receipts have arrived.
+      const {rows}=await buyer.query(`
+        with recursive history(n,page) as (
+          select 1,public.scanborn_purchase_history($1,null,null)
+          union all
+          select n+1,public.scanborn_purchase_history($1,(page->>'next')::uuid,null)
+          from history where page->>'next' is not null
+        )
+        select case when n=1 then public.scanborn_ascension_wallet($1)->'balance' end as balance,
+          page->'orders' as receipts from history order by n`,[user.id]);
+      const receipts=rows.flatMap(row=>row.receipts).map(({orderId,pack,status,paymentReview})=>
+        ({orderId,pack,status:paymentReview && status==='pending'?'review':status}));
+      return {balance:rows[0].balance,userId:user.id,receipts};
     }
     return Object.freeze({issuer,verifier,user,wallet,close});
   } catch (error) {
