@@ -200,6 +200,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
         age_policy_current:false,kws_selected:false,current_approvals:2,outstanding:0,overdue:0,
         orphaned_outstanding:0,orphaned_overdue:0,stale_unbound:0,requested:0,
         oldest_request_minutes:null,disputed_orders:0,shortfalls:0,
+        refund_waiting:0,refund_reviewing:0,oldest_open_refund_minutes:null,
         payment_holds:0,risk_flags:0,rapid_orders:0,high_value_orders:0});
     } finally { await owner.query('rollback'); }
     await owner.query('begin');
@@ -217,7 +218,15 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     pay(s).payment_intent.latest_charge.outcome.risk_level='highest';
     assert.equal(await a.reconcile(s.id),'review');
     for (let i=0;i<4;i++) await a.reconcile(pay(await open('bob','st_7000')).id);
+    const paid=(await rpc('bob','scanborn_purchase_history',[ids.bob])).orders[0];
+    await rpc('bob','scanborn_request_refund',[ids.bob,paid.orderId,'other']);
+    assert.equal((await report()).refund_waiting,1);
+    await owner.query("select scanborn_payments.advance_refund_request($1,'reviewing')",[paid.orderId]);
+    await owner.query("update scanborn_payments.refund_requests set requested_at=now()-interval '65 minutes'");
     const monitored=await report();
+    assert.deepEqual([monitored.refund_waiting,monitored.refund_reviewing,monitored.oldest_open_refund_minutes],[0,1,65]);
+    await owner.query("select scanborn_payments.advance_refund_request($1,'closed')",[paid.orderId]);
+    assert.equal((await report()).oldest_open_refund_minutes,null);
     assert.deepEqual([monitored.risk_flags,monitored.payment_holds,monitored.rapid_orders,monitored.high_value_orders],
       [1,1,1,2]);
   });

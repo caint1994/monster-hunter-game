@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {checkPurchaseSupport} from './stripe-purchase-support-db.mjs';
 
-export async function checkPurchaseHistory({check,owner,ids,rpc,wallet,open,pay,event,a,b,
-                                             refund,dispute,notify,enabled,sessions}) {
+export async function checkPurchaseHistory(context) {
+  const {check,owner,ids,rpc,wallet,open,pay,event,a,b,refund,dispute,notify,enabled,sessions}=context;
+  await checkPurchaseSupport(context);
   const history = 'scanborn_purchase_history', request = 'scanborn_request_payment_check';
   const empty = {orders:[],next:null};
   const list = (...args) => rpc('alice',history,[ids.alice,...args]);
@@ -15,11 +17,15 @@ export async function checkPurchaseHistory({check,owner,ids,rpc,wallet,open,pay,
     assert.deepEqual(page,{orders:[{
       orderId:id(s),pack:s.metadata.pack_id,pence:s.amount_total,createdAt:row.createdAt,
       creditedAt:row.creditedAt,status:row.status,removed:row.removed,review:row.review,
+      ...(row.creditedAt ? {confirmation:row.confirmation} : {}),
       refundedPence:row.refundedPence,requested:row.requested
     }],next:null});
     assert.ok(Number.isFinite(Date.parse(row.createdAt)));
     if (row.status==='pending') assert.equal(row.creditedAt,null);
-    else assert.ok(Number.isFinite(Date.parse(row.creditedAt)));
+    else {
+      assert.ok(Number.isFinite(Date.parse(row.creditedAt)));
+      assert.ok(row.confirmation.includes(id(s)));
+    }
     return row;
   }
 
@@ -129,7 +135,9 @@ export async function checkPurchaseHistory({check,owner,ids,rpc,wallet,open,pay,
     await a.receive(...notify(s));
     const row = await receipt(s);
     assert.deepEqual([row.status,row.removed,row.review,row.refundedPence],['review',75,25,99]);
-    assert.deepEqual(await list(),{orders:[row],next:null});
+    const {confirmation,...summary}=row;
+    assert.match(confirmation,/ORDER CONFIRMATION/);
+    assert.deepEqual(await list(),{orders:[summary],next:null});
     assert.equal(await queue(id(s)),false);
     assert.equal((await wallet()).balance,0);
   });

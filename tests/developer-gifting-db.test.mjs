@@ -36,7 +36,9 @@ const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigrat
   || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql')
   || name.endsWith('_species_068_072.sql') || name.endsWith('_sovereign_feather.sql') || name.endsWith('_stripe_recovery.sql')
   || name.endsWith('_purchase_history.sql') || name.endsWith('_purchase_controls.sql')
-  || name.endsWith('_checkout_gateway.sql') || name.endsWith('_adult_verification.sql');
+  || name.endsWith('_checkout_gateway.sql') || name.endsWith('_adult_verification.sql')
+  || name.endsWith('_payment_sources.sql') || name.endsWith('_refund_requests.sql')
+  || name.endsWith('_purchase_confirmations.sql');
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -139,7 +141,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
   const row = async (user = 'alice') => (await owner.query('select * from public.player_saves where user_id=$1', [ids[user]])).rows[0];
   const giftRow = async gift => (await owner.query('select * from scanborn_gifting.gifts where id=$1', [gift])).rows[0];
   async function reset() {
-    await owner.query('truncate private.first_hunt_draws,private.ascension_trials,private.ascension_history,private.ascension_shards,scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones, private.seeker_token_ledger, private.seeker_loadout, private.seeker_banners, private.seeker_checkins, private.seeker_claims');
+    await owner.query('truncate scanborn_payments.price_reductions,scanborn_payments.paid_spends,scanborn_payments.paid_sources,private.first_hunt_draws,private.ascension_trials,private.ascension_history,private.ascension_shards,scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones, private.seeker_token_ledger, private.seeker_loadout, private.seeker_banners, private.seeker_checkins, private.seeker_claims');
     await owner.query('delete from public.player_saves');
     await owner.query('delete from scanborn_gifting.developers');
     await owner.query('insert into scanborn_gifting.developers(user_id) values ($1)', [ids.developer]);

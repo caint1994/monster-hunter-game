@@ -14,6 +14,13 @@ const supabase='https://fixture.supabase.co';
 const packs=[[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]];
 const id=prefix=>prefix+randomUUID().replaceAll('-','');
 const json=data=>Response.json(data);
+function accept({terms,...price}) {
+  assert.equal(terms.version,'UK-01');
+  assert.match(terms.earlySupply,/as soon as payment is verified/);
+  assert.match(terms.cancelRight,/lose my 14-day right/);
+  assert.match(terms.text,/random monsters/);
+  return {...price,confirmed:true,termsVersion:terms.version,earlySupply:true,cancelRight:true};
+}
 
 export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,issuerB,first,second,secret,sessions,
   records,reviews,pay,wallet,rpc,event,enabled,refund,notify,dispute}) {
@@ -118,8 +125,8 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     const offer=async(units=100,user='alice')=>{
       const orderId=randomUUID(),pack='st_'+units;
       const quote=await call({action:'quote',orderId,pack},user);
-      assert.deepEqual(quote,{orderId,pack,pence:new Map(packs).get(units),units,currency:'gbp'});
-      return {action:'checkout',confirmation:{...quote,confirmed:true}};
+      assert.deepEqual(quote,{orderId,pack,pence:new Map(packs).get(units),units,currency:'gbp',terms:quote.terms});
+      return {action:'checkout',confirmation:accept(quote)};
     };
     async function start(units=100,user='alice') {
       const body=await offer(units,user),result=await call(body,user);
@@ -161,7 +168,10 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     const {call,traffic}=setup();
     for (const [units,pence] of rows) {
       const orderId=randomUUID(), pack='st_'+units;
-      assert.deepEqual(await call({action:'quote',orderId,pack}),{orderId,pack,pence,units,currency:'gbp'});
+      const quote=await call({action:'quote',orderId,pack});
+      assert.deepEqual(quote,{orderId,pack,pence,units,currency:'gbp',terms:quote.terms});
+      accept(quote);
+      for (const wording of [quote.terms.earlySupply,quote.terms.cancelRight]) assert.ok(terms.includes(wording));
       const reserved=await owner.query('select 1 from scanborn_payments.orders where order_id=$1',[orderId]);
       assert.equal(reserved.rowCount,0);
     }
@@ -193,7 +203,11 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
       assert.deepEqual(await Promise.all([hook(delivery),hook(delivery,1)]),[200,200]);
       total+=units;
       assert.equal((await wallet()).balance,total);
-      assert.equal((await rpc('alice','scanborn_purchase_history',[ids.alice,null,orderId])).orders[0].status,'delivered');
+      const receipt=(await rpc('alice','scanborn_purchase_history',[ids.alice,null,orderId])).orders[0];
+      assert.equal(receipt.status,'delivered');
+      assert.ok(receipt.confirmation.includes('Reference '+orderId+'\n'));
+      assert.ok(receipt.confirmation.includes(units+' ST · GBP £'+(pence/100).toFixed(2)));
+      assert.doesNotMatch(receipt.confirmation,/cs_live_|pi_|ch_|re_|https:\/\//);
       assert.ok(!(await call(body)).url);
     }
     assert.equal(total,11450);
@@ -202,11 +216,74 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     assert.equal((await owner.query('select * from private.stripe_test_orders')).rowCount,0);
   });
 
+  await check('absent or retired terms stop new and resumed links before provider calls',async()=>{
+    const {offer,call,traffic}=setup();
+    const stale=await offer(100), resume=await offer(550);
+    assert.ok((await call(resume)).url);
+    const previous=traffic.length;
+    for (const version of [null,'UK-02']) {
+      await owner.query('update scanborn_payments.settings set purchase_terms_version=$1',[version]);
+      assert.deepEqual(await call({action:'availability'}),{enabled:false});
+      for(const body of [stale,resume]) {
+        const {orderId,pack}=body.confirmation;
+        assert.deepEqual(await call({action:'quote',orderId,pack}),{error:'disabled'});
+        assert.deepEqual(await call(body),{error:'disabled'});
+      }
+    }
+    assert.equal(traffic.length,previous);
+    assert.equal((await owner.query('select * from scanborn_payments.orders')).rowCount,1);
+  });
+
+  await check('a private payment copy survives a resume, lost reply, terms retirement, pause and refund',async()=>{
+    const {call,hook,made}=setup();
+    const orderId=randomUUID();
+    const quote=await call({action:'quote',orderId,pack:'st_550'});
+    const body={action:'checkout',confirmation:accept(quote)};
+    const history=(user,order)=>rpc(user,'scanborn_purchase_history',[ids[user],null,order]);
+    const copy=async()=>(await history('alice',orderId)).orders[0].confirmation;
+    const binding=async()=>(await owner.query(
+      'select confirmed_at::text,accepted_terms from scanborn_payments.orders where order_id=$1',[orderId])).rows[0];
+    const firstLink=await call(body);
+    assert.ok(firstLink.url);
+    const original=await binding();
+    assert.deepEqual(original.accepted_terms,quote.terms);
+    assert.deepEqual(await call(body),firstLink);
+    assert.deepEqual(await binding(),original);
+    assert.equal(await copy(),undefined);
+    const s=made.get(orderId).s;
+    const message=event(pay(s));
+    await enabled(false);
+    await owner.query('update scanborn_payments.settings set purchase_terms_version=null');
+    for(const client of [issuerA,first]) {
+      await assert.rejects(client.query('select * from scanborn_payments.confirmations'),{code:'42501'});
+    }
+    await owner.query('alter table scanborn_payments.confirmations add constraint simulate_failure check(false) not valid');
+    try {assert.equal(await hook(message),503);}
+    finally {await owner.query('alter table scanborn_payments.confirmations drop constraint simulate_failure');}
+    assert.equal(await copy(),undefined);
+    assert.equal((await wallet()).balance,0);
+    assert.deepEqual(await Promise.all([hook(message),hook(message,1)]),[200,200]);
+    const text=await copy();
+    assert.equal(text.split('\n')[1],'Reference '+orderId);
+    assert.ok(text.endsWith(quote.terms.text));
+    for (const choice of [quote.terms.earlySupply,quote.terms.cancelRight]) assert.ok(text.includes('Yes — '+choice));
+    assert.equal((await history('alice',null)).orders[0].confirmation,undefined);
+    assert.deepEqual(await history('bob',orderId),{orders:[],next:null});
+    assert.equal((await wallet()).balance,550);
+    refund(s,499);
+    assert.equal(await hook(notify(s)),200);
+    assert.equal((await wallet()).balance,0);
+    assert.equal(await copy(),text);
+    assert.equal((await owner.query('select count(*)::int n from scanborn_payments.confirmations')).rows[0].n,1);
+  });
+
   await check('looking at packs is free, tampered confirmations never reserve funds, personal limits apply before Stripe',async()=>{
     const {call,offer,traffic}=setup();
     await rpc('alice','scanborn_set_purchase_limits',[ids.alice,0,99,null,1]);
     const body=await offer();
     for (const extra of [{units:7000},{currency:'usd'},{confirmed:false},{pence:1},{pack:'st_2600'},
+      {earlySupply:false},{earlySupply:'true'},{earlySupply:undefined},{cancelRight:0},{cancelRight:false},
+      {cancelRight:undefined},{termsVersion:undefined},{termsVersion:'UK-00'},{terms:{}},
       {orderId:'x'},{recipient:ids.bob},{redirect:'https://example.invalid/'}]) {
       assert.ok(!(await call({...body,confirmation:{...body.confirmation,...extra}})).url);
     }
@@ -240,7 +317,7 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
       amount_received:0,currency:'gbp',status:'requires_payment_method',last_payment_error:{code:'card_declined'}};
     assert.equal(await status(s),'failed');
     const quote=await call({action:'quote',orderId,pack:'st_100'});
-    assert.equal((await call({action:'checkout',confirmation:{...quote,confirmed:true}})).url,s.url);
+    assert.equal((await call({action:'checkout',confirmation:accept(quote)})).url,s.url);
     assert.equal(await status(s,'cancel'),'cancelled');
     assert.equal(await hook(event(s,{type:'checkout.session.expired'})),200);
     assert.equal(await status(s),'expired');
@@ -371,7 +448,7 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     const failed=await pauseAndExpire({db:owner,stripe});
     assert.deepEqual(failed.results.map(r=>r.status).sort(),['paid','pending']);
     assert.deepEqual(await call(before),{error:'disabled'});
-    assert.deepEqual(await call({action:'checkout',confirmation:{...quote,confirmed:true}}),{error:'disabled'});
+    assert.deepEqual(await call({action:'checkout',confirmation:accept(quote)}),{error:'disabled'});
     delete controls.expiring;
     const stopped=await pauseAndExpire({db:owner,stripe});
     assert.deepEqual(stopped.results.map(r=>r.status).sort(),['cancelled','paid']);

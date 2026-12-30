@@ -6,6 +6,12 @@ with policy as (
          exists(select 1 from scanborn_payments.settings where reviewed_until>statement_timestamp()) as current_policy,
          exists(select 1 from scanborn_payments.settings where age_reviewed_until>statement_timestamp()) as age_policy_current,
          exists(select 1 from scanborn_payments.settings where kws_id_only) as kws_selected
+), support as (
+  select count(*) filter (where reviewing_at is null)::integer as refund_waiting,
+         count(*) filter (where reviewing_at is not null and closed_at is null)::integer as refund_reviewing,
+         floor(extract(epoch from statement_timestamp() -
+           min(requested_at) filter (where closed_at is null))/60)::integer as oldest_open_refund_minutes
+    from scanborn_payments.refund_requests
 ), privileges as (
   select count(*)::integer as unsafe_api_roles from pg_roles r
     where rolname in ('anon','authenticated','service_role') and (
@@ -49,4 +55,4 @@ with policy as (
          count(*) filter (where high_spend)::integer as high_value_orders
     from queue
 )
-select * from policy cross join privileges cross join approvals cross join orders;
+select * from policy cross join privileges cross join approvals cross join orders cross join support;

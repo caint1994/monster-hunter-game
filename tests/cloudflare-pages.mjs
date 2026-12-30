@@ -36,6 +36,8 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/_shared/kws-provider.mjs','docs/kws-eligibility.md',
       'supabase/functions/_shared/payment-recovery.mjs','tests/payment-recovery.test.mjs',
       'supabase/operations/age-retention-prune.sql','supabase/operations/age-retention-review.sql',
+      'supabase/migrations/20261230165000_payment_sources.sql','supabase/migrations/20261230170000_refund_requests.sql',
+      'supabase/migrations/20261230171000_purchase_confirmations.sql','tests/stripe-purchase-support-db.mjs',
       'docs/uk-purchase-terms.md','docs/uk-purchase-privacy.md','docs/uk-refund-procedure.md',
       'docs/age-retention.md','tests/age-retention-db.mjs','supabase/checks/stripe-readiness.sql',
       'tests/kws-gateway-db.mjs','tests/kws-provider.test.mjs',

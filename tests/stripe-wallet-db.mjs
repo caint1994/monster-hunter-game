@@ -79,7 +79,7 @@ export async function checkStripeWallet(ctx) {
   const [first,second,issuerA,issuerB] = connections;
   // Convenience facade for synthetic orders only. Each half runs with its own
   // restricted role, including in the concurrent reservation and expiry tests.
-  const confirmation = s => ({confirmed:true,orderId:s.client_reference_id,pack:s.metadata.pack_id,
+  const confirmation = s => ({confirmed:true,termsVersion:'UK-01',earlySupply:true,cancelRight:true,orderId:s.client_reference_id,pack:s.metadata.pack_id,
     units:Number(s.metadata.pack_id.slice(3)),currency:s.currency,pence:s.amount_total});
   const bridge = (db,issuer) => {
     const checkout = createCheckoutIssuer({db:issuer,stripe});
@@ -97,9 +97,11 @@ export async function checkStripeWallet(ctx) {
     records.clear();
     reviews.clear();
     lookups.length=0;
-    await owner.query('truncate scanborn_payments.adjustments, scanborn_payments.orders, private.stripe_test_orders');
+    await owner.query(`truncate scanborn_payments.adjustments,scanborn_payments.confirmations,
+      scanborn_payments.refund_requests,scanborn_payments.paid_sources,scanborn_payments.paid_spends,
+      scanborn_payments.price_reductions,scanborn_payments.orders,private.stripe_test_orders`);
     await owner.query('truncate scanborn_payments.purchase_grants');
-    await owner.query(`update scanborn_payments.settings set accept_orders=true,
+    await owner.query(`update scanborn_payments.settings set accept_orders=true,purchase_terms_version='UK-01',
       reviewed_until=clock_timestamp()+interval '2 days'`);
     await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until)
       select id,clock_timestamp()+interval '1 day' from auth.users where id in ($1,$2)`,[ids.alice,ids.bob]);
@@ -163,6 +165,8 @@ export async function checkStripeWallet(ctx) {
 
     await check('Stripe wallet - closed by default and inaccessible to every API role',async()=>{
       assert.throws(()=>createWalletBridge({db:first,stripe,signingSecret:''}));
+      assert.deepEqual((await owner.query('select accept_orders,purchase_terms_version from scanborn_payments.settings')).rows,
+        [{accept_orders:false,purchase_terms_version:null}]);
       await assert.rejects(open(),denied);
       await assert.rejects(first.query('update scanborn_payments.settings set accept_orders=true'),denied);
       await assert.rejects(first.query('select * from private.seeker_token_ledger'),denied);
@@ -245,6 +249,8 @@ export async function checkStripeWallet(ctx) {
       const correct = confirmation(s);
       assert.deepEqual([quote.units,quote.currency,quote.pence],[550,'gbp',499]);
       for (const wrong of [undefined,null,false,{},...[
+        {earlySupply:false},{earlySupply:'true'},{cancelRight:1},{cancelRight:false},{termsVersion:'UK-00'},
+        {termsVersion:undefined},{earlySupply:undefined},{cancelRight:undefined},{extra:true},
         {confirmed:false},{orderId:randomUUID()},{pack:'st_100'},{pence:99},{units:7000},{currency:'usd'}
       ].map(change=>({...correct,...change}))]) await assert.rejects(bind(wrong));
       assert.equal((await issuer.reserve(ids.alice,id,'st_550')).sessionId,null);

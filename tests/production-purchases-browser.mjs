@@ -7,6 +7,10 @@ const site='https://scanbornmonsters.com';
 const hosted='https://checkout.stripe.com/c/pay/cs_live_Fixture123?prefill=%2F#fixture%2B123';
 const packs=[[100,99],[550,499],[1200,999],[2600,1999],[7000,4999]]
   .map(([units,pence])=>({pack:'st_'+units,units,pence,currency:'gbp'}));
+const terms={version:'UK-01',
+  text:'UK purchase terms\n\nPrivate help via scanbornmonsters@gmail.com.\n<iframe>Plain text only.</iframe>',
+  earlySupply:'I request immediate supply within the 14-day cancellation period.',
+  cancelRight:'I understand I lose my right to change my mind when supply begins.'};
 const tokens=n=>n.toLocaleString('en-GB')+' ST';
 const price=pence=>'£'+(pence/100).toFixed(2);
 const twice=button=>button.evaluate(b=>{b.click();b.click();});
@@ -33,6 +37,7 @@ export async function checkProductionPurchases(browser) {
   const state=name=>dialog.locator('.sp-card [data-state="'+name+'"]').waitFor();
   const launch=action('launch');
   const confirm=action('confirm-order');
+  const supply=action('early-supply'), rights=action('cancel-right');
   const count=name=>calls.filter(c=>c.action===name).length;
   const last=name=>calls.findLast(c=>c.action===name);
   const balance=()=>page.waitForFunction(expected=>document.querySelector('#stBalance').textContent===expected,
@@ -104,16 +109,27 @@ export async function checkProductionPurchases(browser) {
 
   async function prepare(pack,orderId) {
     const before=count('checkout');
+    await agree();
     await twice(confirm);
     await launch.waitFor();
     assert.equal(count('checkout'),before+1);
     assert.deepEqual(last('checkout'),{action:'checkout',expectedUser:buyer,
-      confirmation:{...pack,orderId,confirmed:true}});
+      confirmation:{...pack,orderId,confirmed:true,termsVersion:terms.version,earlySupply:true,cancelRight:true}});
     assert.equal(await launch.getAttribute('href'),hosted);
     assert.equal(await launch.getAttribute('target'),'_blank');
     assert.match(await launch.getAttribute('rel'),/noopener/);
     assert.match(await launch.getAttribute('rel'),/noreferrer/);
     await fits();
+  }
+  async function agree() {
+    await confirm.waitFor();
+    assert.ok(await confirm.isDisabled());
+    // These checks also run on every retry and on a resumed order.
+    assert.equal(await dialog.locator('input[type=checkbox]:checked').count(),0);
+    await supply.check();
+    assert.ok(await confirm.isDisabled());
+    await rights.check();
+    assert.ok(await confirm.isEnabled());
   }
 
   try {
@@ -155,7 +171,7 @@ export async function checkProductionPurchases(browser) {
       calls.push(body);
       switch (body.action) {
         case 'availability': return {data:availability};
-        case 'quote': return {data:{...packs.find(p=>p.pack===body.pack),orderId:body.orderId,...quotePatch}};
+        case 'quote': return {data:{...packs.find(p=>p.pack===body.pack),orderId:body.orderId,terms,...quotePatch}};
         case 'checkout':
           if (pendingCheckout) await pendingCheckout;
           if (checkoutPatch?.lost) return {error:{status:504}};
@@ -208,6 +224,29 @@ export async function checkProductionPurchases(browser) {
     const detail=await dialog.locator('h4:focus').evaluate(h=>h.getAttribute('aria-describedby')
       .split(' ').map(id=>document.getElementById(id).textContent).join(' '));
     assert.match(detail,/Review purchase.*£0\.99.*One-time purchase/);
+    const previous=calls.length;
+    await page.evaluate(()=>document.body.classList.add('scanborn-large-text'));
+    const read=dialog.locator('details');
+    await read.locator('summary').click();
+    assert.equal(await read.locator('p').textContent(),terms.text);
+    assert.equal(await read.locator('iframe').count(),0);
+    assert.ok((await dialog.innerText()).includes('random rewards'));
+    assert.equal(await dialog.getByRole('checkbox',{name:terms.earlySupply}).count(),1);
+    assert.equal(await dialog.getByRole('checkbox',{name:terms.cancelRight}).count(),1);
+    await fits();
+    await read.locator('summary').click();
+    assert.ok(await confirm.isDisabled());
+    await twice(confirm);
+    await rights.press('Space');
+    assert.ok(await confirm.isDisabled());
+    await twice(confirm);
+    await supply.press('Space');
+    assert.ok(await confirm.isEnabled());
+    await rights.press('Space');
+    assert.ok(await confirm.isDisabled());
+    await twice(confirm);
+    assert.equal(calls.length,previous);
+    await page.evaluate(()=>document.body.classList.remove('scanborn-large-text'));
     await action('back').click();
     await dialog.waitFor({state:'detached'});
     assert.ok(await packButton('st_100').evaluate(b=>b.matches(':focus')));
@@ -306,6 +345,7 @@ export async function checkProductionPurchases(browser) {
     for (checkoutPatch of [{lost:true},{orderId:randomUUID()},{testMode:true},
       {url:hosted.replace('cs_live_','cs_test_')},{url:hosted.replace('.com/','.com.example/')},
       {url:'blob:'+hosted},{url:hosted.replace('https://','https://name@')}]) {
+      await agree();
       await confirm.click();
       await action('retry').waitFor();
       assert.equal(await launch.count(),0);
@@ -335,6 +375,7 @@ export async function checkProductionPurchases(browser) {
       await summary.click();
       await choose(packs[1]);
       checkoutPatch={error};
+      await agree();
       await confirm.click();
       await state(error);
       if (error==='disabled') assert.equal(await sales.locator('button,a').count(),0);
@@ -346,12 +387,15 @@ export async function checkProductionPurchases(browser) {
 
     await mount();
     await summary.click();
-    quotePatch={pence:1};
-    await packButton('st_7000').click();
-    await action('retry').waitFor();
-    assert.equal(await confirm.count(),0);
-    assert.equal(await launch.count(),0);
-    await close();
+    for (quotePatch of [{pence:1},{terms:null},{terms:{...terms,version:'UK-00'}},
+      {terms:{...terms,text:' '}},{terms:{...terms,cancelRight:''}},
+      {terms:{...terms,earlySupply:terms.cancelRight}}]) {
+      await packButton('st_7000').click();
+      await action('retry').waitFor();
+      assert.equal(await confirm.count(),0);
+      assert.equal(await launch.count(),0);
+      await close();
+    }
     quotePatch=null;
 
     // A delayed reply must never reveal another buyer's link after sign-out.
@@ -360,6 +404,7 @@ export async function checkProductionPurchases(browser) {
     await choose(packs[4]);
     let release;
     pendingCheckout=new Promise(resolve=>{release=resolve;});
+    await agree();
     await confirm.click();
     await page.waitForFunction(()=>window.lastInvocation==='checkout');
     await page.evaluate(()=>window.shop.disconnect());

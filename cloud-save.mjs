@@ -315,6 +315,8 @@ export function cloudTransport(client, bindToken) {
           const {data,error} = await request.rpc("scanborn_purchase_history",
             {p_expected_user:userId,p_before:before,p_order:order});
           if (error) throw error;
+          // Do not expose private documents if the account changed in flight.
+          await verify(userId);
           return data;
         },
         async request(order) {
@@ -323,6 +325,17 @@ export function cloudTransport(client, bindToken) {
           const {data,error} = await request.rpc("scanborn_request_payment_check",
             {p_expected_user:userId,p_order:order});
           if (error || typeof data !== "boolean") throw Error("Request unavailable");
+          return data;
+        },
+        async requestRefund(order,reason) {
+          if (location.origin!=="https://scanbornmonsters.com" || window.top!==window.self ||
+              !shopUUID(order) || !["cancel","duplicate","unauthorised","faulty","other"].includes(reason))
+            throw Error("Invalid refund request");
+          const request=await verify(userId);
+          const {data,error}=await request.rpc("scanborn_request_refund",
+            {p_expected_user:userId,p_order:order,p_reason:reason});
+          if (error) throw Error("Refund request unavailable");
+          await verify(userId);
           return data;
         },
         async purchase(body) {
@@ -337,6 +350,7 @@ export function cloudTransport(client, bindToken) {
               ? data.error : "unavailable";
             throw Object.assign(Error("Checkout unavailable"),{code});
           }
+          await verify(userId);
           return data;
         },
         async sandbox(body) {

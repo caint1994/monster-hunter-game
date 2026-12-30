@@ -8,6 +8,15 @@ const titles = {
   held:"On hold", lost:"Chargeback", review:"Under review"
 };
 const testTitles = {pending:"Pending",paid:"Delivered",cancelled:"Cancelled",expired:"Expired",failed:"Failed"};
+const refundReasons={
+  cancel:"I want to cancel this purchase",
+  duplicate:"I was charged twice",
+  unauthorised:"I didn’t authorise this payment",
+  faulty:"Content is faulty or different from its description",
+  other:"Another issue"
+};
+const refundStages={requested:"Refund request received",reviewing:"Refund request under review",closed:"Refund request closed"};
+const validRefund=r => typeof r?.status==="string" && Object.hasOwn(refundStages,r.status) && validTime(r.requestedAt);
 const uuid = id => typeof id==="string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id);
 const validTime = t => typeof t==="string" && Number.isFinite(Date.parse(t));
 const count = n => Number.isSafeInteger(n) && n>=0;
@@ -165,6 +174,22 @@ function valueRow(label,value) {
   row.append(node("span",label),node("strong",value));
   return row;
 }
+function paymentHelp() {
+  const help=node("details",null,"sp-purchase-help");
+  help.append(node("summary","Payment help or missing receipt"),
+    node("p","For cancellations, refunds or other problems, email scanbornmonsters@gmail.com privately. You can still contact us without a receipt. A clear cancellation message is enough."),
+    node("p","Include the approximate time, amount and game reference if available. Never send a password, code, card details, payment link or ID."),
+    node("p","For an unauthorised payment, contact your card provider immediately too."));
+  return help;
+}
+function choice(type,label) {
+  const option=node("label",null,"sp-choice");
+  const input=node("input");
+  input.type=type;
+  input.autocomplete="off";
+  option.append(input,node("span",label));
+  return option;
+}
 
 // Installed only after a positive, account-scoped availability response.
 export function offerPacks(details,start) {
@@ -218,12 +243,17 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   panel.append(dialog);
   let alive=true, busy=false, sandbox=false;
   let access=false, waiting=null, returning=null, ageReturn=false;
+  function clearDownload() {
+    const link=body.querySelector("a[data-action=save-confirmation]");
+    if (link) URL.revokeObjectURL(link.href);
+  }
   function dispose() {
     if (!alive) return;
     alive=false;
     document.removeEventListener("visibilitychange",onReturn);
     window.removeEventListener("focus",onReturn);
     window.removeEventListener("pagehide",dispose);
+    clearDownload();
     if (dialog.open) dialog.close();
     dialog.replaceChildren();
     dialog.remove();
@@ -243,6 +273,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   dialog.showModal();
 
   function render(...elements) {
+    clearDownload();
     body.replaceChildren(...elements);
     body.scrollTop=0;
     if (!elements.length) return;
@@ -290,7 +321,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       status.textContent=denied ? "Access unavailable. Check your account." :
         "Couldn’t verify this request. Check your connection and try again.";
       render(denied ? button("back","Game receipts",()=>gamePage()) :
-        button("retry",retryLabel,retry,"sp-primary"));
+        button("retry",retryLabel,retry,"sp-primary"),...(sandbox?[]:[paymentHelp()]));
     } finally {
       if (alive) {
         busy=game.disabled=test.disabled=false;
@@ -333,6 +364,70 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     card.append(valueRow(sandbox?"Test price":"Pack price",price(pack.pence)));
     return card;
   }
+  // The file is the server's original snapshot, never a reconstruction from
+  // today's terms or the order's changing refund and dispute totals.
+  function confirmationFile(o) {
+    const file=new Blob([o.confirmation],{type:"text/plain;charset=utf-8"});
+    const link=node("a","Save confirmation (.txt)","sp-file");
+    link.href=URL.createObjectURL(file);
+    link.download="Scanborn-confirmation.txt";
+    link.dataset.action="save-confirmation";
+    link.onclick=e=>{
+      if (!alive || sandbox || !allowed() || !link.isConnected) e.preventDefault();
+    };
+    return link;
+  }
+  function refundOptions(o) {
+    const reasons=node("fieldset",null,"sp-options");
+    reasons.append(node("legend","Choose one reason"));
+    const review=button("review-refund","Review request",null,"sp-primary");
+    review.disabled=true;
+    for (const [value,label] of Object.entries(refundReasons)) {
+      const option=choice("radio",label);
+      const input=option.querySelector("input");
+      input.name="refund-reason";
+      input.value=value;
+      input.onchange=()=>{ review.disabled=false; };
+      reasons.append(option);
+    }
+    review.onclick=()=>{
+      const reason=reasons.querySelector("input:checked")?.value;
+      if (!alive || busy || sandbox || !review.isConnected || !Object.hasOwn(refundReasons,reason)) return;
+      const send=button("send-refund",reason==="cancel"?"Send cancellation request":"Send refund request",()=>{
+        if (send.isConnected && allowed() && !sandbox) void sendRefund(o,reason);
+      },"sp-primary");
+      const items=[node("h4","Review your request"),receipt(o),reference(o),
+        node("p",refundReasons[reason],"sp-warning")];
+      if (reason==="unauthorised") items.push(node("p","Contact your card provider immediately too."));
+      render(...items,node("p","Send this order and reason privately to Scanborn for review. Sending won’t refund your card or change your tokens."),
+        send,button("change-reason","Change reason",()=>refundOptions(o)),
+        button("back","Back without sending",()=>gameReceipt(o)),paymentHelp());
+    };
+    render(node("h4","Request a refund"),receipt(o),node("p","Nothing is sent until you review and confirm."),
+      reasons,review,button("back","Back to receipt",()=>gameReceipt(o)),paymentHelp());
+  }
+  function sendRefund(o,reason) {
+    const check=()=>gamePage(null,o.orderId);
+    return run("Sending your private request…",async()=>{
+      const result=await api.requestRefund(o.orderId,reason);
+      if (!alive) return;
+      if (result===null) {
+        render(node("h4","Request unavailable here"),
+          node("p","Check your receipt or contact Scanborn privately for help."),paymentHelp(),
+          button("check","Check receipt",check));
+        return;
+      }
+      ensure(validRefund(result));
+      // A concurrent payment change may also have affected the receipt.
+      // If either reply is lost, the only retry is a read.
+      const page=await api.history(null,o.orderId);
+      if (!alive) return;
+      const item=page?.orders?.[0];
+      ensure(validPage(page?.orders,false) && page.orders.length===1 && item.orderId===o.orderId &&
+        item.pack===o.pack && validRefund(item.refundRequest));
+      gameReceipt(item);
+    },check,"Recheck receipt");
+  }
   function gameReceipt(o) {
     title.textContent="Purchases";
     const pack=packs.get(o.pack);
@@ -357,10 +452,24 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     if (o.status==="pending" && !o.requested) {
       controls.push(button("recover","Request payment check",()=>gamePage(null,o.orderId,true),"sp-primary"));
     }
+    if (allowed() && (o.creditedAt || o.paymentReview || o.status==="refunded") &&
+        typeof o.confirmation==="string" && o.confirmation.split("\n")[1]==="Reference "+o.orderId) {
+      controls.push(confirmationFile(o),node("p","This file includes your private order reference. Save it on a device you trust.","sp-note"));
+    }
+    if (validRefund(o.refundRequest)) {
+      const {status,requestedAt}=o.refundRequest;
+      const request=node("div",null,"sp-request");
+      request.append(node("strong",refundStages[status]),
+        node("p","Sent "+formatDate.format(new Date(requestedAt))+". Check your receipt for any money refunded. Contact us privately with questions."));
+      controls.push(request);
+    } else if (o.refundRequest==null && allowed() && typeof api.requestRefund==="function" &&
+        o.creditedAt && !o.review && o.refundedPence<o.pence && ["delivered","partial"].includes(o.status)) {
+      controls.push(button("refund","Request a refund",()=>refundOptions(o)));
+    }
     const tracked=o.status==="pending" && !o.paymentReview && (salesEnabled || pendingOrders.get(o.pack)===o.orderId);
     render(card,node("p",copy[o.status]),...controls,button("check","Check status",()=>tracked ?
       orderStatus({orderId:o.orderId,pack:o.pack}) : gamePage(null,o.orderId)),
-      reference(o),button("back","All purchases",()=>gamePage()));
+      reference(o),paymentHelp(),button("back","All purchases",()=>gamePage()));
   }
   function gamePage(before=null,id=null,ask=false) {
     if (busy || !alive) return;
@@ -392,7 +501,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       if (page.next) items.push(button("older","Older purchases",()=>gamePage(page.next)));
       if (before) items.push(button("latest","Latest purchases",()=>gamePage()));
       items.push(node("p",(salesEnabled?"":"Real-money sales are disabled. ")+
-        "Select a pending order to request a payment check.","sp-note"));
+        "Select a pending order to request a payment check.","sp-note"),paymentHelp());
       render(...items);
     },()=>gamePage(before,id),ask?"Recheck receipt":"Try again");
   }
@@ -625,6 +734,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       actions.push(checkButton(request));
     }
     if (open) actions.push(cancelButton(request));
+    if (stage==="review") actions.push(button("view-receipt","View game receipt",()=>gamePage(null,orderId)));
     if (stage==="awaiting") actions.push(button("recover","Request payment check",()=>gamePage(null,orderId,true)));
     render(orderCard(request,stage==="awaiting"?"pending":stage,label),node("p",detail),...actions,
       reference(request),button("back","Back to shop",dispose));
@@ -655,10 +765,34 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
       const pack=packs.get(request.pack);
       ensure(quote?.orderId===request.orderId && quote.pack===pack.id && quote.units===pack.units &&
         quote.pence===pack.pence && quote.currency==="gbp");
-      const confirmation={...request,units:quote.units,pence:quote.pence,currency:quote.currency,confirmed:true};
+      const terms=quote.terms;
+      ensure(terms?.version==="UK-01" && [terms.text,terms.earlySupply,terms.cancelRight].every(
+        s=>typeof s==="string" && s.trim().length>0) && terms.earlySupply!==terms.cancelRight);
+      const read=node("details",null,"sp-purchase-help");
+      read.append(node("summary","Purchase terms · "+terms.version),node("p",terms.text,"sp-terms"));
+      // Every quote, including a resumed order, gets fresh, unticked choices.
+      // The two declarations are separate from agreeing to an age check.
+      const options=node("fieldset",null,"sp-options");
+      options.append(node("legend","Delivery and cancellation"));
+      const inputs=[["early-supply",terms.earlySupply],["cancel-right",terms.cancelRight]].map(([action,label])=>{
+        const option=choice("checkbox",label);
+        const input=option.querySelector("input");
+        input.dataset.action=action;
+        options.append(option);
+        return input;
+      });
+      const agreed=()=>inputs.every(input=>input.checked);
+      const confirm=button("confirm-order","Confirm "+price(pack.pence)+" and continue",()=>{
+        if (!confirm.isConnected || !agreed()) return;
+        void checkout({...request,units:quote.units,pence:quote.pence,currency:quote.currency,confirmed:true,
+          termsVersion:terms.version,earlySupply:true,cancelRight:true});
+      },"sp-primary");
+      confirm.disabled=true;
+      for (const input of inputs) input.onchange=()=>{ confirm.disabled=!agreed(); };
       render(orderCard(request,"quote","Review purchase"),
         node("p","One-time purchase for this account. You’ll pay in GBP on Stripe. Tokens arrive after payment verification."),
-        button("confirm-order","Confirm "+price(pack.pence)+" and continue",()=>checkout(confirmation),"sp-primary"),
+        node("p","Scanner energy can give random rewards. Energy also returns for free.","sp-note"),
+        read,options,node("p","Tick both boxes for immediate delivery or go back without paying. Your rights if something goes wrong still apply.","sp-note"),confirm,
         button("back","Back to shop",dispose));
     });
   }

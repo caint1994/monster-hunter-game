@@ -13,6 +13,8 @@ const expired = {...pending,orderId:randomUUID(),status:'expired'};
 const earlyRefund={...pending,orderId:randomUUID(),status:'refunded',refundedPence:99};
 const older = {...pending,orderId:randomUUID(),creditedAt:createdAt,status:'refunded',removed:100,refundedPence:99};
 const hosted = 'https://checkout.stripe.com/c/pay/cs_test_fixture#example';
+const confirmation=id=>'SCANBORN · ORDER CONFIRMATION · TEST ONLY\nReference '+id+
+  '\n100 ST · GBP £0.99\nChoices agreed\nOriginal terms for this test receipt.';
 
 // Mount the real market, wallet, purchase UI and styles. No account, payment,
 // CDN or navigation request can leave this isolated browser context.
@@ -25,6 +27,8 @@ export async function checkPurchases(browser) {
   const errors = [], requests = [], attempts = [], external = [];
   let inHistory = true, allowed = false, requested = false, delivered = false, testOrder = null, url = hosted, delay;
   let paymentReview=false, loseCheckReply=false;
+  const refundCalls=[];
+  let refundState, loseRefundReply=false, noLongerEligible=false, refundDelay, receiptPatch;
   const dialog = page.locator('#stPurchasesDialog');
   const open = page.locator('#stPurchases');
   const action = name => dialog.locator('[data-action="'+name+'"]');
@@ -55,7 +59,21 @@ export async function checkPurchases(browser) {
     await page.exposeFunction('getReceipts',(before,order)=>{
       const first=delivered?{...pending,status:'delivered',creditedAt:createdAt}:{...pending,requested,...(paymentReview?{paymentReview:true}:{})};
       const orders=order ? [first,older,expired,earlyRefund].filter(o=>o.orderId===order) : before?[older,expired,earlyRefund]:[first];
+      if (order===earlyRefund.orderId) return {orders:[{...earlyRefund,confirmation:confirmation(order)}],next:null};
+      if (order===pending.orderId) {
+        if (delivered || paymentReview) first.confirmation=confirmation(order);
+        if (refundState) first.refundRequest=refundState;
+        Object.assign(first,receiptPatch);
+      }
       return {orders,next:before || order ? null : first.orderId};
+    });
+    await page.exposeFunction('requestRefund',async (...args)=>{
+      refundCalls.push(args);
+      if (noLongerEligible) return null;
+      refundState={status:'requested',requestedAt:createdAt};
+      if (refundDelay) await refundDelay;
+      if (loseRefundReply) throw Error('Lost reply after recording the request');
+      return refundState;
     });
     await page.exposeFunction('requestCheck',id=>{
       requests.push(id);
@@ -108,7 +126,7 @@ export async function checkPurchases(browser) {
         window.signIn=()=>window.shop.connect({
           read:async()=>({balance:window.gameBalance??75,version:2,history:[],shards:0,feathers:0,rewards:[],shardRewards:[],
             owned:[],equipped:{},club:null,serverTime:new Date().toISOString()}),
-          purchases:{...limits,history:window.getReceipts,request:window.requestCheck,async sandbox(body) {
+          purchases:{...limits,history:window.getReceipts,request:window.requestCheck,requestRefund:window.requestRefund,async sandbox(body) {
             if (body.action==='checkout') window.preparing=true;
             const response=await window.testWallet(body);
             if (body.action==='checkout') window.preparing=false;
@@ -126,6 +144,12 @@ export async function checkPurchases(browser) {
     }
 
     await mount();
+    const help=dialog.locator('.sp-purchase-help');
+    await help.locator('summary').click();
+    assert.match(await help.innerText(),/scanbornmonsters@gmail\.com/);
+    assert.match(await help.innerText(),/without a receipt/);
+    assert.equal(await help.locator('form,a,input,textarea').count(),0);
+    await help.locator('summary').click();
     // Exercise the real transport independently of the mock panel above.
     // A stale panel cannot use a different account's current session.
     const calls=await page.evaluate(async({id,order})=>{
@@ -143,17 +167,20 @@ export async function checkPurchases(browser) {
       const api=transport.purchaseAccess(id);
       await api.history(null,order);
       await api.request(order);
+      await api.requestRefund(order,'duplicate');
       await api.sandbox({action:'wallet'});
       const limits={dailyPence:99,monthlyPence:null,hourlyOrders:2,version:5};
       await api.limits();
       await api.saveLimits(limits);
       const rejects=async fn=>{try{await fn();return false;}catch{return true;}};
-      const blocked=[await rejects(()=>api.sandbox({action:'grant'}))];
+      const blocked=[await rejects(()=>api.sandbox({action:'grant'})),
+        await rejects(()=>api.requestRefund(order,'private free text')),
+        await rejects(()=>api.requestRefund('invalid order','other'))];
       for (const dailyPence of [0,-1,2.5,2147483648,undefined,'99']) {
         blocked.push(await rejects(()=>api.saveLimits({...limits,dailyPence})));
       }
       account=crypto.randomUUID();
-      for (const fn of [()=>api.history(),()=>api.request(order),()=>api.sandbox({action:'wallet'}),
+      for (const fn of [()=>api.history(),()=>api.request(order),()=>api.requestRefund(order,'other'),()=>api.sandbox({action:'wallet'}),
         ()=>api.limits(),()=>api.saveLimits(limits)]) {
         blocked.push(await rejects(fn));
       }
@@ -162,11 +189,28 @@ export async function checkPurchases(browser) {
     assert.deepEqual(calls,{calls:[
       ['fixture','scanborn_purchase_history',{p_expected_user:older.orderId,p_before:null,p_order:pending.orderId}],
       ['fixture','scanborn_request_payment_check',{p_expected_user:older.orderId,p_order:pending.orderId}],
+      ['fixture','scanborn_request_refund',{p_expected_user:older.orderId,p_order:pending.orderId,p_reason:'duplicate'}],
       ['fixture','scanborn-stripe-test',{body:{action:'wallet'}}],
       ['fixture','scanborn_purchase_limits',{p_expected_user:older.orderId}],
       ['fixture','scanborn_set_purchase_limits',{p_expected_user:older.orderId,p_version:5,p_daily_pence:99,
         p_monthly_pence:null,p_hourly_orders:2}]
-    ],blocked:Array(12).fill(true)});
+    ],blocked:Array(15).fill(true)});
+    // A valid call can still return after another account has signed in.
+    assert.deepEqual(await page.evaluate(async({id,order})=>{
+      const {cloudTransport}=await import('/cloud-save.mjs');
+      let active=id;
+      const auth={getSession:async()=>({data:{session:{access_token:'fixture'}}}),
+        getUser:async()=>({data:{user:{id:active,email_confirmed_at:'now'}}})};
+      const change=async()=>{active=crypto.randomUUID();return {data:{private:true}};};
+      const api=cloudTransport({auth},()=>({rpc:change,functions:{invoke:change}})).purchaseAccess(id);
+      const results=[];
+      for (const call of [()=>api.history(),()=>api.history(null,order),()=>api.requestRefund(order,'other'),
+          ()=>api.purchase({action:'status',orderId:order})]) {
+        active=id;
+        try {await call();results.push('leak');} catch {results.push(active!==id);}
+      }
+      return results;
+    },{id:older.orderId,order:pending.orderId}),[true,true,true,true]);
     assert.equal(await action('test-tab').isVisible(),false);
     assert.equal(await page.evaluate(()=>window.limitReads),0);
     await action('limits').click();
@@ -284,12 +328,16 @@ export async function checkPurchases(browser) {
     await row(earlyRefund.orderId).click();
     await dialog.getByText(/full pack price was refunded/).waitFor();
     assert.equal(await action('recover').count(),0);
+    assert.equal(await action('refund').count(),0);
+    assert.ok(await action('save-confirmation').isVisible());
     assert.equal(await dialog.getByText(/deducted or held/i).count(),0);
     await action('back').click();
     await action('older').click();
     await row(expired.orderId).click();
     await dialog.getByText(/expired without payment/).waitFor();
     assert.equal(await action('recover').count(),0);
+    assert.equal(await action('save-confirmation').count(),0);
+    assert.equal(await action('refund').count(),0);
     assert.equal(await page.locator('#stBalance').innerText(),'75 ST');
     await fits();
     await action('close').click();
@@ -298,6 +346,8 @@ export async function checkPurchases(browser) {
     assert.match(await row(pending.orderId).innerText(),/Under review/);
     await row(pending.orderId).click();
     await dialog.getByText(/don’t need to pay again/).waitFor();
+    assert.ok(await action('save-confirmation').isVisible());
+    assert.equal(await action('refund').count(),0);
     paymentReview=false;
     await twice(action('recover'));
     await page.waitForFunction(()=>/requested|queued|checking|submitted/i.test(document.getElementById('stPurchasesDialog').innerText));
@@ -311,6 +361,110 @@ export async function checkPurchases(browser) {
     await dialog.locator('[data-state="delivered"]').waitFor();
     await page.waitForFunction(()=>document.getElementById('stBalance').textContent==='175 ST');
     assert.equal(await action('recover').count(),0);
+
+    // Paused sales still permit a private copy of the original order and a
+    // request for review. Neither action belongs to the sandbox.
+    await page.setViewportSize({width:320,height:568});
+    const download=action('save-confirmation');
+    const blobURL=await download.getAttribute('href');
+    assert.ok(blobURL.startsWith('blob:'));
+    const [file]=await Promise.all([page.waitForEvent('download'),download.click()]);
+    assert.equal(file.suggestedFilename(),'Scanborn-confirmation.txt');
+    assert.equal(await readFile(await file.path(),'utf8'),confirmation(pending.orderId));
+    await file.delete();
+    await page.evaluate(()=>{
+      const revoke=URL.revokeObjectURL.bind(URL);
+      window.revoked=[];
+      URL.revokeObjectURL=url=>{window.revoked.push(url);revoke(url)};
+      document.body.classList.add('scanborn-large-text');
+    });
+    await fits();
+    await action('refund').click();
+    assert.ok(await page.evaluate(url=>window.revoked.includes(url),blobURL));
+    assert.ok(await action('review-refund').isDisabled());
+    assert.equal(await dialog.locator('input:checked,textarea,input[type=text],input[type=file]').count(),0);
+    const reason=value=>dialog.locator('input[name="refund-reason"][value="'+value+'"]');
+    assert.equal(await dialog.getByRole('radio').count(),5);
+    await fits();
+    await reason('unauthorised').check();
+    await action('review-refund').click();
+    await dialog.getByText(/Contact your card provider immediately too\./,{exact:true}).first().waitFor();
+    await fits();
+    await action('change-reason').click();
+    assert.ok(await action('review-refund').isDisabled());
+    await reason('duplicate').check();
+    await action('review-refund').click();
+    await action('back').click();
+    assert.deepEqual(refundCalls,[]);
+    await action('refund').click();
+    await reason('cancel').check();
+    await action('review-refund').click();
+    assert.match(await action('send-refund').innerText(),/cancellation/i);
+    await twice(action('send-refund'));
+    await dialog.getByText('Refund request received').waitFor();
+    assert.deepEqual(refundCalls,[[pending.orderId,'cancel']]);
+    assert.equal(await action('refund').count(),0);
+    assert.equal(await page.locator('#stBalance').innerText(),'175 ST');
+    await fits();
+    await page.evaluate(()=>document.body.classList.remove('scanborn-large-text'));
+    for (const [status,label] of [['reviewing','Refund request under review'],['closed','Refund request closed']]) {
+      refundState.status=status;
+      await action('check').click();
+      await dialog.getByText(label).waitFor();
+      assert.equal(await action('refund').count(),0);
+    }
+    // An older, mismatched or disputed receipt never offers an unrelated
+    // confirmation and never provides an ineligible refund path.
+    refundState=null;
+    for (const status of ['held','review','lost','refunded']) {
+      receiptPatch={status,removed:100,refundedPence:status==='refunded'?99:0,confirmation:confirmation(older.orderId)};
+      await action('check').click();
+      await dialog.locator('[data-state="'+status+'"]').waitFor();
+      assert.equal(await download.count(),0);
+      assert.equal(await action('refund').count(),0);
+      assert.ok(await help.isVisible());
+    }
+    receiptPatch={status:'partial',removed:10,refundedPence:10};
+    await action('check').click();
+    await action('refund').click();
+    await reason('faulty').check();
+    await action('review-refund').click();
+    noLongerEligible=true;
+    await twice(action('send-refund'));
+    await dialog.getByText('Request unavailable here').waitFor();
+    assert.ok(await help.isVisible());
+    assert.equal(await action('refund').count(),0);
+    noLongerEligible=false;
+    await action('check').click();
+    await action('refund').click();
+    await reason('other').check();
+    await action('review-refund').click();
+    loseRefundReply=true;
+    await twice(action('send-refund'));
+    assert.equal(await action('retry').textContent(),'Recheck receipt');
+    await twice(action('retry'));
+    await dialog.getByText('Refund request received').waitFor();
+    assert.deepEqual(refundCalls,['cancel','faulty','other'].map(reason=>[pending.orderId,reason]));
+    assert.equal(await action('refund').count(),0);
+    assert.equal(await page.locator('#stBalance').innerText(),'175 ST');
+    // A reply arriving after sign-out must never reveal a case or private copy.
+    refundState=receiptPatch=null;
+    loseRefundReply=false;
+    await action('check').click();
+    await action('refund').click();
+    await reason('duplicate').check();
+    await action('review-refund').click();
+    let finish;
+    refundDelay=new Promise(resolve=>{finish=resolve;});
+    await action('send-refund').click();
+    await dialog.getByText(/sending your private request/i).waitFor();
+    await page.evaluate(()=>window.shop.disconnect());
+    finish();
+    await dialog.waitFor({state:'detached'});
+    assert.equal(await download.count(),0);
+    assert.deepEqual(attempts,[]);
+    refundState=null;
+    await page.setViewportSize({width:375,height:667});
 
     delivered=false;
     // A queued request can lose its reply. Recheck the same receipt with a
@@ -383,6 +537,8 @@ export async function checkPurchases(browser) {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await dialog.locator('[data-state="paid"]').waitFor();
+    assert.equal(await action('refund').count(),0);
+    assert.equal(await download.count(),0);
     assert.doesNotMatch(await dialog.innerText(),/Invalid Date|29 Dec 2026/);
     inHistory=true;
     assert.equal(await page.locator('#stBalance').innerText(),'75 ST');

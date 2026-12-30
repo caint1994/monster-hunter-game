@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 // Each case uses the disposable database, signed events and the in-memory
 // Stripe client. Observe the account wallet through the game's normal RPCs.
 export async function checkAdjustments({check,owner,ids,rpc,wallet,open,pay,event,a,b,
-                                        refund,dispute,notify,enabled,sign}) {
+                                        refund,dispute,notify,enabled,sign,first,issuerA}) {
   async function purchase(units=100, user='alice') {
     const s = pay(await open(user,'st_'+units));
     await a.receive(...event(s));
@@ -186,6 +186,151 @@ export async function checkAdjustments({check,owner,ids,rpc,wallet,open,pay,even
     await verify(s,0);
     await balance(200,4);
     assert.equal(Number(await rpc('alice','scanborn_radiant_stones',[ids.alice])),1);
+  });
+
+  const spend=(item,version,id=randomUUID())=>
+    rpc('alice','scanborn_shop_action',[ids.alice,'spend',item,id,version,null]);
+  async function earn(version) {
+    await rpc('alice','scanborn_shop_wallet',[ids.alice]);
+    await owner.query(`update private.seeker_checkins
+      set last_day=(statement_timestamp() at time zone 'UTC')::date-1,streak=6 where user_id=$1`,[ids.alice]);
+    await rpc('alice','scanborn_shop_wallet',[ids.alice]);
+    assert.equal((await rpc('alice','scanborn_shop_action',
+      [ids.alice,'claim','streak',randomUUID(),version,null])).status,'claimed');
+  }
+  const allocations=async()=> (await owner.query(`select s.order_id,p.units from scanborn_payments.paid_spends p
+    join scanborn_payments.paid_sources s using (order_id)
+    join private.seeker_token_ledger d on d.id=p.debit_id
+    where s.user_id=$1 and d.user_id=s.user_id order by d.version,s.credit_version`,[ids.alice]))
+    .rows.map(r=>[r.order_id,r.units]);
+  const preserve=(s,r,db=owner)=>db.query('select scanborn_payments.preserve_refund($1,$2)',
+    [s.client_reference_id,r.id]);
+
+  await check('a mixed wallet spends the oldest paid ST first and each refund touches only its own pack',async()=>{
+    await earn(0);
+    const one=await purchase(),two=await purchase(550);
+    await balance(660,3);
+    const id=randomUUID();
+    const both=await Promise.all([spend('scanner_aurora',3,id),spend('scanner_aurora',3,id)]);
+    assert.deepEqual(both.map(r=>r.status).sort(),['replayed','spent']);
+    assert.deepEqual(await allocations(),[[one.client_reference_id,100],[two.client_reference_id,100]]);
+    await balance(460,4);
+    await a.receive(...updated(refund(one,99)));
+    await verify(one,100,0);
+    await balance(460,4);
+    await b.receive(...updated(refund(two,499)));
+    await verify(two,550,450);
+    await balance(10,5);
+    await a.recover({includeSettled:true});
+    await balance(10,5);
+  });
+
+  await check('late earnings stay protected when a dispute follows spending and a second pack',async()=>{
+    const one=await purchase(),two=await purchase(550);
+    assert.equal((await rpc('alice','scanborn_upgrade_bundle',
+      [ids.alice,'rare3','{}',randomUUID(),2,7])).status,'spent');
+    await earn(3);
+    await balance(635,4);
+    const d=dispute(one,99);
+    await Promise.all([a.receive(...opened(d)),b.receive(...opened(d))]);
+    await verify(one,100,75);
+    await balance(560,5);
+    assert.equal((await spend('boost',5)).status,'spent');
+    assert.deepEqual(await allocations(),[[one.client_reference_id,25],[two.client_reference_id,100]]);
+    d.status='won';
+    await b.receive(...closed(d));
+    await balance(535,7);
+    await a.receive(...updated(refund(two,499)));
+    await verify(two,550,450);
+    await balance(85,8);
+    await b.receive(...updated(refund(one,99)));
+    await verify(one,100,75);
+    await balance(10,9);
+  });
+
+  await check('a spend exceeding available paid units uses only the excess from earned ST',async()=>{
+    const s=await purchase();
+    await earn(1);
+    await a.receive(...updated(refund(s,8)));
+    await balance(102,3);
+    assert.equal((await spend('boost',3)).status,'spent');
+    assert.deepEqual(await allocations(),[[s.client_reference_id,92]]);
+    await balance(2,4);
+    await b.receive(...updated(refund(s,91)));
+    await verify(s,100,8);
+    await balance(2,4);
+  });
+
+  await check('the owner can preserve a pending price reduction without hiding the cash or other reversals',async()=>{
+    const s=await purchase(1200);
+    const r=refund(s,300,'pending');
+    await a.receive(...updated(r));
+    await preserve(s,r);
+    r.status='succeeded';
+    await b.receive(...updated(r));
+    await verify(s,0);
+    await balance(1200,1);
+    const snapshot=async()=> (await rpc('alice','scanborn_purchase_history',
+      [ids.alice,null,s.client_reference_id])).orders[0];
+    assert.equal((await snapshot()).refundedPence,300);
+    const ordinary=refund(s,3);
+    await a.receive(...updated(ordinary));
+    await verify(s,3);
+    await balance(1197,2);
+    const d=dispute(s,999);
+    await a.receive(...opened(d));
+    await balance(0,3);
+    d.status='won';
+    await b.receive(...closed(d));
+    await verify(s,3);
+    await balance(1197,4);
+    assert.equal((await snapshot()).refundedPence,303);
+  });
+
+  await check('late price reduction classification restores exactly the affected ST and survives stale retries',async()=>{
+    const s=await purchase();
+    assert.equal((await rpc('alice','scanborn_upgrade_bundle',
+      [ids.alice,'rare3','{}',randomUUID(),1,7])).status,'spent');
+    const r=refund(s,99);
+    await a.receive(...updated(r));
+    await verify(s,100,75);
+    await balance(0,3);
+    const old=(await owner.query('select payment_revision from scanborn_payments.orders where order_id=$1',
+      [s.client_reference_id])).rows[0].payment_revision;
+    await enabled(false);
+    await preserve(s,r);
+    await verify(s,0);
+    await balance(75,4);
+    const stale=await first.query(`select scanborn_payments.reconcile_checked(
+        $1,'st_100',$2,99,$3,$4,$5,$6,null,false,null) as result`,[s.client_reference_id,s.id,
+      s.payment_intent.id,s.payment_intent.latest_charge.id,old,
+      JSON.stringify([{id:r.id,kind:'refund',status:'succeeded',amount:r.amount}])]);
+    assert.equal(stale.rows[0].result,'replayed');
+    await preserve(s,r);
+    await b.receive(...updated(r));
+    await a.recover({includeSettled:true});
+    await balance(75,4);
+    assert.equal((await owner.query('select * from scanborn_payments.price_reductions')).rowCount,1);
+    assert.equal((await owner.query('select * from scanborn_payments.adjustments')).rowCount,2);
+    r.status='failed';
+    await b.receive(...updated(r));
+    await balance(75,4);
+  });
+
+  await check('refund classification requires owner privileges and verified evidence on the right order',async()=>{
+    const s=await purchase(),other=await purchase(100,'bob');
+    const success=refund(s,50),failure=refund(s,10,'failed');
+    await a.receive(...updated(success));
+    for (const db of [first,issuerA]) {
+      await assert.rejects(preserve(s,success,db),{code:'42501'});
+      await assert.rejects(db.query('select * from scanborn_payments.paid_sources'),{code:'42501'});
+      await assert.rejects(db.query('delete from scanborn_payments.paid_spends'),{code:'42501'});
+    }
+    for (const [session,r] of [[s,{id:'re_fake'}],[s,failure],[other,success]])
+      await assert.rejects(preserve(session,r),{code:'22023'});
+    await verify(s,50);
+    await balance(50,2);
+    assert.equal((await owner.query('select * from scanborn_payments.price_reductions')).rowCount,0);
   });
 
   await check('a failed adjustment insert rolls back every change and the same notification can retry',async()=>{

@@ -33,7 +33,8 @@ function validate(body) {
       const c=body.confirmation;
       if (!keys(body,[...base,'confirmation']) || !uuid(c?.orderId) || !prices.has(c.pack)) return false;
       const expected=quote(c.orderId,c.pack);
-      return keys(c,[...Object.keys(expected),'confirmed']) && c.confirmed===true &&
+      return keys(c,[...Object.keys(expected),'confirmed','termsVersion','earlySupply','cancelRight']) &&
+        c.confirmed===true && c.earlySupply===true && c.cancelRight===true && c.termsVersion==='UK-01' &&
         Object.entries(expected).every(([k,v])=>c[k]===v);
     }
     default: return false;
@@ -108,6 +109,12 @@ async function examine(stripe,ref,row,cancel) {
 
 // The release switch and the database policy must BOTH be open. Status and
 // cancellation remain usable during a pause. This role has no credit routine.
+// The Deno entry point never issues real links while the terms are a draft.
+// Existing order status and cancellation remain available during this pause.
+export function createReviewCheckout(options) {
+  return createCheckoutHandler({...options,enabled:false});
+}
+
 export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
   const issuer=createCheckoutIssuer({db,stripe});
   const view=async(user,ref)=>{
@@ -135,7 +142,7 @@ export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
     } catch { return result({error:'disabled'},401); }
     try {
       const ref=body.orderId ?? body.confirmation?.orderId ?? null;
-      const {enabled:approved,order}=await view(user,ref);
+      const {enabled:approved,order,terms}=await view(user,ref);
       if (inspecting) {
         const status=order?.state==='bound' ? await examine(stripe,ref,order,action==='cancel') :
           order?.state ?? 'unbound';
@@ -145,7 +152,11 @@ export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
       if (approved!==true) return disabled();
       const pack=body.pack ?? body.confirmation.pack;
       if (order && (order.pack!==pack || !['unbound','bound'].includes(order.state))) return unavailable();
-      if (action==='quote') return result(quote(ref,pack));
+      // No session or reservation on missing, retired or incomplete terms.
+      if (terms?.version!=='UK-01' || ![terms.text,terms.earlySupply,terms.cancelRight].every(
+        s=>typeof s==='string' && s.trim().length>0) || terms.earlySupply===terms.cancelRight) return disabled();
+      if (action==='quote') return result({...quote(ref,pack),terms});
+      if (body.confirmation.termsVersion!==terms.version) return disabled();
 
       const reserved=await issuer.reserve(user.id,ref,pack);
       check(reserved.orderId===ref && reserved.pack===pack && reserved.pence===body.confirmation.pence &&

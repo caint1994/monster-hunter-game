@@ -82,6 +82,15 @@ export async function checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,re
     const balance=n=>page.waitForFunction(s=>document.querySelector('#stBalance').textContent===s,
       n.toLocaleString('en-GB')+' ST');
     const choose=n=>page.locator('#stPacks [data-pack="st_'+n+'"]').click();
+    const consent=async()=>{
+      const button=action('confirm-order');
+      await button.waitFor();
+      assert.ok(await button.isDisabled());
+      await action('early-supply').check();
+      assert.ok(await button.isDisabled());
+      await action('cancel-right').check();
+      assert.ok(await button.isEnabled());
+    };
     const buttons=page.locator('#stPacks button[data-pack]');
     const close=async()=>{
       await action('close').click();
@@ -93,6 +102,7 @@ export async function checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,re
       const params={
         scanborn_ascension_wallet:[buyer],
         scanborn_purchase_history:[buyer,args.p_before,args.p_order],
+        scanborn_request_refund:[buyer,args.p_order,args.p_reason],
         scanborn_purchase_limits:[buyer],
         scanborn_set_purchase_limits:[buyer,args.p_version,args.p_daily_pence,args.p_monthly_pence,args.p_hourly_orders]
       };
@@ -143,6 +153,7 @@ export async function checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,re
     // An unsuccessful attempt must not consume any of the five-pack budget
     // once the signed expiry and uncaptured state have been verified.
     await choose(100);
+    await consent();
     await action('confirm-order').click();
     await action('launch').waitFor();
     const abandoned=Array.from(shop.made.values())[0].s;
@@ -163,6 +174,7 @@ export async function checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,re
       await choose(units);
       const confirm=action('confirm-order');
       assert.ok((await confirm.innerText()).includes('£'+(pence/100).toFixed(2)));
+      await consent();
       await confirm.evaluate(b=>{b.click();b.click();});
       const link=action('launch');
       const href=await link.getAttribute('href');
@@ -188,12 +200,14 @@ export async function checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,re
     assert.equal(paid.size,5);
     assert.deepEqual(await sandbox(),testWallet);
     await choose(100);
+    await consent();
     await action('confirm-order').click();
     await state('limit');
     await close();
     await choose(550);
     await action('confirm-order').waitFor();
     await owner.query('select scanborn_payments.revoke_adult($1)',[buyer]);
+    await consent();
     await action('confirm-order').click();
     await state('disabled');
     assert.equal(await buttons.count(),0);
@@ -202,6 +216,28 @@ export async function checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,re
     // Closing the shop or revoking age approval must not stop post-payment
     // verification. Check the 550 ST order against the unrelated test wallet.
     await enabled(false);
+    await close();
+    // The actual paused account can keep its original copy and request a
+    // private review even after losing age approval. No provider write occurs.
+    const example=paid.get(550).client_reference_id;
+    await page.locator('#stPurchases').click();
+    await dialog.locator('[data-order="'+example+'"]').click();
+    const download=action('save-confirmation');
+    await download.waitFor();
+    const contents=await download.evaluate(async a=>(await fetch(a.href)).text());
+    assert.ok(contents.includes('Reference '+example));
+    assert.ok(contents.includes('550 ST · GBP £4.99'));
+    assert.ok(contents.includes('UK-01'));
+    await action('refund').click();
+    await dialog.locator('input[name="refund-reason"][value="cancel"]').check();
+    await action('review-refund').click();
+    const send=action('send-refund');
+    assert.equal((await owner.query('select * from scanborn_payments.refund_requests')).rowCount,0);
+    await send.evaluate(b=>{b.click();b.click();});
+    await dialog.locator('.sp-request').waitFor();
+    assert.deepEqual((await owner.query('select order_id,reason from scanborn_payments.refund_requests')).rows,
+      [{order_id:example,reason:'cancel'}]);
+    assert.equal((await wallet()).balance,total);
     await close();
     const adjust=async(message,expected)=>{
       assert.deepEqual(await Promise.all([shop.hook(message),shop.hook(message,1)]),[200,200]);

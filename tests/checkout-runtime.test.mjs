@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,randomUUID} from 'node:crypto';
 import {paymentRuntime} from '../supabase/functions/_shared/checkout-runtime.mjs';
-import {createCheckoutHandler} from '../supabase/functions/scanborn-checkout/service.mjs';
+import {createCheckoutHandler,createReviewCheckout} from '../supabase/functions/scanborn-checkout/service.mjs';
 import {createWebhookHandler} from '../supabase/functions/scanborn-payments-webhook/service.mjs';
 
 const origin='https://scanbornmonsters.com';
@@ -22,10 +22,10 @@ const token=(claims={})=>'Bearer fixture.'+Buffer.from(JSON.stringify({
 })).toString('base64url')+'.fixture';
 const availability={action:'availability',expectedUser:user.id};
 const quote={...availability,action:'quote',orderId,pack:'st_550'};
-const confirmation={orderId,pack:quote.pack,units:550,currency:'gbp',pence:499,confirmed:true};
+const confirmation={orderId,pack:quote.pack,units:550,currency:'gbp',pence:499,confirmed:true,termsVersion:"UK-01",earlySupply:true,cancelRight:true};
 const checkout={...availability,action:'checkout',confirmation};
 
-function fixture({role='issuer',override={},auth,query,provider}={}) {
+function fixture({role='issuer',override={},auth,query,provider,review=false}={}) {
   const env={
     SUPABASE_URL:project,SUPABASE_ANON_KEY:anon,SCANBORN_ORDERS:'enabled',
     SCANBORN_ISSUER_DATABASE_URL:issuerDsn,SCANBORN_ISSUER_STRIPE_KEY:stripeKey,
@@ -49,7 +49,7 @@ function fixture({role='issuer',override={},auth,query,provider}={}) {
     if (provider) return provider(url,options);
     throw Error('Unexpected network request');
   };
-  const handler=role==='issuer'?createCheckoutHandler:createWebhookHandler;
+  const handler=role==='verifier'?createWebhookHandler:review?createReviewCheckout:createCheckoutHandler;
   const serve=paymentRuntime({role,handler,request,Pool,env:name=>{
     settings.push(name);
     return env[name]??'';
@@ -77,6 +77,16 @@ async function response(res,status,body) {
   assert.equal(res.headers.get('X-Content-Type-Options'),'nosniff');
   assert.deepEqual(await res.json(),body);
 }
+
+test('review entry point blocks real links even if all external switches are enabled',async()=>{
+  const f=fixture({review:true,query:()=>({rows:[{result:{enabled:true,order:null}}]})});
+  await response(await f.send(),200,{enabled:false});
+  for (const payload of [quote,checkout]) await response(await f.send(payload),200,{error:'disabled'});
+  assert.deepEqual([f.requests,f.queries],[[],[]]);
+  await response(await f.send({...availability,action:'status',orderId}),200,{orderId,status:'unbound'});
+  await response(await f.send({...availability,action:'cancel',orderId}),200,{orderId,status:'unbound'});
+  assert.equal(f.queries.length,2);
+});
 
 test('checkout stays closed without explicit enablement and valid role-specific credentials',async()=>{
   for (const flag of [undefined,'','on','1','true','Enabled']) {
