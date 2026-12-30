@@ -470,7 +470,7 @@ test('actual return guards block active battles, scanner work and save conflicts
   const begin=gameSource.indexOf('if(!lostChart && window.ScanbornLostChart)');
   const end=gameSource.indexOf('lostChart?.show(',begin);
   const ctx={lostChart:null,PUBLIC_BETA_CONTENT_LIMITS:false,gameStorage:{},reducedMotionRequested:()=>false,
-    onlineNativeActive:false,scannerRevealActive:false,scannerStarting:false,scannerBusy:false,
+    onlineNativeActive:false,scannerRevealActive:false,scannerStarting:false,scannerBusy:false,firstHuntPending:false,
     currentSection:'homeSection',currentBattle:null,battleFinished:false,battleArena:{style:{display:'block'}},
     pendingWildEncounter:false,expansion:{pendingWildBarcode:false},secureWildPending:()=>ctx.secure,
     secure:false,cloudConflict:false,deviceConflict:false,nav:[],
@@ -482,7 +482,7 @@ test('actual return guards block active battles, scanner work and save conflicts
   const bridge=frame().scanbornChart;
   bridge.ready();bridge.onLocation(()=> 'Chapter 01 · Genesis City');
   game.suspend();
-  for(const key of ['onlineNativeActive','scannerRevealActive','scannerStarting','scannerBusy',
+  for(const key of ['onlineNativeActive','scannerRevealActive','scannerStarting','scannerBusy','firstHuntPending',
     'cloudConflict','deviceConflict','pendingWildEncounter','secure']){
     ctx[key]=true;
     get('storyReturn').click();
