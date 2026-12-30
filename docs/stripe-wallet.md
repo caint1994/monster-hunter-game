@@ -1,4 +1,4 @@
-# Seeker Token purchases · Phases 3A–4B
+# Seeker Token purchases · Phases 3A–4C
 
 **Review only. Real-money sales stay disabled.** This branch adds the checkout and webhook code. It does not deploy either service, create login roles, provision secrets, approve buyers, connect an age provider or open the shop. The existing Stripe sandbox has a separate endpoint, orders and balance. Test tokens cannot enter the game wallet.
 
@@ -77,7 +77,7 @@ Reference material for operators includes [Radar risk evaluations](https://docs.
 
 ## Isolated verification
 
-Run from the repository root with Node 22 or newer.
+Run from the repository root with Node 22 or newer. The database suite includes the [Phase 4C mobile rehearsal](age-check-review.md#repeatable-isolated-rehearsal).
 
 ```sh
 npm ci --prefix tests/gifting --no-audit --no-fund

@@ -106,7 +106,7 @@
     const supplies = document.getElementById("marketSupplies");
     const purchases = el("Purchases");
     const packs = el("Packs");
-    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-adult1");
+    const purchaseModule = () => import("./seeker-purchases.mjs?v=20261230-adult2");
     let receipts = null, opening = 0, loading = false;
     let saleCheck = 0, checked = false, restorePreview = null;
     let pendingOrders = new Map();

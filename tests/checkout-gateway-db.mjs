@@ -133,7 +133,8 @@ export async function checkCheckoutGateway({check,newClient,owner,ids,issuerA,is
     return {call,hook,offer,start,status,traffic,made,controls,off,other,stripe};
   };
 
-  await checkAdultGateway({check,newClient,owner,ids,issuerA,first,logins,setup,enabled,wallet,rpc});
+  await checkAdultGateway({check,newClient,owner,ids,issuerA,first,logins,setup,enabled,wallet,rpc,
+    pay,event,packs,refund,notify,dispute});
 
   await check('real checkout stays closed by default and requires a current adult login even with sales enabled',async()=>{
     const {call,offer,traffic,off}=setup();

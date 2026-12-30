@@ -3,13 +3,15 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {ageRuntime} from '../supabase/functions/scanborn-age-check/service.mjs';
+import {checkAdultCheckoutStaging} from './adult-checkout-staging.mjs';
 
 const site='https://scanbornmonsters.com';
 const auth='https://fixture.supabase.co';
 const endpoint='https://age.yoti.com/api/v1/sessions';
 const denied={code:'42501'};
 
-export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first,logins,setup,enabled,wallet,rpc}) {
+export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first,logins,setup,enabled,wallet,rpc,
+    pay,event,packs,refund,notify,dispute}) {
   const clients=await Promise.all([newClient(),newClient()]);
   try {
     await owner.query(`create role age_fixture nologin;
@@ -261,5 +263,7 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
       assert.equal((await attempts()).rowCount,0);
       assert.equal((await grants()).rowCount,0);
     });
+    await test('mobile staging covers eligibility, all packs, revocation and reversals',()=>
+      checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,review,fixture,setup,pay,event,packs,refund,notify,dispute}));
   } finally { await Promise.all(clients.map(c=>c.end())); }
 }

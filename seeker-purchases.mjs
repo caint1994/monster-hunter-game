@@ -102,7 +102,7 @@ const ageStates={
   verified:["Age verified","Purchase access also depends on the shop’s sales settings."],
   expired:["Age check expired","You’ll need a new check before buying Seeker Tokens."],
   revoked:["Approval withdrawn","Purchases are unavailable for this account."],
-  declined:["Age not verified","Purchases are unavailable for this account."],
+  declined:["Age not verified","Purchases are unavailable. You can request a review or try a new check after 24 hours."],
   cancelled:["Check cancelled","This check no longer counts towards purchase access."],
   limited:["Checks temporarily paused","Please wait before requesting another check."],
   disabled:["Age checks unavailable","Age checks are currently switched off."],
@@ -391,6 +391,20 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
         showAge(data);
       },()=>agePage());
   }
+  function ageHelp() {
+    const details=node("details",null,"sp-age-help");
+    const support=node("a","Contact Scanborn privately ↗");
+    support.href="/privacy#privateSupportEmail";
+    support.target="_blank";
+    support.rel="noopener noreferrer";
+    details.append(node("summary","Privacy and help"),
+      node("p","Age Verification provided by Yoti. To set up Digital ID, you may need to show Yoti a photo ID and take a selfie. Scanborn doesn’t receive either or your date of birth."),
+      node("p","We use a random reference to match the check to your account. We record attempts and the result to manage purchase access. Approval lasts up to 90 days. Expiry doesn’t delete the record."),
+      node("p","Yoti normally keeps check results for six months. You can ask about earlier deletion."),
+      node("p","Can’t use Digital ID or think the result is wrong? Ask Scanborn to review it. Give the time and describe the problem. Never send ID, photos, passwords or private links."),
+      support);
+    return details;
+  }
   function showAge({status:state,until,url}) {
     const [label,note]=ageStates[state];
     const card=node("div",null,"sp-age");
@@ -409,10 +423,11 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
         if (!alive || busy || sandbox || ageReturn || !link.isConnected || !allowed()) return e.preventDefault();
         ageReturn=true;
       };
-      items.push(link);
+      items.push(node("p","Use your own Digital ID. Keep this link private.","sp-note"),link);
     } else if (pending || ["unverified","expired","cancelled","error"].includes(state)) {
-      items.push(node("p","Yoti Digital ID checks your age in a new tab. Scanborn saves the result and expiry. We don’t receive your birth date or ID document."),
-        node("p","By continuing, you agree to share your 18+ result with Scanborn. No payment is taken.","sp-note"),
+      items.push(node("p","Yoti Digital ID checks your age in a new tab. Scanborn saves your 18+ result for purchase access. We don’t receive your date of birth or ID."),
+        ageHelp(),
+        node("p","By continuing, you agree to share your result. No payment is taken.","sp-note"),
         button(pending?"age-resume":"age-start",pending?"Agree and reopen link":"Agree and start check",
           ()=>agePage("start"),"sp-primary"));
     }
@@ -421,6 +436,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
     if (state==="verified" && typeof api.limits==="function" && typeof api.saveLimits==="function") {
       items.push(button("limits","Personal limits",()=>limitsPage()));
     }
+    if (url || ["waiting","declined","limited","verified","revoked"].includes(state)) items.push(ageHelp());
     render(...items,button("back","Game receipts",()=>gamePage()));
   }
 

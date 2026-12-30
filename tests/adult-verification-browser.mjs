@@ -46,6 +46,23 @@ export async function checkAdultVerification(browser) {
     await state(status);
     assert.deepEqual(calls.at(-1),{action:'status',expectedUser:buyer});
   };
+  const help=async()=>{
+    const before=calls.length;
+    const details=dialog.locator('.sp-age-help');
+    await details.locator('summary').click();
+    const info=await details.innerText();
+    assert.match(info,/90 days/);
+    assert.match(info,/six months/);
+    assert.match(info,/review it/i);
+    assert.match(info,/Never send ID/);
+    const contact=details.locator('a');
+    assert.equal(await contact.getAttribute('href'),'/privacy#privateSupportEmail');
+    assert.equal(await contact.getAttribute('target'),'_blank');
+    assert.equal(await contact.getAttribute('rel'),'noopener noreferrer');
+    await privateView();
+    await details.locator('summary').click();
+    assert.equal(calls.length,before,'reading the notice does not start or poll a check');
+  };
 
   async function mount(origin) {
     await page.goto(origin+'/');
@@ -147,6 +164,7 @@ export async function checkAdultVerification(browser) {
     assert.match(await dialog.innerText(),/18/);
     assert.match(await dialog.innerText(),/Yoti/);
     assert.match(await dialog.innerText(),/agree/i);
+    await help();
     assert.equal(count('start'),0);
     reply=pending;
     await twice(start);
@@ -225,6 +243,7 @@ export async function checkAdultVerification(browser) {
     reply={status:'declined'};
     await action('age-check').click();
     await state('declined');
+    await help();
     assert.equal(await start.count(),0);
     assert.equal(await action('age-resume').count(),0);
     assert.equal(await launch.count(),0);

@@ -340,6 +340,10 @@
 #stPurchasesDialog .sp-age[data-age-state=verified] { background:linear-gradient(120deg,#14474d,#112c40); border-color:#338381 }
 #stPurchasesDialog .sp-age[data-age-state=verified] small { color:var(--st-mint) }
 #stPanel #stPurchasesDialog .sp-age p { color:#d9e7f9 }
+#stPanel #stPurchasesDialog .sp-age-help { border-block:1px solid var(--st-line) }
+#stPanel #stPurchasesDialog .sp-age-help summary { min-height:44px; padding:11px 1px; font-size:.88rem; color:var(--st-mint) }
+#stPanel #stPurchasesDialog .sp-age-help p { margin-bottom:9px; font-size:.82rem }
+#stPanel #stPurchasesDialog .sp-age-help a { display:flex; align-items:center; min-height:44px; color:var(--st-mint); font-weight:700; font-size:.85rem }
 #stPurchasesDialog .sp-limits { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:0 }
 #stPurchasesDialog .sp-limits>div { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:.86rem; font-weight:700 }
 #stPurchasesDialog .sp-limits input {

@@ -2,6 +2,8 @@
 
 **Review only.** The proposed provider is Yoti Digital ID. There is no provider account, key, database login, review date, automatic cleanup schedule or deployment in this change. Adult checks and real-money sales both default to off. Players can play for free without this check.
 
+See the [Phase 4C cost, privacy and staging review](age-check-review.md) before registering for a provider service.
+
 ## What a player would see
 
 In **Market → Seeker Tokens → Purchases → Age check**, a signed-in player can review what the check shares and choose whether to continue. Only an explicit agreement starts the hosted check in a separate tab. Players can cancel or return to the game to check progress. The return page discards URL parameters. It never updates the account.
@@ -14,7 +16,7 @@ An approval only records eligibility. The [checkout service](stripe-wallet.md) s
 
 | Setting | Behaviour |
 | --- | --- |
-| Attempt | One per account for 15 minutes. Only the initiating login can use the link or finish the check. A signed-in owner can cancel from another session. |
+| Attempt | One per account for 15 minutes. Only the initiating login can retrieve the link from Scanborn or claim the result. Keep the link private. A signed-in owner can cancel from another session. |
 | Repeat checks | Up to three starts per 24-hour window from the first start. A declined check pauses new checks for 24 hours. Neither rule limits purchases. |
 | Approval | Up to 90 days, ending sooner if the age-policy review expires first. A new decision requires more than one hour of review time remaining. |
 | Revocation | The owner-only `scanborn_payments.revoke_adult(uuid)` invalidates outstanding attempts and blocks automatic renewal. A late reply cannot override it. |

@@ -30,6 +30,7 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/scanborn-age-check/index.ts','supabase/functions/scanborn-age-check/service.mjs',
       'supabase/functions/_shared/adult-provider.mjs','supabase/migrations/20261230012551_adult_verification.sql',
       'docs/adult-verification.md','tests/adult-gateway-db.mjs',
+      'docs/age-check-review.md','tests/adult-checkout-staging.mjs',
       'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
       'supabase/functions/scanborn-payments-webhook/index.ts','supabase/functions/scanborn-payments-webhook/service.mjs',
       'supabase/functions/_shared/stripe-provider.mjs','supabase/functions/_shared/checkout-runtime.mjs',
@@ -58,6 +59,7 @@ export async function checkCloudflarePages(page) {
     assert.match(headers,/\/sandbox\/\*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
     assert.match(headers,/\/checkout-return\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
     assert.match(headers,/\/age-return\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
+    assert.match(read('privacy.html'),/id="privateSupportEmail" href="mailto:/);
     assert.doesNotMatch(read('seeker-purchases.mjs')+read('cloud-save.mjs')+read('age-return.js'),
       /SCANBORN_AGE_|Yoti-SDK-Id|age\.yoti\.com\/api/);
     assert.match(headers,/frame-ancestors 'none'/);
