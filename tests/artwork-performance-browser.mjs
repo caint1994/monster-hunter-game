@@ -10,7 +10,7 @@ let server,browser,origin;
 before(async()=>{
   server=createServer(async(req,res)=>{
     const path=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html";
-    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png))$/.test(path)||path.includes("..")){
+    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|assets\/animations\/[a-z]+\.js|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png))$/.test(path)||path.includes("..")){
       res.writeHead(404);res.end();return;
     }
     try{
@@ -29,7 +29,7 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-const rigs=/\/(?:emberfang|blazetail|infernodrake|cindercub|lavabastion|volcanox|tideclaw|riptalon|abyssalord|voltrix|stormvex|thundermaw|mossback|briarhorn|elderbloom|terravex|cragclaw|tremormaw|frosthorn|glacierfang|frosttitan|gravolith|bouldrake|monolithorn|zephyris|gustrel|tempestalon|luminala|prismwing|solmystra|ferravex|gearmantis)\.js(?:\?|$)/;
+const rigs=/\/(?:assets\/animations\/[a-z]+|emberfang|blazetail|infernodrake|cindercub|lavabastion|volcanox|tideclaw|riptalon|abyssalord|voltrix|stormvex|thundermaw|mossback|briarhorn|elderbloom|terravex|cragclaw|tremormaw|frosthorn|glacierfang|frosttitan|gravolith|bouldrake|monolithorn|zephyris|gustrel|tempestalon|luminala|prismwing|solmystra|ferravex|gearmantis)\.js(?:\?|$)/;
 async function fixture({failThumb=false,collectionSize=0}={}){
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
@@ -97,7 +97,7 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     assert.equal(requests.filter(x=>rigs.test(x)).length,0,"Browsing lists does not load individual rigs");
     const card=page.locator(".battle-select-card").filter({has:page.locator('img[alt="Emberfang"]')}).first();
     await card.getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
-    await page.waitForFunction(()=>[...document.scripts].some(s=>s.src.includes("/emberfang.js")));
+    await page.waitForFunction(()=>[...document.scripts].some(s=>s.src.includes("/assets/animations/emberfang.js")));
     assert.equal(await page.evaluate(()=>window.ScanbornArtwork.loadMotion("Emberfang")),true);
     assert.equal(requests.filter(x=>x.includes("/emberfang.js")).length,1);
     await page.locator("#startBattleButton").click();
@@ -109,12 +109,12 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     await page.waitForFunction(()=>document.querySelector('#playerBattleMonster img')?.naturalWidth===1536);
     const enemy=page.locator('#enemyBattleMonster .battle-artwork img');
     assert.match(await enemy.getAttribute("src"),/roster-v2\//);
-    // The approved Emberfang renderer swaps decoded still images, not a canvas mesh.
     await page.waitForFunction(()=>{
-      const layer=document.querySelector('#playerBattleMonster .emberfang-still-layer[data-pose]');
+      const layer=document.querySelector('#playerBattleMonster canvas.battle-still-layer[data-remake="true"][data-pose]');
       return layer?.style.visibility==='visible'&&document.querySelector('#playerBattleMonster .battle-artwork img')?.style.visibility==='hidden';
     });
     assert.ok(requests.some(x=>x.includes('/assets/emberfang/poses.webp')),"The approved still-image sheet was fetched");
+    assert.ok(requests.some(x=>x.includes('/assets/animations/emberfang/std2.webp')),"The additional Emberfang poses were fetched");
     assert.equal(requests.filter(x=>x.includes("/emberfang.js")).length,1,"No second rig download on entry");
     assert.ok(new Set(requests.filter(x=>rigs.test(x))).size<=2,"Only lead and actual opponent rigs requested");
     assert.deepEqual(errors,[]);

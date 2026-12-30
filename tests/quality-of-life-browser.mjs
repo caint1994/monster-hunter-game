@@ -10,7 +10,7 @@ let server,browser,origin;
 before(async()=>{
   server=createServer(async(req,res)=>{
     const path=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html";
-    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png|mp3))$/.test(path)||path.includes("..")){
+    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|assets\/animations\/[a-z]+\.js|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png|mp3))$/.test(path)||path.includes("..")){
       res.writeHead(404);res.end();return;
     }
     try{

@@ -50,7 +50,7 @@
     }
     if (!Object.hasOwn(roster, name)) return null;
     if (radiant === true) {
-      const src = "assets/radiant/portraits/"+name.toLowerCase()+".webp?v=1";
+      const src = "assets/radiant/portraits/"+name.toLowerCase()+".webp?v=20261230-forms";
       return {src, original:src, width:448, height:448, originalWidth:448, originalHeight:448};
     }
     const [width,height,thumbWidth,thumbHeight,sourceHash,thumbHash] = roster[name];
@@ -74,6 +74,11 @@
   }
   const requests = new Map();
   function loadMotion(name, radiant = false) {
+    const player=window.ScanbornRemakes;
+    if(!player?.has(name))return loadOriginal(name,radiant);
+    return player.prepare(name,radiant===true).then(()=>true,()=>loadOriginal(name,radiant));
+  }
+  function loadOriginal(name, radiant) {
     if (radiant === true && name === "Emberfang") return Promise.resolve();
     if (!Object.hasOwn(rigs,name) || !document.head) return Promise.resolve(false);
     if (requests.has(name)) return requests.get(name);

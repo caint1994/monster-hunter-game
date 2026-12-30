@@ -381,11 +381,13 @@ before(async () => {
     'assets/radiant/lavathan.webp','assets/radiant/portraits/lavathan.webp',
     'assets/stills/riptalon.webp','assets/stills/tremormaw.webp','assets/stills/frosthorn.webp',
     'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-progress.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
-    'scanner-encounter.js','scanner-encounter.css','battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
+    'scanner-encounter.js','scanner-encounter.css','battle-moves.js','reactions.js','battle-stills.js','battle-remakes.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-    if (!allowed.has(file) && !/^assets\/seeker\/end\/[\w-]+\.(?:webp|ttf)$/.test(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/score-[a-z]+\.mp3$/.test(file)) {
+    if (!allowed.has(file) && !/^assets\/animations\/[a-z]+(?:\.js|\/[a-zA-Z0-9]+\.webp)$/.test(file)
+        && !/^assets\/(?:stills|radiant)\/[a-z]+\.webp$/.test(file)
+        && !/^assets\/seeker\/end\/[\w-]+\.(?:webp|ttf)$/.test(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/score-[a-z]+\.mp3$/.test(file)) {
       response.writeHead(404);response.end();return;
     }
     try {
@@ -953,13 +955,12 @@ test('an active secure wild battle restores the server turn and applies the next
     await playerArt.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>['player','enemy'].every(side=>{
       const art=document.querySelector('#'+side+'BattleMonster .battle-artwork');
-      // Both monsters use approved poses. Tideclaw paints its atlas onto a canvas.
-      const pose=side==='player'?art?.querySelector('.emberfang-still-layer[data-pose]'):[...(art?.querySelectorAll('canvas')||[])].find(canvas=>canvas.style.visibility==='visible');
+      const pose=art?.querySelector('canvas.battle-still-layer[data-remake="true"][data-pose]');
       return art?.querySelector('img')?.style.visibility==='hidden'&&pose?.style.visibility==='visible';
     }),null,{timeout:20000});
     const facings=await page.evaluate(()=>['player','enemy'].map(side=>{
       const art=document.querySelector('#'+side+'BattleMonster .battle-artwork');
-      const pose=side==='player'?art.querySelector('.emberfang-still-layer[data-pose]'):[...art.querySelectorAll('canvas')].find(el=>el.style.visibility==='visible');
+      const pose=art.querySelector('canvas.battle-still-layer[data-remake="true"][data-pose]');
       return new DOMMatrix(getComputedStyle(pose).transform).a;
     }));
     assert.ok(facings[0]<0,'player rig faces towards the enemy');
@@ -1025,7 +1026,7 @@ test('lost victory settlement response recovers the receipt and loads awarded pr
     const page=await newPage();page.setDefaultTimeout(15000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Battle complete. Secure reward settlement is pending.',{exact:true}).waitFor();
-    assert.equal(await page.locator('script[src^="emberfang.js"],script[src^="tideclaw.js"]').count(),0,'settlement recovery does not reload old battle rigs');
+    assert.equal(await page.locator('script[src^="assets/animations/"],script[src^="emberfang.js"],script[src^="tideclaw.js"]').count(),0,'settlement recovery does not reload old battle rigs');
     await panel.getByRole('button',{name:'Retry settlement'}).click();
     await panel.getByText('Connection interrupted. Refresh battle before retrying.',{exact:true}).waitFor();
     assert.equal(await panel.getByRole('button',{name:'Retry settlement'}).isDisabled(),true);
