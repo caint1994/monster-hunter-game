@@ -315,6 +315,28 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <a id="betaFeedbackLink" href="beta-feedback.html">Report an issue</a>
       <a href="privacy.html">Privacy &amp; support</a>
     </div>
+    <script id="signupSourceLinks">
+      // Carry one platform label through guest play. Never copy unrelated URL fields.
+      (()=>{
+        if(location.origin!=="https://scanbornmonsters.com")return;
+        const sources=new URL(location.href).searchParams.getAll("via");
+        if(sources.length!==1||!["tiktok","instagram","youtube"].includes(sources[0]))return;
+        function tag(link){
+          if(!link)return;
+          const url=new URL(link.href);
+          if(url.origin!==location.origin||!["/account.html","/account"].includes(url.pathname))return;
+          url.searchParams.set("via",sources[0]);
+          link.href=url.href;
+        }
+        document.addEventListener("DOMContentLoaded",()=>{
+          document.querySelectorAll('a[href^="account.html"]').forEach(tag);
+        },{once:true});
+        // A club invitation can replace the sign-in link during the game.
+        const follow=event=>tag(event.target.closest?.("a[href]"));
+        document.addEventListener("click",follow,true);
+        document.addEventListener("auxclick",follow,true);
+      })();
+    </script>
     <script>
       document.addEventListener("DOMContentLoaded",()=>{
         const link=document.getElementById("betaFeedbackLink");

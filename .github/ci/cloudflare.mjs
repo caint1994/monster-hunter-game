@@ -94,6 +94,9 @@ export function build(output = join(root, 'dist')) {
   }
   const extras = new Map([
     ['_headers', headers(read('cloud-save.mjs'))],
+    // Keep public profile links easy to type. These are fixed, same-site destinations.
+    ['_redirects', ['tiktok', 'instagram', 'youtube'].map(name =>
+      '/' + name + ' /?via=' + name + ' 302\n/' + name + '/ /?via=' + name + ' 302\n').join('')],
     ['release.json', JSON.stringify({commit})+'\n'],
     ['404.html', '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scanborn</title><h1>Page not found</h1><a href="/">Return to Scanborn</a></html>']
   ]);
