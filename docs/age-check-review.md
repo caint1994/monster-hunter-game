@@ -2,6 +2,8 @@
 
 **Decision on 30 December 2026 — keep sales and real age checks disabled.** The offline rehearsal exercises the game and server code together. A commercial agreement, privacy review and provider-connected rehearsal remain open. The 18+ purchase rule, 90-day maximum approval and limits on starting checks are Scanborn proposals. Free play stays available.
 
+The [Phase 4D rehearsal](adult-verification.md) prioritises Epic KWS, with Didit as a backup. The pricing and draft below cover the original Yoti option.
+
 ## Cost before signup
 
 The proposed integration requests Digital ID alone, with age estimation off. Yoti's published free offer refers to using Digital ID alongside other services. Standalone pricing for this configuration remains unconfirmed. Get a written quote before opening a Hub account. The [organisation terms](https://www.yoti.com/terms/age-verification/organisations/) dated 22 September 2026 explain that signing up without an order form can itself create a contract.

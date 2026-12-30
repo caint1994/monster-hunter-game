@@ -40,19 +40,25 @@ export async function checkAdultVerification(browser) {
     const storage=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
     for (const value of [session,sdk,'age.yoti.com']) assert.ok(!storage.includes(value));
   };
-  const open=async status=>{
-    reply={status};
+  const open=async (status,provider)=>{
+    reply=provider?{status,provider}:{status};
     await action('age').click();
     await state(status);
     assert.deepEqual(calls.at(-1),{action:'status',expectedUser:buyer});
   };
-  const help=async()=>{
+  const help=async (kws=false)=>{
     const before=calls.length;
     const details=dialog.locator('.sp-age-help');
     await details.locator('summary').click();
     const info=await details.innerText();
     assert.match(info,/90 days/);
-    assert.match(info,/six months/);
+    if (kws) {
+      assert.match(info,/Veriff/);
+      assert.match(info,/hashed version of your email/);
+      assert.match(info,/AgeGraph/);
+      assert.match(info,/Cancelling in Scanborn/);
+      assert.doesNotMatch(info,/six months|Yoti/);
+    } else assert.match(info,/six months/);
     assert.match(info,/review it/i);
     assert.match(info,/Never send ID/);
     const contact=details.locator('a');
@@ -140,6 +146,7 @@ export async function checkAdultVerification(browser) {
     assert.ok(await page.evaluate(async()=>{
       const rejects=async body=>{try {await window.purchases.ageCheck(body);return false;}catch{return true;}};
       for (const body of [{action:'approve'},{action:'start'},{action:'start',consent:'true'},
+        {action:'start',consent:'kws'},{action:'start',consent:'kws-gb-id-v1',email:'test@example.invalid'},
         {action:'status',sessionId:crypto.randomUUID()},{action:'cancel',expectedUser:window.account}])
         if (!await rejects(body)) return false;
       const id=window.account;
@@ -274,6 +281,87 @@ export async function checkAdultVerification(browser) {
     assert.equal(await page.locator('#stBalance').textContent(),'0 ST');
     await action('back').click();
 
+    // Only the server selects KWS. Keep the confirmation specific to the
+    // UK email flow and never present a hosted link or resend on a retry.
+    await page.setViewportSize({width:320,height:568});
+    const kws=status=>({status,provider:'kws'});
+    const kwsStart={action:'start',consent:'kws-gb-id-v1',expectedUser:buyer};
+    const starts=count('start');
+    const firstKws=calls.length;
+    await open('unverified','kws');
+    const notice=await dialog.innerText();
+    assert.match(notice,/Kids Web Services/);
+    assert.match(notice,/photo ID and a matching selfie/);
+    assert.match(notice,/confirm you’re in the UK/);
+    assert.match(notice,/account email, country \(UK\) and language \(English\)/);
+    assert.doesNotMatch(notice,/Yoti/);
+    await help(true);
+    await action('back').click();
+    await open('unverified','kws');
+    assert.equal(count('start'),starts);
+    reply=kws('pending');
+    await twice(start);
+    await state('pending');
+    assert.equal(count('start'),starts+1);
+    assert.deepEqual(calls.at(-1),kwsStart);
+    assert.match(await dialog.innerText(),/Check your email/);
+    for (const hidden of [start,launch,action('age-resume')]) assert.equal(await hidden.count(),0);
+    await privateView();
+    await action('back').click();
+    await open('pending','kws');
+    assert.equal(await action('age-resume').count(),0);
+    reply=kws('waiting');
+    await action('age-check').click();
+    await waiting();
+    reply=kws('cancelled');
+    await twice(action('age-cancel'));
+    await state('cancelled');
+    assert.match(await dialog.innerText(),/Ignore any email/);
+    assert.equal(count('start'),starts+1);
+    assert.equal(calls.at(-1).action,'cancel');
+    await action('back').click();
+
+    await open('expired','kws');
+    for (const bad of [pending,{...pending,provider:'kws'},{...kws('pending'),url:'https://example.invalid'},
+      approved,{...approved,provider:'unknown'},{...kws('verified'),until:approved.until,email:'test@example.invalid'}]) {
+      const attempts=count('start');
+      reply=bad;
+      await start.click();
+      await action('retry').waitFor();
+      assert.deepEqual(calls.at(-1),kwsStart);
+      assert.equal(await launch.count(),0);
+      assert.equal(await dialog.locator('[data-age-state=verified]').count(),0);
+      reply=kws('error');
+      await action('retry').click();
+      await state('error');
+      assert.equal(calls.at(-1).action,'status');
+      assert.equal(count('start'),attempts+1);
+    }
+    reply=kws('pending');
+    await start.click();
+    await state('pending');
+    reply=kws('declined');
+    await action('age-check').click();
+    await state('declined');
+    await help(true);
+    assert.equal(await start.count(),0);
+    await action('back').click();
+    await open('pending','kws');
+    const beforeKwsApproval=await checks();
+    reply=approved;
+    await action('age-check').click();
+    await action('retry').waitFor();
+    assert.equal(await checks(),beforeKwsApproval,'a different provider cannot complete this check');
+    reply={...approved,provider:'kws'};
+    await action('retry').click();
+    await state('verified');
+    assert.equal(await checks(),beforeKwsApproval+1);
+    assert.equal(await sales.locator('button,a').count(),0);
+    assert.equal(await page.locator('#stBalance').textContent(),'0 ST');
+    await privateView();
+    await action('back').click();
+    const endKws=calls.length;
+
     // Changing account between the two auth checks discards the private URL.
     reply=pending;
     assert.ok(await page.evaluate(async id=>{
@@ -296,12 +384,14 @@ export async function checkAdultVerification(browser) {
     await page.waitForFunction(()=>window.completed.includes('start'));
     assert.equal(await dialog.count(),0);
     assert.equal(await page.locator('a[href*="age.yoti.com"]').count(),0);
-    for (const body of calls) {
+    for (const [index,body] of calls.entries()) {
       assert.ok(['status','start','cancel'].includes(body.action));
-      assert.deepEqual(body,{action:body.action,expectedUser:buyer,...(body.action==='start'?{consent:true}:{})});
+      const expected={action:body.action,expectedUser:buyer};
+      if (body.action==='start') expected.consent=index>=firstKws && index<endKws?'kws-gb-id-v1':true;
+      assert.deepEqual(body,expected);
     }
     assert.deepEqual(errors,[]);
-    console.log('Mobile age checks passed with consent, safe returns, separate sales controls and account isolation');
+    console.log('Mobile KWS email and Yoti checks passed with separate consent, sales controls and account isolation');
   } finally { await page.close(); }
 }
 

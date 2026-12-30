@@ -1,4 +1,5 @@
 // Synthetic provider responses only. No live configuration or external network.
+import './kws-provider.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';

@@ -108,10 +108,19 @@ const ageStates={
   disabled:["Age checks unavailable","Age checks are currently switched off."],
   error:["Check incomplete","Yoti couldn’t complete this check."]
 };
-function ageResult(data,action) {
+const kwsStates={
+  pending:["Check your email","Follow the private link from Epic’s Kids Web Services (KWS). Then return here and tap Check status."],
+  cancelled:["Check cancelled","Scanborn won’t accept the result. Ignore any email from KWS for this check."],
+  error:["Check incomplete","KWS couldn’t complete this check."]
+};
+function ageResult(data,action,expectedKws) {
   ensure(allowed() && typeof data?.status==="string" && Object.hasOwn(ageStates,data.status));
-  const extra=data.status==="verified" ? "until" : data.status==="pending" && action==="start" ? "url" : null;
-  ensure(Object.hasOwn(data,"status") && Object.keys(data).length===(extra?2:1) &&
+  // KWS sends its link by email. Never accept a URL for that flow, even a
+  // valid Yoti one, or change providers underneath a consent or status check.
+  const kws=Object.hasOwn(data,"provider");
+  ensure((!kws || data.provider==="kws") && (expectedKws===undefined || kws===expectedKws));
+  const extra=data.status==="verified" ? "until" : !kws && data.status==="pending" && action==="start" ? "url" : null;
+  ensure(Object.hasOwn(data,"status") && Object.keys(data).length===(kws?2:1)+(extra?1:0) &&
     (!extra || Object.hasOwn(data,extra)));
   if (extra==="until") {
     ensure(validTime(data.until) && Date.parse(data.until)>Date.now() &&
@@ -220,7 +229,7 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
   }
   function onReturn() {
     if (!alive || document.hidden || busy) return;
-    if (ageReturn) void agePage();
+    if (ageReturn) void agePage("status",false);
     else if (returning) void orderStatus(returning);
     else if (waiting && sandbox) void testPage(waiting);
   }
@@ -373,15 +382,15 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
 
   // Never infer approval from a callback, a new tab or client-side account data.
   // If a write loses its reply, retry only the status lookup.
-  function agePage(action="status") {
+  function agePage(action="status",expectedKws) {
     if (!alive || busy || sandbox || !allowed()) return;
     mode(false);
     salesEnabled=false;
     shop.disable?.();
     return run(action==="start"?"Preparing age check…":action==="cancel"?"Cancelling age check…":"Checking age status…",
       async()=>{
-        const body=action==="start"?{action,consent:true}:{action};
-        const data=ageResult(await api.ageCheck(body),action);
+        const body=action==="start"?{action,consent:expectedKws?"kws-gb-id-v1":true}:{action};
+        const data=ageResult(await api.ageCheck(body),action,expectedKws);
         if (!alive) return;
         if (data.status==="verified") {
           // Only a separate, fresh server availability check may show packs.
@@ -389,24 +398,29 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
           if (!alive) return;
         }
         showAge(data);
-      },()=>agePage());
+      },()=>agePage("status",expectedKws));
   }
-  function ageHelp() {
+  function ageHelp(kws) {
     const details=node("details",null,"sp-age-help");
     const support=node("a","Contact Scanborn privately ↗");
     support.href="/privacy#privateSupportEmail";
     support.target="_blank";
     support.rel="noopener noreferrer";
     details.append(node("summary","Privacy and help"),
-      node("p","Age Verification provided by Yoti. To set up Digital ID, you may need to show Yoti a photo ID and take a selfie. Scanborn doesn’t receive either or your date of birth."),
+      node("p",kws ?
+        "Veriff checks the date of birth on your government ID for KWS and matches the photo to your selfie. Scanborn doesn’t receive your ID, selfie or birth date. Your face isn’t used to estimate your age." :
+        "Age Verification provided by Yoti. To set up Digital ID, you may need to show Yoti a photo ID and take a selfie. Scanborn doesn’t receive either or your date of birth."),
       node("p","We use a random reference to match the check to your account. We record attempts and the result to manage purchase access. Approval lasts up to 90 days. Expiry doesn’t delete the record."),
-      node("p","Yoti normally keeps check results for six months. You can ask about earlier deletion."),
-      node("p","Can’t use Digital ID or think the result is wrong? Ask Scanborn to review it. Give the time and describe the problem. Never send ID, photos, passwords or private links."),
+      node("p",kws ?
+        "KWS can keep a hashed version of your email and check details in AgeGraph to recognise your result across services. Cancelling in Scanborn won’t delete KWS records." :
+        "Yoti normally keeps check results for six months. You can ask about earlier deletion."),
+      node("p","Can’t complete the check or think the result is wrong? Ask Scanborn to review it. Give the time and describe the problem. Never send ID, photos, passwords or private links."),
       support);
     return details;
   }
-  function showAge({status:state,until,url}) {
-    const [label,note]=ageStates[state];
+  function showAge({status:state,until,url,provider}) {
+    const kws=provider==="kws";
+    const [label,note]=kws && kwsStates[state] ? kwsStates[state] : ageStates[state];
     const card=node("div",null,"sp-age");
     card.dataset.ageState=state;
     card.append(node("small","18+  ·  PURCHASES"),node("h4",label),node("p",note));
@@ -424,19 +438,25 @@ export function openPurchases(panel,api,refreshWallet,shop={}) {
         ageReturn=true;
       };
       items.push(node("p","Use your own Digital ID. Keep this link private.","sp-note"),link);
+    } else if (kws && pending) {
+      items.push(node("p","Finish within 15 minutes. Don’t forward the link. Cancelling here stops this check in Scanborn.","sp-note"),ageHelp(true));
     } else if (pending || ["unverified","expired","cancelled","error"].includes(state)) {
-      items.push(node("p","Yoti Digital ID checks your age in a new tab. Scanborn saves your 18+ result for purchase access. We don’t receive your date of birth or ID."),
-        ageHelp(),
-        node("p","By continuing, you agree to share your result. No payment is taken.","sp-note"),
-        button(pending?"age-resume":"age-start",pending?"Agree and reopen link":"Agree and start check",
-          ()=>agePage("start"),"sp-primary"));
+      items.push(node("p",kws ?
+        "Epic’s Kids Web Services (KWS) will email you a link. You may need your photo ID and a matching selfie. Scanborn saves your 18+ result for purchases." :
+        "Yoti Digital ID checks your age in a new tab. Scanborn saves your 18+ result for purchase access. We don’t receive your date of birth or ID."),
+        ageHelp(kws),
+        node("p",kws ?
+          "You confirm you’re in the UK and agree to share your account email, country (UK) and language (English) with KWS and your result with Scanborn. No payment is taken." :
+          "By continuing, you agree to share your result. No payment is taken.","sp-note"),
+        button(pending?"age-resume":"age-start",kws?"Agree and email me":pending?"Agree and reopen link":"Agree and start check",
+          ()=>agePage("start",kws),"sp-primary"));
     }
-    if (pending || state==="waiting") items.push(button("age-check","Check status",()=>agePage()),
-      button("age-cancel","Cancel check",()=>agePage("cancel")));
+    if (pending || state==="waiting") items.push(button("age-check","Check status",()=>agePage("status",kws)),
+      button("age-cancel","Cancel check",()=>agePage("cancel",kws)));
     if (state==="verified" && typeof api.limits==="function" && typeof api.saveLimits==="function") {
       items.push(button("limits","Personal limits",()=>limitsPage()));
     }
-    if (url || ["waiting","declined","limited","verified","revoked"].includes(state)) items.push(ageHelp());
+    if (url || ["waiting","declined","limited","verified","revoked"].includes(state)) items.push(ageHelp(kws));
     render(...items,button("back","Game receipts",()=>gamePage()));
   }
 

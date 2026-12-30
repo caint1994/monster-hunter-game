@@ -31,6 +31,8 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/_shared/adult-provider.mjs','supabase/migrations/20261230012551_adult_verification.sql',
       'docs/adult-verification.md','tests/adult-gateway-db.mjs',
       'docs/age-check-review.md','tests/adult-checkout-staging.mjs',
+      'supabase/functions/_shared/kws-provider.mjs','docs/kws-eligibility.md',
+      'tests/kws-gateway-db.mjs','tests/kws-provider.test.mjs',
       'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
       'supabase/functions/scanborn-payments-webhook/index.ts','supabase/functions/scanborn-payments-webhook/service.mjs',
       'supabase/functions/_shared/stripe-provider.mjs','supabase/functions/_shared/checkout-runtime.mjs',
@@ -61,7 +63,7 @@ export async function checkCloudflarePages(page) {
     assert.match(headers,/\/age-return\n  Cache-Control: no-store\n  X-Robots-Tag: noindex/);
     assert.match(read('privacy.html'),/id="privateSupportEmail" href="mailto:/);
     assert.doesNotMatch(read('seeker-purchases.mjs')+read('cloud-save.mjs')+read('age-return.js'),
-      /SCANBORN_AGE_|Yoti-SDK-Id|age\.yoti\.com\/api/);
+      /SCANBORN_(AGE|KWS)_|x-kws-signature|api\.kidswebservices\.com|Yoti-SDK-Id|age\.yoti\.com\/api/);
     assert.match(headers,/frame-ancestors 'none'/);
     assert.doesNotMatch(read('sandbox/checkout.mjs') + read('sandbox/checkout.html'),
       /sk_(?:test|live)_|whsec_|SERVICE_ROLE|SCANBORN_STRIPE_/);

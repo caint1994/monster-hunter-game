@@ -15,7 +15,7 @@ const returnsToGame=link=>link.evaluate(a=>{
   document.dispatchEvent(new Event('visibilitychange'));
 });
 
-async function mountMarket(page,buyer,errors) {
+export async function mountMarket(page,buyer,errors) {
   const source=await readFile(new URL('index.html',root),'utf8');
   const market=source.match(/<section id="marketplaceSection"[\s\S]*?<\/section>/)?.[0];
   assert.ok(market);

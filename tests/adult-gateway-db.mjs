@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {ageRuntime} from '../supabase/functions/scanborn-age-check/service.mjs';
 import {checkAdultCheckoutStaging} from './adult-checkout-staging.mjs';
+import {checkKwsGateway} from './kws-gateway-db.mjs';
 
 const site='https://scanbornmonsters.com';
 const auth='https://fixture.supabase.co';
@@ -31,7 +32,7 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
     });
     function fixture() {
       const sdk=randomUUID(),conditions={},records=new Map(),traffic=[];
-      const env={SCANBORN_AGE_CHECKS:'enabled',SUPABASE_URL:auth,SUPABASE_ANON_KEY:'sb_publishable_'+'Test'.repeat(8),
+      const env={SCANBORN_AGE_PROVIDER:'yoti',SCANBORN_AGE_CHECKS:'enabled',SUPABASE_URL:auth,SUPABASE_ANON_KEY:'sb_publishable_'+'Test'.repeat(8),
         SCANBORN_AGE_DATABASE_URL:'postgres://scanborn_age.fixture:fake@local.pooler.supabase.com:6543/postgres',
         SCANBORN_AGE_SDK_ID:sdk,SCANBORN_AGE_API_KEY:randomUUID()};
       const request=async(url,opts)=>{
@@ -98,7 +99,7 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
       const {send,make,traffic}=fixture();
       assert.deepEqual(await send('start'),{status:'disabled'});
       await review();
-      for (const options of [{SCANBORN_AGE_CHECKS:''},{SCANBORN_AGE_API_KEY:''},{SCANBORN_AGE_SDK_ID:'invalid'},
+      for (const options of [{SCANBORN_AGE_PROVIDER:''},{SCANBORN_AGE_PROVIDER:'kws'},{SCANBORN_AGE_PROVIDER:'didit'},{SCANBORN_AGE_CHECKS:''},{SCANBORN_AGE_API_KEY:''},{SCANBORN_AGE_SDK_ID:'invalid'},
           {SCANBORN_AGE_DATABASE_URL:'postgres://scanborn_age:fake@db.other.supabase.co:5432/postgres'}]) {
         assert.deepEqual(await send('start',{handler:make(0,options)}),{status:'disabled'});
       }
@@ -263,6 +264,7 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
       assert.equal((await attempts()).rowCount,0);
       assert.equal((await grants()).rowCount,0);
     });
+    await checkKwsGateway({test,review,owner,newClient,clients,ids,logins,setup,wallet,rpc,grants,attempts});
     await test('mobile staging covers eligibility, all packs, revocation and reversals',()=>
       checkAdultCheckoutStaging({ids,owner,rpc,wallet,enabled,review,fixture,setup,pay,event,packs,refund,notify,dispute}));
   } finally { await Promise.all(clients.map(c=>c.end())); }

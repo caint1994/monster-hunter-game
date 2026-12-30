@@ -1,7 +1,8 @@
 -- Review only. No login, provider, approval, policy date or payment switch is provisioned.
 begin;
 alter table scanborn_payments.settings add column age_reviewed_until timestamptz
-  check (isfinite(age_reviewed_until));
+  check (isfinite(age_reviewed_until)),
+  add column kws_id_only boolean not null default false;
 
 -- One short-lived record per account. No identity attributes, tokens, links or raw results.
 create table scanborn_payments.age_checks (
@@ -10,6 +11,7 @@ create table scanborn_payments.age_checks (
   attempt uuid unique,
   login_id uuid,
   provider_session uuid unique,
+  kws_binding text check (kws_binding is null or (attempt is not null and length(kws_binding)=64)),
   deadline timestamptz,
   window_start timestamptz not null,
   starts smallint not null check (starts between 1 and 3),
@@ -21,6 +23,39 @@ create table scanborn_payments.age_checks (
 alter table scanborn_payments.age_checks enable row level security;
 revoke all on scanborn_payments.age_checks from public,anon,authenticated,service_role;
 
+-- Only a separate webhook role may record a signed result. Deduplicate for
+-- the full attempt lifetime without storing event bodies or email addresses.
+create table scanborn_payments.kws_receipts (
+  transaction_tag text primary key check (transaction_tag ~ '^[0-9a-f]{64}$'),
+  attempt_tag bytea unique not null,
+  expires_at timestamptz not null
+);
+alter table scanborn_payments.kws_receipts enable row level security;
+revoke all on scanborn_payments.kws_receipts from public,anon,authenticated,service_role;
+
+create function scanborn_payments.record_kws(ref uuid, mail_tag text, txn text, happened timestamptz)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare
+  pending scanborn_payments.age_checks;
+  ts timestamptz;
+begin
+  perform 1 from scanborn_payments.settings where singleton and kws_id_only
+    and age_reviewed_until>clock_timestamp()+interval '1 hour' for share;
+  if not found then return false; end if;
+  select * into pending from scanborn_payments.age_checks
+    where attempt=ref and kws_binding=mail_tag for update;
+  ts:=clock_timestamp();
+  if not found or pending.deadline<=ts or happened is null or
+      happened<pending.deadline-interval '15 minutes 30 seconds' or happened>ts+interval '30 seconds'
+    then return false; end if;
+  -- Email delivery may race the HTTP 202. An unbound attempt can never
+  -- consume this receipt. Cancellation, refusal and expiry erase its binding.
+  insert into scanborn_payments.kws_receipts values
+    (txn,sha256(uuid_send(ref)),ts+interval '16 minutes') on conflict do nothing;
+  return found;
+end
+$$;
+
 -- Only the dedicated age service may call this routine. The provider result
 -- is a trusted server input. Receipt, checkout and browser roles get no access.
 create function scanborn_payments.age_step(buyer uuid, login uuid, operation text,
@@ -30,10 +65,21 @@ declare
   current_check scanborn_payments.age_checks;
   approval scanborn_payments.purchase_grants;
   policy_end timestamptz;
+  login_end timestamptz;
   ts timestamptz;
   valid_until timestamptz;
   outcome text;
+  kws boolean:=left(operation,4)='kws-';
+  kws_selected boolean;
+  address text;
+  nonce uuid;
 begin
+  if kws then
+    operation:=substr(operation,5);
+    if operation not in ('status','start','cancel','bind','error') then
+      raise exception 'Invalid check' using errcode='22023';
+    end if;
+  end if;
   if operation is null or operation not in ('status','start','cancel','bind','approved','declined','cancelled','error','pending')
       or buyer is null or login is null then
     raise exception 'Invalid check' using errcode='22023';
@@ -41,25 +87,25 @@ begin
   -- Serialise even the first request. Never hold a transaction across HTTP.
   perform pg_advisory_xact_lock(hashtextextended('scanborn-age-'||buyer::text,0));
   perform scanborn_payments.lock_buyer(buyer);
-  perform 1 from auth.sessions where id=login and user_id=buyer
-    and (not_after is null or not_after>clock_timestamp()) for share;
+  select not_after into login_end from auth.sessions where id=login and user_id=buyer for share;
   if not found then raise exception 'Sign in again' using errcode='42501'; end if;
 
-  select age_reviewed_until into policy_end from scanborn_payments.settings where singleton for share;
+  select age_reviewed_until,kws_id_only into policy_end,kws_selected from scanborn_payments.settings where singleton for share;
   select * into approval from scanborn_payments.purchase_grants where user_id=buyer for update;
   select * into current_check from scanborn_payments.age_checks where user_id=buyer for update;
   ts:=clock_timestamp();
+  if login_end<=ts then raise exception 'Sign in again' using errcode='42501'; end if;
   if approval.revoked_at is not null then
     delete from scanborn_payments.age_checks where user_id=buyer;
     return jsonb_build_object('status','revoked');
   end if;
   if current_check.deadline<=ts then
-    update scanborn_payments.age_checks set state='expired',attempt=null,provider_session=null,
+    update scanborn_payments.age_checks set state='expired',attempt=null,provider_session=null,kws_binding=null,
       login_id=null,deadline=null,changed_at=ts where user_id=buyer returning * into current_check;
   end if;
   if operation='cancel' and current_check.attempt is not null then
     -- A later provider reply no longer has a matching reference.
-    update scanborn_payments.age_checks set state='cancelled',attempt=null,provider_session=null,
+    update scanborn_payments.age_checks set state='cancelled',attempt=null,provider_session=null,kws_binding=null,
       login_id=null,deadline=null,changed_at=ts where user_id=buyer;
     return jsonb_build_object('status','cancelled');
   end if;
@@ -70,6 +116,31 @@ begin
     return jsonb_build_object('status','disabled');
   end if;
 
+  -- Selection is server-owned. Never route an attempt across providers.
+  if kws_selected is distinct from kws or (current_check.attempt is not null and
+      (current_check.kws_binding is not null)<>kws) then
+    return jsonb_build_object('status','disabled');
+  end if;
+  if kws then
+    select email into address from auth.users where id=buyer;
+    if nullif(address,'') is null or (current_check.attempt is not null and
+        current_check.kws_binding<>encode(sha256(convert_to(current_check.attempt::text||':'||address,'UTF8')),'hex')) then
+      -- Do not let a change back to the previous email revive this evidence.
+      update scanborn_payments.age_checks set state='error',attempt=null,provider_session=null,
+        kws_binding=null,login_id=null,deadline=null,changed_at=ts
+        where user_id=buyer and attempt is not null;
+      return jsonb_build_object('status','error');
+    end if;
+    -- A notification alone cannot issue a grant. Claim on the original
+    -- authenticated login, after the dispatch has been acknowledged.
+    if operation='status' and current_check.login_id=login and current_check.state='pending'
+        and exists (select 1 from scanborn_payments.kws_receipts
+          where attempt_tag=sha256(uuid_send(current_check.attempt)) and expires_at>ts) then
+      operation:='approved';
+      ref:=current_check.attempt;
+      provider_id:=current_check.provider_session;
+    end if;
+  end if;
   if operation in ('status','start','cancel') then
     if current_check.attempt is not null then
       -- Only the initiating login can resume or retrieve provider evidence.
@@ -91,15 +162,18 @@ begin
         when approval.user_id is not null then 'expired' else 'unverified' end;
       return jsonb_build_object('status',outcome);
     end if;
+    nonce:=gen_random_uuid();
     insert into scanborn_payments.age_checks as a
-      (user_id,state,attempt,login_id,deadline,window_start,starts,changed_at)
-      values(buyer,'creating',gen_random_uuid(),login,ts+interval '15 minutes',ts,1,ts)
+      (user_id,state,attempt,login_id,deadline,window_start,starts,changed_at,kws_binding)
+      values(buyer,'creating',nonce,login,ts+interval '15 minutes',ts,1,ts,
+        case when kws then encode(sha256(convert_to(nonce::text||':'||address,'UTF8')),'hex') end)
     on conflict(user_id) do update set
-      state='creating',attempt=excluded.attempt,login_id=login,deadline=excluded.deadline,
+      state='creating',attempt=excluded.attempt,kws_binding=excluded.kws_binding,login_id=login,deadline=excluded.deadline,
       window_start=case when a.window_start<=ts-interval '24 hours' then ts else a.window_start end,
       starts=case when a.window_start<=ts-interval '24 hours' then 1 else a.starts+1 end,changed_at=ts
     returning * into current_check;
-    return jsonb_build_object('status','creating','ref',current_check.attempt);
+    -- address is null for Yoti. Only the server dispatch sees it for KWS.
+    return jsonb_strip_nulls(jsonb_build_object('status','creating','ref',current_check.attempt,'email',address));
   end if;
 
   -- Recheck the exact attempt after every network round trip, including
@@ -108,7 +182,7 @@ begin
     return jsonb_build_object('status',case when current_check.state in ('cancelled','expired','declined')
       then current_check.state else 'error' end);
   end if;
-  if operation='bind' and current_check.state='creating' and provider_id is not null then
+  if operation='bind' and current_check.state='creating' and provider_id is not null and (not kws or provider_id=ref) then
     update scanborn_payments.age_checks set provider_session=provider_id,state='pending',
       changed_at=ts where user_id=buyer;
     return jsonb_build_object('status','pending','session',provider_id);
@@ -132,7 +206,7 @@ begin
   if operation not in ('cancelled','declined','error') then
     raise exception 'Invalid check' using errcode='42501';
   end if;
-  update scanborn_payments.age_checks set state=operation,attempt=null,provider_session=null,
+  update scanborn_payments.age_checks set state=operation,attempt=null,provider_session=null,kws_binding=null,
     login_id=null,deadline=null,changed_at=ts where user_id=buyer;
   return jsonb_build_object('status',operation);
 end
@@ -153,8 +227,9 @@ $$;
 create function scanborn_payments.prune_age_checks()
 returns void language plpgsql security definer set search_path='' as $$
 begin
-  update scanborn_payments.age_checks set state='expired',attempt=null,provider_session=null,
+  update scanborn_payments.age_checks set state='expired',attempt=null,provider_session=null,kws_binding=null,
     login_id=null,deadline=null where deadline<=clock_timestamp();
+  delete from scanborn_payments.kws_receipts where expires_at<=clock_timestamp();
   delete from scanborn_payments.age_checks where changed_at<=clock_timestamp()-interval '24 hours';
 end
 $$;

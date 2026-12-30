@@ -16,6 +16,10 @@ function requireCheck(ok) {
 }
 
 export function createAgeHandler({db,provider,authenticate,enabled=false}={}) {
+  // The server chooses the method. Never forward an old Digital ID consent
+  // to an email-based service or accept a provider name from the browser.
+  const kws=provider?.kind==='kws';
+  const result=data=>respond(kws?{...data,provider:'kws'}:data);
   return async req=>{
     if (req.headers.get('origin')!==site) return reply({status:'disabled'},403);
     if (req.method==='OPTIONS') return new Response(null,{status:204,headers:cors});
@@ -27,7 +31,8 @@ export function createAgeHandler({db,provider,authenticate,enabled=false}={}) {
       body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBytes(req,1024)));
       requireCheck(uuid(body?.expectedUser) && ['start','status','cancel'].includes(body.action));
       const start=body.action==='start';
-      requireCheck(Object.keys(body).length===(start?3:2) && (!start || body.consent===true));
+      requireCheck(Object.keys(body).length===(start?3:2) &&
+        (!start || body.consent===(kws?'kws-gb-id-v1':true)));
     } catch { return respond({status:'error'},400); }
     let user;
     try {
@@ -37,7 +42,7 @@ export function createAgeHandler({db,provider,authenticate,enabled=false}={}) {
 
     async function step(action,ref=null,session=null) {
       const {rows}=await db.query('select scanborn_payments.age_step($1,$2,$3,$4,$5) as result',
-        [user.id,user.sessionId,action,ref,session]);
+        [user.id,user.sessionId,kws?'kws-'+action:action,ref,session]);
       return rows[0].result;
     }
     try {
@@ -46,15 +51,15 @@ export function createAgeHandler({db,provider,authenticate,enabled=false}={}) {
         requireCheck(uuid(state.ref));
         let session;
         try {
-          session=(await provider.start(state.ref)).sessionId;
+          session=(await provider.start(state.ref,kws?state.email:undefined)).sessionId;
           requireCheck(uuid(session));
         } catch {
           // Erase only this unbound attempt. Never include upstream diagnostics.
           await step('error',state.ref);
-          return respond({status:'error'});
+          return result({status:'error'});
         }
         state=await step('bind',state.ref,session);
-      } else if (['status','start'].includes(body.action) && state.status==='pending') {
+      } else if (!kws && ['status','start'].includes(body.action) && state.status==='pending') {
         // A lost create reply can be retried. Only reissue the URL while the
         // provider confirms that the original session has never been used.
         requireCheck(uuid(state.session) && uuid(state.ref));
@@ -72,15 +77,15 @@ export function createAgeHandler({db,provider,authenticate,enabled=false}={}) {
       if (state.status==='verified') {
         const until=new Date(state.until);
         requireCheck(until.getTime()>Date.now());
-        return respond({status:'verified',until:until.toISOString()});
+        return result({status:'verified',until:until.toISOString()});
       }
-      if (state.status==='pending' && body.action==='start') {
+      if (!kws && state.status==='pending' && body.action==='start') {
         requireCheck(uuid(state.session));
         return respond({status:'pending',url:provider.url(state.session)});
       }
-      if (state.status==='pending' || state.status==='waiting') return respond({status:state.status});
+      if (state.status==='pending' || state.status==='waiting') return result({status:state.status});
       requireCheck(terminal.includes(state.status));
-      return respond({status:state.status});
+      return result({status:state.status});
     } catch (err) {
       if (err?.code==='42501') return respond({status:'disabled'},403);
       return safeError();
@@ -91,7 +96,10 @@ export function createAgeHandler({db,provider,authenticate,enabled=false}={}) {
 // The dedicated runtime reads no Stripe, service-role or wallet credentials.
 export function ageRuntime({env,Pool,request=fetch}) {
   try {
-    if (env('SCANBORN_AGE_CHECKS')!=='enabled') return createAgeHandler();
+    // KWS has no deployed wiring or method assurance yet. Didit is a separate
+    // backup candidate. Unknown configuration never falls back to Yoti.
+    if (env('SCANBORN_AGE_CHECKS')!=='enabled' || env('SCANBORN_AGE_PROVIDER')!=='yoti')
+      return createAgeHandler();
     const supabase=env('SUPABASE_URL');
     const provider=createAdultProvider({sdkId:env('SCANBORN_AGE_SDK_ID'),apiKey:env('SCANBORN_AGE_API_KEY'),request});
     const authenticate=playerAuth({supabase,anon:env('SUPABASE_ANON_KEY'),request});

@@ -77,7 +77,7 @@ Reference material for operators includes [Radar risk evaluations](https://docs.
 
 ## Isolated verification
 
-Run from the repository root with Node 22 or newer. The database suite includes the [Phase 4C mobile rehearsal](age-check-review.md#repeatable-isolated-rehearsal).
+Run from the repository root with Node 22 or newer. The database suite includes both the [Phase 4C mobile rehearsal](age-check-review.md#repeatable-isolated-rehearsal) and the [Phase 4D KWS rehearsal](adult-verification.md#kws-rehearsal).
 
 ```sh
 npm ci --prefix tests/gifting --no-audit --no-fund
