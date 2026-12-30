@@ -1,3 +1,4 @@
+import {checkFirstHunt} from './first-hunt-db.mjs';
 import {checkSpecies072} from './species-072-db.mjs';
 import {checkSovereignFeather} from './sovereign-feather-db.mjs';
 import test from 'node:test';
@@ -135,7 +136,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
   const row = async (user = 'alice') => (await owner.query('select * from public.player_saves where user_id=$1', [ids[user]])).rows[0];
   const giftRow = async gift => (await owner.query('select * from scanborn_gifting.gifts where id=$1', [gift])).rows[0];
   async function reset() {
-    await owner.query('truncate private.ascension_trials,private.ascension_history,private.ascension_shards,scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones, private.seeker_token_ledger, private.seeker_loadout, private.seeker_banners, private.seeker_checkins, private.seeker_claims');
+    await owner.query('truncate private.first_hunt_draws,private.ascension_trials,private.ascension_history,private.ascension_shards,scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones, private.seeker_token_ledger, private.seeker_loadout, private.seeker_banners, private.seeker_checkins, private.seeker_claims');
     await owner.query('delete from public.player_saves');
     await owner.query('delete from scanborn_gifting.developers');
     await owner.query('insert into scanborn_gifting.developers(user_id) values ($1)', [ids.developer]);
@@ -587,6 +588,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
 
     await checkBattleTypes({check,owner,ids});
     await checkRadiantForms({check, owner, asUser, ids, snapshot});
+    await checkFirstHunt({check,owner,ids,asUser,rpc,snapshot});
     await checkRadiantStones({check, owner, ids, asUser, rpc, row, snapshot, send});
     await checkSeekerTokens({check, owner, ids, asUser, rpc, row, snapshot, send, newClient});
     await checkEarning({check,owner,ids,asUser,rpc,snapshot});

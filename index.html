@@ -592,7 +592,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="gameHelpTopics">
     <details class="inventory-card" data-keywords="starter first hunt tutorial beginning">
       <summary>Getting started</summary>
-      <p>First Hunt gives you a Common Scanborn using a free starter barcode. No camera is required. Once you have a Scanborn, try your first battle and earn EXP. The starter cannot be collected again.</p>
+      <p>Tap Dr. Lyra’s free First Hunt barcode while online. No camera or Scanner Energy is needed. You get one random Level 1 Common partner per save, with a 1 in 250 chance of a Radiant. You can scan products right away to grow your team.</p>
       <button type="button" onclick="showSection('homeSection')">Open Home</button>
     </details>
     <details class="inventory-card" data-keywords="barcode camera permission energy recharge photo upload iphone duplicate">
@@ -633,7 +633,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="firstHuntSection" class="home-hero" aria-labelledby="firstHuntHeading" style="display:none">
   <h2 id="firstHuntHeading">First Hunt</h2>
   <div id="firstHuntSignal">
-    <p>Scan Dr. Lyra’s starter barcode to collect Tideclaw. Tap the button below — no camera or second device needed.</p>
+    <p>Tap below to meet your first Scanborn. Every scannable species has an equal chance. Your Level 1 Common partner has a 1 in 250 chance of being Radiant.</p>
     <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
     <button id="scanFirstHunt" class="home-scan" type="button">Scan my starter barcode</button>
     <button id="firstHuntCamera" class="secondary" type="button">Use camera or photo</button>
@@ -1598,7 +1598,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20261229-roster72"></script>
+<script src="chart/launcher.js?v=20261230-starter1"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1610,7 +1610,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261229-roster72"></script>
+<script src="script.js?v=20261230-starter1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2143,7 +2143,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261229-roster72');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261230-starter1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){
