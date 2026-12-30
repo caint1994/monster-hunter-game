@@ -52,7 +52,7 @@ const copper=(()=>{
   const p=state(),direct=(line,label,target)=>talk(o.kind,[line],label,()=>go(target));
   if(o===staff[0]){
    if(p.found.length===12)return talk(o.kind,['Every ticket punched! I’ll put your name in the log beside the first crew who crossed these peaks.']);
-   if(!p.found.length)return talk(o.kind,['Facing Voltrix with Tideclaw? Build up Signal with Fin Snap, then spend it on Rift Breaker.','A gust swept twelve gold tickets off my desk. One sailed past the pines to the south. Another went up to Cloud Pier.','Each ticket comes with a field kit. Open the Rail map to heal your team.']);
+   if(!p.found.length)return talk(o.kind,['Pax sends out Voltrix first. Guard to soften a hit and build Signal for '+playerPartner(true)+'.','A gust swept twelve gold tickets off my desk. One sailed past the pines to the south. Another went up to Cloud Pier.','Each ticket comes with a field kit. Open the Rail map to heal your team.']);
    return talk(o.kind,['Light a signal and it will show four lost tickets on the map. Light all three to ride the express to any ticket you’ve collected.'])
   }
   if(o===staff[1])return direct('Hear the static? Two voices saying the same thing, a beat apart. It started when the train stopped. Rest at the spring before you go east.','Visit the spring',spring.kind);

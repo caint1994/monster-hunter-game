@@ -476,7 +476,8 @@ const airshipScreen=(()=>{
   stroke(r,58,11,62,12,brass);stroke(r,57,13,60,14,light);
   // Deck railings partially hide the passengers' feet.
   drawActor(c,'hero',6,24,t>2300?'down':'right',0,t);
-  drawActor(c,'tideclaw',27,25,'right',0,t);
+  towns.drawLead(c,-17,25,'right',t);
+  drawActor(c,'labGuide',27,25,'right',0,t);
   r(-43,23,90,2,ink);r(-43,23,90,1,light);
   for(let j=-42;j<=44;j+=14){r(j,19,3,7,dark);r(j,19,2,5,brass);r(j,18,3,2,light)}
   r(-43,20,87,1,ochre);r(-43,19,87,1,light);
@@ -1300,7 +1301,8 @@ const cableScreen=(()=>{
   // Reuse the same actors the player saw on the platform.
   c.save();c.beginPath();c.rect(-34,11,68,22);c.clip();
   drawActor(c,'hero',0,37,t>2300?'down':up?'right':'left',0,t);
-  drawActor(c,'tideclaw',up?-24:24,36,up?'right':'left',0,t);
+  towns.drawLead(c,up?22:-22,37,up?'right':'left',t);
+  drawActor(c,'labGuide',up?-24:24,36,up?'right':'left',0,t);
   c.restore();
   for(const [a,width] of [[-34,19],[-13,27],[16,18]]){
    for(let j=0;j<min(width-5,13);j++)r(a+width-5-j,12+j,2,1,'#ffffff61');
@@ -2014,7 +2016,9 @@ const drawGrove=(()=>{
   if(mode==='pass'){
    const u=Math.round(w*(.27+travel*.48)),v=Math.floor(h*.76)+17,dir=modal.to==='wood'?'right':'left';
    drawActor(c,'hero',u,v,dir,1+Math.floor(t/160)%2,t);
-   if(towns.lead())towns.creature(c,{kind:towns.lead(),x:u+(dir==='right'?-22:22),y:v,dir,walk:1+Math.floor(t/140)%2},t);
+   const lead=towns.lead(),offset=dir==='right'?-20:20,walk=1+Math.floor(t/140)%2;
+   if(lead)towns.creature(c,{kind:lead,x:u+offset,y:v,dir,walk},t);
+   if(guideTile)drawActor(c,'labGuide',u+offset*(lead?2:1),v,dir,walk,t);
    for(let i=0;i<13;i++)leaves(c,Math.round(i*w*.18-w*travel),h+10,9,12+i,1)
   }
   c.restore()

@@ -173,6 +173,8 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   phase='walking to Lyra';
   await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
+  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/gold scarf.*my Tideclaw.*travel with you/i);
+  assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
   for(let i=0;i<3;i++)await world.press('e');
   await dialog.waitFor({state:'hidden'});
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
@@ -231,6 +233,8 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   await chooseStarterAction('Continue to Riven');
   await frame.waitForFunction(()=>scene==='arena');
   assert.deepEqual(await frame.evaluate(()=>[progress.stage,JSON.parse(chartHost.read()).stage]),[1,1]);
+  assert.deepEqual(await frame.evaluate(()=>[playerPartner(),chartHost.party().order.length,
+   new Set([player,follower,guideTile].map(keyFor)).size,walkable(guideTile.x,guideTile.y)]),['Radiant Pangavolt',1,3,true]);
   assert.equal(await page.locator('#battleArena').isVisible(),false,'Travel must not start the fight');
   assert.deepEqual(await collection(page),starter);
   phase='accepting First watch';
@@ -244,6 +248,7 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   phase='walking to Riven';
   await frame.evaluate(()=>{closePanel();place('arena',7,10,'up');go('arena')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
+  assert.match(await frame.evaluate(()=>modal.lines[0]),/you and Radiant Pangavolt/);
   for(let i=0;i<2;i++)await world.press('e');
   phase='Riven battle';
   const battle=page.locator('#battleArena');
@@ -443,17 +448,20 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
    return page.frames().find(f=>f.url().includes('/chart/index.html'));
   };
   let frame=await world();
+  assert.deepEqual(await frame.evaluate(()=>[playerPartner(),!!guideTile,chartHost.party().order.length]),['your Tideclaw',true,2]);
   const click=name=>frame.locator('#townPanel').getByRole('button',{name,exact:true}).click();
   await frame.locator('#world').press('Escape');
   await frame.locator('[data-field=team]').click();
   await click('Lead');
-  assert.equal(await frame.evaluate(()=>towns.lead()),'Emberfang');
+  assert.deepEqual(await frame.evaluate(()=>[towns.lead(),playerPartner(),playerPartner(true),!!guideTile]),
+   ['Emberfang','Emberfang','your Tideclaw',true]);
   await click('Town');
   await frame.locator('#townPanel .request').first().click();
   await click('Accept request');
   await page.reload({waitUntil:'domcontentloaded'});
   frame=await world();
-  assert.equal(await frame.evaluate(()=>towns.lead()),'Emberfang');
+  assert.deepEqual(await frame.evaluate(()=>[towns.lead(),playerPartner(),playerPartner(true),!!guideTile]),
+   ['Emberfang','Emberfang','your Tideclaw',true]);
   assert.equal(await frame.evaluate(()=>progress.field.jobs[0].done),false);
   assert.equal(await frame.evaluate(()=>chartHost.party().roster.find(m=>m.name==='Emberfang').hp),0);
   await frame.locator('#world').press('Escape');

@@ -724,7 +724,7 @@ function meetDeep(o){
     return deepGuide(who,m?['Lyra got your coordinates. She sent me down in the first bell. Look at the fountain. That’s our city, right down to the crack in the stone.','An empty lifeboat is caught in the west pump. Free it at the slipway and we can see the minute Genesis sank.']:['Your warning sealed the lab gates. We came down in the old service pod. Did you hear the knocking inside the hull?','The service cable ends at the grid cabin. Restore the backup line and we can use the east pump to reach 11:59.'])
    }
    if(!marina&&!s.found)return talk('riven',['There’s something glinting below the west pump. Could be the key to one of the old houses.'],'Search the shore',()=>go('oldKey'));
-   return deepGuide(who,s.record?'You can still visit that minute at the clock. Whatever you saw there was saved in the stone.':'The clock can show us a minute from the past. Your own city and your partner stay as they are.')
+   return deepGuide(who,s.record?'You can still visit that minute at the clock. Whatever you saw there was saved in the stone.':'The clock can show us a minute from the past. Your city and '+playerPartner()+' will stay just as they are.')
   }
   case 'westPump':case 'eastPump':{
    const side=o.kind==='westPump'?'west':'east';
@@ -764,7 +764,7 @@ function meetDeep(o){
    if(s.done)return openPanel('deepEnd');
    if(s.won)return playPulse();
    if(s.seals.length<2)return deepGuide('marina','The two recorders are still running. Listen to the signals on both sides of the glass.');
-   return talk('marina',['Abyssalord has kept this room dry all these years. It won’t trust the glass to a stranger.',(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
+   return talk('marina',['Abyssalord has kept this room dry all these years. You and '+playerPartner(true)+' will have to earn its trust.',(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
  }
 }
 function endDeepBattle(won){
@@ -1151,8 +1151,9 @@ function descent(w,h,t){
  disk(0,-1,37,'#103257',dark,3);disk(0,-1,34,'#328fab',aqua,2);
  for(let j=0;j<12;j++)rivet(42*Math.sin(j*Math.PI/6),42*Math.cos(j*Math.PI/6)-1);
  g.save();g.beginPath();g.arc(0,-1,33,0,Math.PI*2);g.clip();
- starHalo(g,0,4,37,'#5bfce6bd');g.scale(1.81,1.81);
- drawActor(g,'hero',-7,15,'down',0,t);drawActor(g,'tideclaw',8,15,'down',0,t);
+ starHalo(g,0,4,37,'#5bfce6bd');g.scale(1.28,1.28);
+ towns.drawLead(g,-17,10,'right',t);
+ drawActor(g,'hero',0,12,'down',0,t);drawActor(g,'labGuide',16,10,'down',0,t);
  shape([[-17,10],[-4,-18],[4,-18],[-11,11]],'#ffffff3b');
  shape([[1,8],[15,-18],[18,-18],[5,8]],'#ffffff2f');g.restore();
  for(let k=0;k<27;k++){
@@ -2170,7 +2171,7 @@ function meetKiln(o){
    if(s.rung)return kilnLead('cinder','Tideclaw has gone quiet. Look where it’s pointing. The gate is open.');
    return talk('cinder',[
     'When the harbour flooded, the last ferry waited for three knocks. Anything in the water could call it back.',
-    'Go on, Tideclaw. Show me what you did at that window.'
+    'Give Lyra’s Tideclaw a little room. Go on, show us what you did at the window.'
    ],'Hang the Heartstone',()=>openPanel('bellWake',{started:now}));
   case 'kilnDoor':
    if(!s.rung)return kilnLead('cinder','No keyhole. The latch is tuned to the First Bell.');
@@ -2200,7 +2201,7 @@ function meetKiln(o){
 function wakeKiln(){
  if(modal?.type!=='bellWake'||scene!=='emberdeep'||progress.kiln.tuning.length!==2)return;
  progress.kiln.rung=true;remember();
- kilnLead('cinder',['Three knocks. The gate is opening.','Wait. There’s the fourth. Look at the dust on the floor. The sound came from inside the casting.'])
+ kilnLead('cinder',['Three knocks. The gate is opening.','Wait. There’s the fourth. See the dust jump beside '+playerPartner()+'? That came from inside the casting.'])
 }
 function endKilnBattle(won){
  if(scene!=='crucible'||modal?.type!=='trainingBattle'||!modal.kiln)return;
@@ -2489,7 +2490,8 @@ function riftMovie(w,h,t){
   r(-a/2+2,v+1,a-4,3,light);
   for(let j=-3;j<=3;j++)disk(j*18,v+6,2.1,red)
  }
- g.save();g.scale(1.96,1.96);drawActor(g,'hero',-10,22,'down',0,t);drawActor(g,'tideclaw',10,22,'down',0,t);g.restore();
+ g.save();g.scale(1.96,1.96);towns.drawLead(g,-22,22,'right',t);
+ drawActor(g,'hero',0,22,'down',0,t);drawActor(g,'labGuide',19,22,'down',0,t);g.restore();
  for(let j=-3;j<=3;j++)box(-3+j*15,27,6,19,1,teal,metal,1);
  box(-54,22,108,8,2,copper,metal,2);r(-52,23,105,2,light);
  g.restore()

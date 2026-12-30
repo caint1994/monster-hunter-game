@@ -483,7 +483,7 @@ const drawPetalArt=(()=>{
   }
   const x=round(-8+5*sin(t));
   c.save();c.translate(x,91);c.scale(2,2);
-  drawActor(c,'tideclaw',0,0,'right',floor(t*2)%3,t*1000);c.restore();
+  drawActor(c,'labGuide',0,0,'right',floor(t*2)%3,t*1000);c.restore();
   p.shine(18,66,round(4+2*sin(t*3)),k);ripple(p,13,74,t,k)
  }
  function rest(p,t,d){

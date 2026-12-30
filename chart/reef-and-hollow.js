@@ -475,7 +475,7 @@ function tideLanding(id){
 }
 function reefMeet(o){
  if(o.kind==='fisher'&&progress.rang&&progress.shell){
-  talk('fisher',[progress.message?'The sea is quiet again. I still run the boat to Moonwake Reef.':'The pearl shell is glowing! I can take you to the reef where I found it. Marina is waiting.'],'Sail to Moonwake Reef',()=>sail('reef'));return true
+  talk('fisher',[progress.message?'The sea is quiet again. I still run the boat to Moonwake Reef.':'The pearl shell’s glowing! Bring '+playerPartner()+' aboard. Marina’s waiting at the reef where I found it.'],'Sail to Moonwake Reef',()=>sail('reef'));return true
  }
  if(!thirdMap())return false;
  switch(o.kind){
@@ -484,7 +484,7 @@ function reefMeet(o){
   case 'rivenReef':case 'nella':{
    const cleared=progress.wins.includes(o.kind);
    const lines=cleared?['Care for a rematch? Your key is safe either way.']:o.kind==='rivenReef'?
-     ['Tideclaw and Riptalon know this reef well. Think you can read the current faster than we can?','Guard a heavy hit to build Signal, then put it behind your next attack.']:
+     ['My Riptalon knows every current on this reef. Think you and '+playerPartner(true)+' can take the west key off us?','Guard a heavy hit to build Signal, then put it behind your next attack.']:
      ['Voltrix is quick. Watch its Signal before you choose your move.','Try Guard to soften a hit. Remember, lightning and water are a dangerous mix.'];
    talk(o.kind,lines,cleared?'Rematch':'Start battle',()=>lineup(o.kind));break
   }
@@ -1668,7 +1668,6 @@ function visibleHerd(){return roamingHerd().filter(o=>o.flock||!progress.field?.
 function wanderers(){return visibleHerd().filter(o=>!o.flock)}
 function roamingHerd(){return scene==='fen'?fenHerd:scene==='iron'?ironHerd:scene==='reach'?windHerd:scene==='pass'?snowHerd:scene==='spire'?flashHerd:scene==='wood'?leafHerd:scene==='ember'?roamers:scene==='coast'?shoal:[]}
 function hasPyro(){return fireSpecies.some(k=>progress.sightings.includes(k))}
-function teamNames(){return progress.stage>0?['Tideclaw']:[]}
 // Keep the main chapter milestones independent of optional exploration.
 function fallRecord(v={},gloves=false,bridge=false,cleared=false){
  const keep=(a,keys)=>Array.isArray(a)?keys.filter(k=>a.includes(k)):[];
@@ -1764,7 +1763,7 @@ function fireMeet(o){
   case 'downLift':rideLift('reef');break;
   case 'cinder':
    if(f.crown)talk('cinder',['The mountain has settled. Terra will need your help in Verdant Hollow.']);
-   else if(!f.briefed)talk('cinder',['Someone is drawing power from our anchor. Infernodrake is holding back the lava alone.','Study Emberfang by the inn or Blazetail near the caves. Their tracks show where the lava cools.','Then visit the forge for gloves. You’ll need them to turn the two hot valves.'],'I’m ready',()=>{f.briefed=true;remember();toast('Tap the goal to follow the trail.')});
+   else if(!f.briefed)talk('cinder',['Keep '+playerPartner()+' clear of the edge. Someone’s draining our anchor and Infernodrake is holding back the lava alone.','Study Emberfang by the inn or Blazetail near the caves. Their tracks show where the lava cools.','Then visit the forge for gloves. You’ll need them to turn the two hot valves.'],'I’m ready',()=>{f.briefed=true;remember();toast('Tap the goal to follow the trail.')});
    else talk('cinder',[f.gloves?'Follow the cooling pipes. Open both valves before you try the tank.':'Show your Pyro sighting at the forge. The smith will get you ready for the climb.'],craterGoal().title,()=>go(craterGoal().target));break;
   case 'anvil':
    if(!f.briefed)talk('anvil',['The warden is waiting in the square. She’ll explain why the mountain is shaking.'],'Find Cinder',()=>go('cinder'));
@@ -3122,7 +3121,7 @@ function woodMeet(o){
  switch(o.kind){
   case 'trail':crossPass('ember');break;
   case 'terra':
-   if(!f.met)talk('terra',['Put your hand on the ground. Feel that? Three beats, then a pause. The whole forest is answering something.','Mossback and Briarhorn can hear it. Record either signal, then climb to Highbough.','Look for Ivy in the eastern treehouse. She keeps copies of the carvings beneath these roots.'],'Follow the tracks',()=>{f.met=true;remember();toast('Tap the goal to follow the trail.')});
+   if(!f.met)talk('terra',['See how '+playerPartner()+' went still? Put your hand on the ground. Three beats, then a pause. The whole forest is answering.','Mossback and Briarhorn can hear it. Record either signal, then climb to Highbough.','Look for Ivy in the eastern treehouse. She keeps copies of the carvings beneath these roots.'],'Follow the tracks',()=>{f.met=true;remember();toast('Tap the goal to follow the trail.')});
    else if(hollow.emergency())hollow.warn();
    else if(f.sigil)talk('terra',['Want to see what lies beneath the forest again?'],'Read the roots',readRoots);
    else guide('terra',!hasLeaf()?'Look for Mossback to the west. Briarhorn likes the eastern trail.':!f.rubbing?'Climb the western tree to Highbough. Ivy is waiting above.':!f.open?'The three stones are linked. Take their marks to the seal at the river.':'Oaklord is waiting through the arch.');break;
