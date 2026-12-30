@@ -6,7 +6,7 @@ with policy as (
   select floor(extract(epoch from statement_timestamp())*1000)::double precision as sampled_at_ms,
          accept_orders as accepting_orders,
          coalesce(reviewed_until>statement_timestamp(),false) as current_policy,
-         coalesce(age_reviewed_until>statement_timestamp(),false) as age_policy_current,
+         coalesce(age_reviewed_until>statement_timestamp()+interval '1 hour',false) as age_policy_current,
          coalesce(kws_id_only,false) as kws_selected
     from scanborn_payments.settings where singleton
 ), receipts as (
@@ -38,8 +38,9 @@ with policy as (
           has_table_privilege(r.oid,t.oid,'select,insert,update,delete,truncate,references,trigger')))
     )
 ), approvals as (
-  select count(*)::integer as current_approvals from scanborn_payments.purchase_grants
-    where revoked_at is null and adult_verified_until>statement_timestamp()
+  select count(*)::integer as current_approvals from scanborn_payments.purchase_grants g
+    cross join scanborn_payments.settings s
+    where scanborn_payments.current_age_grant(s,g,statement_timestamp())
 ), queue as (
   select o.*,
          session_id is not null and credited_at is null and expired_at is null and

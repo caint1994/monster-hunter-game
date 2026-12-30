@@ -1,19 +1,13 @@
 // A bearer token establishes the buyer. The browser supplies a stable order
 // UUID and confirms a quote. It cannot specify a recipient or Stripe session.
-import {createCheckoutIssuer,verifiedUnpaidExpiry} from '../_shared/stripe-wallet.mjs';
+import {liveWallet,sandboxWallet} from '../_shared/stripe-mode.mjs';
+import {createCheckoutIssuer,createSandboxIssuer,verifiedUnpaidExpiry} from '../_shared/stripe-wallet.mjs';
 import {readBytes,reply} from '../_shared/payment-http.mjs';
 
-const origin='https://scanbornmonsters.com';
-const back=origin+'/checkout-return#';
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS',
-  'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Vary':'Origin'};
 const uuid=id=>typeof id==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id);
 const keys=(value,list)=>value && typeof value==='object' && !Array.isArray(value) &&
   Object.keys(value).length===list.length && list.every(k=>Object.hasOwn(value,k));
 const prices=new Map([['st_100',99],['st_550',499],['st_1200',999],['st_2600',1999],['st_7000',4999]]);
-const result=(data,status=200)=>reply(data,status,cors);
-const unavailable=()=>result({error:'unavailable'});
-const disabled=()=>result({error:'disabled'});
 function check(ok) {
   if (!ok) throw new Error('Checkout unavailable');
 }
@@ -41,7 +35,7 @@ function validate(body) {
   }
 }
 
-function sessionParams(reservation,expires) {
+function sessionParams(reservation,expires,back,mode) {
   const {orderId,units,pence,metadata,payment_method_options}=reservation;
   // All fields including the deadline are stable across retries. The database
   // reservation expires in ten minutes, leaving at least 35 minutes at Stripe.
@@ -52,7 +46,7 @@ function sessionParams(reservation,expires) {
     success_url:back+'return/'+orderId,cancel_url:back+'back/'+orderId,
     'line_items[0][quantity]':1,'line_items[0][price_data][currency]':'gbp',
     'line_items[0][price_data][unit_amount]':pence,
-    'line_items[0][price_data][product_data][name]':'Scanborn · '+units+' Seeker Tokens'};
+    'line_items[0][price_data][product_data][name]':(mode.live?'Scanborn':'Scanborn sandbox')+' · '+units+' Seeker Tokens'};
   for (const [k,v] of Object.entries(metadata)) {
     fields['metadata['+k+']']=v;
     fields['payment_intent_data[metadata]['+k+']']=v;
@@ -60,31 +54,39 @@ function sessionParams(reservation,expires) {
   return fields;
 }
 
-function matches(s,id,ref,row) {
-  check(s?.object==='checkout.session' && s.id===id && /^cs_live_[a-zA-Z0-9]{1,200}$/.test(id) &&
-    s.livemode===true && s.mode==='payment' && s.currency==='gbp' &&
-    s.client_reference_id===ref && s.metadata?.purpose==='scanborn_st_wallet' &&
+function matches(s,id,ref,row,mode) {
+  check(s?.object==='checkout.session' && s.id===id && mode.session.test(id) &&
+    s.livemode===mode.live && s.mode==='payment' && s.currency==='gbp' &&
+    s.client_reference_id===ref && s.metadata?.purpose===mode.purpose &&
     s.metadata.order_id===ref && s.metadata.pack_id===row.pack &&
     s.amount_total===row.pence && row.pence===prices.get(row.pack));
 }
 
-function hosted(s,ref,row) {
-  matches(s,s.id,ref,row);
+function hosted(s,ref,row,back,mode) {
+  matches(s,s.id,ref,row,mode);
   check(s.success_url===back+'return/'+ref && s.cancel_url===back+'back/'+ref &&
     s.expires_at===row.expires && s.managed_payments?.enabled!==true &&
     s.adaptive_pricing?.enabled!==true && typeof s.url==='string' && s.url.length<=8192 &&
     !/[\s\\]/.test(s.url));
   const url=new URL(s.url);
-  check(url.origin==='https://checkout.stripe.com' && !url.username && !url.password &&
-    url.pathname==='/c/pay/'+s.id && s.url.startsWith(url.origin+url.pathname));
+  check(url.origin==='https://checkout.stripe.com' && !url.username && !url.password);
+  if (mode.live) {
+    check(url.pathname==='/c/pay/'+s.id && s.url.startsWith(url.origin+url.pathname));
+  } else {
+    // Sandbox hosted URLs may be opaque. Only trust the freshly retrieved,
+    // matching test session, never a URL taken from a redirect or the client.
+    const path=decodeURIComponent(url.pathname);
+    check(['hosted_page','hosted'].includes(s.ui_mode) && path!=='/' &&
+      !/cs_live_/i.test(path) && !path.split('/').some(x=>/^cs_test_/i.test(x) && x!==s.id));
+  }
   return s.url;
 }
 
-async function examine(stripe,ref,row,cancel) {
+async function examine(stripe,ref,row,cancel,mode=liveWallet) {
   const api=stripe.checkout.sessions;
   const read=async()=>{
     const s=await api.retrieve(row.sessionId,{expand:['payment_intent']});
-    matches(s,row.sessionId,ref,row);
+    matches(s,row.sessionId,ref,row,mode);
     return s;
   };
   let s=await read();
@@ -95,14 +97,14 @@ async function examine(stripe,ref,row,cancel) {
   }
   if (s.status==='complete' && s.payment_status==='paid') return 'paid';
   if (s.status==='expired' && s.payment_status==='unpaid') {
-    if (verifiedUnpaidExpiry(s)) return cancel?'cancelled':'expired';
+    if (verifiedUnpaidExpiry(s,mode)) return cancel?'cancelled':'expired';
     // A linked charge requires the independent verifier. No retry link.
     return 'closing';
   }
   const pi=s.payment_intent;
   if (s.status==='open' && s.payment_status==='unpaid' && pi?.object==='payment_intent' &&
-      pi.livemode===true && pi.metadata?.order_id===ref && pi.metadata.pack_id===row.pack &&
-      pi.metadata.purpose==='scanborn_st_wallet' && pi.amount===row.pence && pi.currency==='gbp' &&
+      pi.livemode===mode.live && pi.metadata?.order_id===ref && pi.metadata.pack_id===row.pack &&
+      pi.metadata.purpose===mode.purpose && pi.amount===row.pence && pi.currency==='gbp' &&
       pi.status==='requires_payment_method' && pi.amount_received===0 && pi.last_payment_error) return 'failed';
   return 'pending';
 }
@@ -115,8 +117,26 @@ export function createReviewCheckout(options) {
   return createCheckoutHandler({...options,enabled:false});
 }
 
-export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
-  const issuer=createCheckoutIssuer({db,stripe});
+export function createCheckoutHandler(options) {
+  return checkout(options,liveWallet,'https://scanbornmonsters.com');
+}
+
+// Only the local rehearsal uses this constructor. The deployed Deno entry
+// point cannot select a sandbox, even when passed test keys or a mode field.
+export function createSandboxCheckout(options,origin) {
+  check(typeof origin==='string' && /^http:\/\/127\.0\.0\.1:[0-9]{1,5}$/.test(origin) &&
+    new URL(origin).origin===origin && Number(new URL(origin).port)>1023);
+  return checkout(options,sandboxWallet,origin);
+}
+
+function checkout({db,stripe,authenticate,enabled=false},mode,origin) {
+  const issuer=mode.live?createCheckoutIssuer({db,stripe}):createSandboxIssuer({db,stripe});
+  const back=origin+'/checkout-return#';
+  const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS',
+    'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Vary':'Origin'};
+  const result=(data,status=200)=>reply(data,status,cors);
+  const unavailable=()=>result({error:'unavailable'});
+  const disabled=()=>result({error:'disabled'});
   const view=async(user,ref)=>{
     const {rows}=await db.query('select scanborn_payments.checkout_view($1,$2,$3) as result',
       [user.id,user.sessionId,ref]);
@@ -144,7 +164,7 @@ export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
       const ref=body.orderId ?? body.confirmation?.orderId ?? null;
       const {enabled:approved,order,terms}=await view(user,ref);
       if (inspecting) {
-        const status=order?.state==='bound' ? await examine(stripe,ref,order,action==='cancel') :
+        const status=order?.state==='bound' ? await examine(stripe,ref,order,action==='cancel',mode) :
           order?.state ?? 'unbound';
         return result({orderId:ref,status});
       }
@@ -166,11 +186,11 @@ export function createCheckoutHandler({db,stripe,authenticate,enabled=false}) {
       const row=current.order;
       check(row?.pack===pack && row.pence===reserved.pence && Number.isSafeInteger(row.expires) &&
         ['unbound','bound'].includes(row.state));
-      const id=row.sessionId ?? (await stripe.checkout.sessions.create(sessionParams(reserved,row.expires),
-        {idempotencyKey:'scanborn-st-1-'+ref})).id;
+      const id=row.sessionId ?? (await stripe.checkout.sessions.create(sessionParams(reserved,row.expires,back,mode),
+        {idempotencyKey:mode.idempotency+ref})).id;
       // Bind a fresh read. Never return the unchecked create response, even
       // when Stripe replays a cached success after a lost reply.
-      const {url}=await issuer.bind(user.id,ref,id,body.confirmation,s=>hosted(s,ref,row));
+      const {url}=await issuer.bind(user.id,ref,id,body.confirmation,s=>hosted(s,ref,row,back,mode));
       const final=await view(user,ref);
       if (final.enabled!==true) return disabled();
       check(final.order?.state==='bound' && final.order.sessionId===id);

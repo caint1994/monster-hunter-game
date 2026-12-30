@@ -1,10 +1,12 @@
 // Dedicated Stripe-only endpoint. Keep processing previously issued payments
 // and their reversals even if the shop is paused. Never accept a buyer ID.
-import {createWalletBridge} from '../_shared/stripe-wallet.mjs';
+import {createWalletBridge,createSandboxBridge} from '../_shared/stripe-wallet.mjs';
 import {readBytes,reply} from '../_shared/payment-http.mjs';
 
-export function createWebhookHandler({db,stripe,signingSecret}) {
-  const bridge=createWalletBridge({db,stripe,signingSecret});
+export const createWebhookHandler = options => webhook(createWalletBridge(options));
+export const createSandboxWebhook = options => webhook(createSandboxBridge(options));
+
+function webhook(bridge) {
   return async req=>{
     if (req.method!=='POST') return reply({received:false},405);
     const signature=req.headers.get('stripe-signature');

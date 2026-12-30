@@ -12,40 +12,40 @@ function check(ok) {
   if (!ok) throw new Error('Unverified payment review');
 }
 
-function reference(value,kind) {
+function reference(value,kind,live) {
   if (value==null) return null;
   if (typeof value==='object') {
-    check(value.object===kind && value.livemode===true);
+    check(value.object===kind && value.livemode===live);
     value=value.id;
   }
   check(typeof value==='string' && ids[kind].test(value));
   return value;
 }
 
-function links(review) {
+function links(review,live) {
   check(review?.object==='review');
-  const reviewId=reference(review,'review');
-  const paymentId=reference(review.payment_intent,'payment_intent');
-  const chargeId=reference(review.charge,'charge');
+  const reviewId=reference(review,'review',live);
+  const paymentId=reference(review.payment_intent,'payment_intent',live);
+  const chargeId=reference(review.charge,'charge',live);
   check(paymentId || chargeId);
   return {reviewId,paymentId,chargeId};
 }
 
-export function reviewHint(event) {
+export function reviewHint(event,live=true) {
   if (event.type!=='review.opened' && event.type!=='review.closed') return null;
-  check(event.livemode===true);
-  return links(event.data?.object);
+  check(event.livemode===live);
+  return links(event.data?.object,live);
 }
 
-export async function assessRisk(stripe,pi,charge,priorReviewId=null) {
+export async function assessRisk(stripe,pi,charge,priorReviewId=null,live=true) {
   check(priorReviewId===null || typeof priorReviewId==='string');
-  const refs=[pi.review,charge.review,priorReviewId].map(r=>reference(r,'review'));
+  const refs=[pi.review,charge.review,priorReviewId].map(r=>reference(r,'review',live));
   const reviewId=refs.find(Boolean) ?? null;
   check(refs.every(id=>id===null || id===reviewId));
   let approved=false;
   if (reviewId) {
     const review=await stripe.reviews.retrieve(reviewId);
-    const link=links(review);
+    const link=links(review,live);
     check(link.reviewId===reviewId && (!link.paymentId || link.paymentId===pi.id) &&
       (!link.chargeId || link.chargeId===charge.id));
     check(review.open===true ? review.closed_reason===null :

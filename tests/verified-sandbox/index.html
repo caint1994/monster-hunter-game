@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Test wallet · Scanborn</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header><strong>SCANBORN</strong><span>Stripe sandbox</span></header>
+    <section class="balance">
+      <h1>Verified test wallet</h1>
+      <strong id="balance">—</strong>
+      <p>Use Stripe test cards only. No real charges or game credits.</p>
+    </section>
+    <p id="status" role="status">Checking the local test account…</p>
+    <div id="controls" hidden>
+      <section id="shop" hidden>
+        <h2>Choose a test pack</h2>
+        <div id="packs"></div>
+      </section>
+      <section id="review" hidden>
+        <h2 tabindex="-1" id="total"></h2>
+        <details><summary>Read the draft UK terms</summary><div id="terms" tabindex="0"></div></details>
+        <label><input type="checkbox" id="supply"><span id="earlySupply"></span></label>
+        <label><input type="checkbox" id="rights"><span id="cancelRight"></span></label>
+        <div class="actions">
+          <button id="confirm" class="primary" disabled>Open test checkout</button>
+          <button id="back">Go back</button>
+        </div>
+      </section>
+      <section id="history">
+        <h2>Recent orders</h2>
+        <div class="actions">
+          <button id="refresh">Refresh wallet</button>
+          <button id="recover">Recheck with Stripe</button>
+        </div>
+        <ul id="receipts"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

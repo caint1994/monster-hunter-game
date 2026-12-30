@@ -227,7 +227,7 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
       assert.ok(Number.isSafeInteger(sampled_at_ms));
       assert.deepEqual(row,{accepting_orders:false,current_policy:true,unsafe_api_roles:0,
         unsettled_links:0,overdue_links:0,orphaned_links:0,recent_unbound:0,
-        age_policy_current:false,kws_selected:false,current_approvals:2,outstanding:0,overdue:0,
+        age_policy_current:true,kws_selected:false,current_approvals:2,outstanding:0,overdue:0,
         orphaned_outstanding:0,orphaned_overdue:0,stale_unbound:0,requested:0,
         oldest_request_minutes:null,disputed_orders:0,shortfalls:0,
         refund_waiting:0,refund_reviewing:0,oldest_open_refund_minutes:null,
@@ -237,6 +237,10 @@ export async function checkControls({check,owner,ids,a,b,first,issuerA,rpc,walle
     } finally { await owner.query('rollback'); }
     await owner.query('begin');
     try {
+      await owner.query('update scanborn_payments.settings set kws_id_only=true');
+      assert.equal((await report()).current_approvals,0);
+      await owner.query('update scanborn_payments.settings set kws_id_only=false');
+      assert.equal((await report()).current_approvals,0);
       await owner.query('grant select on scanborn_payments.settings to authenticated');
       assert.equal((await report()).unsafe_api_roles,1);
       await owner.query('grant select(reviewed_until) on scanborn_payments.settings to anon');

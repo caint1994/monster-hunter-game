@@ -189,7 +189,98 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
       assert.equal(shop.traffic.length,0);
     });
 
-    for (const situation of ['cancel','revoke','expired','logout','disabled']) {
+    await test('a provider change invalidates quotes, reservations and limits even after switching back',async()=>{
+      await review();
+      const {send,start}=fixture(), shop=setup();
+      (await start()).status='COMPLETE';
+      assert.equal((await send()).status,'verified');
+      const previous=(await grants()).rows[0];
+      assert.equal(previous.age_provider,'yoti');
+      assert.ok(previous.age_policy_id);
+      const limits=await rpc('alice','scanborn_set_purchase_limits',[ids.alice,0,499,null,1]);
+      await enabled(true);
+      const prior=await shop.offer(), quote={action:'quote',orderId:randomUUID(),pack:'st_100'};
+      const blocked=async()=>{
+        assert.deepEqual(await shop.call(access),{enabled:false});
+        assert.deepEqual(await shop.call(quote),{error:'disabled'});
+        assert.deepEqual(await shop.call(prior),{error:'disabled'});
+        await assert.rejects(issuerA.query("select scanborn_payments.reserve($1,$2,'st_100')",
+          [ids.alice,randomUUID()]),denied);
+        await assert.rejects(rpc('alice','scanborn_purchase_limits',[ids.alice]),denied);
+        await assert.rejects(rpc('alice','scanborn_set_purchase_limits',[ids.alice,1,null,null,null]),denied);
+        assert.equal(shop.traffic.length,0);
+        assert.equal((await owner.query('select 1 from scanborn_payments.orders')).rowCount,0);
+      };
+      try {
+        await owner.query('update scanborn_payments.settings set kws_id_only=true');
+        assert.equal((await send()).status,'disabled');
+        await blocked();
+      } finally { await owner.query('update scanborn_payments.settings set kws_id_only=false'); }
+      assert.equal((await send()).status,'expired');
+      await blocked();
+      (await start()).status='COMPLETE';
+      assert.equal((await send()).status,'verified');
+      assert.notEqual((await grants()).rows[0].age_policy_id,previous.age_policy_id);
+      assert.deepEqual(await rpc('alice','scanborn_purchase_limits',[ids.alice]),limits);
+      assert.equal((await shop.call(quote)).pack,'st_100');
+      await owner.query('select scanborn_payments.revoke_adult($1)',[ids.alice]);
+      await review();
+      assert.equal((await send('start')).status,'revoked');
+      await blocked();
+    });
+
+    await test('legacy grants, provider mismatches and expired or replaced reviews require new proof',async()=>{
+      await review();
+      const {send,start}=fixture(),shop=setup();
+      await enabled(true);
+      await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until)
+        values ($1,clock_timestamp()+interval '1 day')`,[ids.alice]);
+      for (const [change,expected] of [
+        [null,'expired'],
+        ["update scanborn_payments.purchase_grants set age_provider='kws'",'expired'],
+        ["update scanborn_payments.settings set age_reviewed_until=now()+interval '30 days'",'expired'],
+        ['update scanborn_payments.settings set age_policy_id=gen_random_uuid()','expired'],
+        ['update scanborn_payments.settings set age_reviewed_until=null','disabled'],
+        ["update scanborn_payments.settings set age_reviewed_until=now()-interval '1 hour'",'disabled'],
+        ["update scanborn_payments.settings set age_reviewed_until=now()+interval '50 minutes'",'disabled']
+      ]) {
+        if (change) await owner.query(change);
+        assert.equal((await send()).status,expected);
+        assert.deepEqual(await shop.call(access),{enabled:false});
+        if (expected==='expired') {
+          (await start()).status='COMPLETE';
+          assert.equal((await send()).status,'verified');
+          assert.deepEqual(await shop.call(access),{enabled:true});
+        }
+      }
+      await review();
+      assert.equal((await send()).status,'expired');
+      assert.equal(shop.traffic.length,0);
+    });
+
+    await test('a review change while Stripe creates a link prevents binding and reuse after re-verification',async()=>{
+      await review();
+      const {send,start}=fixture(), shop=setup();
+      (await start()).status='COMPLETE';
+      assert.equal((await send()).status,'verified');
+      await enabled(true);
+      const prior=await shop.offer();
+      shop.controls.created=async()=>{
+        await review();
+        (await start()).status='COMPLETE';
+        assert.equal((await send()).status,'verified');
+      };
+      assert.deepEqual(await shop.call(prior),{error:'disabled'});
+      assert.equal((await owner.query('select 1 from scanborn_payments.orders where session_id is null')).rowCount,1);
+      assert.deepEqual(await shop.call(access),{enabled:true});
+      assert.deepEqual(await shop.call(prior),{error:'disabled'});
+      await assert.rejects(issuerA.query("select scanborn_payments.reserve($1,$2,'st_100')",
+        [ids.alice,prior.confirmation.orderId]),denied);
+      assert.equal(shop.made.size,1);
+      assert.equal((await wallet()).balance,0);
+    });
+
+    for (const situation of ['cancel','revoke','expired','logout','disabled','review renewal','switch back']) {
       await test(situation+' during the provider request blocks a late approval',async()=>{
         await review();
         const {send,start,conditions,other}=fixture();
@@ -200,6 +291,9 @@ export async function checkAdultGateway({check,newClient,owner,ids,issuerA,first
           if (situation==='expired') await owner.query("update scanborn_payments.age_checks set deadline=now()-interval '1 second'");
           if (situation==='logout') await owner.query("update auth.sessions set not_after=now() where id=$1",[logins.alice]);
           if (situation==='disabled') await owner.query("update scanborn_payments.settings set age_reviewed_until=null");
+          if (situation==='review renewal') await review();
+          if (situation==='switch back') await owner.query(`update scanborn_payments.settings set kws_id_only=true;
+            update scanborn_payments.settings set kws_id_only=false`);
         };
         try {
           const answer=await send('status',{expected:situation==='logout'?403:200});

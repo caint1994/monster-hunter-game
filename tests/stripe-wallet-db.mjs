@@ -104,9 +104,11 @@ export async function checkStripeWallet(ctx) {
       scanborn_payments.price_reductions,scanborn_payments.orders,private.stripe_test_orders`);
     await owner.query('truncate scanborn_payments.purchase_grants');
     await owner.query(`update scanborn_payments.settings set accept_orders=true,purchase_terms_version='UK-01',
+      age_reviewed_until=clock_timestamp()+interval '2 days',kws_id_only=false,
       reviewed_until=clock_timestamp()+interval '2 days'`);
-    await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until)
-      select id,clock_timestamp()+interval '1 day' from auth.users where id in ($1,$2)`,[ids.alice,ids.bob]);
+    await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until,age_policy_id,age_provider)
+      select id,clock_timestamp()+interval '1 day',age_policy_id,'yoti'
+      from auth.users cross join scanborn_payments.settings where singleton and id in ($1,$2)`,[ids.alice,ids.bob]);
     try { await fn(); } finally { await enabled(false); }
   });
 
@@ -364,7 +366,8 @@ export async function checkStripeWallet(ctx) {
       const retired = randomUUID();
       await owner.query('insert into auth.users(id,email_confirmed_at) values ($1,now())',[retired]);
       const id = randomUUID();
-      await owner.query("insert into scanborn_payments.purchase_grants(user_id,adult_verified_until) values($1,now()+interval '1 day')",[retired]);
+      await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until,age_policy_id,age_provider)
+        select $1,now()+interval '1 day',age_policy_id,'yoti' from scanborn_payments.settings where singleton`,[retired]);
       await a.reserve(retired,id,'st_100');
       await owner.query('delete from auth.users where id=$1',[retired]);
       await assert.rejects(b.reserve(ids.bob,id,'st_100'),invalid);

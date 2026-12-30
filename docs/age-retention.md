@@ -1,10 +1,12 @@
 # Age check retention rehearsal
 
-Use a disposable PostgreSQL fixture with synthetic accounts and the [age migration](../supabase/migrations/20261230012551_adult_verification.sql). The tests in [age-retention-db.mjs](../tests/age-retention-db.mjs) run with the [isolated wallet suite](stripe-wallet.md#isolated-verification). They exercise the existing owner routine without a scheduled task, provider, external database or new privileges.
+Use a disposable PostgreSQL fixture with synthetic accounts and all migrations through the [policy migration](../supabase/migrations/20261230193000_age_policy.sql). The tests in [age-retention-db.mjs](../tests/age-retention-db.mjs) run with the [isolated wallet suite](stripe-wallet.md#isolated-verification). They exercise the existing owner routine without a scheduled task, provider, external database or new privileges.
 
 ## Review first
 
 Run [age-retention-review.sql](../supabase/operations/age-retention-review.sql) as the migration owner. It returns one row with aggregate counts and a switch check. No row, an error or open switches means stop. Keep even aggregate reports private.
+
+The retention report uses time limits to count rows. An attempt or approval can still have time left after a policy change has made it unusable. The [readiness report](../supabase/checks/stripe-readiness.sql) counts only approvals matching the active provider and review. Changing the review deadline to prepare a fixture invalidates its prior approvals.
 
 | Count | Expected treatment |
 | --- | --- |

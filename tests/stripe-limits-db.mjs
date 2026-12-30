@@ -74,8 +74,9 @@ export async function checkPurchaseLimits({check,owner,ids,a,b,open,pay,wallet,r
 
   await check('inactive accounts and expired or revoked approvals cannot access personal limits',async()=>{
     for (const user of ['unverified','anonymous','banned','deleted']) {
-      await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until)
-        values($1,clock_timestamp()+interval '1 day')`,[ids[user]]);
+      await owner.query(`insert into scanborn_payments.purchase_grants(user_id,adult_verified_until,age_policy_id,age_provider)
+        select $1,clock_timestamp()+interval '1 day',age_policy_id,'yoti'
+        from scanborn_payments.settings where singleton`,[ids[user]]);
       await assert.rejects(read(user),denied);
       await assert.rejects(save(user,0,99,null,null),denied);
     }

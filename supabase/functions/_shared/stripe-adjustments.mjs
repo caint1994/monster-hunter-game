@@ -15,24 +15,24 @@ const ids = {refund:/^re_[a-zA-Z0-9]{1,200}$/,dispute:/^du_[a-zA-Z0-9]{1,200}$/,
 function check(ok) {
   if (!ok) throw new Error('Unverified payment adjustment');
 }
-function validate(item,kind) {
+function validate(item,kind,live) {
   // Refund objects may omit livemode. The envelope and canonical parent charge
-  // must still both be live, with the same PaymentIntent and captured amount.
+  // must still match the configured mode, with the same PaymentIntent and captured amount.
   check(item?.object === kind && typeof item.id === 'string' && ids[kind].test(item.id) &&
-    (item.livemode === true || (kind === 'refund' && item.livemode === undefined)));
+    (item.livemode === live || (kind === 'refund' && item.livemode === undefined)));
 }
 
-export function adjustmentHint(event) {
+export function adjustmentHint(event,live=true) {
   const kind = actions.get(event.type);
   if (!kind) return null;
   const item = event.data?.object;
-  validate(item,kind);
+  validate(item,kind,live);
   const id = kind === 'charge' ? item.id : item.charge;
   check(typeof id === 'string' && ids.charge.test(id));
   return {id,kind,objectId:item.id};
 }
 
-async function history(api,kind,charge) {
+async function history(api,kind,charge,live) {
   const facts = [];
   const seen = new Set();
   // Reject incomplete pages, repeated IDs and excessive histories. Do not
@@ -44,7 +44,7 @@ async function history(api,kind,charge) {
     check(list?.object === 'list' && Array.isArray(list.data) && list.data.length <= 100 &&
       typeof list.has_more === 'boolean' && (!list.has_more || list.data.length>0));
     for (const item of list.data) {
-      validate(item,kind);
+      validate(item,kind,live);
       check(!seen.has(item.id) && item.charge === charge.id &&
         item.payment_intent === charge.payment_intent && item.currency === 'gbp' &&
         Number.isSafeInteger(item.amount) && item.amount>0 && item.amount<=charge.amount &&
@@ -57,9 +57,9 @@ async function history(api,kind,charge) {
   throw new Error('Payment history needs review');
 }
 
-export async function chargeHistory(stripe,charge,hint) {
+export async function chargeHistory(stripe,charge,hint,live=true) {
   const [refunds,disputes] = await Promise.all([
-    history(stripe.refunds,'refund',charge),history(stripe.disputes,'dispute',charge)
+    history(stripe.refunds,'refund',charge,live),history(stripe.disputes,'dispute',charge,live)
   ]);
   const sum = states => refunds.reduce((n,r)=>n+(states.includes(r.status)?r.amount:0),0);
   const done = sum(['succeeded']), pending = sum(['pending','requires_action']);

@@ -18,6 +18,8 @@
 3. Review email, language and country sharing, [AgeGraph](https://support.kidswebservices.com/) reuse of hashed emails and verification details, opt-out, deletion, accessibility, appeals and shared accounts. Complete the privacy assessment and update the player notice before collecting real information. Keep provider correspondence and user records out of GitHub.
 4. Keep Didit as a separate candidate if KWS access or evidence proves unsuitable. Do not forward an unsuccessful player’s information to a second service. Resolve any issue with the underlying shop design independently of provider choice.
 
+The proposed integration requires [fresh approval when the selected provider or review changes](adult-verification.md#when-the-age-policy-changes). Epic still needs to confirm how a returning user can satisfy the required method. The local check alone cannot establish which method Epic used.
+
 ## Draft private enquiry
 
 Use [Developer Issue Reporting](https://developerissuereporting.epicgames.com/s/) and check **My Cases** first. Follow up privately on the existing case if listed. For a new enquiry choose **Kids Web Services**, the Scanborn organisation, **General Inquiry** and **Age Verification**. Keep any case number and reply private.

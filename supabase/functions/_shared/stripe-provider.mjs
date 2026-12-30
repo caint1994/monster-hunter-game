@@ -1,8 +1,8 @@
 // Private transport. The issuer and verifier use separate restricted keys.
 // Every route is fixed here. Callers never supply a host, path or headers.
+import {liveWallet,sandboxWallet} from './stripe-mode.mjs';
 const version = '2026-12-16.endive';
 const ids = {
-  'checkout.session':/^cs_live_[a-zA-Z0-9]{1,200}$/,
   payment_intent:/^pi_[a-zA-Z0-9]{1,200}$/,
   charge:/^ch_[a-zA-Z0-9]{1,200}$/,
   refund:/^re_[a-zA-Z0-9]{1,200}$/,
@@ -14,10 +14,6 @@ const failure = () => new Error('Stripe request unavailable');
 function check(ok) {
   if (!ok) throw failure();
 }
-function checkId(type,id) {
-  check(typeof id==='string' && ids[type].test(id));
-}
-
 async function readJSON(response) {
   const max = 2*1024*1024;
   check(response.status===200 && !response.redirected &&
@@ -36,9 +32,16 @@ async function readJSON(response) {
   return JSON.parse(text+decoder.decode());
 }
 
-export function createStripeProvider({key,request=fetch,role,timeoutMs=8000}={}) {
+export const createStripeProvider = options => transport(liveWallet,options);
+export const createSandboxProvider = options => transport(sandboxWallet,options);
+
+function transport(mode,{key,request=fetch,role,timeoutMs=8000}={}) {
+  function checkId(type,id) {
+    const pattern=type==='checkout.session'?mode.session:ids[type];
+    check(typeof id==='string' && pattern.test(id));
+  }
   check(['issuer','verifier'].includes(role) && typeof request==='function' &&
-    typeof key==='string' && /^rk_live_[a-zA-Z0-9]{16,256}$/.test(key) &&
+    typeof key==='string' && mode.key.test(key) &&
     Number.isInteger(timeoutMs) && timeoutMs>0 && timeoutMs<=8000);
 
   // A timeout covers receiving the body too. No hidden retries or upstream
@@ -68,7 +71,7 @@ export function createStripeProvider({key,request=fetch,role,timeoutMs=8000}={})
         check(Array.isArray(item.data) && item.data.length<=100 && typeof item.has_more==='boolean');
       } else {
         checkId(type,item.id);
-        check(item.livemode===true && (id===null || item.id===id));
+        check(item.livemode===mode.live && (id===null || item.id===id));
       }
       return item;
     } catch {

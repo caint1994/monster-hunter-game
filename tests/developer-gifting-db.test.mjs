@@ -1,3 +1,6 @@
+// Run the independent loopback wallet exercise in the database CI job.
+import './verified-sandbox/integration.mjs';
+import {applyMigration, knockturnMigration} from './gifting/migrations.mjs';
 import {checkFirstHunt} from './first-hunt-db.mjs';
 import {checkSpecies072} from './species-072-db.mjs';
 import {checkSovereignFeather} from './sovereign-feather-db.mjs';
@@ -28,7 +31,6 @@ const {default: EmbeddedPostgres} = await import(pathToFileURL(require.resolve('
 const {Client} = require('pg');
 const root = new URL('../', import.meta.url);
 const fixture = new URL('./gifting/auth-fixture.sql', import.meta.url);
-const knockturnMigration = '20261228181000_knockturn.sql';
 // The roster migration extends the exact-species gift catalogue as well as
 // the battle tables. Install it after both in the legacy upgrade exercise.
 const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration
@@ -38,7 +40,8 @@ const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigrat
   || name.endsWith('_purchase_history.sql') || name.endsWith('_purchase_controls.sql')
   || name.endsWith('_checkout_gateway.sql') || name.endsWith('_adult_verification.sql')
   || name.endsWith('_payment_sources.sql') || name.endsWith('_refund_requests.sql')
-  || name.endsWith('_purchase_confirmations.sql') || name.endsWith('_receipt_delivery.sql');
+  || name.endsWith('_purchase_confirmations.sql') || name.endsWith('_receipt_delivery.sql')
+  || name.endsWith('_age_policy.sql');
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -156,39 +159,6 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
   }
   async function check(name, fn) {
     await t.test(name, async () => {await reset(); await fn();});
-  }
-  async function applyMigration(client, filename) {
-    if (filename === knockturnMigration) {
-      await client.query(await readFile(new URL('./knockturn-db.fixture.sql', import.meta.url), 'utf8'));
-    }
-    if (filename === '20261227210001_item_combat.sql') {
-      const {installWildItemFixture}=await import('./pvp/item-combat.mjs');
-      await installWildItemFixture(client);
-    }
-    if (filename === '20261227122055_radiant_forms.sql') {
-      // The deployed scanner v3 patch predates the Radiant registry.
-      await client.query(await readFile(new URL('supabase/patches/scanner_randomisation.sql', root), 'utf8'));
-    }
-    if (filename === '20261221225000_rechargeable_scanner.sql') {
-      await client.query(await readFile(new URL('./pvp/wild-overload-fixture.sql', import.meta.url), 'utf8'));
-    }
-    // The deployed combat catalogue is a prerequisite to the PvP migration.
-    // Reproduce it in each disposable database, including the legacy upgrade.
-    if (filename === '20261219163000_squad_pvp_combat.sql') {
-      const prerequisite = await client.query("select to_regprocedure('private.scanborn_gear_bonus(text,integer)') is not null as ready");
-      if (!prerequisite.rows[0].ready) await client.query(await readFile(new URL('./pvp/combat-rules-fixture.sql', import.meta.url), 'utf8'));
-    }
-    if (filename === '20261220230000_wild_battle_interface_parity.sql') {
-      // Wild encounter tables predate the versioned repository migrations.
-      // Reproduce their schema in this disposable gifting-only database;
-      // the independent wild parity suite exercises the actual combat RPC.
-      await client.query(`create schema if not exists private;
-        create table if not exists private.wild_encounters(
-          id uuid primary key,user_id uuid not null references auth.users(id),status text not null,barcode text not null);
-        create table if not exists private.wild_battle_sessions(
-          encounter_id uuid primary key references private.wild_encounters(id),rules_version text,state jsonb,turn_number integer,status text,updated_at timestamptz);`);
-    }
-    await client.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
   }
   try {
     await postgres.initialise();

@@ -1,4 +1,4 @@
-# Adult purchase eligibility · Phase 4D
+# Adult purchase eligibility
 
 **Review only.** Epic Kids Web Services (KWS) is the first candidate for the UK shop. Didit remains the backup for a separate review. The earlier Yoti path remains for regression tests. There is no provider account, key, database login, review date, automatic cleanup schedule or deployment in this change. Adult checks and real-money sales both default to off. Players can play for free without this check.
 
@@ -16,9 +16,17 @@ The [offline harness](../tests/kws-gateway-db.mjs) joins the real shop, authenti
 
 **Method assurance remains unresolved.** Epic's documented webhook carries the minimum age without the verification method. The code requires a separate trusted policy confirmation. Only the test harness supplies it. Never wire a constant success value into a running service. Confirm UK document and selfie matching, global coverage and previously verified AgeGraph users with Epic. If the configuration cannot guarantee this, keep the flow off.
 
-The entry point accepts only an explicitly selected legacy `SCANBORN_AGE_PROVIDER=yoti` with its other switches and credentials. An unset value, `kws` or `didit` leaves it disabled. The database flag `kws_id_only` defaults to false. No login or privileges for either KWS role are provisioned here. The draft updates the unmerged age migration for fresh isolated installs only.
+The entry point accepts only an explicitly selected legacy `SCANBORN_AGE_PROVIDER=yoti` with its other switches and credentials. An unset value, `kws` or `didit` leaves it disabled. The database flag `kws_id_only` defaults to false. No login or privileges for either KWS role are provisioned here.
 
-Before any connected rehearsal, obtain Epic activation, review its terms, separate credentials and credentials rotation, and use an independent test database with no path to game approvals. Confirm actual payloads, the operator test email allowlist, API limits, timed retries and handling of ambiguous mail responses. Test real mobile email handoff, accessibility and the use of shared accounts. If the policy changes, pause checkout, stop dispatch and callback processing, invalidate outstanding checks, review or revoke existing grants, then repeat the assurance review. A provider switch does not invalidate active grants by itself.
+Before any connected KWS rehearsal, obtain Epic activation, review its terms, separate credentials and credential rotation, and use an independent test database with no path to game approvals. Confirm actual payloads, the operator test email allowlist, API limits, timed retries and handling of ambiguous mail responses. Test real mobile email handoff, accessibility and the use of shared accounts.
+
+## When the age policy changes
+
+The [policy migration](../supabase/migrations/20261230193000_age_policy.sql) gives each reviewed configuration a random ID. Changing `settings.kws_id_only` or `settings.age_reviewed_until` automatically rotates it. Switching back or restoring a deadline also creates a new ID. Existing approvals, checks and reservations without a matching ID are ineligible. The server also requires the provider on the approval to match the selected provider.
+
+1. Before changing methods, pause checkout, expire outstanding Stripe links and stop dispatch and callback processing. A provider-side change or an environment variable alone cannot update the database. For a change within one provider, clear the age review deadline and complete the review again.
+2. Require fresh consent and a new check. Old attempts, late callbacks, previously issued approvals and earlier reservations cannot unlock checkout. The age service, personal limit controls, price quotes, reservations and session binding all check the current policy. Revocations, decline pauses, attempt limits and personal spending preferences survive a switch.
+3. Keep the verifier available to resolve previously bound payments, refunds and disputes. A policy change cannot cancel an already issued Stripe URL. Follow the [shutdown procedure](payment-incident-response.md) to confirm expiry or payment.
 
 ## Didit contingency
 
@@ -38,16 +46,16 @@ An approval only records eligibility. The [checkout service](stripe-wallet.md) s
 | --- | --- |
 | Attempt | One per account for 15 minutes. Only the initiating login can claim the result. KWS delivers its own email link. Keep the link private. A signed-in owner can cancel from another session. |
 | Repeat checks | Up to three starts per 24-hour window from the first start. An explicit provider decline pauses new checks for 24 hours. Neither rule limits purchases. |
-| Approval | Up to 90 days, ending sooner if the age-policy review expires first. A new decision requires more than one hour of review time remaining. |
+| Approval | Up to 90 days. New and existing approvals require more than one hour remaining in the same age-policy review. A checkout quote also requires more than 45 minutes left on the buyer's approval. |
 | Revocation | The owner-only `scanborn_payments.revoke_adult(uuid)` invalidates outstanding attempts and blocks automatic renewal. A late reply cannot override it. |
 
 ## Service and retention
 
 - Keep JWT verification on for `scanborn-age-check`. It accepts only the configured game origin. The authenticated actions are `status`, `cancel` and `start` with explicit consent. No browser-supplied outcome, session ID or unauthenticated webhook is accepted.
 - The legacy runtime checks `SCANBORN_AGE_PROVIDER`, `SCANBORN_AGE_CHECKS`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SCANBORN_AGE_DATABASE_URL`, `SCANBORN_AGE_SDK_ID` and `SCANBORN_AGE_API_KEY`. It needs a separate restricted `scanborn_age` login with schema usage and execution of only `scanborn_payments.age_step(uuid,uuid,text,uuid,uuid)` in the private schema. Keep age, payment and administrative credentials isolated. The database review field `settings.age_reviewed_until` starts empty.
-- The private `age_checks` table holds one row per checking account. It tracks status, time and attempt counts. Attempt, login and provider IDs are cleared when a check ends. Success removes the row and records the approval expiry in `purchase_grants`. The service does not persist provider responses, documents, dates of birth or hosted links.
+- The private `age_checks` table holds one row per checking account. It tracks the policy ID, status, time and attempt counts. Attempt, login and provider session IDs are cleared when a check ends. Success removes the row and records the policy ID, provider name and approval expiry in `purchase_grants`. The service does not persist provider responses, documents, dates of birth or hosted links.
 - Rehearse [age record cleanup](age-retention.md) on disposable data. Arrange an owner-controlled schedule for `scanborn_payments.prune_age_checks()` before any pilot. It removes expired references and deletes rows last changed at least 24 hours ago. Without a schedule, abandoned records may remain until revisited or cleaned up manually. Local cancellation invalidates the attempt in Scanborn. Provider retention and deletion need separate review.
-- To stop new checks, disable the age service and close its database review window. Previously granted approvals have their own expiry. Revoke affected accounts separately. To stop purchases, use the [payment shutdown procedure](stripe-wallet.md), including expiry of outstanding Stripe links. Closing age checks alone leaves existing links intact.
+- To stop new checks, disable the age service and close its database review window. Closing the window invalidates approvals. Use the separate revocation procedure to prevent a specific account from renewing.
 
 ## Before a pilot
 

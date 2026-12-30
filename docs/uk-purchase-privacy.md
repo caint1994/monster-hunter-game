@@ -15,7 +15,7 @@ Checking your age would cost nothing and would never place an order. You could l
 3. KWS can remember a check across games through **AgeGraph**. It keeps a digital fingerprint (hash) of your email and details such as the method and date. These can still be linked to you. See [KWS privacy and support](https://support.kidswebservices.com/) for help with a check, opting out or asking for deletion. Cancelling in Scanborn stops that attempt here. It does not erase records held by KWS.
 4. On success, KWS would send Scanborn the 18+ result, email address, time and matching references. We would check that the result belongs to your account and the original login. Return to that login and choose **Check status** within 15 minutes of starting. Missing or uncertain evidence leaves purchasing unavailable. It does not mean we have decided you are a child.
 
-We would keep the attempt status, times, number of starts and temporary references to match results and prevent reuse. Three starts in a 24-hour window would pause further starts until the window ends. An approval could last up to 90 days and could end sooner. Anyone using your account might use its approval. Sign out on shared devices.
+We would keep the attempt status, times, number of starts and temporary references to match results and prevent reuse. Three starts in a 24-hour window would pause further starts until the window ends. We would record which service verified you and which age policy applied to the check, approval and order. An approval could last up to 90 days. A change of provider or policy would require a new check. Anyone using your account might use its approval. Sign out on shared devices.
 
 ### Before paying
 

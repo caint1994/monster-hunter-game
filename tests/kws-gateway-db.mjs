@@ -141,6 +141,36 @@ export async function checkKwsGateway({test,review,owner,newClient,clients,ids,l
       await owner.query('select scanborn_payments.prune_age_checks()');
       assert.equal((await rows()).rowCount,0);
     });
+    await run('rotating a KWS policy blocks both signed receipts in flight and already claimed approvals',async()=>{
+      await allow();
+      const {send,deliver}=fixture();
+      const rotate=async()=>owner.query(`update scanborn_payments.settings set kws_id_only=false;
+        update scanborn_payments.settings set kws_id_only=true`);
+      assert.equal((await send(start)).status,'pending');
+      await rotate();
+      await deliver();
+      assert.equal((await rows()).rowCount,0);
+      assert.equal((await send()).status,'expired');
+      assert.equal((await send(start)).status,'pending');
+      await deliver();
+      assert.equal((await rows()).rowCount,1);
+      await rotate();
+      assert.equal((await send()).status,'expired');
+      assert.equal((await grants()).rowCount,0);
+      assert.equal((await send(start)).status,'pending');
+      assert.equal((await attempts()).rows[0].starts,3);
+      await deliver();
+      assert.equal((await send()).status,'verified');
+      assert.equal((await grants()).rows[0].age_provider,'kws');
+      await owner.query('update scanborn_payments.settings set kws_id_only=false');
+      assert.equal((await send()).status,'disabled');
+      const yoti=await clients[0].query("select scanborn_payments.age_step($1,$2,'status',null,null) as decision",
+        [ids.alice,logins.alice]);
+      assert.deepEqual(yoti.rows[0].decision,{status:'expired'});
+      await allow();
+      assert.equal((await send()).status,'expired');
+      assert.equal((await wallet()).balance,0);
+    });
     for (const why of ['cancel','revoke','timeout','logout','address change','pause','mail failure']) {
       await run(why+' prevents a late decision',async()=>{
         await allow();

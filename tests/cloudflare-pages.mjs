@@ -18,6 +18,7 @@ export async function checkCloudflarePages(page) {
   try {
     execFileSync(process.execPath, ['--test',fileURLToPath(new URL('./stripe-sandbox.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./stripe-provider.test.mjs',import.meta.url)),
+      fileURLToPath(new URL('./verified-sandbox/browser.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./checkout-runtime.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./adult-provider.test.mjs',import.meta.url)),
       fileURLToPath(new URL('./payment-recovery.test.mjs',import.meta.url)),
@@ -52,6 +53,10 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/scanborn-checkout/index.ts','supabase/functions/scanborn-checkout/service.mjs',
       'supabase/functions/scanborn-payments-webhook/index.ts','supabase/functions/scanborn-payments-webhook/service.mjs',
       'supabase/functions/_shared/stripe-provider.mjs','supabase/functions/_shared/checkout-runtime.mjs',
+      'supabase/functions/_shared/stripe-mode.mjs','supabase/migrations/20261230193000_age_policy.sql',
+      'tests/verified-sandbox/index.html','tests/verified-sandbox/start.mjs','tests/verified-sandbox/app.mjs',
+      'tests/verified-sandbox/server.mjs','tests/verified-sandbox/database.mjs','tests/verified-sandbox/style.css',
+      'docs/verified-sandbox.md','tests/gifting/migrations.mjs','tests/verified-sandbox/integration.mjs',
       'supabase/functions/_shared/payment-http.mjs','supabase/migrations/20261230003000_checkout_gateway.sql',
       'supabase/operations/pause-checkout.sql','supabase/functions/_shared/stripe-risk.mjs',
       'supabase/functions/_shared/stripe-wallet.mjs','supabase/functions/_shared/stripe-adjustments.mjs',

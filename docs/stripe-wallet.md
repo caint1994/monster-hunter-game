@@ -1,6 +1,12 @@
-# Seeker Token purchases · Phases 3A–4I
+# Seeker Token purchases · Phases 3A–4J
 
 **Review only. Real-money sales stay disabled.** This branch adds the checkout and webhook code. It does not deploy either service, create login roles, provision secrets, approve buyers, connect an age provider or open the shop. The existing Stripe sandbox has a separate endpoint, orders and balance. Test tokens cannot enter the game wallet.
+
+## Verified wallet sandbox
+
+The [isolated checkout](verified-sandbox.md) exercises Stripe test sessions against a new local copy of the game wallet. The deployed checkout remains closed and the original test shop stays separate. The offline suite simulates Stripe. A separate manual command supports Stripe-hosted sandbox testing with restricted test credentials.
+
+The [age policy migration](../supabase/migrations/20261230193000_age_policy.sql) binds attempts, approvals and orders to a specific review. Changing providers, replacing the review deadline or rotating the policy requires a fresh check. Personal limits and revocations survive. Pause new purchases and [expire outstanding links](payment-incident-response.md) before a change. Keep the verifier running to settle existing payments.
 
 ## UK buyer information for review
 
