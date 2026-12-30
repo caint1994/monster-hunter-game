@@ -638,6 +638,33 @@ test('Lyra advances only after the host confirms the actual saved starter; cance
   assert.equal(legacy.ctx.modal.owned,false);assert.deepEqual(legacy.state.visits,[]);
 });
 
+test('Lyra offers a regular scan only after the saved partner and keeps the Riven route on cancellation or failure',()=>{
+  const {ctx,state,run}=tutorialFixture();
+  run('scanAfterStarter()');
+  assert.deepEqual(state.visits,[]);
+  state.info={starterClaimed:true,starterName:'Orcaldera',starterRadiant:true,firstHunt:false};
+  run('acceptStarter()');
+  const card=ctx.modal;
+  assert.match(state.live,/scan another barcode.*continue to Riven/);
+  run('previewMode=true;scanAfterStarter();previewMode=false;chartHost.paused=true;scanAfterStarter()');
+  assert.deepEqual(state.visits,[]);
+  state.allowed=false;
+  run('chartHost.paused=false;scanAfterStarter()');
+  assert.equal(card.scanUnavailable,true);
+  assert.match(state.live,/continue to Riven/);
+  state.allowed=true;
+  run('scanAfterStarter();resumeLyraStarter()');
+  assert.equal(ctx.modal,card);
+  assert.equal(card.scanUnavailable,false);
+  assert.equal(card.name,'Orcaldera');
+  assert.deepEqual(state.visits,['scanner','scanner']);
+  assert.equal(ctx.progress.stage,1);
+  assert.equal(state.writes,1);
+  assert.equal(state.battles,0);
+  run('closePanel();scanAfterStarter()');
+  assert.equal(state.visits.length,2);
+});
+
 test('First Hunt shows the saved partner and uses the roster art for both forms, including later releases',()=>{
   let leader;
   const {game,frame,window}=fixture(false,{party:()=>({order:['FIRST-HUNT'],roster:[leader]})});
@@ -652,14 +679,28 @@ test('First Hunt shows the saved partner and uses the roster art for both forms,
     state.info={starterClaimed:true,starterName:name,starterRadiant:radiant,firstHunt:false};
     run('acceptStarter()');
     leader={code:'FIRST-HUNT',name,radiant};
-    const words=[],pictures=[];
+    const words=[],pictures=[],actions=[];
     Object.assign(ctx,{chartHost,species:[],fireSpecies:[],leafKinds:[],sparks:[],frostKinds:[],metalKinds:[],toxicKinds:[],
       document:{getElementById:()=>({addEventListener(){}})},Image:class {naturalWidth=420;naturalHeight=420},
       H:600,cream:'',aqua:'',gold:'',reduced:true,centered:()=>({x:0,y:0,w:300,h:476,cx:150,b:476}),
-      disk(){},box(){},button(){},text:word=>words.push(word),drawImageFit:pic=>pictures.push(pic)});
+      disk(){},box(){},button:(x,y,w,h,label,fn)=>actions.push({x,y,w,h,label,fn}),text:word=>words.push(word),drawImageFit:pic=>pictures.push(pic)});
     run(source('chart/outposts.js'));
     run(controls.slice(controls.indexOf('function celebrate('),controls.indexOf('function battlePanel(')));
     run('celebrate(true)');
+    assert.deepEqual(actions.map(a=>a.label),['Scan another barcode','Continue to Riven']);
+    assert.ok(actions.every(a=>a.h>=44 && a.x>=0 && a.x+a.w<=300 && a.y+a.h<=476));
+    assert.ok(actions[0].y+actions[0].h<actions[1].y);
+    ctx.go=destination=>state.destination=destination;
+    actions[1].fn();
+    assert.equal(state.destination,'arena');
+    assert.equal(ctx.progress.stage,1);
+    actions.length=0;
+    Object.assign(ctx,{W:568,H:320,centered:()=>({x:10,y:9,w:548,h:302,cx:284,b:311})});
+    run('celebrate(true)');
+    assert.equal(actions.length,2);
+    assert.equal(pictures.pop(),pictures[0],'landscape keeps the same portrait');
+    assert.ok(actions.every(a=>a.x>=230 && a.x+a.w<=558 && a.h>=44 && a.y+a.h<=311));
+    assert.ok(actions[0].y+actions[0].h<actions[1].y);
     assert.ok(words.includes((radiant?'Radiant ':'')+name));
     assert.equal(pictures[0].src,'../'+art.portrait(name,false,false,radiant).src);
     assert.equal(run('towns.lead()'),name);

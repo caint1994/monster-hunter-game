@@ -371,22 +371,38 @@ function scanScreen(d){
 }
 function celebrate(found){
  const short=H<440;
- let {x,y,w,h,cx,b}=centered(430,found?476:412);
- const starter=found&&modal.owned;
+ const starter=found&&modal.owned,choice=starter&&!previewMode;
+ const landscape=choice&&short&&W>=520;
+ let {x,y,w,h,cx,b}=centered(landscape?680:430,choice?532:found?476:412);
+ // On a short phone keep the portrait beside the choices at full size.
+ const artX=x,artW=landscape?Math.floor(w*.42):w,artCenter=x+artW/2;
+ if(landscape){
+  x+=artW;w-=artW;cx=x+w/2;
+  const inset=Math.max(0,(h-268)/2);
+  y+=inset;b-=inset
+ }
  text(starter?'DR. LYRA’S STARTER':found?'GENESIS LAB':'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
  text(starter?(modal.radiant?'Radiant ':'')+modal.name:found?'Team ready':'The First Signal',cx,y+59,short?22:28,starter&&modal.radiant?gold:cream,'center',900,w-24);
- let ay=y+78,ah=h-(short?187:211);
+ const ah=landscape?Math.min(h-50,artW-42):h-(choice?(short?238:266):short?187:211);
+ const ay=landscape?(H-ah)/2:y+78;
  if(ah>10){
-  const rad=Math.min((w-25)/2,ah*.54);
-  disk(cx,ay+ah*.5,rad,'#27465f');disk(cx,ay+ah*.5,rad*.85,'#326174');
-  if(found)drawImageFit(starter?towns.portrait(modal.name,modal.radiant):'lyra',x+14,ay,w-28,ah);
+  const rad=Math.min((artW-25)/2,ah*.54);
+  disk(artCenter,ay+ah*.5,rad,'#27465f');disk(artCenter,ay+ah*.5,rad*.85,'#326174');
+  if(found)drawImageFit(starter?towns.portrait(modal.name,modal.radiant):'lyra',artX+14,ay,artW-28,ah);
   else drawImageFit('marina',x+18,ay,w-36,ah);
   for(let i=0;i<9;i++){
    let a=i*.698+now*(reduced?0:.00013),m=rad*(1.06+i%3*.07);
-   let u=cx+Math.cos(a)*m,v=ay+ah*.5+Math.sin(a)*m;
+   let u=artCenter+Math.cos(a)*m,v=ay+ah*.5+Math.sin(a)*m;
    if(v<ay||v>ay+ah)continue;
    box(u-4,v-1,8,2,0,gold);box(u-1,v-4,2,8,0,gold)
   }
+ }
+ if(choice){
+  if(!short||landscape&&h>=268)text('Your first partner',cx,b-156,16,aqua,'center',800,w-24);
+  text(modal.scanUnavailable?'Scanner unavailable. Try again later.':'A scan can reveal a partner or an item.',cx,b-135,14,cream,'center',600,w-26);
+  button(x+14,b-116,w-28,46,'Scan another barcode',scanAfterStarter,'sea');
+  button(x+14,b-61,w-28,46,'Continue to Riven',()=>go('arena'));
+  return
  }
  text(starter?'Your first partner':found?'Choose your partner in Team':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800,w-22);
  text(starter?'Scan real barcodes to meet more Scanborn.':found?'Your existing collection is unchanged.':'Sunwake Pier awaits on Route 01.',cx,b-78,14,cream,'center',600,w-22);
@@ -730,6 +746,10 @@ function keyHandle(e){
   if(k==='p')previewDeep();
   if(k==='3')previewStar();
   if(k==='2')previewDusk();
+  draw();return
+ }
+ if(modal?.type==='found'&&modal.owned&&!previewMode&&['1','2'].includes(k)){
+  if(k==='1')scanAfterStarter();else go('arena');
   draw();return
  }
  if(modal?.type==='atlas'){atlasKey(k);draw();return}

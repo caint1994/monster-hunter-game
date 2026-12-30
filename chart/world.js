@@ -389,8 +389,16 @@ function completeLyraStarter(){
  follower={x:player.x,y:player.y+1,dir:'up'};
  const name=info.starterName||'',radiant=info.starterRadiant===true;
  openPanel('found',{owned:!!name,name,radiant});
- sayLive(name?'Your first partner is '+(radiant?'Radiant ':'')+name+'.':'Your team is ready. Your existing collection is unchanged.');
+ sayLive(name?'Your first partner is '+(radiant?'Radiant ':'')+name+'. Press 1 to scan another barcode or Enter to continue to Riven.':'Your team is ready. Your existing collection is unchanged.');
  return true
+}
+function scanAfterStarter(){
+ if(previewMode||scene!=='lab'||progress.stage!==1||modal?.type!=='found'||!modal.owned||chartHost.paused)return;
+ // Leave the card in place while the regular scanner is open. An item,
+ // a monster and a cancelled scan all return to the same story checkpoint.
+ const card=modal,info=chartHost.details();
+ card.scanUnavailable=!info?.starterClaimed||info.firstHunt||!chartHost.visit('scanner');
+ if(card.scanUnavailable)sayLive('Scanner unavailable. Try again or continue to Riven.')
 }
 function acceptStarter(){
  if(previewMode||scene!=='lab'||progress.stage!==0||progress.lead!==null)return;
