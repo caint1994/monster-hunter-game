@@ -265,10 +265,16 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   // Take real turns in the same Arena used by Standard. Never bypass the
   // final attack, the creature animations or the normal item / XP save path.
   const result=page.locator('#battleResult');
+  // WebKit can resolve a tap before the corresponding click has been processed.
+  // Only select another move once the turn has actually advanced and unlocked.
+  let previousTurn=null;
   for(let i=0;i<25;i++){
-   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
-     !document.getElementById('attackButton').disabled,null,{timeout:45000});
+   await page.waitForFunction(previous=>document.getElementById('battleResult').style.display==='block'||
+     (document.getElementById('battleTurnText').textContent!==previous&&
+      document.getElementById('battleArena').getAttribute('aria-busy')!=='true'&&
+      !document.getElementById('attackButton').disabled),previousTurn,{timeout:45000});
    if(await result.isVisible())break;
+   previousTurn=await page.locator('#battleTurnText').textContent();
    const charged=page.locator('#elementalButton');
    await press(await charged.isEnabled()?charged:page.locator('#attackButton'));
   }
@@ -4610,7 +4616,10 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   await reload();assert.equal(await goal(),'keeperLight');
   // Combat, including a loss and retry, is covered by the arena suite.
   await run(()=>{openPanel('trainingBattle',{origin:true});endOriginBattle(true);while(modal?.type==='dialogue')advance()});
-  for(let i=0;i<3;i++)await tap('Knock   ·   '+i+' / 3');
+  for(let i=0;i<3;i++){
+   await tap('Knock   ·   '+i+' / 3');
+   await frame().waitForFunction(n=>progress.origin.knocks===n,i+1);
+  }
   await tap('Listen to Dr. Lyra');await run(()=>{while(modal?.type==='dialogue')advance()});
   await tap('Take the key');await run(()=>{while(modal?.type==='dialogue')advance()});
   assert.equal(await run(()=>modal.type),'originEnd');
