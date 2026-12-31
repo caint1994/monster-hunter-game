@@ -6,6 +6,7 @@ const fieldMenu=(()=>{
   const byId=id=>document.getElementById(id);
   const root=byId('seekerMenu'),list=byId('fieldList'),hint=byId('fieldHint');
   const main=[
+    ...(chartHost.switchView&&!chartHost.beta?[['worldView',chartHost.world3D?'Classic 2D':'Play in 3D','Save your place and switch world view. Your squad and story travel with you.']]:[]),
     ['team','Team','Choose up to three Scanborn. Your lead follows you.'],
     ['train','Train','Battle wild Scanborn nearby for EXP. You can train as often as you like.'],
     ['town','Town','Find the Healing Centre, shop, escaped Scanborn and local requests.'],
@@ -102,7 +103,7 @@ const fieldMenu=(()=>{
     breeding:['#f0e9bf','M6 1H10V3H12V6H14V12H12V14H10V15H6V14H4V12H2V6H4V3H6Z','M6 4H9V7H6Z M9 9H13V12H9Z M4 10H6V12H4Z','#33b99c',''],
     dashboard:['#f4835e','M1 7L8 1L15 7V9H13V14H3V9H1Z','M4 8L8 5L12 8V13H4Z','#ffd48c','M7 10H9V14H7Z']
   };
-  const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
+  const aliases={worldView:'journal',puzzles:'journal',harbour:'journal',moonwake:'star',ember:'battles',forest:'monsters',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
     if(key==='dawn'&&dawnPuzzles.mastered())key='goldDawn';
     if(key==='petal'&&petalPuzzles.mastered())key='goldPetal';
@@ -229,6 +230,16 @@ const fieldMenu=(()=>{
     if(key==='puzzles')return show(puzzleSets);
     if(key==='previous')return show(extra,extra.findIndex(row=>row[0]===(current===puzzleSets?'puzzles':'social')));
     if(key==='back')return show(main,main.findIndex(row=>row[0]==='extra'));
+    if(key==='worldView'){
+      if(previewMode||!canSave||chartHost.sessionOnly){
+        hint.textContent='Return to a writable story save to change views.';return
+      }
+      remember(true);
+      if(!canSave||chartHost.sessionOnly||!chartHost.switchView()){
+        hint.textContent='Could not save your position. Keep this tab open and check Save & Recovery.'
+      }
+      return
+    }
     if(key==='save'){
       if(previewMode)return;
       remember(true);

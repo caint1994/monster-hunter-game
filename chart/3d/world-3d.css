@@ -1,0 +1,51 @@
+/* The existing HUD owns touch, keyboard and pointer controls. */
+#frame{position:relative;padding-top:env(safe-area-inset-top);overflow:hidden}
+#world{position:relative;z-index:1}
+#genCity{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#seekerMenu{z-index:10}
+dialog.compass{--glow:#76f1da;--aura:#1b748c;--ink:#0a1a31;box-sizing:border-box;background:#102440;color:#fffbef;width:min(520px,100vw);height:min(880px,100dvh);padding:0;border:0;margin:auto;max-width:none;max-height:none;overflow:hidden;font:600 16px/1.25 system-ui,-apple-system,sans-serif;color-scheme:dark;user-select:none;-webkit-user-select:none}
+dialog.compass::backdrop{background:#041025b0;backdrop-filter:blur(7px)}
+dialog.compass.radiance{--glow:#ffd679;--aura:#7a437c}
+.compass .comp-shell{position:relative;height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:max(env(safe-area-inset-top),6px) 0 env(safe-area-inset-bottom);background:linear-gradient(#0c2038,#162e49)}
+.compass header{display:flex;justify-content:space-between;align-items:center;padding:9px 18px}
+.compass h2{font-size:clamp(1.12rem,4.5vw,1.35rem);margin:3px 0;letter-spacing:-.02em}
+.compass small{color:var(--glow);font-size:.73rem;letter-spacing:.13em;font-weight:850}
+.compass button,.compass select{font:inherit;color:inherit;appearance:none;touch-action:manipulation;-webkit-appearance:none;cursor:pointer;outline-offset:-3px}
+.compass button{border-radius:14px;background:#1d3855;border:1px solid #3f6281;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent}
+.compass button:active{transform:translateY(1px)}
+.compass [data-c=exit]{font-size:1.55rem;background:transparent}
+.compass .comp-view{position:relative;min-height:0;overflow:hidden;background:radial-gradient(circle at 50% 53%,var(--aura),#102742 73%);isolation:isolate}
+.comp-view::before,.comp-view::after{content:'';position:absolute;inset:0;z-index:-1}
+.comp-view::before{background:radial-gradient(circle,#ffffff42 1px,transparent 1.3px) 50%/24px 24px;mask-image:linear-gradient(#0005,#000,#0000)}
+.comp-view::after{margin:auto;width:60%;aspect-ratio:1;border-radius:50%;border:1px dashed #e5ffff37;box-shadow:0 0 0 14px #fff1,0 0 0 15px #dbffff16}
+.comp-view canvas{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.comp-view button{position:absolute;top:calc(50% - 24px);background:#0b203cd9;border-radius:50%;font:500 35px/1 Arial;padding:0 0 4px}
+.comp-view [data-c=prev]{left:10px}.comp-view [data-c=next]{right:10px}
+.comp-view span{position:absolute;bottom:6px;left:0;right:0;text-align:center;pointer-events:none;color:#c1dcea;font-size:.79rem;text-shadow:0 1px 3px #092035}
+.comp-actions{display:grid;gap:10px;padding:14px 18px 8px;background:#0e2039;border-top:1px solid #35506c;overflow-y:auto}
+.comp-species{position:relative;display:flex;align-items:center;height:54px;border:1px solid #406280;background:#193450;border-radius:15px;color:#fff}
+.comp-species b,.comp-species span{position:absolute;color:var(--glow);pointer-events:none}
+.comp-species b{left:15px;font-size:.88rem}.comp-species span{right:16px;font-size:1.4rem;top:8px}
+.comp-species select{position:absolute;inset:0;border:0;padding:0 35px 0 72px;width:100%;height:100%;font-weight:800;font-size:1.1rem;background:transparent;color:#fff}
+.comp-species option{color:#fff;background:#102643}
+.comp-switch,.comp-controls{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}
+.comp-switch{background:#081a30;border-radius:15px;padding:4px}
+.comp-switch i{color:#ffd476;font-style:normal}
+.comp-switch button{background:none;border:0}
+.comp-switch button[aria-pressed=true]{background:var(--glow);color:var(--ink);font-weight:800}
+.comp-switch button[aria-pressed=true] i{color:#714413}
+.comp-controls button{background:#132943;font-size:.95rem}
+.comp-controls [aria-pressed=true]{border-color:var(--glow);color:var(--glow)}
+.comp-actions p{font-size:.875rem;color:#bfd4e2;font-weight:500;margin:1px 5px;line-height:1.4;text-align:center}
+.compass [data-c=walk]{background:#ffd575;box-shadow:0 3px 0 #bf873a;border:0;color:#0f2236;min-height:49px;font-size:1.03rem;font-weight:860}
+.compass [data-c=lead]{background:none;color:var(--glow);border:0;font-size:.9375rem}
+.compass [data-c=lead]:disabled{display:none}
+@media(min-width:540px) and (min-height:600px){dialog.compass{border-radius:22px;height:min(820px,95dvh);border:1px solid #6986a1}}
+@media(max-height:700px){.comp-actions{gap:6px;padding:7px 12px}.comp-species{height:46px}.comp-actions p{font-size:.8125rem}.compass header{padding:4px 12px}.comp-view span{display:none}}
+@media(orientation:landscape) and (min-width:580px) and (max-height:699px){
+dialog.compass{width:min(1024px,100vw);height:100dvh;border:0;border-radius:0}
+.compass .comp-shell{grid-template-columns:1fr min(49%,430px);grid-template-rows:auto 1fr;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.comp-view{grid-column:1;grid-row:2}.comp-actions{grid-column:2;grid-row:1/3;align-content:safe center;border-top:0}.compass h2{font-size:1.08rem}.compass header{gap:12px}
+}
+.compass [hidden]{display:none}
+.compass .comp-switch button:disabled{opacity:.45;cursor:default}

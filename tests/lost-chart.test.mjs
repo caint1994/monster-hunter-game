@@ -1992,3 +1992,146 @@ test('the guide follows turns, waits on reversals and reforms the trail at a new
   assert.equal(trail(),'7,9 7,10 7,11');
   assert.equal(evaluate('previewMode=true;resetFollowers();guideTile'),null);
 });
+
+
+test('the active 3D wardrobe only passes validated Seeker fields to the account',()=>{
+  const writes=[];
+  const {window,game,frame,slot}=fixture(false,{
+    saveLook(name,choices){writes.push([name,choices]);return true}
+  });
+  window.ScanbornSeekerAvatar=avatar;
+  const draft=avatar.updateProfile({name:'  Fern  ',favourite:'ignore',claims:{bonus:1}},{hair:4,jacket:3,neck:'scarf'});
+  game.start();
+  const host=frame().scanbornChart;
+  assert.equal(host.saveLook(draft),false);
+  host.ready();
+  assert.ok(host.saveLook(draft));
+  assert.ok(host.saveLook({avatarV4:draft.avatarV4}));
+  assert.deepEqual(writes,[['Fern',draft.avatarV4.choices],[null,draft.avatarV4.choices]]);
+  assert.equal(host.saveLook({...draft,name:'x'.repeat(25)}),false);
+  assert.equal(host.saveLook({...draft,avatarV4:{...draft.avatarV4,version:2}}),false);
+  for(const extra of [{hair:10},{neck:'unknown'},{coins:10}]){
+    const choices={...draft.avatarV4.choices,...extra};
+    assert.equal(host.saveLook({avatarV4:{...draft.avatarV4,choices}}),false);
+  }
+  slot.allowed=false;
+  assert.equal(host.saveLook(draft),false);
+  slot.allowed=true;
+  game.suspend();
+  assert.equal(host.saveLook(draft),false);
+  game.start();
+  slot.value='{"stage":1}';
+  assert.equal(host.saveLook(draft),false,'another tab owns the latest checkpoint');
+  game.close();
+  game.start();
+  frame().scanbornChart.ready();
+  assert.equal(host.saveLook(draft),false,'closed scenes cannot edit later profiles');
+  assert.equal(writes.length,2);
+  assert.equal(slot.writes,0);
+});
+
+test('the companion call checks the current roster and the exact Standard or Radiant form',()=>{
+  const calls=[],roster=[{name:'Luminox'},{name:'Emberfang',radiant:true}];
+  const {window,game,frame}=fixture(false,{
+    party(action){assert.equal(action,'view');return {order:[],roster}}
+  });
+  window.ScanbornCries={dex:m=>calls.push([m.name,m.radiant])};
+  game.start();
+  const host=frame().scanbornChart;
+  host.cry('Emberfang',true);
+  host.ready();
+  host.cry('Luminala',false);
+  host.cry('Luminala',true);
+  host.cry('Emberfang',false);
+  host.cry('Emberfang',true);
+  host.cry('Tideclaw',false);
+  roster.pop();
+  host.cry('Emberfang',true);
+  game.suspend();
+  host.cry('Luminala',false);
+  game.close();
+  host.cry('Luminala',false);
+  assert.deepEqual(calls,[['Luminala',false],['Emberfang',true]]);
+});
+
+test('a 3D load failure opens Classic without granting progress or changing the device choice',()=>{
+  const {game,frame,slot}=fixture();
+  slot.value=JSON.stringify({stage:2,lit:[0]});
+  game.start();
+  const first=frame().scanbornChart;
+  assert.equal(first.world3D,true);
+  first.failed();
+  const second=frame().scanbornChart;
+  assert.equal(second.world3D,false);
+  assert.equal(slot.writes,0);
+  assert.equal(second.read(),slot.value);
+  assert.throws(()=>first.write('{}'));
+  second.failed();
+  assert.equal(frame().scanbornChart,second);
+});
+
+test('view changes preserve the same story, rest-stop receipts and stale-save guards',()=>{
+  const {game,frame,slot}=fixture();
+  game.start();
+  const first=frame().scanbornChart;
+  const data={stage:4,beachCafe:{brew:3,used:1},skyLodge:{flight:2},wickHouse:{signal:3},
+    origin:{bridge:true,mail:{carried:3,delivered:1,used:1}},
+    finale:{open:true,tokens:[2,18,23],lights:[2,18],used:4}};
+  first.ready();first.write(JSON.stringify(data));
+  assert.ok(first.switchView());
+  const classic=frame().scanbornChart;
+  assert.equal(classic.world3D,false);
+  assert.equal(first.switchView(),false);
+  classic.ready();
+  classic.write(JSON.stringify({stage:4,origin:{bridge:true},finale:{open:true,tokens:[2,18,23],used:3}}));
+  assert.deepEqual(JSON.parse(slot.value),data);
+  assert.ok(classic.switchView());
+  const again=frame().scanbornChart;
+  again.ready();
+  assert.equal(again.world3D,true);
+  assert.equal(again.read(),slot.value);
+  slot.value='{"stage":1}';
+  assert.equal(again.switchView(),false);
+  assert.equal(slot.value,'{"stage":1}');
+});
+
+test('the 3D world loads only production scripts, in dependency order, under the active host',()=>{
+  let ready=false;
+  const loaded=[],world={active:()=>true};
+  const document={createElement:()=>({}),head:{append:n=>loaded.push(n)}};
+  const window={City3:world,frameElement:{scanbornChart:{beta:false,world3D:true,ready(){ready=true}}},
+    addEventListener(){},removeEventListener(){}};
+  run('host',{window,document});
+  const scripts=loaded.filter(f=>f.src);
+  assert.match(scripts[0].src,/^3d\/three\.js/);
+  assert.match(scripts.at(-1).src,/^3d\/controls\.js/);
+  for(const tag of scripts){
+    assert.equal(tag.async,false);
+    const path='chart/'+tag.src.split('?')[0];
+    assert.doesNotMatch(path,/developer|unlocked|free-mode/);
+    const code=source(path);
+    assert.doesNotMatch(code,/storyTest|openWorldEntry|installUnlockedWorld|developer-play\.html/);
+    new vm.Script(code,{filename:path});
+  }
+  scripts.at(-1).onload();
+  assert.ok(ready);
+});
+
+test('rest stops charge the Market price for one valid item and reject a full or locked bag',()=>{
+  const game=source('script.js');
+  const body=game.slice(game.indexOf('function cafeSupplies('),game.indexOf('function storyParty('));
+  let paid=0;
+  const ctx={economyWritable:true,inventoryWritable:true,missionState:{},inventory:{potion:1},hunterCoins:60,
+    shopPrices:{potion:30},gameStorage:{setItem(){}},inventoryKey:'bag',
+    trainingPurchase(cost,fn){if(!fn())return 'write failed';paid+=cost;return ''}};
+  vm.runInNewContext(body,ctx);
+  assert.equal(ctx.cafeSupplies('cafeBuy','__proto__'),null);
+  assert.ok(ctx.cafeSupplies('cafeBuy','potion').ok);
+  assert.equal(ctx.inventory.potion,2);
+  ctx.missionState.seekerPendingRank=1;
+  assert.equal(ctx.cafeSupplies('cafeBuy','potion'),null);
+  ctx.missionState.seekerPendingRank=0;
+  ctx.inventory.potion=9999;
+  assert.equal(ctx.cafeSupplies('cafeBuy','potion'),null);
+  assert.equal(paid,30);
+});
