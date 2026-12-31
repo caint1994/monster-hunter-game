@@ -40,3 +40,17 @@ test('page selects safe text, explicit submission and private fallback; no nativ
  assert.match(js,/event.preventDefault\(\)/);
  assert.match(js,/form.hidden=true/);
 });
+
+test('Community shows a safety notice before opening the Scanborn Discord invite',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const community=html.match(/<section [^>]*aria-labelledby="menuCommunity"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+ const notice=community?.match(/<details class="discord-invite">([\s\S]*?)<\/details>/)?.[1];
+ assert.ok(notice,'Discord invitation starts collapsed inside Community');
+ assert.match(notice,/<summary>[\s\S]*?Discord[\s\S]*?<\/summary>[\s\S]*?at least 13[\s\S]*?private[\s\S]*?<a /);
+ const link=notice.match(/<a [^>]+>/)?.[0];
+ assert.equal(link.match(/\shref="([^"]+)"/)?.[1],'https://discord.gg/Hby3d3ftb5');
+ assert.match(link,/target="_blank"/);
+ assert.match(link,/rel="noopener noreferrer"/);
+ assert.match(link,/referrerpolicy="no-referrer"/);
+ assert.doesNotMatch(notice,/<(?:iframe|script|img|form)\b|\bon\w+=|\bping=/i);
+});

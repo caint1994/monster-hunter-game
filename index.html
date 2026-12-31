@@ -41,6 +41,16 @@
 @media(max-width:480px){.adventure-regions{grid-template-columns:1fr}}
 #inventoryTabs button{font-size:.82rem;white-space:normal;padding:10px 6px}#inventoryTabs button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}#inventoryList[hidden],#expansionInventory[hidden]{display:none!important}
 .mastery-display{margin:10px 0 4px;padding:8px;border:1px solid #53627b;border-radius:9px;background:#0b1728}.mastery-display strong{color:#fcd34d;font-size:11px}.mastery-display progress{width:100%;height:8px;accent-color:#fbbf24}.mastery-display p{font-size:12px;color:#cbd5e1}
+#moreSection .discord-invite{margin-top:8px;padding:0;border:1px solid #52658c;border-radius:12px;background:var(--secondary-card);overflow-wrap:anywhere}
+#moreSection .discord-invite summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 12px;box-sizing:border-box;cursor:pointer;list-style:none;font-weight:700;color:#e3f7fc}
+#moreSection .discord-invite summary::-webkit-details-marker{display:none}
+#moreSection .discord-invite summary::after{content:"";flex:none;width:7px;height:7px;margin:-4px 4px 0 auto;border:solid var(--secondary-aqua);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#moreSection .discord-invite[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+#moreSection .discord-invite svg{flex:none}
+#moreSection .discord-invite summary svg{color:#b9bfff}
+#moreSection .discord-invite :is(summary,a):focus-visible{outline:2px solid #82edf1;outline-offset:-3px;border-radius:10px}
+#moreSection .discord-invite p{margin:0 12px 10px;color:#c8daeb;font-size:.9rem}
+#moreSection .discord-invite a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:12px;padding:0 8px;background:#494bc0;color:white;border-radius:9px;font-weight:700;text-decoration:none;text-align:center}
 #communityHuntProgress{display:block;width:100%;height:12px;accent-color:#38bdf8}
 #communityHuntClue,#communityHuntShareText{width:100%;margin:6px 0;padding:8px;border:1px solid #64748b;border-radius:8px;background:#080e1b;color:#fff;font:inherit;font-size:16px}
 #communityHuntSignIn a{color:#7dd3fc}
@@ -297,6 +307,21 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')" aria-label="Seeker Clubs"><strong>Seeker Clubs</strong><small>Find a club, post and team up</small></button>
         <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')" aria-label="Community Hunt"><strong>Community Hunt</strong><small>Weekly shared discoveries</small></button>
       </div>
+      <details class="discord-invite">
+        <summary>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M7 4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-6l-6 3v-3.5A4 4 0 0 1 3 14V8a4 4 0 0 1 4-4Z M8 11h.1 M12 11h.1 M16 11h.1"/>
+          </svg>
+          Scanborn Official on Discord
+        </summary>
+        <p>Show off your Radiants, swap battle tips and follow daily updates.</p>
+        <p>You must be at least 13 and meet Discord’s minimum age where you live. Minors need a parent or guardian’s permission. Keep barcodes, sign-in codes and save files private.</p>
+        <a href="https://discord.gg/Hby3d3ftb5" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open Discord in a new tab
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3H2v11h11v-4M9 2h5v5M7 9l7-7"/>
+          </svg>
+        </a>
+      </details>
     </section>
     <section class="secondary-menu-group" aria-labelledby="menuHunter">
       <h3 id="menuHunter">Account & support</h3>
