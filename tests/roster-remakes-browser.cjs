@@ -182,14 +182,13 @@ async function exercise(page) {
   assert.ok(Math.abs(ratio - 1.2) < 0.04, 'Expected a 20% wider Radiant, saw scale ' + ratio);
   await expectMoves('Victory', 'Defeat');
 
-  // Wide wings and tall victory poses must stay fully inside the close-up camera.
-  await mount('Radiant Prismwing', 'Radiant Gustrel');
-  const cropped = await page.evaluate(() => {
+  // Keep wings, tall victory poses and Wreckhelm's separate anchor inside the close-up.
+  const checkCloseUps = names => page.evaluate(names => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 160;
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
     const issues = [];
-    for (const name of ['Prismwing', 'Gustrel']) {
+    for (const name of names) {
       const rig = ScanbornRemakes.get(name, true), draw = ScanbornRemakes.closeUp(rig, canvas);
       for (const action of [0, 1, 16, 19, 20]) {
         for (let time = 0; time <= 1300; time += 100) {
@@ -206,8 +205,34 @@ async function exercise(page) {
       }
     }
     return issues;
-  });
-  assert.deepEqual(cropped, []);
+  }, names);
+  for (const pair of [['Prismwing', 'Gustrel'], ['Wreckhelm', 'Galemur']]) {
+    await mount(...pair.map(name => 'Radiant ' + name));
+    assert.deepEqual(await checkCloseUps(pair), []);
+  }
+
+  // The new rigs must load only the selected form and use the live combat clock.
+  await mount('Knockturn', 'Radiant Pangavolt');
+  assert.ok(images.includes('assets/radiant/portraits/pangavolt.webp'));
+  assert.ok(requested.includes('assets/animations/knockturn/std3.webp'));
+  assert.ok(requested.includes('assets/animations/pangavolt/rad5.webp'));
+  assert.ok(!requested.some(file => /\/(knockturn\/rad|pangavolt\/std)/.test(file)));
+  assert.deepEqual(await page.evaluate(() => [
+    scanbornMoves.play(enemyBattleMonster, playerBattleMonster, 'Inside Flurry', 'shadow'),
+    scanbornMoves.play(enemyBattleMonster, enemyBattleMonster, 'Fortify', 'earth')
+  ]), [true, true]);
+  await page.clock.fastForward(380);
+  await expectMoves('Inside Flurry', 'Fortify');
+  await page.clock.fastForward(1800);
+  await expectMoves('Idle', 'Idle');
+  assert.equal(await page.evaluate(() => scanbornSurges.play(
+    'Pangavolt', 'Closed Circuit', enemyBattleMonster, playerBattleMonster)), true);
+  await page.clock.fastForward(2050);
+  await expectMoves('Idle', 'Closed Circuit');
+  assert.equal(await backdrop.count(), 1);
+  await page.clock.fastForward(1500);
+  await expectMoves('Idle', 'Idle');
+  assert.equal(await backdrop.count(), 0);
 
   // A missing renderer should leave the original fighter usable and allow a later retry.
   await page.route('**/assets/animations/oaklord.js*', route => route.abort(), {times: 1});

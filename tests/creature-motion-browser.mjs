@@ -57,7 +57,8 @@ test('mobile arena switches both forms without stale hits or hidden fallback por
     return ScanbornArtwork.names.filter(name => !Object.hasOwn(ScanbornMonsterPortraits, name));
   });
   for (const name of ['Knockturn', 'Rimebell', 'Frillure', 'Wreckhelm', 'Hypnook', 'Sicklecap', 'Phantarc', 'Spartant', 'Ginkata', 'Wickid',
-                      'Tundrum', 'Maplance', 'Galemur', 'Solotl', 'Brontide']) {
+                      'Tundrum', 'Maplance', 'Galemur', 'Solotl', 'Brontide',
+                      'Spirlock', 'Skirmusk', 'Aureign', 'Orcaldera', 'Pangavolt']) {
     assert.ok(additions.includes(name), name + ' needs browser coverage');
   }
   const visible = () => page.waitForFunction(() => hosts.every((host, side) => {
@@ -77,7 +78,8 @@ test('mobile arena switches both forms without stale hits or hidden fallback por
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.evaluate(name => mountPair(name, false), additions[0]);
   await portraits();
-  assert.equal(requests.some(url => url.startsWith('/assets/')), false);
+  assert.deepEqual(requests.filter(url => url.startsWith('/assets/')),
+    ['/assets/radiant/portraits/' + additions[0].toLowerCase() + '.webp']);
   await page.emulateMedia({reducedMotion: 'no-preference'});
   await visible();
 

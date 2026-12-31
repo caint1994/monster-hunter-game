@@ -11,9 +11,9 @@ const game = read('script.js');
 const loader = read('battle-remakes.js');
 const manifest = JSON.parse(loader.match(/\bconst\s+sheets\s*=\s*(\{[\s\S]*?\})\s*;/)[1]);
 
-// The first 20 families include the four original Guardians. Later species use other rigs.
+// Include the four Guardians, the additional ordinary species and Feather-only Aureign.
 const families = vm.runInNewContext(game.slice(game.indexOf('const families ='),
-  game.indexOf('const secondSignalFamilies=')) + '\nfamilies');
+  game.indexOf('// Preserve issued draws.')) + '\nfamilies');
 const roster = families.flatMap(({id, forms}) =>
   forms.map(({name}, i) => ({name, id, slot: id.startsWith('myth') ? 2 : i})));
 function gameTable(key) {
@@ -26,6 +26,9 @@ const surges = gameTable('surgeBook'), core = gameTable('coreMoves');
 const primary = gameTable('speciesMoveSpecializations'), tactical = gameTable('speciesTacticalMoves');
 const roles = gameTable('familyRoles');
 const roleMoves = {attacker: 'Power Strike', support: 'Team Heal', tank: 'Fortify', disruptor: 'Signal Jam'};
+const healAndGuard = ['spirlock', 'pangavolt', 'tundrum', 'spartant', 'rimebell', 'wreckhelm', 'nature', 'mythwater'];
+const selfSpecials = [...healAndGuard, 'water', 'cosmic', 'tide', 'mythearth', 'solotl', 'ginkata'];
+const guardSpecials = [...healAndGuard, 'magma', 'stone'];
 const norm = s => s.trim().toLowerCase().replaceAll('’', "'");
 
 function expectedMoves({name, id, slot}) {
@@ -80,9 +83,23 @@ function makeLoader(slug) {
   return {api: context.window.ScanbornRemakes, loaded};
 }
 
-test('The remake manifest covers exactly the 52 original species', () => {
-  assert.equal(roster.length, 52);
+test('The remake manifest covers all 72 playable species', () => {
+  assert.equal(roster.length, 72);
   assert.deepEqual(Object.keys(manifest).sort(), Array.from(roster, m => m.name).sort());
+});
+
+test('Every Radiant uses its own portrait in the collection and in battle', () => {
+  const context = vm.createContext({window: {}});
+  for (const file of ['artwork-portraits.js', 'artwork-loading.js']) vm.runInContext(read(file), context);
+  const {portrait} = context.window.ScanbornArtwork;
+  for (const {name} of roster) {
+    const asset = portrait(name, true, true, true);
+    const file = asset.src.split('?')[0];
+    assert.equal(file, 'assets/radiant/portraits/' + name.toLowerCase() + '.webp');
+    assert.deepEqual(sheetSize(file), [448, 448]);
+    assert.equal(portrait(name, false, false, true).src, asset.src);
+    assert.notEqual(portrait(name, true, true, false).src, asset.src);
+  }
 });
 
 for (const [index, monster] of roster.entries()) {
@@ -92,6 +109,7 @@ for (const [index, monster] of roster.entries()) {
     assert.equal(manifest[name].length, 2);
     const standard = await api.prepare(name, false);
     const {actions, drawBody, effects} = standard.remake;
+    if (index >= 52) assert.equal(actions.length, 23);
     assert.equal(typeof drawBody, 'function');
     assert.equal(typeof effects, 'function');
     const byTitle = new Map();
@@ -111,8 +129,8 @@ for (const [index, monster] of roster.entries()) {
     const role = actions[byTitle.get(norm(roleMoves[roles[id]]))];
     assert.equal(!!role.self, ['tank', 'support'].includes(roles[id]), role.name);
     assert.equal(!!role.guard, roles[id] === 'tank', role.name);
-    assert.equal(!!actions[12].self, ['water', 'nature', 'cosmic', 'tide', 'mythwater', 'mythearth'].includes(id));
-    assert.equal(!!actions[12].guard, ['nature', 'mythwater', 'magma', 'stone'].includes(id));
+    assert.equal(!!actions[12].self, selfSpecials.includes(id), actions[12].name);
+    assert.equal(!!actions[12].guard, guardSpecials.includes(id), actions[12].name);
 
     const poses = [new Map(), new Map()];
     for (const r of [0, 1]) {
@@ -137,8 +155,20 @@ for (const [index, monster] of roster.entries()) {
         }
       }
       loaded.clear();
-      const minimum = index >= 48 ? 48 : index >= 28 ? 36 : index >= 14 ? 24 : 18;
-      assert.ok(poses[r].size >= minimum, 'Missing ' + (r ? 'Radiant' : 'Standard') + ' drawings');
+      const form = r ? 'Radiant' : 'Standard';
+      if (index >= 52) {
+        const count = index < 58 ? 36 : index < 60 ? 48 : 60;
+        assert.equal(poses[r].size, count, form + ' pose count');
+        const drawings = new Set();
+        for (const p of poses[r].values()) {
+          assert.ok(p.src.startsWith(r ? 'rad' : 'std'), form + ' loaded ' + p.src);
+          drawings.add(p.src + ':' + p.rect.join(','));
+        }
+        assert.equal(drawings.size, count, form + ' distinct drawings');
+      } else {
+        const minimum = index >= 48 ? 48 : index >= 28 ? 36 : index >= 14 ? 24 : 18;
+        assert.ok(poses[r].size >= minimum, 'Missing ' + form + ' drawings');
+      }
     }
 
     // From Tremormaw onward paired drawings have a 20% increase in both dimensions.
