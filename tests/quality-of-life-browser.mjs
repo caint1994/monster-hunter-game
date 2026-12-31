@@ -1699,7 +1699,10 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   assert.match(await page.locator("#battleResultTitle").textContent(),/VICTORY/);
   const won=await missionBalances(page);assert.equal(won.missions.lifetimeWins,1);
   assert.ok(won.missions.seekerXP>25);await fits();
-  await page.locator("#battleNextStepsActions").getByRole("button",{name:"Continue story",exact:true}).click();
+  await page.locator("#battleNextStepsActions").getByRole("button",{name:"View optional trials",exact:true}).click();
+  await page.locator("#adventureStory").waitFor({state:"visible"});
+  assert.match(await page.locator("#adventureStoryHeading").innerText(),/The United Signal.*Optional trials/i);
+  await fits();
   await nav("homeSection").click();await page.reload({waitUntil:"domcontentloaded"});
   await page.locator("#homeSection").waitFor({state:"visible"});
   assert.deepEqual(await missionBalances(page),won);
