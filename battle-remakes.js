@@ -54,7 +54,27 @@ const sheets={
  "Lavathan":[["bird","sky","std1","std2","std3","std4"],["bird","rad1","rad2","rad3","rad4","sky"]],
  "Krakenor":[["sky","std1","std2","std3","std4"],["rad1","rad2","rad3","rad4","sky"]],
  "Oaklord":[["sky","std1","std2","std3","std4"],["rad1","rad2","rad3","rad4","sky"]],
- "Thundoraptor":[["sky","std1","std2","std3","std4"],["rad1","rad2","rad3","rad4","sky"]]
+ "Thundoraptor":[["sky","std1","std2","std3","std4"],["rad1","rad2","rad3","rad4","sky"]],
+ "Knockturn":[["std1","std2","std3"],["rad1","rad2","rad3"]],
+ "Rimebell":[["sky","std1","std2","std3"],["rad1","rad2","rad3","sky"]],
+ "Frillure":[["sky","std1","std2","std3"],["rad1","rad2","rad3","sky"]],
+ "Wreckhelm":[["sky","std1","std2","std3","std"],["rad1","rad2","rad3","sky","rad"]],
+ "Hypnook":[["sky","std1","std2","std3"],["rad1","rad2","rad3","sky"]],
+ "Sicklecap":[["sky","std1","std2","std3"],["rad1","rad2","rad3","sky"]],
+ "Phantarc":[["sky","std1","std2","std3","std4"],["rad1","rad2","rad3","rad4","sky"]],
+ "Spartant":[["sky","std1","std2","std3","std4"],["rad1","rad2","rad3","rad4","sky"]],
+ "Ginkata":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Wickid":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Tundrum":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Maplance":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Galemur":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Solotl":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Brontide":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Spirlock":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Skirmusk":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Aureign":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Orcaldera":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]],
+ "Pangavolt":[["sky","std1","std2","std3","std4","std5"],["rad1","rad2","rad3","rad4","rad5","sky"]]
 };
 const root='assets/animations/',version='?v=20261230-1';
 const factories=new Map(),requests=new Map(),loading=new Map(),recent=new Map();
@@ -235,7 +255,16 @@ function paint(p,clock,box,other){
  effects(true);
  g.save();
  g.setTransform(z*density,0,0,z*density,(actorX-s.x*z)*density,(actorY-s.y*z)*density);
- m.drawBody(g,s,false);
+ // Match Wreckhelm's cast to the impact on a wide or stepped arena.
+ // Stretch the chain, keeping the weapon and character at their drawn scale.
+ if(going&&rig.name==='Wreckhelm'&&s.weapon){
+  const w=s.weapon;
+  const t=Math.max(0,Math.min(1,(w.d+165)/115,(340-w.d)/240));
+  const reach=t*t*(3-2*t);
+  const x=(s.x+(w.x-home)*dx/z+(cx-actorX)/z-w.x)*reach;
+  const y=(cy+rise*(home-w.x)/(home-96)-actorY+(s.y-floor)*z)/z*reach;
+  m.drawBody(g,{...s,weapon:{...w,x:w.x+x,y:w.y+y,ex:w.ex+x,ey:w.ey+y}},false);
+ }else m.drawBody(g,s,false);
  g.restore();
  effects(false);
  return s.pose;
@@ -267,6 +296,12 @@ function closeView(m){
     left=Math.min(left,x+l);right=Math.max(right,x+r);
     top=Math.min(top,y+u);bottom=Math.max(bottom,y+b);
     // Solmystra's gloves and disc and Smokewraith's talons move outside the main cel.
+    // Wreckhelm casts a separate anchor beyond the character drawing.
+    if(s.weapon?.len){
+     const w=s.weapon;
+     include(x+w.x-s.x,y+w.y-s.y,18);
+     include(x+w.ex-s.x,y+w.ey-s.y,13);
+    }
     if(s.hands){
      for(const [a,b] of s.hands)include(x+a-s.x,y+b-s.y,20);
      const [a,b,,scale,guard,dim]=s.disc;

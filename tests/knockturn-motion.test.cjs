@@ -17,7 +17,7 @@ function size(file){
 }
 const moduleURL='artwork/knockturn/knockturn.js';
 const sheet=r=>'assets/'+(r?'radiant':'stills')+'/knockturn.webp?v=1';
-test('Knockturn has separate thumbnails, portraits and lazy Standard and Radiant sheets',async()=>{
+test('Knockturn has a Standard thumbnail, a shared Radiant portrait and lazy fallback sheets',async()=>{
  const loaded=[];
  const env={window:{},document:{head:{append(script){loaded.push(script.src);script.onload()}},createElement:()=>({})}};
  run('artwork-portraits.js',env);run('artwork-loading.js',env);
@@ -32,12 +32,15 @@ test('Knockturn has separate thumbnails, portraits and lazy Standard and Radiant
    urls.add(p.src);
    assert.deepEqual(size(p.src),[p.width,p.height]);
    assert.equal(p.original,art.portrait('Knockturn',true,false,r).src);
-   assert.equal(p.width,full?1254:420);
+   if(r){
+    assert.equal(p.src.split('?')[0],'assets/radiant/portraits/knockturn.webp');
+    assert.deepEqual([p.width,p.height],[448,448]);
+   }else assert.equal(p.width,full?1254:420);
   }
   const tile=r?300:448;
   assert.deepEqual(size(sheet(r)),[5*tile,3*tile]);
  }
- assert.equal(urls.size,4);
+ assert.equal(urls.size,3);
  assert.equal(loaded.length,0);
  const a=art.loadMotion('Knockturn'),b=art.loadMotion('Knockturn',true);
  assert.equal(a,b);

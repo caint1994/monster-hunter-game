@@ -14,11 +14,10 @@
     Spirlock:'spirlock', Skirmusk:'skirmusk', Aureign:'aureign',
     Orcaldera:'orcaldera', Pangavolt:'pangavolt'
   });
-  // Full-size dimensions, with the same aspect ratio in each 420px thumbnail.
+  // Standard dimensions, with the same aspect ratio in each 420px thumbnail.
   // Maplance and Galemur retain the complete source art on transparent margins.
   const portraitSizes=Object.freeze({
-    Maplance:[1764,903], Galemur:[1320,1210], 'Galemur-radiant':[1405,1124],
-    'Frillure-radiant':[1536,1024], Solotl:[1536,1024], Brontide:[1536,1024]
+    Maplance:[1764,903], Galemur:[1320,1210], Solotl:[1536,1024], Brontide:[1536,1024]
   });
   const stem=id=>"artwork/"+id+"/"+id;
   const rigs = Object.freeze({
@@ -40,18 +39,19 @@
     Astralume:"astralume.js?v=20261222-poses16", Cindergeist:"cindergeist.js?v=20261222-poses17", Mourveil:"mourveil.js?v=20261222-poses18", Smokewraith:"smokewraith.js?v=20261222-poses19", Razorfinn:"razorfinn.js?v=20261223-poses20", Coralith:"coralith.js?v=20261223-poses21a", Reefrazor:"reefrazor.js?v=20261223-roster52", Aquavelle:"aquavelle.js?v=20261223-roster52", Pearlora:"pearlora.js?v=20261223-roster52", Tidalume:"tidalume.js?v=20261223-roster52", Lavathan:"lavathan.js?v=20261223-roster52", Krakenor:"krakenor.js?v=20261223-roster52", Oaklord:"oaklord.js?v=20261223-roster52", Thundoraptor:"thundoraptor.js?v=20261223-roster52"
   });
   function portrait(name, full, battle = false, radiant = false) {
-    if(Object.hasOwn(additions,name)){
-      const base=stem(additions[name])+(radiant===true?"-radiant":"");
+    const added = Object.hasOwn(additions, name);
+    if (!added && !Object.hasOwn(roster, name)) return null;
+    if (radiant === true) {
+      const version = added ? "20261231-forms" : "20261230-forms";
+      const src = "assets/radiant/portraits/"+name.toLowerCase()+".webp?v="+version;
+      return {src, original:src, width:448, height:448, originalWidth:448, originalHeight:448};
+    }
+    if(added){
+      const base=stem(additions[name]);
       const original=base+".webp?v=1";
-      const [originalWidth,originalHeight]=(radiant===true&&portraitSizes[name+"-radiant"])||
-        portraitSizes[name]||[1254,1254];
+      const [originalWidth,originalHeight]=portraitSizes[name]||[1254,1254];
       return {src:full?original:base+"-thumb.webp?v=1",original,
         width:full?originalWidth:420,height:full?originalHeight:420*originalHeight/originalWidth,originalWidth,originalHeight};
-    }
-    if (!Object.hasOwn(roster, name)) return null;
-    if (radiant === true) {
-      const src = "assets/radiant/portraits/"+name.toLowerCase()+".webp?v=20261230-forms";
-      return {src, original:src, width:448, height:448, originalWidth:448, originalHeight:448};
     }
     const [width,height,thumbWidth,thumbHeight,sourceHash,thumbHash] = roster[name];
     // Nebuloom uses four-legged battle-only fallback art, including reduced motion.

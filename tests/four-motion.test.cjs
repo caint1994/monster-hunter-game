@@ -136,10 +136,13 @@ for(const [name,titles] of Object.entries(roster)){
       assert.deepEqual(dimensions(p.original),[p.originalWidth,p.originalHeight]);
       assert.equal(p.width*p.originalHeight,p.height*p.originalWidth);
       assert.equal(p.original,art.portrait(name,true,false,radiant).src);
-      if(!full)assert.equal(p.width,420);
+      if(radiant){
+        assert.equal(p.src.split('?')[0],'assets/radiant/portraits/'+id+'.webp');
+        assert.deepEqual([p.width,p.height],[448,448]);
+      }else if(!full)assert.equal(p.width,420);
       urls.add(p.src);
     }
-    assert.equal(urls.size,4);
+    assert.equal(urls.size,3);
     assert.deepEqual(scripts,[]);assert.deepEqual(images,[]);
     const request=art.loadMotion(name);
     assert.equal(request,art.loadMotion(name,true));
