@@ -1,0 +1,31 @@
+/* The story owns navigation only while its world is parked. Standalone
+   account links, dashboard and club invitations retain their own controls. */
+#lostChartDialog.story-ready #lostChartViewport {
+  margin:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+}
+.story-away :is(#mainGameNav,#homeScanner,#homeStory,#firstHuntBattle,#newSeekerGuide,#hunterWelcome,#homeSection .home-next-steps,#homeHunterIdentity){display:none!important}
+.story-away #moreSection :is(#moreHeading,[aria-labelledby="menuAdventure"],[aria-labelledby="menuMonsterTools"]) {display:none}
+.story-away .game {padding-bottom:max(22px,env(safe-area-inset-bottom))}
+.story-away .game-header .scanborn-brand {display:none}
+.story-away .hunter-header-bar {justify-content:center}
+html.story-away,html.story-away body {background:#0a1b31}
+html.story-away body:not(:has(.scanner-fullscreen)){padding-top:max(7px,env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
+.story-away #storyReturn:not([hidden]) {
+  margin:0 auto 12px;border-radius:14px;box-shadow:0 3px 0 #06162c;
+  background:linear-gradient(104deg,#164456,#193654);border-color:#47949c;
+  color:#c4fff0;line-height:1.25;min-height:48px;padding:9px 15px;
+}
+.story-away body:not(:has(#battleSection[style*="block"])) #storyReturn:not([hidden]){
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:15;
+}
+body:has(#scannerSection.scanner-fullscreen) #storyReturn{display:none!important}
+#battleModePicker #signalTrialsButton{--hub-art:url("artwork/roster-thumbs/Tideclaw.webp");--hub-accent:#559e9c;--hub-shade:#205e68}
+#battleModePicker #signalTrialsButton strong{color:#ffdb88}
+.story-away #adventureSection[data-activity]:not([data-activity="menu"]) :is(#adventureBack,#adventureHeading,#adventureQuickNav){display:none!important}
+#adventureStory .trialBriefing{margin:12px 0 0;color:#c5dee8;text-align:left}
+#adventureStory .trialBriefing>summary{padding:13px 6px;font-weight:700;cursor:pointer}
+#adventureSection #adventureStoryHeading{font-size:20px;line-height:1.25;letter-spacing:-.35px;margin:6px 0 14px;color:#fff4d7}
+#adventureStoryBody .adventure-current-chapter{background:linear-gradient(135deg,#17465a,#132d47);border:1px solid #439395;border-radius:17px}
+#adventureStoryBody .adventure-current-chapter h3{color:#a2f9e6;margin-top:6px}
+#adventureStoryBody .adventure-objective{background:#0d2339;color:#f0fafd;font-size:16px}
+#adventureStoryBody progress{accent-color:#68eacf}

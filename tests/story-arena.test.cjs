@@ -3450,3 +3450,36 @@ test("Krakenor gives a capped turn 13 recovery only to trios that broke the firs
     assert.ok(app.el("vaultBattlePulse").textContent.endsWith("Free hit +"+expected));
   }
 });
+
+test("Real feature shortcuts pause the same world and preserve the starter, HP and checkpoint",async()=>{
+  const app=world();
+  const before=app.read("scanbornLostChartV1");
+  const roster=collection(app);
+  const hp=app.read("scanbornStoryPartyV1");
+  const first=app.el("lostChartViewport").children.at(-1);
+  for(const [key,section,activity] of [
+    ["rewards","home"],["trials","adventure","story"],["expeditions","adventure","expeditions"],
+    ["habitats","adventure","habitats"],["regions","adventure","regions"],
+    ["reserve","collection"],["monsters","collection"],["lab","research"],
+    ["training","training"],["breeding","breeding"],["mythicals","inventory"],
+    ["battles","battle"],["market","marketplace"],["seeker","profile"]
+  ]){
+    assert.equal(app.bridge.visit(key),true,key);
+    assert.equal(app.el(section+"Section").style.display,"block",key);
+    assert.equal(app.bridge.paused,true,key);
+    if(activity)assert.equal(app.el("adventureSection").dataset.activity,activity);
+    if(key==="rewards")assert.equal(app.el("homeRewardCentre").open,true);
+    if(key==="reserve"||key==="monsters")assert.equal(app.el("reserveMonstersButton")["aria-pressed"],String(key==="reserve"));
+    if(key==="battles"){
+      await app.el("signalTrialsButton").click();
+      assert.equal(app.el("adventureSection").dataset.activity,"story");
+      assert.equal(app.el("lostChartLaunch").hidden,true);
+    }
+    await app.el("storyReturn").click();
+    assert.equal(app.bridge.paused,false,key);
+    assert.equal(app.el("lostChartViewport").children.at(-1),first,key);
+    assert.deepEqual(collection(app),roster,key);
+    assert.deepEqual(app.read("scanbornLostChartV1"),before,key);
+    assert.deepEqual(app.read("scanbornStoryPartyV1"),hp,key);
+  }
+});

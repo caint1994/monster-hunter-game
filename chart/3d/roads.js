@@ -688,7 +688,7 @@ function endRouteBattle(i,won){
   openPanel('routeClear',{i,n,again})
  }else if(i===14)dawnAscent.regroup(n);
  else if(i===13)moonpetalWay.regroup(n);
- else toast('Your progress is safe. Use Team or Town before retrying.')
+ else toast('Your progress is safe. Check My Scanborn or the Town directory before retrying.')
  draw()
 }
 ;

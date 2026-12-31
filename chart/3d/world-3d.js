@@ -11005,8 +11005,9 @@ function markers(q){
   if((onRoute()||onBay()||onFall()||inHollow()||onMountain()||inSnow()||inWind()||inIron()||inFen()||inDusk()||inStar()||inDeep()||inKiln()||inOrigin()||inFinale())&&!main&&top>H*.405&&top<H*.75&&left<W*.5+37&&left+w>W*.5-37)continue;
   if(top<124&&left<168||top>H-136||top<121&&left+w>W-(outdoors()?61:94)||!main&&labels.some(b=>abs(top-b.y)<34&&left+w>b.x-4&&left<b.x+b.w+4))continue;
   labels.push({x:left,y:top,w});
-  const fill=main?sunny:o.wildPier||o.type==='wild'?'#064f58f0':'#11233edb';
-  box(left,top,w,25,9,fill,main?'#fff2bf':o.wildPier?teal:line,1);
+  const desk=o.type==='counter';
+  const fill=main?sunny:desk?'#125366f5':o.wildPier||o.type==='wild'?'#064f58f0':'#11233edb';
+  box(left,top,w,25,9,fill,main?'#fff2bf':desk||o.wildPier?teal:line,desk?1.6:1);
   shape([[x-4,top+24],[x+4,top+24],[x,top+30]],fill);
   if(main)shape([[left+10,top+12],[left+14,top+6],[left+18,top+12],[left+14,top+18]],'#ab5719');
   text(name,left+w*.5+(main?6:0),top+13,13,main?'#13263b':'#ffffff','center',820,w-(main?26:12));
@@ -11015,281 +11016,202 @@ function markers(q){
 }
 function hud(){
  if(!supports())return false;
- const q=objective(),short=H<490,sy=short?8:13,sx=W<360?9:13,w=min(W-sx*2-108,252);
+ if(wardrobe){fieldUI.hide();return true}
+ const q=objective(),sx=W<360?9:13;
  markers(q);
  const near=nearObject(),inside=!outdoors();
- box(sx,sy+3,w,55,16,'#08173548');
- box(sx,sy,w,55,16,navy,line,1.5);
  const heading=lightNearby()&&!previewMode?'Last Light':scene==='wellspring'&&postActive()&&player.y<16?'Moonbridge Post':inFinale()?(scene==='skyvault'?'Sky Vault':'The Citadel'):onAscent()?'Route 15  ·  Dawn Ascent':inOrigin()?(scene==='sourcehall'?'Source Hall':'The Wellspring'):onPetal()?'Route 14  ·  Moonpetal Way':inKiln()?(scene==='crucible'?'The Crucible':abs(player.x-80)<12&&abs(player.y-30)<9?'Bell Court':'Emberdeep'):onRift()?'Route 13  ·  Cinderfall Rift':inDeep()?areaNames[scene]:onTrench()?'Route 12  ·  Pearl Trench':inStar()?({starfall:'Starfall Isles',starGallery:'Star Gallery',orrery:'Observatory'})[scene]:onShoals()?'Route 11  ·  Mirror Shoals':onStrait()?'Route 10  ·  Beacon Strait':onMarsh()?'Route 09  ·  Lantern Marsh':onFoundry()?'Route 08  ·  Foundry Run':atCloud()?'Route 07  ·  Cloudwalk':atAurora()?'Route 06  ·  Aurora Spine':atCopper()?'Route 05  ·  Copper Heights':atFern()?'Route 04  ·  Fernway':atCut()?'Route 03  ·  Cinder Cut':atSteps()?'Route 02  ·  Coral Steps':atPier()?'Route 01  ·  Sunwake Pier':scene==='city'&&player.x>=46?'Sunwake Quay':areaNames[scene];
- text(heading,sx+14,sy+17,15,'#fffdf6','left',850,w-36);
- shape([[sx+14,sy+37],[sx+19,sy+31],[sx+24,sy+37],[sx+19,sy+43]],sunny);
- text(q.title,sx+31,sy+38,13,teal,'left',740,w-52);
- text('›',sx+w-14,sy+36,22,sunny,'center');
- hit(sx,sy,w,55,'Quest',()=>{questCamera(q);go(q.target)});
- const tint=pals.choice?.radiant?sunny:teal,ax=sx+20,ay=sy+85;
- const labelPal=pals.choice?.name||'Companions',bw=139;
- box(sx,ay-18,bw,36,15,navy,line,1.3);
- disk(ax,ay+3,5.2,tint);
- for(const [dx,dy] of [[-7,-1],[-3.4,-6],[3.4,-6],[7,-1]])disk(ax+dx,ay+dy,2.23,tint);
- text(labelPal,sx+36,ay,13.5,'#fff','left',780,bw-50);text('›',sx+bw-11,ay-1,18,tint,'center');
- hit(sx,ay-22,bw,44,'Companions',companions);
- if(progress.stage===4&&region()==='city'&&W>305){
+ let detailLabel='',detailAction=null,detailTitle='',earned=false;
+ const bw=W<375?116:151;
+ const showDetail=(label,colour,title,action)=>{
+  detailLabel=label;detailAction=action;detailTitle=title;earned=colour===sunny
+ };
+ if(progress.stage===4&&scene==='city'&&W>305){
   const px=sx+bw+6,bWidth=min(113,W-sx-px-(inside?85:51));
   if(bWidth>=68){
-   box(px,ay-18,bWidth,36,14,navy,teal,1.3);
-   text('Route 01 ›',px+bWidth*.5,ay,13,teal,'center',790,bWidth-8);
-   hit(px,ay-22,bWidth,44,'Route 01',()=>go('sunwalk'))
+   showDetail('Route 01',teal,'Route 01',()=>go('sunwalk'));
   }
  }
- icon(W-sx-74,sy+22,'map');buttons[buttons.length-1].fn=()=>openPanel('map');
- icon(W-sx-22,sy+22,'menu');
- const rx=W-sx-22,ry=sy+78;
- if(inside){
-  box(W-sx-76,ry-19,76,38,14,navy,line);
-  text('Leave ↗',W-sx-38,ry+1,13,'#fff','center');
-  hit(W-sx-80,ry-21,82,44,'Leave',()=>{const exit=scene==='shrine'?objectFor('reefExit'):findObj('exit');if(exit)walkTo(exit,exit)})
- }else{
-  disk(rx,ry,21,navy,line,1.5);
-  const u=-sin(angle),v=-cos(angle);
-  shape([[rx+14*u,ry+14*v],[rx-5*v,ry+5*u],[rx+5*v,ry-5*u]],sunny);
-  shape([[rx-12*u,ry-12*v],[rx-5*v,ry+5*u],[rx+5*v,ry-5*u]],'#7eb0cb');
-  disk(rx,ry,2,'#fff');
-  hit(rx-22,ry-22,44,44,'North',centre)
- }
  if(inDusk()){
-   const p=progress.dusk,ix=sx+bw+6,w2=min(186,W-sx-ix-52);
+   const p=progress.dusk,ix=sx+bw+6,w2=min(186,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=p.found.length,color=n===20?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,line,1.3);
-    text('Floats '+n+'/20'+(w2<124?'':'  ·  Kits '+(n-p.used)),ix+w2*.5,ay,14,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Floats',()=>openPanel('map',{tab:2}))
+    showDetail('Floats '+n+'/20'+(w2<124?'':'  ·  Kits '+(n-p.used)),color,'Floats',()=>openPanel('map',{tab:2}));
    }
  }
  if(inFen()){
-   const p=progress.fen.heart,ix=sx+bw+6,w2=min(186,W-sx-ix-52);
+   const p=progress.fen.heart,ix=sx+bw+6,w2=min(186,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=p.found.length,color=n===24?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,line,1.3);
-    text('Petals '+n+'/24'+(w2<124?'':'  ·  Kits '+(n-p.used)),ix+w2*.5,ay,14,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Petals',()=>openPanel('map',{tab:2}))
+    showDetail('Petals '+n+'/24'+(w2<124?'':'  ·  Kits '+(n-p.used)),color,'Petals',()=>openPanel('map',{tab:2}));
    }
  }
  if(inIron()){
-   const p=progress.iron.rescue,ix=sx+bw+6,w2=min(186,W-sx-ix-52);
+   const p=progress.iron.rescue,ix=sx+bw+6,w2=min(186,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=p.found.length,color=n===20?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,line,1.3);
-    text('Tags '+n+'/20'+(w2<124?'':'  ·  Kits '+(n-p.used)),ix+w2*.5,ay,14,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Luggage',()=>openPanel('map',{tab:2}))
+    showDetail('Tags '+n+'/20'+(w2<124?'':'  ·  Kits '+(n-p.used)),color,'Luggage',()=>openPanel('map',{tab:2}));
    }
  }
  if(inWind()){
-   const f=progress.wind.flight,ix=sx+bw+6,w2=min(185,W-sx-ix-52);
+   const f=progress.wind.flight,ix=sx+bw+6,w2=min(185,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=f.found.length,color=n===20?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,n===20?color:line,1.3);
-    text('Feathers '+n+'/20'+(w2<147?'':'  ·  Kits '+(n-f.used)),ix+w2*.5,ay,13,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Feathers',()=>openPanel('map',{tab:2}))
+    showDetail('Feathers '+n+'/20'+(w2<147?'':'  ·  Kits '+(n-f.used)),color,'Feathers',()=>openPanel('map',{tab:2}));
    }
  }
  if(inSnow()){
-   const f=progress.ice.echo,ix=sx+bw+6,w2=min(181,W-sx-ix-52);
+   const f=progress.ice.echo,ix=sx+bw+6,w2=min(181,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=f.found.length,color=n===18?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,n===18?color:line,1.3);
-    text('Stones '+n+'/18'+(w2<131?'':'  ·  Kits '+(n-f.used)),ix+w2*.5,ay,13,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Sunstones',()=>openPanel('map',{tab:2}))
+    showDetail('Stones '+n+'/18'+(w2<131?'':'  ·  Kits '+(n-f.used)),color,'Sunstones',()=>openPanel('map',{tab:2}));
    }
  }
  if(onMountain()){
-   const f=progress.storm.array,ix=sx+bw+6,w2=min(169,W-sx-ix-52);
+   const f=progress.storm.array,ix=sx+bw+6,w2=min(169,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=f.found.length,color=n===15?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,f.lit.includes(scene)?color:line,1.3);
-    text('Shards '+n+'/15'+(w2<126?'':'  ·  Kits '+(n-f.used)),ix+w2*.5,ay,13,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Shards',()=>openPanel('map',{tab:2}))
+    showDetail('Shards '+n+'/15'+(w2<126?'':'  ·  Kits '+(n-f.used)),color,'Shards',()=>openPanel('map',{tab:2}));
    }
  }
  if(inHollow()){
-   const f=progress.wood.hollow,ix=sx+bw+6,w2=min(165,W-sx-ix-52);
+   const f=progress.wood.hollow,ix=sx+bw+6,w2=min(165,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=f.found.length,color=n===12?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,f.chimes?color:line,1.3);
-    text('Amber '+n+'/12'+(w2<123?'':'  ·  Kits '+(n-f.used)),ix+w2*.5,ay,13,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Amber',()=>openPanel('map',{tab:2}))
+    showDetail('Amber '+n+'/12'+(w2<123?'':'  ·  Kits '+(n-f.used)),color,'Amber',()=>openPanel('map',{tab:2}));
    }
  }
  if(onFall()){
-   const f=progress.fire.fall,ix=sx+bw+6,w2=min(154,W-sx-ix-52);
+   const f=progress.fire.fall,ix=sx+bw+6,w2=min(154,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=f.found.length,color=n===10?sunny:teal;
-    box(ix,ay-18,w2,36,14,navy,f.lens?color:line,1.3);
-    text('Glass '+n+'/10'+(w2<116?'':'  ·  Kits '+(n-f.used)),ix+w2*.5,ay,13,color,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Fireglass',()=>openPanel('map',{tab:2}))
+    showDetail('Glass '+n+'/10'+(w2<116?'':'  ·  Kits '+(n-f.used)),color,'Fireglass',()=>openPanel('map',{tab:2}));
    }
  }
  if(inFinale()){
-   const p=progress.finale,ix=sx+bw+6,w2=min(194,W-sx-ix-52);
+   const p=progress.finale,ix=sx+bw+6,w2=min(194,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const kiosk=lightNearby()&&!previewMode;
     const main=kiosk?'Rest  ·  '+p.lights.length+'/3':p.done?'Complete':scene==='skyvault'&&p.echoes===5?(p.won?'Homeward':'Krakenor'):p.met&&p.echoes>p.seals.length&&p.seals.length<3?'Anchors '+p.seals.length+'/3':'Echoes '+p.echoes+'/5';
-    box(ix,ay-18,w2,36,14,navy,p.done?sunny:line,1.3);
-    text(main+(w2<134||kiosk?'':'  ·  Finds '+p.tokens.length),ix+w2*.5,ay,14,p.done?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,kiosk?'Last Light':'Citadel log',()=>kiosk?towns.lastLight():openPanel('map',{tab:3}))
+    showDetail(main+(w2<134||kiosk?'':'  ·  Finds '+p.tokens.length),p.done?sunny:teal,kiosk?'Last Light':'Citadel log',()=>kiosk?towns.lastLight():openPanel('map',{tab:3}));
    }
  }
  if(inOrigin()){
-   const p=progress.origin,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.origin,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const atPost=p.bridge&&!previewMode&&(scene==='wellspring'?player.y<=19:player.y>=24);
     const main=atPost?'Post  '+postCount(p.mail)+'/3':p.done?'Sky key':scene==='sourcehall'?(p.won?'Knocks '+p.knocks+'/3':'Solmystra'):p.bridge?'Source Hall':p.letters===5?'Shrines '+p.lit.length+'/3':'Letter '+p.letters+'/5';
-    box(ix,ay-18,w2,36,14,navy,p.done?sunny:line,1.3);
-    text(main+(w2<123?'':'  ·  Kits '+(p.stamps.length-p.used+postKits(p.mail))),ix+w2*.5,ay,14,p.done?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,atPost?'Moonbridge Post':'Spring log',()=>atPost?towns.post():openPanel('map',{tab:3}))
+    showDetail(main+(w2<123?'':'  ·  Kits '+(p.stamps.length-p.used+postKits(p.mail))),p.done?sunny:teal,atPost?'Moonbridge Post':'Spring log',()=>atPost?towns.post():openPanel('map',{tab:3}));
    }
  }
  if(inKiln()){
-   const p=progress.kiln,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.kiln,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const main=p.done?'First cast':scene==='crucible'?(p.won?'Listen':p.echoes.length===2?'Lavabastion':'Echoes '+p.echoes.length+'/2'):p.rung?'Bell awake':p.cooled.length===2?'Tuned '+p.tuning.length+'/2':'Towers '+p.cooled.length+'/2';
-    box(ix,ay-18,w2,36,14,navy,p.done?sunny:line,1.3);
-    text(main+(w2<123?'':'  ·  Kits '+(p.chips.length-p.used)),ix+w2*.5,ay,14,p.done?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Bell log',()=>openPanel('map',{tab:3}))
+    showDetail(main+(w2<123?'':'  ·  Kits '+(p.chips.length-p.used)),p.done?sunny:teal,'Bell log',()=>openPanel('map',{tab:3}));
    }
  }
  if(inDeep()){
-   const p=progress.deep,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.deep,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const main=p.done?'Heartstone':scene==='archive'?(p.won?'Listen':p.seals.length===2?'Abyssalord':'Reels '+p.seals.length+'/2'):scene==='oldtown'?'Rescue '+(+p.aid + +p.ferry + +p.record)+'/3':'Pumps '+p.pumps.length+'/2';
-    box(ix,ay-18,w2,36,14,navy,p.done?sunny:line,1.3);
-    text(main+(w2<123?'':'  ·  Kits '+(p.drops.length-p.used)),ix+w2*.5,ay,14,p.done?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Log',()=>openPanel('map',{tab:3}))
+    showDetail(main+(w2<123?'':'  ·  Kits '+(p.drops.length-p.used)),p.done?sunny:teal,'Log',()=>openPanel('map',{tab:3}));
    }
  }
  if(inStar()){
-   const p=progress.star,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.star,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const main=p.done?'Sent':p.won?'Echo':scene==='orrery'?'Prismwing':scene==='starGallery'?'Film '+(+p.plate + +p.projected)+'/2':'Dials '+p.tuned.length+'/3';
-    box(ix,ay-18,w2,36,14,navy,p.done?sunny:line,1.3);
-    text(main+(w2<123?'':'  ·  Kits '+(p.stones.length-p.used)),ix+w2*.5,ay,14,p.done?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Log',()=>openPanel('map',{tab:3}))
+    showDetail(main+(w2<123?'':'  ·  Kits '+(p.stones.length-p.used)),p.done?sunny:teal,'Log',()=>openPanel('map',{tab:3}));
    }
  }
  if(onAscent()){
-   const p=progress.roads.dawn,ix=sx+bw+6,w2=min(191,W-sx-ix-52);
+   const p=progress.roads.dawn,ix=sx+bw+6,w2=min(191,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===10?sunny:line,1.3);
-    text('Towers '+[1,4,8].filter(i=>i<p.step).length+'/3'+(w2<123?'':'  ·  Feathers '+p.found.length),ix+w2*.5,ay,14,sunny,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Dawn log',()=>openPanel('map',{tab:3}))
+    showDetail('Towers '+[1,4,8].filter(i=>i<p.step).length+'/3'+(w2<123?'':'  ·  Feathers '+p.found.length),sunny,'Dawn log',()=>openPanel('map',{tab:3}));
    }
  }
  if(onPetal()){
-   const p=progress.roads.petal,ix=sx+bw+6,w2=min(184,W-sx-ix-52);
+   const p=progress.roads.petal,ix=sx+bw+6,w2=min(184,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===10?sunny:line,1.3);
-    text('Stops '+p.step+'/10'+(w2<123?'':'  ·  Pearls '+p.found.length),ix+w2*.5,ay,14,sunny,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Shore log',()=>openPanel('map',{tab:3}))
+    showDetail('Stops '+p.step+'/10'+(w2<123?'':'  ·  Pearls '+p.found.length),sunny,'Shore log',()=>openPanel('map',{tab:3}));
    }
  }
  if(onRift()){
-   const p=progress.roads.rift,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.rift,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===10?sunny:line,1.3);
-    text('Stops '+p.step+'/10'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,sunny,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Railway log',()=>openPanel('map',{tab:3}))
+    showDetail('Stops '+p.step+'/10'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),sunny,'Railway log',()=>openPanel('map',{tab:3}));
    }
  }
  if(onTrench()){
-   const p=progress.roads.trench,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.trench,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===9?sunny:line,1.3);
-    text('Signals '+p.step+'/9'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,p.step===9?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Signals',()=>openPanel('map',{tab:3}))
+    showDetail('Signals '+p.step+'/9'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),p.step===9?sunny:teal,'Signals',()=>openPanel('map',{tab:3}));
    }
  }
  if(onShoals()){
-   const p=progress.roads.shoals,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.shoals,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===9?sunny:line,1.3);
-    text('Clues '+p.step+'/9'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,p.step===9?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Clues',()=>openPanel('map',{tab:3}))
+    showDetail('Clues '+p.step+'/9'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),p.step===9?sunny:teal,'Clues',()=>openPanel('map',{tab:3}));
    }
  }
  if(onStrait()){
-   const p=progress.roads.strait,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.strait,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===9?sunny:line,1.3);
-    text('Clues '+p.step+'/9'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,p.step===9?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Clues',()=>openPanel('map',{tab:3}))
+    showDetail('Clues '+p.step+'/9'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),p.step===9?sunny:teal,'Clues',()=>openPanel('map',{tab:3}));
    }
  }
  if(onMarsh()){
-   const p=progress.roads.marsh,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.marsh,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===8?sunny:line,1.3);
-    text('Lights '+p.step+'/8'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,p.step===8?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Lights',()=>openPanel('map',{tab:3}))
+    showDetail('Lights '+p.step+'/8'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),p.step===8?sunny:teal,'Lights',()=>openPanel('map',{tab:3}));
    }
  }
  if(onFoundry()){
-   const p=progress.roads.foundry,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.foundry,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===8?sunny:line,1.3);
-    text('Clues '+p.step+'/8'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,p.step===8?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Flight 07',()=>openPanel('map',{tab:3}))
+    showDetail('Clues '+p.step+'/8'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),p.step===8?sunny:teal,'Flight 07',()=>openPanel('map',{tab:3}));
    }
  }
  if(atCloud()){
-   const p=progress.roads.cloud,ix=sx+bw+6,w2=min(180,W-sx-ix-52);
+   const p=progress.roads.cloud,ix=sx+bw+6,w2=min(180,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.step===8?sunny:line,1.3);
-    text('Clues '+p.step+'/8'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),ix+w2*.5,ay,14,p.step===8?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Flight 07',()=>openPanel('map',{tab:3}))
+    showDetail('Clues '+p.step+'/8'+(w2<123?'':'  ·  Kits '+(p.found.length-p.used)),p.step===8?sunny:teal,'Flight 07',()=>openPanel('map',{tab:3}));
    }
  }
  if(atAurora()){
-   const p=progress.roads.aurora,ix=sx+bw+6,w2=min(174,W-sx-ix-52);
+   const p=progress.roads.aurora,ix=sx+bw+6,w2=min(174,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const n=p.found.length,active=n===15;
-    box(ix,ay-18,w2,36,14,navy,active?sunny:line,1.3);
-    text('Stars '+n+'/15'+(w2<123?'':'  ·  Kits '+(n-p.used)),ix+w2*.5,ay,14,active?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Ice stars',()=>openPanel('map',{tab:2,group:Math.floor((p.found.at(-1)||0)/3)}))
+    showDetail('Stars '+n+'/15'+(w2<123?'':'  ·  Kits '+(n-p.used)),active?sunny:teal,'Ice stars',()=>openPanel('map',{tab:2,group:Math.floor((p.found.at(-1)||0)/3)}));
    }
  }
  if(atCopper()){
-   const p=progress.roads.copper,ix=sx+bw+6,w2=min(174,W-sx-ix-52);
+   const p=progress.roads.copper,ix=sx+bw+6,w2=min(174,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const active=p.lit.length===3,n=p.found.length;
-    box(ix,ay-18,w2,36,14,navy,active?sunny:line,1.3);
-    text('Tickets '+n+'/12'+(w2<129?'':'  ·  Kits '+copper.kits()),ix+w2*.5,ay,14,active?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Rail map',()=>openPanel('map',{tab:2,half:player.x>59?1:0}))
+    showDetail('Tickets '+n+'/12'+(w2<129?'':'  ·  Kits '+copper.kits()),active?sunny:teal,'Rail map',()=>openPanel('map',{tab:2,half:player.x>59?1:0}));
    }
  }
  if(atFern()){
-   const p=progress.roads.fern,ix=sx+bw+6,w2=min(165,W-sx-ix-52);
+   const p=progress.roads.fern,ix=sx+bw+6,w2=min(165,W-sx-ix-(inside?87:21));
    if(w2>=72){
     const active=p.lit.length===3,n=p.found.length;
-    box(ix,ay-18,w2,36,14,navy,active?sunny:line,1.3);
-    text('Seeds '+n+'/10'+(w2<128?'':'  ·  Kits '+fern.kits()),ix+w2*.5,ay,13,active?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Fern map',()=>openPanel('map',{tab:active?2:3}))
+    showDetail('Seeds '+n+'/10'+(w2<128?'':'  ·  Kits '+fern.kits()),active?sunny:teal,'Fern map',()=>openPanel('map',{tab:active?2:3}));
    }
  }
  if(atCut()){
-   const p=progress.roads.cut,ix=sx+bw+6,w2=min(154,W-sx-ix-52);
+   const p=progress.roads.cut,ix=sx+bw+6,w2=min(154,W-sx-ix-(inside?87:21));
    if(w2>=72){
-    box(ix,ay-18,w2,36,14,navy,p.vault?sunny:line,1.3);
     const label='Ore '+p.found.length+'/7';
-    text(w2<117?label:label+'  ·  Kits '+cut.kits(),ix+w2*.5,ay,13,p.vault?sunny:teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Cut map',()=>openPanel('map',{tab:0}))
+    showDetail(w2<117?label:label+'  ·  Kits '+cut.kits(),p.vault?sunny:teal,'Cut map',()=>openPanel('map',{tab:0}));
    }
  }
  if(atSteps()){
-   const p=progress.roads.steps,ix=sx+bw+6,w2=min(146,W-sx-ix-52);
+   const p=progress.roads.steps,ix=sx+bw+6,w2=min(146,W-sx-ix-(inside?87:21));
    if(w2>=78){
-    box(ix,ay-18,w2,36,14,navy,line,1.3);
     const label='Pearls '+p.found.length+'/6';
-    text(w2<131?label:label+'  ·  Kits '+(p.found.length-p.used),ix+w2*.5,ay,13,teal,'center',800,w2-8);
-    hit(ix,ay-22,w2,44,'Steps map',()=>openPanel('map'))
+    showDetail(w2<131?label:label+'  ·  Kits '+(p.found.length-p.used),teal,'Steps map',()=>openPanel('map'));
    }
  }
  if(scene==='reef'||moonRoom(scene)){
@@ -11297,73 +11219,45 @@ function hud(){
    if(bw2>=65){
     const detail=scene==='moonCave'?progress.moon.shards.length+'/5 shards':progress.message?'Tidal Crest':progress.moon.unlocked?'Kits '+moon.kits():progress.wins.length+'/2 keys';
     const status=progress.low?'Low tide':'High tide';
-    box(ix,ay-18,bw2,36,14,navy,0===progress.wins.length?line:teal,1.3);
-    text(bw2>=123&&scene!=='moonCave'?status+'  ·  '+detail:detail,ix+bw2*.5,ay,13,teal,'center',800,bw2-9);
-    hit(ix,ay-22,bw2,44,'Reef map',()=>openPanel('map',{tab:0}))
+    showDetail(bw2>=123&&scene!=='moonCave'?status+'  ·  '+detail:detail,teal,'Reef map',()=>openPanel('map',{tab:0}));
    }
  }else if(atLodge()){
-   const ix=sx+bw+6,bw2=min(157,W-2*sx-bw-58);
+   const ix=sx+bw+6,bw2=min(157,W-2*sx-bw-90);
    if(bw2>=73){
-    box(ix,ay-18,bw2,36,14,navy,teal,1.3);
-    text((bw2>=128?'Lodge  ·  ':'')+'Jobs '+lodgeCount(lodgeState())+'/3',ix+bw2*.5,ay,14,teal,'center',800,bw2-8);
-    hit(ix,ay-22,bw2,44,'Lodge menu',()=>towns.lodge())
+    showDetail((bw2>=128?'Lodge  ·  ':'')+'Jobs '+lodgeCount(lodgeState())+'/3',teal,'Lodge menu',()=>towns.lodge());
    }
  }else if(atWick()||onBeachCafe()){
-   const ix=sx+bw+6,bw2=min(124,W-2*sx-bw-58);
+   const ix=sx+bw+6,bw2=min(124,W-2*sx-bw-90);
    if(bw2>=73){
-    box(ix,ay-18,bw2,36,14,navy,teal,1.3);
-    text(atWick()?'House menu  ›':'Café menu  ›',ix+bw2*.5,ay,13,teal,'center',800,bw2-8);
-    hit(ix,ay-22,bw2,44,atWick()?'House menu':'Café menu',atWick()?()=>towns.lantern('directory'):cafeDirectory)
+    showDetail(atWick()?'House menu':'Café menu',teal,atWick()?'House menu':'Café menu',atWick()?()=>towns.lantern('directory'):cafeDirectory);
    }
  }else if(onBay()||inBayRoom()){
    const coast=region()==='coast',p=coast?coastalBonds():progress.field.brine.lit.length;
    const bw2=min(115,W-2*sx-bw-6-(inside?83:49));
    if(bw2>=72){
     const ix=sx+bw+6;
-    box(ix,ay-18,bw2,36,14,navy,line,1.3);
-    text((coast?'Marks ':'Chimes ')+p+'/3',ix+bw2*.5,ay,13,teal,'center',800,bw2-9);
-    hit(ix,ay-22,bw2,44,coast?'Field guide':'Chimes',()=>openPanel(coast?'guide':'map',{tab:coast?0:1}))
+    showDetail((coast?'Marks ':'Chimes ')+p+'/3',teal,coast?'Field guide':'Chimes',()=>openPanel(coast?'guide':'map',{tab:coast?0:1}));
    }
  }
- const p=padInfo(),a=actionInfo(),rad=a.r+3;
- if(desktop()){
-   const y=H-49,entries=[['WASD','Move',118],['Drag','Look',105],['E',near?.action||'Interact',115],['Q','Quest',98],['M','Map',87],['B','Companions',151],['Esc','Menu',101]];
-   const w=entries.reduce((n,row)=>n+row[2],0);
-   let dx=(W-w)*.5;
-   box(dx-7,y-9,w+14,46,17,navy,line);
-   for(const [key,name,width] of entries){
-    const r=max(25,9*key.length+14);
-    box(dx+6,y+1,r,26,7,key==='E'&&near?sunny:'#2a516b');
-    text(key,dx+6+r*.5,y+14,13,key==='E'&&near?'#163552':teal,'center',850);
-    text(name,dx+r+14,y+14,14,'#fff','left',690,width-r-19);
-    if(key==='E')hit(dx,y-7,width,42,name,useAction);
-    if(key==='Q')hit(dx,y-7,width,42,name,()=>{questCamera(q);go(q.target)});
-    if(key==='M')hit(dx,y-7,width,42,name,()=>openPanel('map'));
-    if(key==='B')hit(dx,y-7,width,42,name,companions);
-    if(key==='Esc')hit(dx,y-7,width,42,name,openSeekerMenu);
-    dx+=width
-   }
- }else{
- disk(p.x,p.y,p.r,'#0d203e68','#efffffbb',1.6);
+ if(!detailAction&&towns.hasCounter?.())showDetail('Services',teal,'Walk to a counter',towns.services);
+ const p=padInfo();
+ if(!desktop()){
+ disk(p.x,p.y,p.r,'#0b233da8','#efffffba',1.6);
  disk(p.x,p.y,p.r*.75,'#10294238','#fffdff60',1);
  for(let n=0;n<4;n++){
   g.save();g.translate(p.x,p.y);g.rotate(n*PI/2);
   shape([[-6,-p.r+13],[0,-p.r+6],[6,-p.r+13]],'#fffef4db');g.restore();
  }
- disk(p.x+(stick?.dx||0),p.y+(stick?.dz||0),p.r*.4,'#f5ffffc8','#fff',1.5);
- const label=near?.action||(inside&&player.y===10&&player.dir==='up'?'Talk':'Guide');
- disk(a.x,a.y+3,rad+4,'#08193670');disk(a.x,a.y,rad+4,navy,line,1.5);
- disk(a.x,a.y,rad-2,near?teal:sunny,'#fff4c9',1.75);
- text(label,a.x,a.y+1,14,'#12243b','center',900,rad*2-9);
- hit(a.x-rad-8,a.y-rad-8,2*rad+16,2*rad+16,label,()=>useAction());
+ disk(p.x+(stick?.dx||0),p.y+(stick?.dz||0),p.r*.4,'#85eadfef','#d8fff9',2);
  }
  const msg=dawnSignal()||lampSignal()||(scene==='reef'&&now<reefSignalUntil&&now>=until?
    (now<reefSignalUntil-4800?'Marina  ·  Sol’s shell picked up a pulse below us.':'Marina  ·  Check the torn nets after both battles.'):
-   now<until?notice:!hasMoved&&!inside?(desktop()?'Drag to look  ·  Click a path to walk':'Drag to look  ·  Tap a path to walk'):route.length>1?'Following route…':'');
- if(msg){
-  const mw=min(W-30,msg.length*6.8+28),tx=(W-mw)/2,ty=desktop()?H-106:short?H-37:H-163;
-  if(!short||now<until||W>550){box(tx,ty,mw,30,14,'#0f203de8');text(msg,W*.5,ty+15,12.5,'#fffcf2','center',700,mw-15)}
- }
+   now<until?notice:!hasMoved&&!inside&&now<13500?(desktop()?'Click a path to walk':'Drag to look  ·  Tap to walk'):route.length>1?'Following route…':'');
+ fieldUI.update({
+  desktop:desktop(),heading,angle,inside,detailLabel,detailTitle,detailAction,earned,pal:pals.choice||activeLead(),near:near?.action||(inside&&player.y===10&&player.dir==='up'?'Talk':''),q,
+  message:msg,north:centre,buddy:companions,quest:()=>{questCamera(q);go(q.target)},
+  exit:()=>{const exit=scene==='shrine'?objectFor('reefExit'):findObj('exit');if(exit)walkTo(exit,exit)}
+ });
  return true
 }
 // Software rasterisation shares the main thread with touch and keyboard input.

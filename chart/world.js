@@ -360,7 +360,7 @@ function interact(o,after=null){
    if(progress.stage===0){
     const info=chartHost.details();
     talk('lyra',['Welcome, Seeker! See the gold scarf? That’s my Tideclaw. Every time it taps on this window, a relay in the bay flashes back.',
-     info?.starterClaimed?'You already have a collection. Open Team to choose who travels with you.':'Scan my First Hunt barcode to meet your first partner. Any species you can scan could answer. You might even find a Radiant!',
+     info?.starterClaimed?'You already have a collection. Open My Scanborn → My team to choose who travels with you.':'Scan my First Hunt barcode to meet your first partner. Any species you can scan could answer. You might even find a Radiant!',
      'My Tideclaw will travel with you to trace the signal. Your own partner will battle beside you. Scan real barcodes to find more!'],
      info?.starterClaimed?'Continue':'Scan Lyra’s barcode',acceptStarter);
    }
@@ -384,7 +384,7 @@ function interact(o,after=null){
    else if(progress.letter===1)talk('neighbour',['It’s a green envelope. Try the red and white lighthouse near the pier.'],'Go there',()=>go('lighthouse'));
    else if(progress.letter===2)talk('neighbour',['You found it! My sister wrote to tell me she made it home safely. Thank you, Seeker.'],'Return letter',()=>{progress.letter=3;remember();toast('Side quest complete · A letter for Fern')});
    else talk('neighbour',['You’re always welcome here, Seeker.']);break;
-  default:talk('guide',['Tap any path to walk. Tap a door or person to walk over and interact.','Tap your goal at the top to follow it. Open the folded map to see the whole world. Choose Area map to walk to a local landmark.']);
+  default:talk('guide',['Tap any path to walk. Tap a door or person to walk over and interact.','Tap your goal at the top to follow it. Open the folded map to see the whole world. Choose Local map to walk to a local landmark.']);
  }
 }
 let waitingForLyraStarter=false;
@@ -496,7 +496,7 @@ function endTrainingBattle(won){
  if(won===true){
   if(progress.stage===2){
    const line=first?'You did it! Your scanner is tuned. Restore the three orange relays around Genesis City.':'Nice work! Follow the gold marker to the next relay.';
-   talk('riven',first?[line,'Your team keeps the damage it takes. Visit the Healing Centre in town or open Team to use a potion.']: [line],'Find the next relay',()=>go(objective().target))
+   talk('riven',first?[line,'Your team keeps the damage it takes. Visit the Healing Centre in town or open My Scanborn → My team to use a potion.']: [line],'Find the next relay',()=>go(objective().target))
   }else talk('riven',['Good round! I’ll be here whenever you want to train.'],'Finish practice')
  }else toast('Talk to Riven when you’re ready to try again.')
  draw()

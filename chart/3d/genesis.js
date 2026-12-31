@@ -1783,7 +1783,7 @@ function stampLodge(id){
  const p=lodgeState();
  if(previewMode||p[id]!==1)return false;
  p[id]=2;remember(true);chartHost.coveSound?.('small');
- sayLive('Skylark Lodge · Request ready. Claim your kit in Team.');return true
+ sayLive('Skylark Lodge · Request ready. Claim your kit in Journal → Side quests.');return true
 }
 const lodgeCrew=[
  {kind:'lodgeBoard',name:'Flight board',type:'site',x:5,y:8,action:'Read',w:30,h:34},

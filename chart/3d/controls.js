@@ -435,7 +435,7 @@ function celebrate(found){
   button(x+14,b-61,w-28,46,'Continue to Riven',()=>go('arena'));
   return
  }
- text(starter?'Your first partner':found?'Choose your partner in Team':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800,w-22);
+ text(starter?'Your first partner':found?'Choose a lead in My Scanborn':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800,w-22);
  text(starter?'Scan real barcodes to meet more Scanborn.':found?'Your existing collection is unchanged.':'Sunwake Pier awaits on Route 01.',cx,b-78,14,cream,'center',600,w-22);
  if(found)button(x+13,b-60,w-26,43,'Walk to Riven’s arena',()=>go('arena'));
  else{
@@ -746,7 +746,9 @@ function overlay(d){
 
 // The animated rival arena owns its own canvas and controls during these fights.
 function inRivalBattle(){return modal?.type==='roadBattle'||modal?.type==='trainingBattle'}
-function draw(){if(W&&H)g.clearRect(0,0,W,H);
+function draw(){
+ if(modal||chartHost.paused||!City3.active())fieldUI.hide();
+ if(W&&H)g.clearRect(0,0,W,H);
  // Dialogue and menu actions may park this frame during the same input event.
  // Never draw into its hidden canvas; the host redraws it on resume.
  if(chartHost.paused)return;
@@ -929,6 +931,14 @@ function keyHandle(e){if(City3.key(e))return;
  if(modal?.type==='stepsClear'){if(['Enter','Escape',' '].includes(e.key))steps.finish();return}
  if(modal?.type==='brineFilm'){if(['Enter','Escape',' '].includes(e.key))brine.finishFilm();return}
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
+ if(!modal&&chartHost.storyFirst&&['r','j'].includes(e.key.toLowerCase())){
+  e.preventDefault();
+  if(!e.repeat){
+   if(e.key.toLowerCase()==='j')fieldMenu.open('journal');
+   else fieldMenu.scan()
+  }
+  return
+ }
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;
  e.preventDefault();if(e.repeat)return;

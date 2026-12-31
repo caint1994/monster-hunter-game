@@ -6,7 +6,7 @@
   const groups = {
     solo: ["battleHubSolo", ["arenaModeButton", "rivalModeButton", "openDrills"]],
     competitive: ["battleHubCompetitive", ["liveSeekerArenaButton"]],
-    special: ["battleHubSpecial", ["regionModeButton", "battleChampionshipButton", "battleTowerButton", "battleClubBossButton", "battleExpeditionButton"]]
+    special: ["battleHubSpecial", ["signalTrialsButton", "regionModeButton", "battleChampionshipButton", "battleTowerButton", "battleClubBossButton", "battleExpeditionButton"]]
   };
   const nav = document.getElementById("battleHubCategories");
   const resume = document.getElementById("battleHubResume");
