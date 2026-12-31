@@ -467,5 +467,8 @@ const towns=(()=>{
   text(m.hp?m.hp+' / '+m.max+' HP':'Fainted',x,y+18,11,m.hp?aqua:'#ff9477','center',800,w-6);
   hit(x-w/2,y-18,w,47,'My team',()=>team())
  }
- return {positions,meet,shop,clinic,cityGuide,team,train,directory,lead,partnerLabel,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLead,drawLocal,label,hud}
+ return {
+  jobs:()=>{refresh();return [0,1].map(n=>{const q=task(area(),n);return {n,q,status:status(q)}})},
+  directJob:n=>seek(area(),keys[2+n]),
+  positions,meet,shop,clinic,cityGuide,team,train,directory,lead,partnerLabel,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLead,drawLocal,label,hud}
 })();

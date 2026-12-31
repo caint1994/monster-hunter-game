@@ -1194,6 +1194,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   document.getElementById("helpReopenGuide").onclick=()=>{
     if(testMode)return;
+    if(lostChart?.away?.()){resumeLostChart();return;}
     try{gameStorage.setItem("scanbornBeginnerTipsHidden","show");}catch(error){}
     window.showSection("homeSection");
   };
@@ -1230,7 +1231,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   window.openMonsterReserve = function() {
     window.showSection("collectionSection");
-    showReserveTab(true);
+    if(currentSection==="collectionSection")showReserveTab(true);
   };
 
     let onlineNativeActive=false;
@@ -1270,6 +1271,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(secureWildPending())sectionId="battleSection";
     if(sectionId==="scannerSection"&&expansion.pendingWildBarcode){restoreWildEncounter();sectionId="battleSection";}
+    if(sectionId==="scannerSection"&&lostChart?.away?.()&&!firstHuntCamera&&firstHuntAvailable())sectionId="firstHuntSection";
     if (currentSection === "scannerSection" && scannerStarting && scanner) {
       pendingScannerSection = sectionId === "scannerSection" ? null : sectionId;
       return;
@@ -1280,6 +1282,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderStoryHome();
       renderHomeRewardCentre();
       renderHomeDailyDashboard();
+      if(lostChart?.away?.())document.getElementById("homeRewardCentre").open=true;
       document.getElementById("firstHuntBattle").hidden = testMode ||
         Boolean(expansion.firstHuntDismissed || missionState.lifetimeWins || !firstBattleMonster());
     }
@@ -1366,9 +1369,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       tokenMarket?.open(initialTab);
     } else tokenMarket?.leave();
     if (sectionId === "settingsSection") renderRecoveryPanel();
-    if (sectionId === "helpSection") {document.getElementById("helpReopenGuide").hidden=testMode;filterGameHelp();}
+    if (sectionId === "helpSection") {
+      const guide=document.getElementById("helpReopenGuide");
+      guide.hidden=testMode;
+      guide.textContent=lostChart?.away?.()?"Continue The Lost Chart":"Show my beginner checklist";
+      filterGameHelp();
+    }
     if (sectionId === "adventureSection") renderAdventure();
-    if (sectionId === "collectionSection" && collectionViewDirty) renderCollection(true);
+    if (sectionId === "collectionSection" && initialTab==="active")showReserveTab(false);
+    else if (sectionId === "collectionSection" && collectionViewDirty) renderCollection(true);
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
     if(typeof currentBattle!=="undefined"&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — left battle.");
@@ -6935,7 +6944,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // Story progression is derived from the existing save, not a second reward or unlock ledger.
   const storyChapters = Object.freeze([
-    {title:"The First Signal",speaker:"Genesis Lab",brief:"A signal has appeared inside everyday barcodes. Behind it lies a world of living Scanborn. Your first companion is your link to that world.",goal:"Discover a companion and win your first battle.",clear:"Your companion responds to the signal. Genesis Lab registers you as a Seeker.",action:"Begin your hunt"},
+    {title:"The First Signal",speaker:"Genesis Lab",brief:"A signal has appeared inside everyday barcodes. Behind it lies a world of living Scanborn. Your first companion is your link to that world.",goal:"Meet Dr. Lyra and win your first battle with Riven.",clear:"Your companion responds to the signal. Genesis Lab registers you as a Seeker.",action:"Continue The Lost Chart"},
     {title:"Echoes in the Static",speaker:"Genesis Lab",brief:"The Rift Scanner is detecting supplies, creatures and dangerous wild encounters. Study three different discoveries to trace the interference to Tidal Coast.",goal:"Record three unique discoveries.",clear:"The readings reveal four elemental anchors. Keeper Marina is waiting at the coast.",action:"Open Rift Scanner"},
     {title:"The Tide Awakens",speaker:"Keeper Marina",brief:"The coastal anchor is unstable. Abyssal Sovereign guards it, and the local rivals will test whether your squad is ready. Win their challenge to restore the Tidal Crest.",goal:"Clear Tidal Coast and earn its medal.",clear:"The Tidal Crest stabilises the coast. A pulse of heat points towards Ember Crater.",action:"Challenge Tidal Coast"},
     {title:"Heart of the Crater",speaker:"Warden Cinder",brief:"The second anchor is buried beneath volcanic rock. The Crater Tyrant is defending it. Use your squad's strengths and weaknesses to withstand the heat.",goal:"Clear Ember Crater and earn its medal.",clear:"The Ember Crown reveals a third signal beneath Verdant Hollow.",action:"Challenge Ember Crater"},
@@ -7266,7 +7275,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     return button;
   }
-  function openStory(){
+  function resumeLostChart(){
+    if(secureWildPending()||pendingWildEncounter||expansion.pendingWildBarcode){
+      window.showSection("battleSection");return;
+    }
+    if(!lostChart)prepareStory();
+    lostChart?.start();
+  }
+  document.getElementById("signalTrialsButton")?.addEventListener("click",openSignalTrials);
+  function openSignalTrials(){
     window.showSection("adventureSection");
     if(currentSection==="adventureSection")renderAdventure("story",true);
   }
@@ -7279,10 +7296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const trial=nextStoryTrial(index);
     if(trial!==null){selectStoryTrial(trial);return;}
     if(index===0){
-      if(!activeMonsters().length){window.showSection("scannerSection");return;}
-      if(!missionState.lifetimeWins&&firstBattleMonster()){startFirstBattle();return;}
-      window.showSection("battleSection");
-      if(currentSection==="battleSection")selectBattleMode("standard");
+      resumeLostChart();
     }else if(index===1)window.showSection("scannerSection");
     else if(index>=2&&index<=5){
       window.showSection("battleSection");
@@ -7295,16 +7309,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!menu)return null;
     let section=document.getElementById("adventureStory");
     if(section)return section;
-    const button=storyButton("Story mode",()=>renderAdventure("story",true));
+    const button=storyButton("The United Signal",()=>renderAdventure("story",true));
     button.id="adventureStoryButton";button.className="adventure-menu-card";
     button.replaceChildren();
-    const title=document.createElement("strong");title.textContent="Story mode";
+    const title=document.createElement("strong");title.textContent="The United Signal";
     const note=document.createElement("span");note.id="adventureStoryNote";
-    const progress=document.createElement("progress");progress.id="adventureStoryMenuProgress";progress.setAttribute("aria-label","Story chapters completed");progress.hidden=true;
+    const progress=document.createElement("progress");progress.id="adventureStoryMenuProgress";progress.setAttribute("aria-label","Trial stages completed");progress.hidden=true;
     button.append(title,note,progress);menu.prepend(button);
     section=document.createElement("section");section.id="adventureStory";section.hidden=true;
     section.setAttribute("aria-labelledby","adventureStoryHeading");
-    const heading=document.createElement("h3");heading.id="adventureStoryHeading";heading.tabIndex=-1;heading.textContent="Story • The United Signal";
+    const heading=document.createElement("h3");heading.id="adventureStoryHeading";heading.tabIndex=-1;heading.textContent="The United Signal · Optional trials";
     const body=document.createElement("div");body.id="adventureStoryBody";
     section.append(heading,body);menu.after(section);
     return section;
@@ -7315,24 +7329,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     let card=document.getElementById("homeStory");
     if(!card){
       card=document.createElement("section");card.id="homeStory";card.className="inventory-card";
-      const title=document.createElement("h2");title.textContent="The United Signal";
+      const title=document.createElement("h2");title.textContent="The United Signal · Optional trials";
       const text=document.createElement("p");text.id="homeStoryNote";
-      const progress=document.createElement("progress");progress.id="homeStoryProgress";progress.setAttribute("aria-label","Story chapters completed");
+      const progress=document.createElement("progress");progress.id="homeStoryProgress";progress.setAttribute("aria-label","Trial stages completed");
       const count=document.createElement("small");count.id="homeStoryProgressText";
-      card.append(title,text,progress,count,storyButton("Continue story",openStory));anchor.after(card);
+      card.append(title,text,progress,count,storyButton("Continue trials",openSignalTrials));anchor.after(card);
     }
     const state=storyProgress();
-    document.getElementById("homeStoryNote").textContent=!state.available?"Story progress unavailable. Check your save.":
-      state.current===campaignChapterLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete • More chapters in the full release":"Main story complete • Explore the frontier"):"Chapter "+(state.current+1)+" of "+campaignChapterLimit+" • "+storyChapters[state.current].title;
+    document.getElementById("homeStoryNote").textContent=!state.available?"Trial progress unavailable. Check your save.":
+      state.current===campaignChapterLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete • More chapters in the full release":"Trials complete · Explore the frontier"):"Stage "+(state.current+1)+" of "+campaignChapterLimit+" • "+storyChapters[state.current].title;
     const bar=document.getElementById("homeStoryProgress"),label=document.getElementById("homeStoryProgressText");
     if(bar&&label){
       bar.hidden=label.hidden=!state.available;
-      if(state.available){const complete=state.done.filter(Boolean).length;bar.max=campaignChapterLimit;bar.value=complete;label.textContent=complete+" / "+campaignChapterLimit+" chapters completed";}
+      if(state.available){const complete=state.done.filter(Boolean).length;bar.max=campaignChapterLimit;bar.value=complete;label.textContent=complete+" / "+campaignChapterLimit+" stages cleared";}
     }
   }
   function renderMythicalStory(){
     const card=document.createElement("section");card.className="inventory-card";
-    const title=document.createElement("h3");title.textContent="Post-game • The Mythical Awakening";card.append(title);
+    const title=document.createElement("h3");title.textContent="Bonus trials · The Mythical Awakening";card.append(title);
     const claims=Object.values(expansion.claims);
     const relics=relicDiscoveryCount();
     const expeditions=expansion.expeditionHistory?.total||0;
@@ -7359,16 +7373,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     root.replaceChildren();
     const state=storyProgress();
     const paragraph=(text)=>{const p=document.createElement("p");p.textContent=text;return p;};
-    if(!state.available){root.append(paragraph("Story progress is unavailable. Your saved progress has not been changed."));return;}
+    if(!state.available){root.append(paragraph("Trial progress is unavailable. Your saved progress has not changed."));return;}
     const finished=state.current===campaignChapterLimit;
-    const progress=document.createElement("progress");progress.max=campaignChapterLimit;progress.value=state.done.filter(Boolean).length;progress.setAttribute("aria-label","Story chapters completed");progress.style.width="100%";
-    root.append(paragraph(progress.value+"/"+progress.max+" chapters completed • Seeker Rank "+hunterRank(hunterPoints()).rank),progress);
+    const progress=document.createElement("progress");progress.max=campaignChapterLimit;progress.value=state.done.filter(Boolean).length;progress.setAttribute("aria-label","Trial stages completed");progress.style.width="100%";
+    root.append(paragraph(progress.value+"/"+progress.max+ " stages cleared · Seeker Rank "+hunterRank(hunterPoints()).rank),progress);
     const card=document.createElement("article");card.className="inventory-card adventure-current-chapter";
-    const h=document.createElement("h3");h.textContent=finished?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete":"Epilogue: The Unseen Frontier"):"Chapter "+(state.current+1)+" — "+storyChapters[state.current].title;
+    const h=document.createElement("h3");h.textContent=finished?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete":"The Unseen Frontier"):"Stage "+(state.current+1)+" — "+storyChapters[state.current].title;
     card.append(h);
     let recap=null;
     if(state.current>0&&state.done[state.current-1]){
-      recap=document.createElement("details");recap.className="inventory-card";const title=document.createElement("summary");title.textContent="Previous chapter • conclusion";recap.append(title,storyDialogue(storyScenes[state.current-1].outro,"After the trial"));
+      recap=document.createElement("details");recap.className="inventory-card";const title=document.createElement("summary");title.textContent="Previous stage";recap.append(title,storyDialogue(storyScenes[state.current-1].outro,"After the trial"));
     }
     if(finished&&PUBLIC_BETA_CONTENT_LIMITS){
       card.append(paragraph("You have completed all three beta chapters. The United Signal continues in the full release. Your progress and Scanborn are saved."),storyButton("Continue exploring",()=>renderAdventure("menu",true)));
@@ -7381,59 +7395,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(state.current===1)card.append(paragraph(Math.min(3,uniqueDiscoveryCount())+"/3 unique discoveries"));
       if(state.current>=2&&state.current<=5)card.append(paragraph("Recommended: level 25+ and a squad of three. Train or play Standard Arena if needed."));
       const trial=nextStoryTrial(state.current);
-      if(trial!==null)card.append(paragraph("Next story objective: "+storyTrials[trial].title+" • Level "+storyTrials[trial].level));
+      if(trial!==null)card.append(paragraph( "Next trial · "+storyTrials[trial].title+" • Level "+storyTrials[trial].level));
       card.append(storyButton(trial!==null?"Challenge "+storyTrials[trial].title:chapter.action,()=>storyAction(state.current)));
-      card.append(paragraph(chapter.speaker+" — "+chapter.brief),storyDialogue(storyScenes[state.current].intro,"Incoming transmission"));
+      const briefing=document.createElement("details"),title=document.createElement("summary");
+      title.textContent="Trial briefing";briefing.className="trialBriefing";
+      briefing.append(title,paragraph(chapter.speaker+" — "+chapter.brief),storyDialogue(storyScenes[state.current].intro,"Incoming transmission"));
+      card.append(briefing);
     }
     root.append(card);
     if(recap)root.append(recap);
     if(finished&&!PUBLIC_BETA_CONTENT_LIMITS)root.append(renderMythicalStory());
     const trials=document.createElement("details");trials.className="inventory-card";
-    const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.slice(0,campaignTrialLimit).filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+campaignTrialLimit;trials.append(trialHeading);
+    const trialHeading=document.createElement("summary");trialHeading.textContent="Trial battles · "+storyTrials.slice(0,campaignTrialLimit).filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+campaignTrialLimit;trials.append(trialHeading);
     storyTrials.slice(0,campaignTrialLimit).forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked · "+storyTrialLockReason(i))));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
     const journal=document.createElement("details");journal.className="inventory-card adventure-chapter-journal";
-    const summary=document.createElement("summary");summary.textContent="Chapter journal";journal.append(summary);
+    const summary=document.createElement("summary");summary.textContent="Trial log";journal.append(summary);
     storyChapters.slice(0,campaignChapterLimit).forEach((chapter,i)=>{
       const row=document.createElement("section");row.className=state.done[i]?"chapter-complete":i===state.current?"chapter-current":"chapter-locked";const heading=document.createElement("h4");
       heading.textContent=(state.done[i]?"✓ ":i===state.current?"◆ ":"🔒 ")+(i+1)+". "+chapter.title;row.append(heading);
       if(state.done[i]&&i<=state.current){
         row.append(paragraph(chapter.clear));
-        const replay=document.createElement("details");const title=document.createElement("summary");title.textContent="Replay chapter conversations";
-        replay.append(title,storyDialogue(storyScenes[i].intro,"Opening transmission"),storyDialogue(storyScenes[i].outro,"Chapter conclusion"));row.append(replay);
+        const replay=document.createElement("details");const title=document.createElement("summary");title.textContent="Replay conversations";
+        replay.append(title,storyDialogue(storyScenes[i].intro,"Opening transmission"),storyDialogue(storyScenes[i].outro,"Stage conclusion"));row.append(replay);
       }else if(i===state.current)row.append(paragraph(chapter.goal));
       journal.append(row);
     });root.append(journal);
-    const side=document.createElement("details");side.className="inventory-card";
-    const sideTitle=document.createElement("summary");sideTitle.textContent="Seeker fieldwork • optional side activities";side.append(sideTitle);
-    const activities=[
-      ["Scanner and wild encounters","Investigate rift signals and secure discoveries. Choose Battle or Run when a wild enemy appears.","scannerSection"],
-      ["Standard Arena","Earn squad EXP and prepare for the regional trials.","battleSection"],
-      ["Rival Trainers","Practice team tactics against stronger opponents.","rival"],
-      ["Training and equipment","Improve your squad with training, gear and supplies.","trainingSection"],
-      ["Genesis Lab","Study species, genetics and relic fragments to understand the anchors.","researchSection"],
-      ["Expeditions","Send your companions on field research.","expeditions"],
-      ["Elemental habitats","Build safe homes for your collected Scanborn.","habitats"],
-      ["Breeding Centre","Research inherited traits and incubate new companions.","breedingSection"],
-      ["Missions and achievements","Earn existing mission rewards while exploring.","missionsSection"],
-      ["Seeker ranks","Claim your personal rank rewards.","profileSection"],
-      ["Market and supplies","Use earned Honour Coins to prepare for the next trial.","marketplaceSection"],
-      ["Seeker Clubs","Find a club, visit the board and hunt together.","hunterClubsSection"],
-      ["Community Hunt","Contribute discoveries to the wider Seeker network.","communityHuntSection"],
-      ["Live Seeker Arena","Test your squad against other Seekers; online play is never required for the main story.","live"]
-    ];
-    for(const [label,description,target] of activities){
-      const item=document.createElement("div");item.append(paragraph(description),storyButton(label,()=>{
-        if(target==="rival"||target==="battleSection")selectBattleMode(target==="rival"?"rival":"standard");
-        else if(target==="expeditions"||target==="habitats")renderAdventure(target,true);
-        else if(target==="live"){window.showSection("battleSection");if(currentSection==="battleSection")document.getElementById("liveSeekerArenaButton")?.click();}
-        else window.showSection(target);
-      }));side.append(item);
-    }
-    root.append(side);
   }
 
   const adventureViewKey="scanbornAdventureViewV1";
-  const adventureViews={story:"Story",regions:"Elemental Regions",expeditions:"Expeditions",habitats:"Elemental Habitats"};
+  const adventureViews={story:"The United Signal",regions:"Elemental Regions",expeditions:"Expeditions",habitats:"Elemental Habitats"};
   function lastAdventureView(){
     try{const view=gameStorage.getItem(adventureViewKey);return Object.hasOwn(adventureViews,view)?view:null;}catch{return null;}
   }
@@ -7445,7 +7435,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function renderAdventure(view = "menu", focus = false) {
     if(view!=="menu"&&!Object.hasOwn(adventureViews,view))view="menu";
-    prepareStory(view==="menu"||view==="story");
+    prepareStory(view==="menu"&&!lostChart?.away?.());
     renderAdventurePage(view,focus);
   }
   function prepareStory(visible=false) {
@@ -7490,7 +7480,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         saveLook(name,choices){
           const profile=expansion.profile||{},api=window.ScanbornSeekerAvatar;
           if(!api?.updateProfile||(profile.avatarV4&&profile.avatarV4.version!==1))return false;
-          const next=api.updateProfile({...profile,...(name?{name}:{}),welcomeDismissed:true},choices);
+          const next=api.updateProfile({name:"Seeker",favourite:"",...profile,...(name?{name}:{}),welcomeDismissed:true},choices);
           if(!saveExpansion({...expansion,profile:next}))return false;
           refreshSeekerIdentityCards();
           return true;
@@ -7516,18 +7506,23 @@ document.addEventListener("DOMContentLoaded", async () => {
             dex:"bestiarySection",monsters:"collectionSection",bag:"inventorySection",
             scanner:firstHuntAvailable()?"firstHuntSection":"scannerSection",
             battles:"battleSection",seeker:"profileSection",missions:"missionsSection",
-            lab:"researchSection",training:"trainingSection",market:"marketplaceSection",
+            lab:"researchSection",mythicals:"inventorySection",training:"trainingSection",market:"marketplaceSection",
             tokens:"marketplaceSection",
             breeding:"breedingSection",clubs:"hunterClubsSection",hunt:"communityHuntSection",
             adventure:"adventureSection",options:"settingsSection",help:"helpSection",
-            dashboard:"homeSection",more:"moreSection"
+            dashboard:"homeSection",rewards:"homeSection",more:"moreSection",
+            trials:"adventureSection",expeditions:"adventureSection",habitats:"adventureSection",regions:"adventureSection"
           };
           if(key==="reserve"){window.openMonsterReserve();return true;}
           if(!Object.hasOwn(destinations,key))return false;
           if(key==="tokens"&&!tokenMarket)return false;
-          window.showSection(destinations[key],key==="tokens"?"tokens":undefined);
+          // The Lab uses the same Awakening panel and requirements as the Bag.
+          if(key==="mythicals")inventoryCategory="essence";
+          window.showSection(destinations[key],key==="tokens"?"tokens":key==="monsters"?"active":undefined);
           // The entry screen's parent is the story, even after several different menu visits.
           if(currentSection===destinations[key]){
+            if(key==="trials")renderAdventure("story",true);
+            else if(key==="expeditions"||key==="habitats"||key==="regions")renderAdventure(key,true);
             returnTrail=[];
             document.getElementById("secondaryPageNav").hidden=true;
             window.scrollTo?.(0,0);
@@ -7539,6 +7534,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     lostChart?.show(visible);
   }
   function renderAdventurePage(view,focus){
+    document.getElementById("adventureSection").dataset.activity=view;
     const resume=document.getElementById("adventureResume");
     const quickNav=document.getElementById("adventureQuickNav");
     if(view!=="menu"){
@@ -7572,7 +7568,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     else {
       const state=storyProgress();
       const storyNote=document.getElementById("adventureStoryNote");
-      if(storyNote)storyNote.textContent=!state.available?"Progress unavailable":state.current===campaignChapterLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete":"Story complete • Epilogue"):"Chapter "+(state.current+1)+"/"+campaignChapterLimit+" · "+storyChapters[state.current].title;
+      if(storyNote)storyNote.textContent=!state.available?"Progress unavailable":state.current===campaignChapterLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete":"Trials complete"):"Stage "+(state.current+1)+"/"+campaignChapterLimit+" · "+storyChapters[state.current].title;
       adventureMenuProgress("adventureStoryMenuProgress",state.available?state.done.filter(Boolean).length:null,campaignChapterLimit);
       document.getElementById("adventureRegionsNote").textContent = regionWritable
         ? regionDisplayCount(regionClears) + "/" + campaignRegionLimit + " regions cleared · " + (regionClears<campaignRegionLimit?regions[regionClears].name+" available":PUBLIC_BETA_CONTENT_LIMITS?"Beta region complete":"Grand Championship & Tower") : "Region progress unavailable";
@@ -8063,10 +8059,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const opponents=previewLadderOpponents(trial,0,true,selectedStoryTrial);
       renderUpcomingOpponents(opponents);
       renderBattleAssessment({rival:opponents.length>1,level:trial.level,types:trial.types,opponents});
-      opponent.textContent="Story trial: "+trial.title+" · "+opponents.length+" opponent"+(opponents.length===1?"":"s")+" · Level "+trial.level;
-      difficulty.textContent="Compare the selected squad with the story opponents below. Boss phases and combat stats affect difficulty.";
+      opponent.textContent="Signal trial · "+trial.title+" · "+opponents.length+" opponent"+(opponents.length===1?"":"s")+" · Level "+trial.level;
+      difficulty.textContent="Compare the selected squad with the challengers below. Boss phases and combat stats affect difficulty.";
       rewards.textContent="First successful completion unlocks "+(gearNames[trial.gear]||trial.gear)+" · tier "+trial.tier+".";
-      if(milestone)milestone.textContent="Story challenge · No Standard or Rival ladder milestone.";
+      if(milestone)milestone.textContent="Signal challenge · No Standard or Rival ladder milestone.";
       return;
     }
     const rival=rivalModeSelected;
@@ -9045,7 +9041,7 @@ function selectBattleMode(mode) {
     } else {
       globalThis.window?.ScanbornWorldFX?.endEncounter(battleSetup);
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = selectedStoryTrial!==null ? "STORY TRIAL: "+storyTrials[selectedStoryTrial].title+" • Level "+storyTrials[selectedStoryTrial].level : towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
+      rivalModeStatus.textContent = selectedStoryTrial!==null ? "SIGNAL TRIAL · "+storyTrials[selectedStoryTrial].title+" • Level "+storyTrials[selectedStoryTrial].level : towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for variable XP and a unique medal."
         : developerPracticeSelected && authorizedDeveloperTest
@@ -13052,7 +13048,7 @@ function battleResultContext(battle){
   if(battle.arenaEncounter)return (battle.arenaEncounter.preview?"Preview · ":"Story · ")+battle.arenaEncounter.title;
   if(battle.developerPractice)return "Developer practice";
   if(battle.tutorial)return "First hunt";
-  if(battle.storyTrial!=null)return "Story trial "+(battle.storyTrial+1);
+  if(battle.storyTrial!=null)return "Signal trial "+(battle.storyTrial+1);
   if(battle.secretCode)return "Hidden boss";
   if(battle.towerFloor)return "Battle Tower · Floor "+battle.towerFloor;
   if(battle.championship)return "Grand Championship";
@@ -13159,7 +13155,7 @@ function renderBattleNextSteps(won){
     return;
   }
   if(battle.arenaEncounter){
-    hint.textContent=won?"Return to the adventure to continue.":"Return to your encounter to try again.";
+    hint.textContent=won?"Return to The Lost Chart to continue.":"Return to your encounter to try again.";
     addAction(won?"Continue story":"Return to story",()=>lostChart.start());
     return;
   }
@@ -13169,7 +13165,9 @@ function renderBattleNextSteps(won){
     addAction("Choose another battle",()=>battleAgainButton.click());
     return;
   }
-  if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
+  if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship)){
+    addAction("View optional trials",openSignalTrials);
+  }
   if(isLadder){
     addAction(battle.replayStage||(won&&PUBLIC_BETA_CONTENT_LIMITS&&(isRival?rivalCleared():standardCleared())>=campaignLadderLimit)?"Replay with same squad":won?"Prepare next with same squad":"Retry with same squad",()=>{
       const codes=(battle.squad||[]).map(member=>member.monster.barcode);
@@ -13406,7 +13404,7 @@ function finishBattle(won, message) {
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const trainingOnly=!!currentBattle.arenaEncounter?.training;
   const coins = battleCoinReward(currentBattle);
-  if(won&&currentBattle.storyTrial!=null){const i=currentBattle.storyTrial,trial=storyTrials[i],code=storyTrialCode(i);if(storyTrialUnlocked(i)&&!barcodeClaimed(code)&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:trial.gear,tier:trial.tier}}}))message+=" Story trial complete! Exclusive equipment unlocked.";else message+=" Story reward not saved; return to the story journal to check.";selectedStoryTrial=null;}
+  if(won&&currentBattle.storyTrial!=null){const i=currentBattle.storyTrial,trial=storyTrials[i],code=storyTrialCode(i);if(storyTrialUnlocked(i)&&!barcodeClaimed(code)&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:trial.gear,tier:trial.tier}}}))message+=" Signal trial complete! Exclusive equipment unlocked.";else message+=" Reward could not be saved. Check The United Signal.";selectedStoryTrial=null;}
   if(won&&currentBattle.secretCode&&!currentBattle.developerPractice){
     const code=currentBattle.secretCode,r=expansion.claims[code];
     if(r?.kind==="secret"){
@@ -17438,6 +17436,8 @@ restoreInput.addEventListener("change", async () => {
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if (ex.profile !== undefined) {
       const profile = ex.profile;
+      // Older 3D editors could save an avatar before a favourite was selected.
+      if(obj(profile)&&profile.avatarV4?.version===1&&profile.favourite===undefined&&typeof profile.name==="string")profile.favourite="";
       const setupDismissed = obj(profile) && profile.welcomeDismissed === true &&
         Object.keys(profile).length === 1;
       const namedProfile = obj(profile) && typeof profile.name === "string" && profile.name.trim() &&
@@ -18068,7 +18068,14 @@ window.ScanbornNativePvP={
 
 function openGameStart() {
   restoreWildEncounter();
-  if(secureWildPending()||pendingWildEncounter){window.showSection("battleSection");return;}
+  if(secureWildPending()||pendingWildEncounter){
+    if(window.ScanbornLostChart&&!testMode){
+      prepareStory();
+      const back=document.getElementById("storyReturn");
+      back.textContent="Return to The Lost Chart";back.hidden=false;
+    }
+    window.showSection("battleSection");return;
+  }
   // Resolve the real guest/account and mandatory encounters before choosing the landing screen.
   const storyEntry=!testMode&&!pendingClubCode&&!["clubs","reserve","hunt","dashboard"].some(k=>launchParams.get(k)==="1");
   if (firstHuntAvailable()) {

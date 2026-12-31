@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, collect, train and battle Scanborn.">
   <meta property="og:title" content="Scanborn — Discover the unseen">
@@ -162,6 +162,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="club-raid-stage.css?v=20261227-raids1">
 <link rel="stylesheet" href="seeker-endings.css?v=20261228-finale1">
 <link rel="stylesheet" href="scanner-encounter.css?v=20261228-scanner1">
+<link rel="stylesheet" href="field-pages.css?v=20261231-field3">
 </head>
 <body>
   <main class="game">
@@ -285,7 +286,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <section class="secondary-menu-group" aria-labelledby="menuAdventure">
       <h3 id="menuAdventure">Progression</h3>
       <div class="main-navigation secondary-navigation secondary-menu-grid">
-        <button type="button" data-section="adventureSection" onclick="showSection('adventureSection')" aria-label="Adventure"><strong>Adventure</strong><small>Story, regions and expeditions</small></button>
+        <button type="button" data-section="adventureSection" onclick="showSection('adventureSection')" aria-label="Adventure"><strong>Adventure</strong><small>Optional trials, regions and expeditions</small></button>
         <button type="button" data-section="missionsSection" onclick="showSection('missionsSection')" aria-label="Missions"><strong>Missions</strong><small>Objectives and earned rewards</small></button>
         <button type="button" data-section="researchSection" onclick="showSection('researchSection')" aria-label="Genesis Lab"><strong>Genesis Lab</strong><small>Research and technology</small></button>
       </div>
@@ -617,7 +618,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="gameHelpTopics">
     <details class="inventory-card" data-keywords="starter first hunt tutorial beginning">
       <summary>Getting started</summary>
-      <p>Tap Dr. Lyra’s free First Hunt barcode while online. No camera or Scanner Energy is needed. You get one random Level 1 Common partner per save, with a 1 in 250 chance of a Radiant. You can scan products right away to grow your team.</p>
+      <p>Meet Dr. Lyra in Genesis City and tap her free First Hunt barcode while online. No camera or Scanner Energy is needed. You get one random Level 1 Common partner per save, with a 1 in 250 chance of a Radiant. You can scan products right away to grow your team. Follow your quest to meet Riven for your first battle.</p>
       <button type="button" onclick="showSection('homeSection')">Open Home</button>
     </details>
     <details class="inventory-card" data-keywords="barcode camera permission energy recharge photo upload iphone duplicate">
@@ -628,7 +629,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
     <details class="inventory-card" data-keywords="monster borndex reserve sanctuary duplicate compare pin">
       <summary>Collection &amp; Sanctuary</summary>
-      <p>View a Scanborn's details, stats, moves and EXP in Monsters. Pin favourites to protect them from release. Use Release Scanborn in Monsters to select unwanted Scanborn and preview their EXP Essences. Move unused Scanborn into Sanctuary to keep them safely stored.</p>
+      <p>View a Scanborn's details, stats, moves and EXP in My Scanborn. Pin favourites to protect them from release. Use Release Scanborn in My Scanborn to select unwanted Scanborn and preview their EXP Essences. Move unused Scanborn into Sanctuary to keep them safely stored.</p>
       <button type="button" onclick="showSection('collectionSection')">Open Monsters</button>
     </details>
     <details class="inventory-card" data-keywords="fight arena signal guard elemental type affinity auto battle squad defeat">
@@ -643,7 +644,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
     <details class="inventory-card" data-keywords="rank rewards coins objectives daily weekly quest expedition adventure">
       <summary>Missions &amp; rewards</summary>
-      <p>Home shows daily objectives and available rewards. Check Missions to track goals and claim earned rewards. Explore Adventure for new challenges as you progress.</p>
+      <p>Open Journal to track missions and claim rewards. Find The United Signal and other optional challenges in Battles.</p>
       <button type="button" onclick="showSection('missionsSection')">Open Missions</button>
     </details>
     <details class="inventory-card" data-keywords="account guest backup export restore recovery offline connection login progress lost">
@@ -740,7 +741,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="collectionSection" class="collection-panel">
   <div class="collection-heading">
-    <h2 id="collectionHeading" tabindex="-1">Your Scanborn</h2>
+    <h2 id="collectionHeading" tabindex="-1">My Scanborn</h2>
     <div class="collection-total">
       <strong id="collectionCount">0</strong>
       <span>Collected</span>
@@ -851,7 +852,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="inventorySection" class="inventory-panel" style="display: none;" aria-labelledby="inventoryHeading">
   <header class="inventory-heading">
-    <h2 id="inventoryHeading">Inventory</h2>
+    <h2 id="inventoryHeading">Bag</h2>
     <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
   </header>
   <div id="inventoryTabs" role="group" aria-label="Inventory categories">
@@ -889,7 +890,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <button id="adventureBack" class="secondary battle-setup-back" type="button" hidden>‹ Adventure</button>
   <button id="adventureResume" class="secondary adventure-resume" type="button" hidden></button>
   <nav id="adventureQuickNav" class="adventure-quick-nav" aria-label="Adventure destinations" hidden>
-    <button type="button" data-adventure-view="story">Story</button>
+    <button type="button" data-adventure-view="story">Trials</button>
     <button type="button" data-adventure-view="regions">Regions</button>
     <button type="button" data-adventure-view="expeditions">Expeditions</button>
     <button type="button" data-adventure-view="habitats">Habitats</button>
@@ -1207,6 +1208,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
       <section id="battleHubSpecial" class="battle-hub-category" aria-label="Special challenges">
         <div class="battle-mode-grid">
+          <button id="signalTrialsButton" type="button" class="battle-mode-card battle-hub-featured">
+            <strong>The United Signal</strong><span>Optional trials · Equipment rewards</span>
+          </button>
           <button id="regionModeButton" class="battle-mode-card battle-hub-featured" type="button">
             <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
           </button>
@@ -1624,7 +1628,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20261231-world3d1"></script>
+<script src="chart/launcher.js?v=20261231-field3"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1636,9 +1640,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261231-world3d1"></script>
+<script src="script.js?v=20261231-field3"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
-<script src="battle-hub.js?v=20261218-hub1"></script>
+<script src="battle-hub.js?v=20261231-field3"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261227-radiant1"></script>
 <style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>

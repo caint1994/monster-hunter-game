@@ -781,7 +781,7 @@ function fieldGuide(){
  const roster=['Tideclaw',...shoal.map(o=>o.kind),...(expanded?fireSpecies:[]),...(progress.wood.arrived?leafKinds:[]),...(progress.storm.arrived?sparks:[]),...(progress.ice.arrived?frostKinds:[]),...(progress.wind.arrived?['Zephyris']:[]),...(progress.iron.arrived?metalKinds:[]),...(progress.fen.arrived?toxicKinds:[])];
  const {x,y,w,h,cx,b}=centered(cols>=2?655:414,progress.ice.arrived?838:progress.storm.arrived?780:progress.wood.arrived?710:expanded?580:485);
  text('Field guide',x+18,y+28,21,cream);closeButton(x+w-30,y+27);
- text(previewMode?'Use Team to choose who travels with you.':'Travelling with '+playerPartner()+'  ·  Change in Team',cx,y+57,14,aqua,'center',700,w-25);
+ text(previewMode?'Choose your lead in My Scanborn.':'Travelling with '+playerPartner()+'  ·  Change in My Scanborn',cx,y+57,14,aqua,'center',700,w-25);
  const rh=(h-108)/Math.ceil(roster.length/cols),rw=(w-28-(cols-1)*8)/cols;
  const compact=rh<68,lead=towns.lead();
  roster.forEach((name,i)=>{
@@ -886,7 +886,7 @@ function regionMap(){
 function journal(){
  const slim=H<460;
  const {x,y,w,h,cx,b}=centered(slim?540:425,530);
- text('Seeker journal',x+18,y+27,21,cream);closeButton(x+w-28,y+27);
+ text('The Lost Chart',x+18,y+27,21,cream);closeButton(x+w-28,y+27);
  const forest=inWood(),mountain=flameMap(),reef=thirdMap()||region()==='reef',later=progress.stage===4&&region()!=='city';
  const card=inDeep()&&progress.deep.letter;
  const steps=inFinale()?finaleLog():inOrigin()?originLog():inKiln()?kilnLog():inDeep()?deepLog():inStar()?starLog():inDusk()?duskLog():inFen()?fenLog():inIron()?ironLog():inWind()?windLog():inSnow()?snowLog():onMountain()?stormLog():forest?treeSteps():mountain?craterSteps():reef?reefLog():later?[
@@ -905,19 +905,28 @@ function journal(){
   if(card){
    button(x+16,yd-84,w-32,37,'Read postcard',showPostcard,'sea')
   }else if(yd-y>287){
-   text('Tap to walk   ·   E to interact   ·   Q for goal',cx,yd-68,14,dim,'center',600,w-30);
-   text('M for map   ·   F for field guide',cx,yd-48,14,dim,'center',600,w-30)
+   const desktop=W>=940&&H>=465&&matchMedia('(pointer:fine)').matches;
+   text(desktop?'Click to walk   ·   E to interact   ·   Q for goal':'Tap the objective to follow it.',cx,yd-68,14,dim,'center',600,w-30);
+   text(desktop?'M for map   ·   F for field guide':'Use the map to pick a destination.',cx,yd-48,14,dim,'center',600,w-30)
   }
  }else{
   const title=inFinale()?'The Final Awakening':inOrigin()?'The Wellspring':inKiln()?'The First Bell':inDeep()?'The Quiet Minute':inStar()?'The Sky Below':inDusk()?'The Last Ferry':inFen()?'Glassfen':inIron()?'Ironveil':inWind()?'Skyreach':inSnow()?'Frostlock Pass':onMountain()?'Stormspire':forest?'Verdant Hollow':mountain?'Heart of the Crater':reef?'The Tide Awakens':later?'The Bell of Brinebell':'The First Signal';
   if(card)button(x+16,y+52,w-32,42,'Read postcard',showPostcard,'sea');
   else text(title+'  ·  '+steps.filter(([done])=>done).length+'/'+steps.length,cx,y+64,15,cream,'center',700,w-32)
  }
+ if(slim&&!card&&yd-y>=172){
+  const first=steps.findIndex(v=>!v[0]),cells=steps.slice(Math.max(0,first-1),first<0?3:first+2);
+  if(first<0)text('All milestones complete',cx,y+105,16,aqua,'center',750,w-28);
+  else cells.forEach(([done,label],i)=>text((done?'✓   ':'•   ')+label,cx,y+89+i*21,14,done?aqua:cream,'center',650,w-32));
+ }
  text(previewMode?'Chapter preview  ·  No save':(chapters[slot])+(canSave?'  ·  Local save':'  ·  Session only'),cx,yd-22,14,aqua,'center',700,w-30);
  button(x+16,yd,w-32,rh,'Follow goal  ·  '+objective().title,()=>go(objective().target));
  const m=(w-40)/2;
  button(x+16,yd+rh+8,m,rh,'World map',()=>openAtlas(),'subtle');
  button(cx+4,yd+rh+8,m,rh,'Field guide',()=>openPanel('guide'),progress.stage?'sea':'off');
+ if(!previewMode&&chartHost.storyFirst){
+  button(x+16,yd+2*(rh+8),w-32,rh,'Return to Journal',()=>{closePanel();fieldMenu.open('journal')},'subtle');return
+ }
  button(x+16,yd+2*(rh+8),m,rh,previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')},'subtle');
  button(cx+4,yd+2*(rh+8),m,rh,previewMode?'Replay':'Restart',()=>previewMode?(finalePreview?previewFinale():originPreview?previewOrigin():kilnPreview?previewKiln():deepPreview?previewDeep():starPreview?previewStar():previewDusk()):openPanel('reset'),'subtle')
 }

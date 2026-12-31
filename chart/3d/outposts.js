@@ -172,7 +172,7 @@ const towns=(()=>{
   const i=road?progress.roads.active+1:area();
   const id='train:'+i,plan=chartHost.plan?.(id);
   if(!plan)return toast('Wild training is unavailable here.');
-  const body=panel('Wild training',road?'Route '+road.number+'  ·  '+road.name:districts[i].name);
+  const body=panel('Wild battles',road?'Route '+road.number+'  ·  '+road.name:districts[i].name);
   node('strong','Wild Scanborn  ·  Lv '+plan.level,'',body);
   node('p',plan.pool.slice(0,3).join('  ·  '),'note',body);
   const rare=node('div',null,'member',body);
@@ -300,6 +300,103 @@ const towns=(()=>{
   if(q.accepted&&!q.done&&!q.ready&&q.goal.startsWith('Defeat escaped')&&progress.stage>=2)action('Find '+opponent(i),()=>seek(i,'escapee'),'primary',body);
   action('Town directory',directory,'',body)
  }
+ // The desks occupy existing furniture. They never replace the story NPC,
+ // move a door, change the collision map or add anything to a save.
+ const deskLabels={
+  lab:'Research projects',mythicals:'Mythical essence',dex:'BornDex',healing:'Heal my team',
+  training:'Training Centre',battles:'Battle Centre',trials:'The United Signal',
+  breeding:'Breeding Centre',reserve:'Sanctuary',habitats:'Habitats',market:'Buy supplies',
+  tokens:'Seeker Token shop',outfit:'Try on outfits',seeker:'Seeker profile',rewards:'Reward Centre',
+  clubs:'Seeker Clubs',hunt:'Community Hunt',expeditions:'Expeditions',missions:'Missions',
+  picnic:'Travel supplies',requests:'Local requests',partner:'Walking companion',squad:'My team'
+ };
+ const stations={
+  lab:[['Research',4,7,'lab','dex'],['Mythicals',10,7,'mythicals']],
+  arena:[['Training Centre',2,7,'training'],['Stadium',12,7,'battles','trials']],
+  clinic:[['Breeding Centre',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
+  shop:[['Supplies',4,7,'market','tokens'],['Clothing shop',10,7,'outfit']],
+  postoffice:[['Expeditions',4,8,'expeditions'],['Club HQ',10,8,'clubs','hunt']],
+  home:[['At home',4,7,'partner','squad'],['Seeker desk',10,6,'seeker','rewards']],
+  cafe:[['Café counter',4,8,'picnic'],['Noticeboard',10,8,'requests','missions']],
+  tideLab:[['Research',4,6,'lab','dex'],['Mythicals',10,6,'mythicals']],
+  sailLoft:[['Clothing shop',10,6,'outfit']],
+  surfClinic:[['Breeding Centre',4,6,'breeding'],['Sanctuary',10,6,'reserve','habitats']],
+  brineMedic:[['Breeding Centre',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
+  inn:[['Supplies',4,8,'picnic'],['Rest stop',10,8,'healing','squad']],
+  lodge:[['Rest stop',4,7,'healing','squad'],['Supplies',10,7,'picnic']]
+ };
+ for(const [room,rows] of Object.entries(stations)){
+  stations[room]=rows.map(([name,x,y,...services],i)=>({
+   kind:'desk-'+room+'-'+i,type:'counter',action:'Use',room,x,y,name,services
+  }))
+ }
+ const noDesks=[];
+ const counters=()=>previewMode?noDesks:stations[scene]||noDesks;
+ function useCounter(desk){
+  const here=()=>!chartHost.paused&&counters().includes(desk)&&distance(player,desk)<=1;
+  if(!here())return;
+  function launch(key){
+   if(!here()||!desk.services.includes(key))return;
+   if(key==='picnic')return counter(desk.name,areaNames[scene],
+    body=>here()&&root.open&&modal?.type==='town'&&body.isConnected,
+    body=>action('Done',close,'light',body));
+   if(key==='healing')return clinic();
+   if(key==='squad')return team();
+   close();
+   if(key==='partner')return City3.companions();
+   if(key==='outfit')return City3.edit();
+   if(key==='requests')return fieldMenu.open('requests');
+   if(!chartHost.visit(key))toast('Could not open '+deskLabels[key]+'.')
+  }
+  if(desk.services.length===1)return launch(desk.services[0]);
+  const body=panel(desk.name,areaNames[scene]);
+  for(const [n,key] of desk.services.entries()){
+   action(deskLabels[key],()=>{if(root.open&&body.isConnected)launch(key)},n?'':'primary',body)
+  }
+  action('Done',close,'light',body)
+ }
+ // Route each leg with the regular walker. A tap elsewhere cancels the whole
+ // trip. Leaving an interior follows its own exit instead of teleporting.
+ function walkToDesk(desk){
+  if(previewMode||chartHost.paused)return;
+  if(scene===desk.room)return walkTo(desk,desk);
+  if(region()!==region(desk.room))return toast('Visit '+areaNames[region(desk.room)]+' first.');
+  const target=outsideMap()?findObj('building',desk.room):findObj('exit');
+  if(target)walkTo(target,target,()=>walkToDesk(desk));
+  else toast('Return to town to continue.')
+ }
+ function services(){
+  if(previewMode)return toast('Return to your journey to visit a building.');
+  const body=panel('Building guide',areaNames[scene]||districts[area()].name);
+  const here=counters();
+  function add(desk){
+   const row=action(desk.name,()=>{close();walkToDesk(desk)},'request',body);
+   node('span',desk.services.map(k=>deskLabels[k]).join('  ·  '),'',row)
+  }
+  if(here.length){
+   node('p','Choose a counter to walk to it.','note',body);
+   for(const desk of here)add(desk);
+   const host=findObj('person');
+   if(host)action(host.kind==='nurse'?'Visit the medic':'Talk to '+(host.name||names[host.kind]||'the host'),()=>{close();walkTo(host,host)},'light',body)
+  }else node('p','Pick a service or tap a counter inside a building.','note',body);
+  if(atLodge()||atWick()||onBeachCafe())action('Rest stop services',directory,'primary',body);
+  else{
+   const row=node('div',null,'pair',body);
+   action('Healing Centre',()=>seek(area(),'clinic'),'primary',row);
+   action('Market',()=>seek(area(),'supplies'),'',row)
+  }
+  for(const {kind,name} of doors()){
+   if(kind===scene||!stations[kind])continue;
+   node('h3',name,'',body);
+   for(const desk of stations[kind])add(desk)
+  }
+  if(region()!=='city'){
+   node('h3','Genesis City','',body);
+   node('p','Visit the lab, stadium, clinic, market, post office, café and cottage. You can also use the Seeker menu from here.','note',body);
+   action('Travel to Genesis City',()=>{close();travelKnown(0);if(scene==='city')services()},'light',body)
+  }
+  action('Town directory',directory,'light',body)
+ }
  function directory(){
   if(previewMode)return toast('Leave preview to visit town.');
   if(atLodge())return lodge();
@@ -311,6 +408,7 @@ const towns=(()=>{
   const row=node('div',null,'pair',body);
   action('Healing Centre',()=>seek(i,'clinic'),'primary',row);
   action('Shop',()=>seek(i,'supplies'),'',row);
+  action('Building guide',services,'',body);
   if(progress.stage>=2&&!progress.field.cleared.includes(i))action('Find escaped '+opponent(i),()=>seek(i,'escapee'),'alert',body);
   else if(progress.field.cleared.includes(i))node('p','✓  '+opponent(i)+' defeated  ·  District safe','note',body);
   if(roadOpen(i))action('Route '+crossings[i].number+'  ·  '+roadWins(i)+' / '+rivalCount(i)+' rivals',()=>{close();takeRoad(i)},'',body);
@@ -336,6 +434,7 @@ const towns=(()=>{
    action(b.name,()=>{close();if(onRoad())travelKnown(0);go(b.kind)},'',list)
   }
   action('Harbour',()=>seek(0,'marina'),'',list);
+  action('Walk to a service counter',services,'primary',body);
   const stamps=progress.field.stamps;
   node('h3','Harbour stamps   '+stamps.length+' / 4','',body);
   node('p','Each hidden stamp unlocks a permanent shortcut from this guide.','note',body);
@@ -417,7 +516,7 @@ const towns=(()=>{
    if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
    mp.used++;remember(true);team('Team restored with a post kit.')
   },'primary',body);
-  if(postActive())action('Moonbridge Post  ·  '+postCount(mp)+' / 3 delivered',()=>post('board'),'light',body);
+
   const sk=lodgeState();
   if(lodgeKits(sk)>0&&memberList().some(m=>m.hp<m.max))action('Heal team  ·  Skylark kit ×'+lodgeKits(sk),()=>{
    if(previewMode||!root.open||!body.isConnected||sk!==lodgeState()||lodgeKits(sk)<1)return;
@@ -426,7 +525,7 @@ const towns=(()=>{
    if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
    sk.used++;remember(true);team('Team restored with a Skylark kit.')
   },'primary',body);
-  if(sk.chimes||sk.flight||sk.cable||atLodge()||climbing())action('Skylark jobs  ·  '+lodgeCount(sk)+' / 3 complete',()=>lodge('board'),'light',body);
+
   const lp=lampState();
   if(lampKits(lp)>0&&memberList().some(m=>m.hp<m.max))action('Heal team  ·  Lantern kit ×'+lampKits(lp),()=>{
    if(previewMode||!root.open||!body.isConnected||lp!==lampState()||lampKits(lp)<1)return;
@@ -435,7 +534,7 @@ const towns=(()=>{
    if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
    lp.used++;remember(true);team('Team restored with a lantern kit.')
   },'primary',body);
-  if(lp.light||lp.signal||lp.oil||atWick())action('Lantern requests  ·  '+lampKits(lp)+' kits',()=>lantern('board'),'light',body);
+
   const cp=cafeState();
   if(cafeKits(cp)>0&&memberList().some(m=>m.hp<m.max))action('Heal team  ·  Café kit ×'+cafeKits(cp),()=>{
    if(previewMode||!root.open||!body.isConnected||cp!==cafeState()||cafeKits(cp)<1)return;
@@ -444,7 +543,7 @@ const towns=(()=>{
    if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
    cp.used++;remember(true);team('Team restored with a café kit.')
   },'primary',body);
-  if(cp.brew||cp.post||cp.trail||onBeachCafe())action('Café requests  ·  '+cafeKits(cp)+' kits',()=>beach('board'),'light',body);
+
   function change(next){
    const saved=chartHost.party('order',next);
    team(saved?'':'Choose up to three available Scanborn, including at most one Mythical.')
@@ -525,7 +624,7 @@ const towns=(()=>{
   const back=b=>action('Flight board',()=>board(),'light',b);
   function board(note){
    const b=panel('Skylark Lodge','Optional jobs  ·  '+lodgeCount(p)+' / 3 complete');
-   node('p',note||'Pick up jobs at the lodge. Claim a healing kit for each one here or from Team.','note',b);
+   node('p',note||'Pick up jobs at the lodge. Claim a healing kit for each job here or in Journal → Side quests.','note',b);
    for(const q of jobs){
     const btn=action(q[1]+'  ·  '+status(q[0]),()=>job(q),'request',b);
     node('span',q[2],'',btn)
@@ -537,7 +636,7 @@ const towns=(()=>{
     action('Return to Skylark Lodge',()=>walk('westRoad'),'light',b);
     action('Follow the route',()=>walk(roadGoal().target),'primary',b)
    }else if(scene==='wellspring'&&progress.origin.done)action('Walk to Skylark Lodge',()=>walk('ascentGate'),'light',b);
-   action('Team  ·  Kits '+lodgeKits(p),()=>team(),'light',b)
+   action('My team  ·  Kits '+lodgeKits(p),()=>team(),'light',b)
   }
   function job(q){
    const [id,title,who,key,intro,task,done]=q,v=p[id],b=panel(title,who+'  ·  '+status(id));
@@ -550,7 +649,7 @@ const towns=(()=>{
    else if(v===2)action('Claim healing kit',()=>{
     if(!live(b)||p[id]!==2)return;
     p[id]=3;remember(true);chartHost.coveSound?.('glass');
-    board('Kit added. Use it in Team or on the Dawn Ascent map.')
+    board('Kit added. Use it in My Scanborn or on the Dawn Ascent map.')
    },'primary',b);
    else if(v===3)node('p','Healing kit claimed.','note',b);
    else if(atLodge())action(id==='chimes'?(at(key)?'Ring the chimes':'Walk to Tess'):'Walk to Dawn Ascent',()=>{
@@ -683,7 +782,7 @@ const towns=(()=>{
   const jobs=b=>action('Letters  ·  '+postCount(p)+' / 3 delivered',board,'light',b);
   function board(){
    const b=panel('Moonbridge Post','Optional deliveries  ·  '+postCount(p)+' / 3');
-   node('p',p.delivered===7?'The box has turned gold. For the first time in years, every letter has found a home.':'Three envelopes washed up when the gate opened. Each delivery earns a kit that heals your team. Track your letters from Team.','note',b);
+   node('p',p.delivered===7?'The box has turned gold. For the first time in years, every letter has found a home.':'Three envelopes washed up when the gate opened. Each delivery earns a kit that heals your team. Track your letters in Journal → Side quests.','note',b);
    for(const q of postDrops){
     const button=action(q.title+'  ·  '+status(q),()=>letter(q),'request',b);
     node('span',q.place,'',button)
@@ -706,7 +805,7 @@ const towns=(()=>{
     action(at(q)?'Deliver letter':'Walk to '+q.place,()=>at(q)?deliver(q):follow(q),'primary',b)
    }
    jobs(b);
-   if(read)action('Team  ·  '+postKits(p)+(postKits(p)===1?' post kit':' post kits'),()=>team(),'light',b)
+   if(read)action('My team  ·  '+postKits(p)+(postKits(p)===1?' post kit':' post kits'),()=>team(),'light',b)
   }
   function deliver(q,again=false){
    if(!at(q)||!(p.carried&q.bit)||p.delivered&q.bit)return letter(q);
@@ -726,7 +825,7 @@ const towns=(()=>{
    action('Heal team',()=>walk('postEda'),'primary',pair);
    action('Buy supplies',()=>walk('postNeri'),'primary',pair);
    action('Postbox  ·  '+postCount(p)+' / 3 delivered',()=>at(postBox)?board():walk('postBox'),'',b);
-   if(p.carried&~p.delivered)action('Track letters in my bag',board,'light',b);
+   if(p.carried&~p.delivered)action('Check my letters',board,'light',b);
    if(scene==='wellspring')action('Walk into Source Hall',()=>{close();guideSpring()},'light',b);
    else action('Leave Source Hall',()=>{close();guideSpring()},'light',b);
    if(!springPassageHere(originGoal().target))action('Follow story  ·  '+originGoal().title,()=>{close();go(originGoal().target)},'',b)
@@ -775,7 +874,7 @@ const towns=(()=>{
   const back=b=>action('View all requests',board,'light',b);
   function board(message=''){
    const b=panel('Lantern House','Optional requests  ·  '+count+' / 3 complete');
-   node('p',message||'Each request earns a field kit. Open Team to use it between battles.','note',b);
+   node('p',message||'Each request earns a field kit. Open My Scanborn to use it between battles.','note',b);
    for(const q of jobs){
     const btn=action(q[1]+'  ·  '+status(q[0]),()=>job(q),'request',b);
     node('span',p[q[0]]===1?q[5]:q[2],'',btn)
@@ -794,7 +893,7 @@ const towns=(()=>{
     if(at(key)||at('lampBoard'))action(v===0?'Accept request':'Claim field kit',()=>{
      if(!active(b)||p[id]!==v||!at(key)&&!at('lampBoard'))return;
      p[id]++;remember(true);chartHost.coveSound?.('glass');
-     if(v===2)return board('Field kit earned  ·  '+lampKits(p)+' in Team');
+     if(v===2)return board('Field kit earned  ·  '+lampKits(p)+' in My team');
      job(q)
     },'primary',b);
     else if(atWick())action('Walk to '+who,()=>walk(key),'primary',b);
@@ -804,7 +903,7 @@ const towns=(()=>{
     if(id==='signal'&&at(key))action('Hang the lamps',()=>lamps([]),'primary',b);
     else if(atWick())action(id==='signal'?'Find Keeper Iri':'Walk to Moonpetal Way',()=>walk(id==='signal'?key:'wickEast'),'primary',b);
     else if(onRoad()&&progress.roads.active===13)action(id==='signal'?'Back to Lantern House':id==='light'?'Find Pavilion 1':'Find wild tracks',()=>walk(id==='signal'?'westRoad':id==='light'?'petalHalt0':'petalWild0'),'primary',b);
-    node('p','Follow your requests from Menu → Team.','note',b)
+    node('p','Follow your requests from Journal → Side quests.','note',b)
    }
    back(b)
   }
@@ -864,7 +963,7 @@ const towns=(()=>{
     done:'“She stamped the wrapper like a letter! That’s how I know she stopped for breakfast.”'},
    {id:'trail',title:'A Trail of Crumbs',host:'Trader Pico',npc:'cafeTrader',
     intro:'“A Gustrel flew off with my tin of spices. I can see crumbs all the way to Coral Steps. Something’s guarding the tin.”',
-    task:'Go east to Route 02. Win one wild training battle on Coral Steps. Try the tracks south of Rae or use Menu → Train there.',
+    task:'Go east to Route 02. Win one wild training battle on Coral Steps. Try the tracks south of Rae or use Battles → Wild battles there.',
     done:'“My spice tin! And a tiny feather stuck in the lid. I’ll keep the windows shut next time.”'}
   ];
   const count=jobs.filter(q=>p[q.id]===3).length;
@@ -876,7 +975,7 @@ const towns=(()=>{
    if(atBoard&&!p.read){p.read=true;remember(true)}
    const body=panel('Beach Café requests','Optional  ·  '+count+' / 3 complete');
    if(msg)node('strong',msg,'',body);
-   else node('p','Each request earns a field kit. Use it from Team to restore your whole squad anywhere between battles.','note',body);
+   else node('p','Each request earns a field kit. Use it from My Scanborn to restore your whole squad anywhere between battles.','note',body);
    for(const q of jobs){
     const b=action(q.title+'   ·   '+status(q),()=>job(q),'request',body);
     node('span',p[q.id]===1?q.task:p[q.id]===2?'Return to '+q.host+' or the board for your field kit.':q.host,'',b)
@@ -892,7 +991,7 @@ const towns=(()=>{
    const id=q.id,v=p[id],body=panel(q.title,q.host+'  ·  '+status(q));
    node('p',v>=2?q.done:q.intro,'',body);
    if(v<2)node('strong',q.task,'',body);
-   node('p',v===3?'✓ Field kit claimed. Open Team to use it.':'Reward  ·  One field kit for your whole team.','note',body);
+   node('p',v===3?'✓ Field kit claimed. Open My Scanborn to use it.':'Reward  ·  One field kit for your whole team.','note',body);
    if(v===0||v===2){
     if(atBoard||at(q.npc)){
      action(v===0?'Accept request':'Claim field kit',()=>{
@@ -911,7 +1010,7 @@ const towns=(()=>{
     }
     if(id==='post'&&scene==='cove')action('Find Courier Orla',()=>navigate('brineOrla'),'primary',body);
     if(id==='trail'&&onRoad()&&progress.roads.active===1)action('Find wild tracks',()=>navigate('stepsWild0'),'primary',body);
-    node('p','Track café requests from Menu → Team.','note',body)
+    node('p','Track café requests from Journal → Side quests.','note',body)
    }
    back(body)
   }
@@ -944,7 +1043,7 @@ const towns=(()=>{
    action('Coral Steps  →',()=>navigate('cafeEast'),'light',body);
    return
   }
-  if(where==='claimed')return board('Field kit earned  ·  '+cafeKits(p)+' in Team');
+  if(where==='claimed')return board('Field kit earned  ·  '+cafeKits(p)+' in My team');
   if(where==='cafeMedic'&&at(where)){
    refresh();
    const body=panel('Medic Tali','Brinebell Beach Café');
@@ -1038,5 +1137,9 @@ const towns=(()=>{
   text(m.hp?m.hp+' / '+m.max+' HP':'Fainted',x,y+18,11,m.hp?aqua:'#ff9477','center',800,w-6);
   hit(x-w/2,y-18,w,47,'My team',()=>team())
  }
- return {lastLight,lodge,post,lantern,beach,leadRadiant:()=>!!leader?.radiant,positions,meet,shop,clinic,cityGuide,team,train,directory,lead,partnerLabel,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLead,drawLocal,label,hud}
+ return {
+  jobs:()=>{refresh();return [0,1].map(n=>{const q=task(area(),n);return {n,q,status:status(q)}})},
+  directJob:n=>seek(area(),keys[2+n]),
+  services,counters,useCounter,hasCounter:()=>counters().length>0,
+  lastLight,lodge,post,lantern,beach,leadRadiant:()=>!!leader?.radiant,positions,meet,shop,clinic,cityGuide,team,train,directory,lead,partnerLabel,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLead,drawLocal,label,hud}
 })();

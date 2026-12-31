@@ -340,8 +340,11 @@ for (const [label,options] of profiles) {
     await menu.waitFor({state:'visible',timeout:4000});
     assert.equal(await panel.isVisible(),false,'Opening Menu must not select an option');
    }
-   for(const [key,heading] of [['town','Genesis City'],['team','My team']]){
+   for(const [tab,key,heading] of [['map','town','Genesis City'],['team','squad','My team']]){
     await openMenu();
+    assert.deepEqual(await menu.locator('#fieldList [data-field]').evaluateAll(items=>items.map(i=>i.dataset.field)),
+      ['scanner','team','bag','dex','journal','map','battles','clubs','settings']);
+    await press(menu.locator('[data-field="'+tab+'"]'));
     await press(menu.locator('[data-field="'+key+'"]'));
     await panel.waitFor({state:'visible'});
     assert.equal(await panel.locator('h2').textContent(),heading);
@@ -349,8 +352,9 @@ for (const [label,options] of profiles) {
     await panel.waitFor({state:'hidden'});
    }
    await openMenu();
-   const tokens=menu.locator('[data-field="scanner"] + [data-field="tokens"]');
-   assert.equal(await tokens.innerText(),'Seeker Tokens');
+   await press(menu.locator('[data-field="settings"]'));
+   const tokens=menu.locator('[data-field="tokens"]');
+   assert.equal(await tokens.locator('strong').innerText(),'Seeker Tokens');
    assert.ok(await tokens.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.offsetHeight>=44),'Token shortcut fits and is tappable');
    const location=()=>frame.evaluate(()=>[scene,player.x,player.y]);
    const before=await location();
@@ -464,6 +468,7 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
   const click=name=>frame.locator('#townPanel').getByRole('button',{name,exact:true}).click();
   await frame.locator('#world').press('Escape');
   await frame.locator('[data-field=team]').click();
+  await frame.locator('[data-field=squad]').click();
   await click('Lead');
   assert.deepEqual(await frame.evaluate(()=>[towns.lead(),playerPartner(),playerPartner(true),!!guideTile]),
    ['Emberfang','Emberfang','your Tideclaw',true]);
@@ -477,6 +482,7 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
   assert.equal(await frame.evaluate(()=>progress.field.jobs[0].done),false);
   assert.equal(await frame.evaluate(()=>chartHost.party().roster.find(m=>m.name==='Emberfang').hp),0);
   await frame.locator('#world').press('Escape');
+  await frame.locator('[data-field=map]').click();
   await frame.locator('[data-field=town]').click();
   await click('Healing Centre');
   await click('Heal my team');
@@ -629,7 +635,7 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   // Replay a later puzzle from the menu without granting any story credit.
   const checkpoint=await page.evaluate(()=>localStorage.getItem('scanbornLostChartV1'));
   await frame.locator('#world').press('Escape');
-  await frame.locator('[data-field=extra]').click();
+  await frame.locator('[data-field=journal]').click();
   await frame.locator('[data-field=puzzles]').click();
   await frame.locator('[data-field=harbour]').click();
   const practice=frame.frameLocator('#harbourGame');
@@ -646,6 +652,7 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   assert.deepEqual(await frame.evaluate(()=>progress.harbour),{won:[0,1],boards:{}});
   assert.equal(await page.evaluate(()=>localStorage.getItem('scanbornLostChartV1')),checkpoint);
   await frame.locator('#world').press('Escape');
+  await frame.locator('[data-field=map]').click();
   await frame.locator('[data-field=town]').click();
   await frame.getByRole('button',{name:'Explore Genesis City'}).click();
   await frame.getByRole('button',{name:'Travel to Beacon Point'}).click();
@@ -1349,7 +1356,7 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
   assert.deepEqual(await frame.evaluate(()=>progress.ember.perfect.slice().sort()),[0,1,2,3]);
   // A guided replay of a future puzzle must leave the story untouched.
   await frame.locator('#world').press('Escape');
-  for(const key of ['extra','puzzles','ember'])await frame.locator('[data-field='+key+']').click();
+  for(const key of ['journal','puzzles','ember'])await frame.locator('[data-field='+key+']').click();
   const practice=frame.frameLocator('#harbourGame');
   await practice.locator('[data-k=go4]').click();
   const snapshot=await frame.evaluate(()=>JSON.stringify(progress));
@@ -1621,7 +1628,7 @@ test(engineName+' / Moonwake boards resume, protect rewards and open the Moon Ga
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.reef.won,progress.reef.perfect,progress.moon.chest]),
    ['shrine',[2,3,4,5,6],[3,4,5,6],true]);
   await frame.locator('#world').press('Escape');
-  for(const key of ['extra','puzzles','moonwake'])await frame.locator('[data-field='+key+']').click();
+  for(const key of ['journal','puzzles','moonwake'])await frame.locator('[data-field='+key+']').click();
   await game().locator('[data-k=go0]').click();
   const snapshot=await frame.evaluate(()=>JSON.stringify(progress));
   await frame.evaluate(()=>document.querySelector('#harbourGame').contentWindow.assist());
@@ -4843,6 +4850,7 @@ for(const [label,options] of profiles)test(engineName+' / '+label+': 3D, Classic
   const pos=f=>f.evaluate(()=>[scene,player.x,player.y,progress.stage]);
   const choose=async(f,key)=>{
    await f.locator('#world').press('Escape');
+   if(key==='worldView')await f.locator('#fieldList [data-field="settings"]').click();
    const entry=f.locator('#fieldList [data-field="'+key+'"]');
    await entry.waitFor({state:'visible'});
    if(options.hasTouch)await entry.tap();else await entry.click();
@@ -4863,6 +4871,43 @@ for(const [label,options] of profiles)test(engineName+' / '+label+': 3D, Classic
   await page.reload({waitUntil:'domcontentloaded'});
   await choose(await ready(false),'worldView');
   assert.deepEqual(await pos(await ready(true)),start);
+  assert.deepEqual(await collection(page),[]);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});
+
+test(engineName+' / 3D Building guide walks to training and returns to the same counter',{timeout:90000},async()=>{
+ const [,options]=profiles.find(([,profile])=>profile.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context,'3d');
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  const dialog=page.locator('#lostChartDialog.story-ready');
+  await dialog.waitFor({state:'visible'});
+  const f=page.frames().find(frame=>frame.url().includes('/chart/index.html'));
+  const press=async target=>options.hasTouch?target.tap():target.click();
+  await press(f.locator('#explore [data-do=menu]'));
+  await press(f.locator('#fieldList [data-field=map]'));
+  await press(f.locator('#fieldList [data-field=services]'));
+  const panel=f.locator('#townPanel');
+  assert.equal(await panel.locator('h2').innerText(),'Building guide');
+  await press(panel.locator('button.request').filter({hasText:/^Training Centre/}));
+  // Use the active route and real collisions. Advance its clock without placing
+  // the player in a room, granting a starter or changing a quest.
+  await f.evaluate(()=>{for(let i=0;i<140&&!chartHost.paused&&!modal;i++)moveFrame(180)});
+  await page.locator('#trainingSection').waitFor({state:'visible'});
+  const position=()=>f.evaluate(()=>[scene,player.x,player.y,progress.stage]);
+  const before=await position();
+  assert.equal(before[0],'arena');
+  assert.equal(await f.evaluate(()=>distance(player,towns.counters().find(d=>d.services.includes('training')))),1);
+  await press(page.locator('#storyReturn'));
+  await dialog.waitFor({state:'visible'});
+  assert.deepEqual(await position(),before);
+  await press(f.locator('#fieldDetail'));
+  await panel.waitFor({state:'visible'});
+  assert.equal(await panel.locator('h2').innerText(),'Building guide');
   assert.deepEqual(await collection(page),[]);
   assert.deepEqual(errors,[]);
  }finally{await context.close()}

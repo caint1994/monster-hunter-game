@@ -765,7 +765,7 @@ test("Adventure quick destinations and remembered return link keep the original 
   assert.equal(await page.locator("#adventureMenu").isVisible(),true);
   await page.getByRole("button",{name:"Return to Elemental Habitats"}).click();
   assert.equal(await page.locator("#adventureHabitats").isVisible(),true);
-  await nav.getByRole("button",{name:"Story",exact:true}).click();
+  await nav.getByRole("button",{name:"Trials",exact:true}).click();
   assert.equal(await page.locator("#adventureStory").isVisible(),true);
   assert.deepEqual(await saved(page),before);
   assert.deepEqual(await page.evaluate(()=>({region:localStorage.getItem("monsterRegionProgress"),expansion:localStorage.getItem("monsterDiscoveryExpansion")})),progress);
@@ -1258,12 +1258,16 @@ test("exact opponent preview and kit comparison match battle, and next battle re
  }finally{await context.close();}
 });
 
-test("story trial briefing shows the real story roster and reward rather than Standard ladder",async()=>{
+test("The United Signal opens from Battles and shows the trial roster and equipment reward",async()=>{
  const {context,page,errors}=await fixture({lifetimeWins:1,count:3});
  try{
-  await page.locator("#homeStory").getByRole("button",{name:"Continue story"}).click();
+  await page.evaluate(()=>window.showSection("battleSection"));
+  await page.locator("#battleHubSpecialTab").click();
+  await page.locator("#signalTrialsButton").click();
+  assert.match(await page.locator("#adventureStoryHeading").innerText(),/The United Signal.*Optional trials/i);
+  assert.equal(await page.locator("#lostChartLaunch").isVisible(),false);
   await page.locator("#adventureStoryBody").getByRole("button",{name:"Challenge Riven's first challenge",exact:true}).first().click();
-  assert.match(await page.locator("#nextBattleOpponent").innerText(),/Story trial: Riven's first challenge.*Level 5/);
+  assert.match(await page.locator("#nextBattleOpponent").innerText(),/Signal trial · Riven's first challenge.*Level 5/);
   await page.locator("#squadBriefingMore summary").click();
   assert.match(await page.locator("#nextBattleMilestone").innerText(),/No Standard or Rival ladder milestone/);
   assert.match(await page.locator("#nextBattleRewards").innerText(),/First successful completion unlocks/);
@@ -2270,7 +2274,7 @@ test("Home dashboard keeps play actions, Seeker progress, rewards and discovery 
   const before=await saved(page);
   await home.waitFor({state:"visible"});
   await page.locator("#homeStoryProgress").waitFor({state:"visible"});
-  assert.match(await page.locator("#homeStoryProgressText").textContent(),/chapters completed/);
+  assert.match(await page.locator("#homeStoryProgressText").textContent(),/stages cleared/);
   assert.match(await page.locator("#homeHunterIdentity").textContent(),/Test Seeker/);
   assert.equal(await page.locator("#homeHunterIdentity progress").count(),1);
   assert.match(await page.locator("#homeEnergyStatus").textContent(),/Guest scanning/);
@@ -2295,7 +2299,8 @@ test("Home dashboard keeps play actions, Seeker progress, rewards and discovery 
   await page.locator("#homeSection .home-actions").getByRole("button",{name:"Training Centre",exact:true}).click();
   await page.locator("#trainingSection").waitFor({state:"visible"});
   await homeNav.click();await home.waitFor({state:"visible"});
-  await page.locator("#homeStory").getByRole("button",{name:"Continue story"}).click();
+  assert.match(await page.locator("#homeStory h2").textContent(),/The United Signal.*Optional trials/);
+  await page.locator("#homeStory").getByRole("button",{name:"Continue trials"}).click();
   await page.locator("#adventureStory").waitFor({state:"visible"});
   await homeNav.click();await home.waitFor({state:"visible"});
   await page.locator("#homeScanner .home-scan").click();

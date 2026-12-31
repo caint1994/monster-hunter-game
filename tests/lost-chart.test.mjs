@@ -374,7 +374,9 @@ test('all feature destinations are explicit and the narrative is never a source 
   const end=sourceText.indexOf('lostChart?.show(',start);
   let section,initialTab,first=true;
   const ctx={lostChart:null,PUBLIC_BETA_CONTENT_LIMITS:false,gameStorage:{},reducedMotionRequested:()=>false,
-    currentSection:'',returnTrail:[],firstHuntAvailable:()=>first,document:{getElementById:()=>({})},
+    currentSection:'',returnTrail:[],firstHuntAvailable:()=>first,inventoryCategory:'supplies',
+    renderAdventure:view=>{ctx.activity=view},
+    document:{getElementById:()=>({})},
     tokenMarket:{},window:{ScanbornLostChart:o=>o,showSection:(k,tab)=>{section=k;initialTab=tab;ctx.currentSection=k},openMonsterReserve:()=>{section='reserve'}}};
   vm.runInNewContext(sourceText.slice(start,end),ctx);
   const visit=ctx.lostChart.visit;
@@ -394,10 +396,16 @@ test('all feature destinations are explicit and the narrative is never a source 
   assert.equal(visit('starter'),true);assert.equal(section,'firstHuntSection');
   first=false;assert.equal(visit('starter'),false);
   visit('scanner');assert.equal(section,'scannerSection');
-  visit('reserve');assert.equal(section,'reserve');
+  assert.ok(visit('reserve'));assert.equal(section,'reserve');
+  assert.ok(visit('monsters'));assert.equal(section,'collectionSection');assert.equal(initialTab,'active');
+  assert.ok(visit('mythicals'));assert.equal(section,'inventorySection');assert.equal(ctx.inventoryCategory,'essence');
+  assert.ok(visit('rewards'));assert.equal(section,'homeSection');
+  for(const [activity,view] of Object.entries({trials:'story',expeditions:'expeditions',regions:'regions',habitats:'habitats'})){
+    assert.ok(visit(activity));assert.equal(section,'adventureSection');assert.equal(ctx.activity,view);
+  }
   assert.equal(visit('constructor'),false);
   assert.equal(visit('not-a-destination'),false);
-  assert.equal(section,'reserve');
+  assert.equal(section,'adventureSection');
   assert.doesNotMatch(source('chart/seeker-menu.js'),/localStorage|sessionStorage|\.postMessage\(|fetch\(/);
 });
 
@@ -412,7 +420,8 @@ test('every feature visit shows contextual return without writing or replacing t
   bridge.onLocation(()=>{reads++;return current});
   bridge.onResume(()=>resumes++);
   const keys=['scanner','monsters','dex','bag','battles','seeker','reserve','missions','lab',
-    'training','market','tokens','breeding','clubs','hunt','adventure','options','help','dashboard','more'];
+    'training','market','tokens','breeding','clubs','hunt','adventure','options','help','dashboard','more',
+    'mythicals','trials','rewards','expeditions','regions','habitats'];
   for(const key of keys){
     assert.ok(bridge.visit(key));
     assert.equal(get('storyReturn').textContent,'‹  Return to story · '+current);

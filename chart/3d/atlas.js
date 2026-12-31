@@ -2009,6 +2009,7 @@ function roadJournal(){
  button(l,base,S,r,q.title,()=>go(q.target));
  const sideBattle=i===14?['Sky rivals',()=>openPanel('map',{tab:1})]:i===13?['Shore rivals',()=>openPanel('map',{tab:1})]:i===12?['Rift rivals',()=>openPanel('map',{tab:1})]:i===11?['Trench rivals',()=>openPanel('map',{tab:1})]:i===10?['Island rivals',()=>openPanel('map',{tab:1})]:i===0&&roadWins(i)>0?['Angler Nori',()=>go('pierAngler')]:['Visit rival',()=>go(s.won.includes(i)?'roadRival':roadGoal().target)];
  const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':i===2?'Cut map':i===3?'Fern map':i===4?'Rail map':i===5?'Spine map':i===6?'Sky map':i===7?'Run map':i===8?'Marsh map':i===9?'Strait map':i===10?'Shoals map':i===11?'Trench map':i===12?'Rift map':i===13?'Petal map':i===14?'Dawn map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
+ if(!previewMode&&chartHost.storyFirst)spots[5]=['Return to Journal',()=>{closePanel();fieldMenu.open('journal')}];
  spots.forEach(([label,fn],n)=>button(l+(n%2)*(w2+8),base+(1+Math.floor(n/2))*(r+8),w2,r,label,fn,n<2?'sea':'subtle'))
 }
 ;
