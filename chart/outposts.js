@@ -66,10 +66,18 @@ const towns=(()=>{
  const art=new Map(),native=new Set(['Tideclaw',...species,...fireSpecies,...leafKinds,...sparks,...frostKinds,'Zephyris',...metalKinds,...toxicKinds]);
  const keys=['clinic','supplies','residentA','residentB','escapee'];
  const labels=['Healing Centre','Shop','Talk','Talk','Battle'];
- let squad=null;
- function refresh(){squad=chartHost.party?.()||null}
+ let squad=null,leader=null;
+ function refresh(){
+  squad=chartHost.party?.()||null;
+  leader=squad?.roster.find(m=>m.code===squad.order[0])
+ }
  refresh();
- function lead(){return previewMode?'Tideclaw':squad?.roster.find(m=>m.code===squad.order[0])?.name}
+ function lead(){return previewMode?'Tideclaw':leader?.name}
+ function partnerLabel(battle=false){
+  const m=battle?memberList().find(member=>member.hp>0):leader;
+  if(previewMode||!m?.name)return 'your partner';
+  return (m.name==='Tideclaw'?'your ':'')+(m.radiant?'Radiant ':'')+m.name
+ }
  function memberList(){return squad?.order.map(code=>squad.roster.find(m=>m.code===code)).filter(Boolean)||[]}
  function healthy(){return memberList().some(m=>m.hp>0)}
  function area(){return districtIndex()}
@@ -198,8 +206,21 @@ const towns=(()=>{
  function action(label,fn,cls='',parent=root){
   const b=node('button',label,cls,parent);b.type='button';b.onclick=fn;return b
  }
+ // Newer species use individual art directories. Share the host's roster
+ // manifest for First Hunt, the team panel and followers, including Radiants.
+ function portraitSource(name,radiant){
+  return chartHost.portrait?.(name,radiant)||
+   (radiant?'../assets/radiant/portraits/'+encodeURIComponent(name.toLowerCase()):'../artwork/roster-v2/'+encodeURIComponent(name))+'.webp'
+ }
+ function portrait(name,radiant=false){
+  const key=radiant?'radiant:'+name:name;
+  if(!art.has(key)){
+   const img=new Image();img.src=portraitSource(name,radiant);art.set(key,img)
+  }
+  return art.get(key)
+ }
  function imageOf(name,parent,radiant=false){
-  const el=node('img',null,'',parent);el.src=(radiant?'../assets/radiant/portraits/'+encodeURIComponent(name.toLowerCase()):'../artwork/roster-v2/'+encodeURIComponent(name))+'.webp';el.alt=(radiant?'Radiant ':'')+name
+  const el=node('img',null,'',parent);el.src=portraitSource(name,radiant);el.alt=(radiant?'Radiant ':'')+name
  }
  function close(){
   if(root.open)root.close();
@@ -345,7 +366,7 @@ const towns=(()=>{
    const saved=chartHost.party('order',next);
    team(saved?'':'Choose up to three available Scanborn, including at most one Mythical.')
   }
-  node('p',msg||'Your first Scanborn follows you. The first healthy member opens each battle.',msg?'warning':'note',body);
+  node('p',msg||'Your lead follows you alongside Lyra’s guide. Your first healthy Scanborn opens each battle.',msg?'warning':'note',body);
   for(const [j,m] of memberList().entries()){
    const row=member(m,j,body),tools=node('div',null,'tools',row);
    const others=order.filter(code=>code!==m.code);
@@ -380,15 +401,15 @@ const towns=(()=>{
   return localJob(area(),o.index-2)
  }
  function shop(){close();if(!chartHost.visit('market'))toast('Shop unavailable.')}
- // Retain the native walking sprites where they exist. The rest use the
- // corresponding full roster image, lazily decoded, facing the direction of travel.
+ // Native walking sprites only depict Standard forms.
+ function drawLead(c,x,y,dir,t,walk=0){
+  if(!previewMode&&leader)creature(c,{kind:leader.name,x,y,dir,walk},t)
+ }
  function creature(c,a,t){
   const name=a.kind;
-  if(native.has(name))return actorStamp(c,{...a,kind:name==='Tideclaw'?'tideclaw':name},t);
-  if(!art.has(name)){
-   const img=new Image();img.src='../artwork/roster-v2/'+encodeURIComponent(name)+'.webp';art.set(name,img)
-  }
-  const img=art.get(name);
+  const radiant=!a.local&&!previewMode&&leader?.name===name&&leader?.radiant===true;
+  if(!radiant&&native.has(name))return actorStamp(c,{...a,kind:name==='Tideclaw'?'tideclaw':name},t);
+  const img=portrait(name,radiant);
   if(!img.naturalWidth)return;
   const scale=(a.local?37:27)/Math.max(img.naturalWidth,img.naturalHeight);
   const w=Math.round(scale*img.naturalWidth),h=Math.round(scale*img.naturalHeight);
@@ -446,5 +467,5 @@ const towns=(()=>{
   text(m.hp?m.hp+' / '+m.max+' HP':'Fainted',x,y+18,11,m.hp?aqua:'#ff9477','center',800,w-6);
   hit(x-w/2,y-18,w,47,'My team',()=>team())
  }
- return {positions,meet,shop,clinic,cityGuide,team,train,directory,lead,refreshAfterBattle,beforeBattle,blockDeparture,creature,drawLocal,label,hud}
+ return {positions,meet,shop,clinic,cityGuide,team,train,directory,lead,partnerLabel,refreshAfterBattle,beforeBattle,blockDeparture,portrait,creature,drawLead,drawLocal,label,hud}
 })();

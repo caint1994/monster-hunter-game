@@ -320,6 +320,9 @@ var drawActor = (() => {
     [..."HhlLAabB"].forEach((key,j)=>colors[key]="#"+ramp[j]);
   }
 
+  // Only Lyra’s guide wears the scarf. Owned Tideclaw keep their own form.
+  palettes.labGuide={...palettes.tideclaw,Y:"#fff19c",G:"#ffbf36",O:"#ba5425"};
+
   // Match the creator's swatch order. Use separate inks for each garment so
   // changing boots, for example, can't recolour the trousers or scanner.
   const swatches = {
@@ -369,7 +372,7 @@ var drawActor = (() => {
     }
     const side = dir==="left" || dir==="right", back = dir==="up";
     const lift=step===0 ? 0 : -1;
-    if(kind==="tideclaw"){
+    if(kind==="tideclaw"||kind==="labGuide"){
       const y=-18+lift;
       const tail = step===2 ? 1:0;
       stamp(2,y+6+tail,[
@@ -450,6 +453,12 @@ var drawActor = (() => {
         "...########"
       ]);
       if(blink)stamp(side?-4:-5,y+5,side?["##s","sss"]:["###....###","sss....sss"]);
+      if(kind==="labGuide"){
+        stamp(-5,y+(back?9:10),side?[".YGGGGYG#","..OGGGGO#","...OOOO#"]:
+          ["#YGGGGGGY#",".OGGGGGGO.","..OOOOOO.."]);
+        stamp(2,y+8,step===2?["...####",".##YYGG#","#YGGO##","#GOG#",".##O#"]:
+          [".....##",".###YGG#","#YGGGO#","#GOGO#",".##GGO#","...###"]);
+      }
     }else if(kind==="emberfang"){
       const y=-21+(wing?1:0);
       const membrane=wing?[
@@ -1722,7 +1731,7 @@ const book={
  Briarhorn:{element:'Leaf',special:'Thorn Rush',hint:'Look near the eastern stream in Verdant Hollow.'},
  Emberfang:{element:'Pyro',special:'Fang Strike',hint:'It flits over the trail south of the inn.'},
  Blazetail:{element:'Pyro',special:'Flame Rush',hint:'Look east of the forge in Emberfall.'},
- Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Your partner from Genesis Lab.'},
+ Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Dr. Lyra’s guide from Genesis Lab.'},
  Gustrel:{element:'Wind',special:'Gale Dive',hint:'It circles the palms north of the market.'},
  Coralith:{element:'Aqua',special:'Reef Break',hint:'It shelters in the pools west of Rescue Station.'},
  Razorfinn:{element:'Aqua',special:'Fin Slash',hint:'It patrols the beach south of Storm Tower.'}
@@ -2027,6 +2036,22 @@ function remember(manual=false){
  sessionSlots[slot]=progress;
  try{chartHost.write(JSON.stringify(progress))}catch{canSave=false}
 }
+// Rebuild the trail on entry, including old saves and room bookmarks.
+// Neither companion is a solid object or a member of the saved map state.
+let guideTile=null;
+function resetFollowers(){
+ follower={...player};guideTile=null;
+ if(!progress.stage||previewMode)return;
+ function behind(front){
+  for(const dir of [front.dir,...Object.keys(dirs)]){
+   const [dx,dy]=dirs[dir],x=front.x-dx,y=front.y-dy;
+   if((x!==player.x||y!==player.y)&&walkable(x,y))return {x,y,dir}
+  }
+  return {...front}
+ }
+ follower=behind(player);
+ guideTile=behind(follower)
+}
 function loadSlot(which='story',reset=false){
  if(which!==slot)return;
  progress=reset?fresh():sessionSlots[slot]||readProgress();
@@ -2044,7 +2069,7 @@ function loadSlot(which='story',reset=false){
  if(room&&tile.scene==='moonCave'&&!progress.low)return;
  if(room)place(tile.scene,7,10,'up');
  if(walkable(tile.x,tile.y)&&!(onRoad()&&tile.x>=nextGate())){
-  player={x:tile.x,y:tile.y,dir:tile.dir};follower={...player};hasMoved=true
+  player={x:tile.x,y:tile.y,dir:tile.dir};resetFollowers();hasMoved=true
  }else if(room)place(base,entry.x,entry.y,entry.dir)
 }
 function place(id,x,y,dir){
@@ -2057,7 +2082,7 @@ function place(id,x,y,dir){
   moon.init()
  }
  scene=id;world=chart(id);step=null;pause();until=0;
- player={x,y,dir};follower={...player};stageFade=now;resize();
+ player={x,y,dir};resetFollowers();stageFade=now;resize();
  chartHost.musicLocation?.(region(id),progress.roads.active)
 }
 function enterRegion(id,x,y,dir){
@@ -2134,7 +2159,7 @@ function moveWildlife(){
   if(o.next>now||distance(o,player)<3||arrive&&routeTarget&&distance(routeTarget,o)<2)continue;
   o.next=now+930+o.i*110;
   const [dx,dy]=loop[(o.phase+1)%loop.length],v=loc(o.home.x+dx,o.home.y+dy);
-  if(!walkable(v.x,v.y)||same(player,v)||same(follower,v)||step&&same(step.to,v)||route.some(a=>same(a,v)))continue;
+  if(!walkable(v.x,v.y)||same(player,v)||same(follower,v)||guideTile&&same(guideTile,v)||step&&same(step.to,v)||route.some(a=>same(a,v)))continue;
   o.prev=loc(o.x,o.y);o.t=now;o.dir=facing(o,v);o.x=v.x;o.y=v.y;o.phase=(o.phase+1)%loop.length
  }
 }
@@ -2151,7 +2176,7 @@ function meet(o){
  }
  if(o.type==='wild'){openPanel('wild',{kind:o.kind});return true}
  if(o.kind==='marina'&&progress.stage===4){
-  talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Your Tideclaw can help us track it.'],'Sail to Tidal Coast',()=>sail('coast'));return true
+  talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Lyra’s Tideclaw can help us track it.'],'Sail to Tidal Coast',()=>sail('coast'));return true
  }
  if(o.kind==='captain'){talk('captain',['Next boat to Genesis City. You can come back whenever you like.'],'Return to Genesis City',()=>sail('city'));return true}
  return false

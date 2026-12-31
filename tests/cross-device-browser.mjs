@@ -65,6 +65,7 @@ const cloudMock = `let session=null;
 async function isolate(context) {
  await context.route('**/*',route=>{
   const url=route.request().url();
+  if(url.endsWith('/rest/v1/rpc/scanborn_first_hunt_v2'))return route.fulfill({json:{starterId:null,familyId:'water',name:'Tideclaw',radiant:false}});
   if(url.includes('html5-qrcode@')) return route.fulfill({contentType:'text/javascript',body:scannerMock});
   if(url.includes('/@supabase/supabase-js@'))return route.fulfill({contentType:'text/javascript',body:'export function createClient(){}'});
   if(url.startsWith(origin+'/cloud-save.mjs') && route.request().frame().url().startsWith(origin+'/account.html'))return route.fulfill({contentType:'text/javascript',body:cloudMock});
@@ -167,11 +168,13 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   assert.ok(frame);
   const world=frame.locator('#world');
   const original=await world.elementHandle();
-  // Start beside the tutorial NPCs to avoid timing a long walk. Neither
-  // progress nor collection records nor battle outcomes are injected.
+  // Start inside the lab. Follow the real route to Riven from Lyra's card.
+  // Neither progress nor collection records nor battle outcomes are injected.
   phase='walking to Lyra';
   await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
+  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/gold scarf.*my Tideclaw.*travel with you/i);
+  assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
   for(let i=0;i<3;i++)await world.press('e');
   await dialog.waitFor({state:'hidden'});
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
@@ -185,17 +188,55 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
   for(let i=0;i<3;i++)await world.press('e');
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
-  phase='collecting Tideclaw';
+  phase='collecting a Radiant starter';
+  await page.route('**/rest/v1/rpc/scanborn_first_hunt_v2',route=>route.fulfill({json:{
+   starterId:'54563eef-855e-4f4e-bc77-a187fa078f9d',familyId:'pangavolt',name:'Pangavolt',radiant:true,token:'156b8ffa-df18-4515-b38b-8e165b1af76e'
+  }}));
   await page.locator('#scanFirstHunt').click();
   await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
   const starter=await collection(page);
-  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');
-  assert.equal(starter[0].name,'Tideclaw');assert.equal(starter[0].rarity,'Common');
+  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT-54563eef-855e-4f4e-bc77-a187fa078f9d');
+  assert.equal(starter[0].name,'Pangavolt');assert.equal(starter[0].rarity,'Common');
+  assert.equal(starter[0].radiant,true);assert.equal(starter[0].level,1);
   phase='returning to Lyra';
   await page.locator('#scannerRevealNext').click();
   await dialog.waitFor({state:'visible'});
   await frame.waitForFunction(()=>progress.stage===1&&modal?.type==='found'&&modal.owned===true);
+  assert.equal(await frame.evaluate(()=>modal.name),'Pangavolt');
+  assert.equal(await frame.evaluate(()=>modal.radiant),true);
   assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  const press=(target,position)=>options.hasTouch?target.tap({position}):target.click({position});
+  async function chooseStarterAction(label){
+   const point=await frame.waitForFunction(label=>{
+    if(scene!=='lab'||modal?.type!=='found')return;
+    const button=buttons.find(b=>b.label===label);
+    return button&&{x:button.x+button.w/2,y:button.y+button.h/2};
+   },label);
+   await press(world,await point.jsonValue());
+  }
+  phase='opening the regular scanner before Riven';
+  await chooseStarterAction('Scan another barcode');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#scannerSection #startButton').waitFor({state:'visible'});
+  assert.equal(await page.locator('#firstHuntSection').isVisible(),false);
+  assert.equal(await page.locator('#firstHuntCameraGuide').isVisible(),false);
+  await noOverflow(page,'Scanner before Riven');
+  phase='returning to the starter choices without scanning';
+  await press(page.locator('#storyReturn'));
+  await dialog.waitFor({state:'visible'});
+  await frame.waitForFunction(()=>modal?.type==='found');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.stage,modal.owned,modal.name,modal.radiant]),
+   ['lab',1,true,'Pangavolt',true]);
+  assert.deepEqual(await collection(page),starter);
+  assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  phase='following Lyra’s route to the arena';
+  await chooseStarterAction('Continue to Riven');
+  await frame.waitForFunction(()=>scene==='arena');
+  assert.deepEqual(await frame.evaluate(()=>[progress.stage,JSON.parse(chartHost.read()).stage]),[1,1]);
+  assert.deepEqual(await frame.evaluate(()=>[playerPartner(),chartHost.party().order.length,
+   new Set([player,follower,guideTile].map(keyFor)).size,walkable(guideTile.x,guideTile.y)]),['Radiant Pangavolt',1,3,true]);
+  assert.equal(await page.locator('#battleArena').isVisible(),false,'Travel must not start the fight');
+  assert.deepEqual(await collection(page),starter);
   phase='accepting First watch';
   const visitLookout=async target=>{
    await target.evaluate(()=>{closePanel();place('city',22,22,'left');go('residentA')});
@@ -207,6 +248,7 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   phase='walking to Riven';
   await frame.evaluate(()=>{closePanel();place('arena',7,10,'up');go('arena')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
+  assert.match(await frame.evaluate(()=>modal.lines[0]),/you and Radiant Pangavolt/);
   for(let i=0;i<2;i++)await world.press('e');
   phase='Riven battle';
   const battle=page.locator('#battleArena');
@@ -217,16 +259,22 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
    await battle.locator('#'+id).waitFor({state:'visible'});
   }
   assert.match(await page.locator('#battleLog').textContent(),/Riven.*Emberfang/);
-  assert.match(await page.locator('#attackButton').textContent(),/FIN SNAP/);
-  assert.match(await page.locator('#elementalButton').textContent(),/BUBBLE JET/);
-  const press=target=>options.hasTouch?target.tap():target.click();
+  assert.match(await page.locator('#playerBattleMonster').textContent(),/Pangavolt/i);
+  assert.match(await page.locator('#attackButton').textContent(),/QUARRY CLAW/);
+  assert.match(await page.locator('#elementalButton').textContent(),/ARC LASH/);
   // Take real turns in the same Arena used by Standard. Never bypass the
   // final attack, the creature animations or the normal item / XP save path.
   const result=page.locator('#battleResult');
+  // WebKit can resolve a tap before the corresponding click has been processed.
+  // Only select another move once the turn has actually advanced and unlocked.
+  let previousTurn=null;
   for(let i=0;i<25;i++){
-   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
-     !document.getElementById('attackButton').disabled,null,{timeout:45000});
+   await page.waitForFunction(previous=>document.getElementById('battleResult').style.display==='block'||
+     (document.getElementById('battleTurnText').textContent!==previous&&
+      document.getElementById('battleArena').getAttribute('aria-busy')!=='true'&&
+      !document.getElementById('attackButton').disabled),previousTurn,{timeout:45000});
    if(await result.isVisible())break;
+   previousTurn=await page.locator('#battleTurnText').textContent();
    const charged=page.locator('#elementalButton');
    await press(await charged.isEnabled()?charged:page.locator('#attackButton'));
   }
@@ -406,17 +454,20 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
    return page.frames().find(f=>f.url().includes('/chart/index.html'));
   };
   let frame=await world();
+  assert.deepEqual(await frame.evaluate(()=>[playerPartner(),!!guideTile,chartHost.party().order.length]),['your Tideclaw',true,2]);
   const click=name=>frame.locator('#townPanel').getByRole('button',{name,exact:true}).click();
   await frame.locator('#world').press('Escape');
   await frame.locator('[data-field=team]').click();
   await click('Lead');
-  assert.equal(await frame.evaluate(()=>towns.lead()),'Emberfang');
+  assert.deepEqual(await frame.evaluate(()=>[towns.lead(),playerPartner(),playerPartner(true),!!guideTile]),
+   ['Emberfang','Emberfang','your Tideclaw',true]);
   await click('Town');
   await frame.locator('#townPanel .request').first().click();
   await click('Accept request');
   await page.reload({waitUntil:'domcontentloaded'});
   frame=await world();
-  assert.equal(await frame.evaluate(()=>towns.lead()),'Emberfang');
+  assert.deepEqual(await frame.evaluate(()=>[towns.lead(),playerPartner(),playerPartner(true),!!guideTile]),
+   ['Emberfang','Emberfang','your Tideclaw',true]);
   assert.equal(await frame.evaluate(()=>progress.field.jobs[0].done),false);
   assert.equal(await frame.evaluate(()=>chartHost.party().roster.find(m=>m.name==='Emberfang').hp),0);
   await frame.locator('#world').press('Escape');
@@ -4565,7 +4616,10 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   await reload();assert.equal(await goal(),'keeperLight');
   // Combat, including a loss and retry, is covered by the arena suite.
   await run(()=>{openPanel('trainingBattle',{origin:true});endOriginBattle(true);while(modal?.type==='dialogue')advance()});
-  for(let i=0;i<3;i++)await tap('Knock   ·   '+i+' / 3');
+  for(let i=0;i<3;i++){
+   await tap('Knock   ·   '+i+' / 3');
+   await frame().waitForFunction(n=>progress.origin.knocks===n,i+1);
+  }
   await tap('Listen to Dr. Lyra');await run(()=>{while(modal?.type==='dialogue')advance()});
   await tap('Take the key');await run(()=>{while(modal?.type==='dialogue')advance()});
   assert.equal(await run(()=>modal.type),'originEnd');

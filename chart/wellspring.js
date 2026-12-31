@@ -1368,7 +1368,7 @@ function meetOrigin(o){
    }
    if(!lyra&&s.done)return springGuide('riven','Look on the lily terrace to the west. One flower over there never opens.');
    if(s.letters<5)return springGuide(who,'The red envelope has a picture of the last ferry. Follow the letter south. You can ride back from any landing.');
-   return springGuide(who,s.bridge?'The moonbridge reaches Source Hall. There’s a whole sky under the floor.':'Moving against a stone lets your partner keep walking. If you get separated, try that.')
+   return springGuide(who,s.bridge?'The moonbridge reaches Source Hall. There’s a whole sky under the floor.':'If you get separated, walk against a stone. You’ll stay put while Tideclaw keeps moving.')
   }
   case 'petal':
    if(s.found)return;
@@ -1432,8 +1432,8 @@ function firstKnock(){
  if(s.knocks)return play();
  talk('lyra',[
   'There’s the red thread from the letter, caught on that tiny claw. Look at the notch. It’s Tideclaw on the night of the flood.',
-  'The ferry is leaving. Your partner knows how to call it back, but the hatchling hasn’t learnt yet.',
-  'Your partner presses a claw against the glass. Put your hand beside it. We can still reach the boat.'
+  'The ferry’s leaving. The hatchling is watching you and '+playerPartner()+'. It hasn’t learnt the call yet.',
+  'My Tideclaw remembers. See that claw against the glass? Put your hand beside it. We can still reach the boat.'
  ],'Touch the water',play)
 }
 function tapSpring(){
@@ -1462,7 +1462,7 @@ function takeSkyKey(){
  if(s.done)return openPanel('originEnd');
  talk(sentHome()?'lyra':'riven',sentHome()?[
   'The harbour relays are pointing up. The same door is opening in the sky above Genesis.',
-  'I’ll warn the city. Take the sky key. This time you and Tideclaw are going through together.'
+  'I’ll warn the city. Take the sky key. This time all three of you can go through together.'
  ]:[
   'Every root in the Hollow is shaking. Something on the other side just knocked back. So loud I felt it in my teeth.',
   'The gate is above Genesis. Take the sky key. I’ll get everyone clear of the harbour.'
@@ -1615,7 +1615,7 @@ function gardenBoard(d,x,y,w,h,t){
   starDisc(g,a,b+sp*.289,sp*.31,sp*.099,'#0b1d3599');
   g.save();g.translate(a,b+sp*.34-Math.sin(f*Math.PI)*sp*.085);
   g.scale(z,z);g.imageSmoothingEnabled=false;
-  drawActor(g,i?'tideclaw':'hero',0,0,f===1?'down':dir||'down',f===1?0:1,t);g.restore();
+  drawActor(g,i?'labGuide':'hero',0,0,f===1?'down':dir||'down',f===1?0:1,t);g.restore();
   if(cell===goal){
    disk(a+sp*.265,b-sp*.28,sp*.18,hue,ink,1.2);text('✓',a+sp*.265,b-sp*.28,sp*.25,ink,'center',900)
   }
@@ -1729,7 +1729,8 @@ function petalCrossing(w,h,t){
   const x=(j-1)*41;starBurst(g,x,18+Math.cos(j)*18,3+2*Math.sin(t/193+j),cream)
  }
  g.save();g.scale(2,2);g.imageSmoothingEnabled=false;
- drawActor(g,'hero',-9,1,'down',0,t);drawActor(g,'tideclaw',10,4,'left',0,t);g.restore();
+ towns.drawLead(g,-21,4,'right',t);
+ drawActor(g,'hero',0,1,'down',0,t);drawActor(g,'labGuide',18,4,'left',0,t);g.restore();
  g.restore();springScatter(w,h,t,48)
 }
 function spanMovie(w,h,t){

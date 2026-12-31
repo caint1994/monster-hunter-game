@@ -34,11 +34,13 @@ const url = "https://wvzymlcvfnvntwvjknra.supabase.co";
 const key = "sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr";
 
 // Guest odds are verified without sending the barcode, camera data or account session.
-export async function requestGuestRoll(requestId) {
+export const requestGuestRoll = requestId => guestDraw("/rest/v1/rpc/scanborn_guest_roll", requestId);
+export const requestGuestFirstHunt = requestId => guestDraw("/rest/v1/rpc/scanborn_first_hunt_v2", requestId);
+async function guestDraw(path, requestId) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(url + "/rest/v1/rpc/scanborn_guest_roll", {
+    const response = await fetch(url + path, {
       method:"POST", credentials:"omit", referrerPolicy:"no-referrer", signal:controller.signal,
       headers:{apikey:key,"Content-Type":"application/json"},
       body:JSON.stringify({p_request:requestId})
@@ -598,6 +600,12 @@ export function cloudTransport(client, bindToken) {
     },
     async scannerEnergy(userId) {
       return readEnergy(await verify(userId));
+    },
+    async firstHunt(userId, requestId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_first_hunt_v2", {p_request:requestId});
+      if (error) throw error;
+      return data;
     },
     async registerDailyScan(userId, barcode, requestId) {
       const request = await verify(userId);

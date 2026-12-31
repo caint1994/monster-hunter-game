@@ -1516,7 +1516,7 @@ function stormMeet(o){
  switch(o.kind){
   case 'train':skyrail('wood');break;
   case 'juno':
-   if(!s.brief)talk('juno',['You caught the last train! Our lightning rods caught a signal from under the forest. Then the whole city went dark.','Thundoraptor has been holding the storm back alone. Help me restart the old power station.','Find Voltrix to the west or Thundermaw to the east. Record one call to summon them at the rods. Bring their cells to the station.'],hasThunder()?'Let’s charge the rods':'Study a Thunder signal',()=>{s.brief=true;remember();go(skyGoal().target)});
+   if(!s.brief)talk('juno',['You and '+playerPartner()+' caught the last train! Our rods picked up a signal under the forest. Then the whole city went dark.','Thundoraptor has been holding the storm back alone. Help me restart the old power station.','Find Voltrix to the west or Thundermaw to the east. Record one call to summon them at the rods. Bring their cells to the station.'],hasThunder()?'Let’s charge the rods':'Study a Thunder signal',()=>{s.brief=true;remember();go(skyGoal().target)});
    else if(!s.medal&&sparks.every(k=>progress.sightings.includes(k)))talk('juno',['You recorded both storm runners! You’ve earned this pin. I made it from a pair of old conductor tags.'],'Take the Conductor Pin',()=>{s.medal=true;remember();toast('Conductor Pin added to your guide.')});
    else if(s.reply)talk('juno',['I can see every house on the ridge again. The skyrail will take you home whenever you like.'],'Visit the skyrail',()=>go('train'));
    else guide(!hasThunder()?'Look along the lower streets. Find either Thunder monster and choose Match signal or Battle instead.':s.rods.length<2?'Use your recording to call for help at each rod. Visit the west and east towers.':'The old station is up the central stairs. Both turbines need a cell.');break;
@@ -1582,7 +1582,7 @@ function radioReply(who){
  if(!s.reply){s.reply=who;remember()}
  const lines=s.reply==='terra'?
   ['I felt the door shudder as soon as you sent that. The knocks have stopped.','The roots point to Frostlock Pass. Someone carved your scanner’s serial number into the ice.']:
-  ['That pattern matches the signal I heard when I gave you Tideclaw.','It’s coming from Frostlock Pass. Someone up there was calling for Tideclaw before we even met.'];
+  ['I heard that same pattern the day you met Tideclaw, my guide at the lab.','It’s coming from Frostlock Pass. Someone up there was calling for Tideclaw before we even met.'];
  talk(s.reply,lines,'See Stormspire',()=>openPanel('skyEnd',{started:now}))
 }
 // A board shared by the route and the city advances exactly one objective.
@@ -3019,10 +3019,10 @@ function snowMeet(o){
    if(!s.met){
     const lyra=progress.storm.reply==='lyra';
     talk('eira',[
-     lyra?'Dr. Lyra called. Something beneath our village keeps sending Tideclaw’s signal. Can you feel those three knocks?':'Terra sent me the number on your scanner. I found it on a door sealed under the glacier. Then the knocking began.',
+     lyra?'Dr. Lyra called. Something beneath our village is sending the signal of her lab guide, Tideclaw. Feel those three knocks?':'Terra sent me the number on your scanner. I found it on a door sealed under the glacier. Then the knocking began.',
      'Frosttitan buried the old crossing to stop the village from sinking. Now even our chimes have frozen solid.',
      progress.roads.aurora?.step===9?'Riven played me your recording. Listen closely. There’s a second voice under his.':'Riven heard his own voice on the rescue radio. The call was dated three days from now.',
-     'Ride the east lift to Icefall Basin. The listening post can separate the two voices. I’ll keep the line open.'
+     'Take '+playerPartner()+' down to Icefall Basin on the east lift. The listening post can separate the voices. I’ll stay on the line.'
     ],'Find the basin lift',()=>{s.met=true;remember();go(snowGoal().target)})
    }else if(frostlock.pending()){
     hint('Riven’s signal is coming from the listening post in Icefall Basin. Take the east lift.');
@@ -3080,10 +3080,10 @@ function readCapsule(){
  const who=progress.storm.reply;
  talk(who,who==='terra'?[
   'That’s your scanner’s number on the casing. And here it is again, etched into the first scanner ever made.',
-  'They’re a pair. Tideclaw’s call woke this one up. Those three knocks were its way of saying hello.',
+  'They’re a pair. Dr. Lyra’s Tideclaw woke this one with a call. Those three knocks were its way of saying hello.',
   'An old flight chart is tucked inside. Follow the wind to Skyreach. Look for a city above the clouds.'
  ]:[
-  'That’s the other half of my first scanner! We lost it in the glacier years ago. It recognised Tideclaw when you first met in my lab.',
+  'That’s the other half of my first scanner! We lost it in the glacier years ago. It recognised my Tideclaw’s call.',
   'It’s been knocking once for you, once for Tideclaw and once for me. That was our old lab signal.',
   'There’s a flight chart inside. The last expedition flew to Skyreach, a city above the clouds.'
  ],progress.ice.echo?.step===4?'Listen for Riven':'See the northern lights',()=>{

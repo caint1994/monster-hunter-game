@@ -1182,13 +1182,13 @@ function afterKrakenor(){
  if(!s.won)return;
  if(s.choice)return beginReturn();
  talk(sentHome()?'lyra':'riven',[
-  'The last chain falls away. Three knocks travel up through the floor. This time you feel them in your feet.',
-  'Tideclaw puts a paw on your hand. Together you tap once. The fourth knock.',
+  'The last chain falls away. You reach for '+playerPartner()+'. Three knocks travel up through the floor.',
+  'Lyra’s Tideclaw puts a paw on your hand. Together you tap once. The fourth knock.',
   'Krakenor uncurls one arm. A little brass bell drops into your palm. Veyr’s sister scratched four words inside.',
   '“Room for one more.”',
   sentHome()?'Lyra holds the scanner to the window. Every light in Genesis is still burning.':'Riven holds up his scarf. “Grandad, we got the last passenger aboard.”',
   progress.origin.flower?'Tideclaw unfolds the paper lily. Your name is beside its own, in the last crease.':'Tideclaw climbs onto your shoulder. For the first time since we left, the scanner is quiet.',
-  'The ferry is just below us. And Krakenor’s offering you a lift. How are you two getting home?'
+  'The ferry is just below us. And Krakenor’s offering you a lift. How are the three of you getting home?'
  ],'Open the bell',lastKnock.reward)
 }
 function chooseHomeward(choice){
@@ -1419,7 +1419,7 @@ function finalePanel(d){
   button(l,last,a*.34-4,bh,'Explore',closePanel,'subtle');button(l+a*.34+4,last,a*.66-4,bh,finaleGoal().title,()=>go(finaleGoal().target))
  }else if(choice){
   text('Two ways back to Genesis.',c,yy+7,16,gold,'center',800,a);
-  text('Tideclaw is coming with you.',c,yy+29,14,cream,'center',600,a);
+  text('Lyra’s Tideclaw is coming too.',c,yy+29,14,cream,'center',600,a);
   text(previewMode?'Try either ending in this preview.':'Your journey keeps this choice.',c,yy+53,13,aqua,'center',600,a);
   button(l,top,a,bh,'Fly with Krakenor',()=>chooseHomeward('sky'));
   button(l,last,a,bh,'Take the midnight ferry',()=>chooseHomeward('sea'),'sea')
@@ -1527,7 +1527,8 @@ function citadelScene(w,h,t,still){
   g.restore()
  }
  starDisc(g,0,15,55,13,'#362457',gold,4);starDisc(g,0,12,44,9,'#34789f',cream,2);
- g.scale(1.99,1.99);drawActor(g,'hero',-8,6,'up',0,t);drawActor(g,'tideclaw',10,7,'left',0,t);
+ g.scale(1.8,1.8);towns.drawLead(g,-20,7,'right',t);
+ drawActor(g,'hero',0,6,'up',0,t);drawActor(g,'labGuide',18,7,'left',0,t);
  g.restore()
 }
 function vaultScene(w,h,t){
@@ -1605,7 +1606,8 @@ function homewardScene(w,h,t,sea,still=false){
  g.save();g.translate(X,Y+bob*.47);g.scale(boatK,boatK);g.imageSmoothingEnabled=false;
  g.drawImage(ship,-155,-140);
  if(sea){
-  drawActor(g,'hero',-52,-68,'left',0,t);drawActor(g,'tideclaw',-69,-65,'right',0,t)
+  towns.drawLead(g,-30,-67,'left',t);
+  drawActor(g,'hero',-52,-68,'left',0,t);drawActor(g,'labGuide',-69,-65,'right',0,t)
  }
  for(let j=0;j<17;j++)starDisc(g,120-((j*17+t/24)%249),Math.sin(j*2)*3,10,2,'#fff8cac7');
  g.restore();
@@ -1618,7 +1620,8 @@ function homewardScene(w,h,t,sea,still=false){
  }
  drawImageFit('Krakenor',-116,-108,232,232);
  if(!sea&&!still){
-  g.scale(1.47,1.47);drawActor(g,'hero',-4,-25,'left',0,t);drawActor(g,'tideclaw',10,-28,'left',0,t)
+  g.scale(1.47,1.47);towns.drawLead(g,20,-27,'left',t);
+  drawActor(g,'hero',0,-25,'left',0,t);drawActor(g,'labGuide',-18,-29,'right',0,t)
  }
  g.restore()
 }
@@ -1702,9 +1705,10 @@ function festivalScene(w,h,t,titles){
  }
  g.save();g.translate(w/2,y+7*k);g.scale(k*1.83,k*1.83);g.imageSmoothingEnabled=false;
  const a=starEase(t/2300);
- for(let [name,x,dir] of [['lyra',-56,'right'],['riven',57,'left'],['hero',-10,'right'],['tideclaw',10,'left']]){
+ towns.drawLead(g,25,4,'left',t);
+ for(let [name,x,dir] of [['lyra',-56,'right'],['riven',57,'left'],['hero',0,'down'],['labGuide',-23,'right']]){
   const moving=Math.abs(x)>40&&a<1;
-  drawActor(g,name,x*(moving?1.89-.89*a:1),name==='tideclaw'?4:0,t<3450?dir:'down',moving?1+Math.floor(t/160)%2:0,t)
+  drawActor(g,name,x*(moving?1.89-.89*a:1),name==='labGuide'?4:0,t<3450?dir:'down',moving?1+Math.floor(t/160)%2:0,t)
  }
  g.restore();
  if(titles){

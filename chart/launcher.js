@@ -670,6 +670,11 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(){return active===frame?details?.():null},
       appearance(){return active===frame?appearance?.():null},
+      portrait(name,radiant){
+        if(active!==frame)return null;
+        const asset=window.ScanbornArtwork?.portrait(name,false,false,radiant===true);
+        return asset?'../'+asset.src:null;
+      },
       plan(id){
         if(active!==frame||typeof id!=='string')return null;
         if(!id.startsWith('train:'))return plan?.(id);
@@ -760,7 +765,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261229-roster72';
+    frame.src='chart/index.html?v=20261230-guide1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

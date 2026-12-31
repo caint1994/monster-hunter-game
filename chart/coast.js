@@ -770,22 +770,22 @@ function fieldGuide(){
  const roster=['Tideclaw',...shoal.map(o=>o.kind),...(expanded?fireSpecies:[]),...(progress.wood.arrived?leafKinds:[]),...(progress.storm.arrived?sparks:[]),...(progress.ice.arrived?frostKinds:[]),...(progress.wind.arrived?['Zephyris']:[]),...(progress.iron.arrived?metalKinds:[]),...(progress.fen.arrived?toxicKinds:[])];
  const {x,y,w,h,cx,b}=centered(cols>=2?655:414,progress.ice.arrived?838:progress.storm.arrived?780:progress.wood.arrived?710:expanded?580:485);
  text('Field guide',x+18,y+28,21,cream);closeButton(x+w-30,y+27);
- text('Use Team to choose who travels with you.',cx,y+57,14,aqua,'center',700,w-25);
+ text(previewMode?'Use Team to choose who travels with you.':'Travelling with '+playerPartner()+'  ·  Change in Team',cx,y+57,14,aqua,'center',700,w-25);
  const rh=(h-108)/Math.ceil(roster.length/cols),rw=(w-28-(cols-1)*8)/cols;
- const compact=rh<68;
+ const compact=rh<68,lead=towns.lead();
  roster.forEach((name,i)=>{
-  const picked=name===towns.lead(),known=picked||i===0||progress.sightings.includes(name),pyro=fireSpecies.includes(name),leaf=leafKinds.includes(name),sky=sparks.includes(name),cold=frostKinds.includes(name),wind=name==='Zephyris',metal=metalKinds.includes(name),toxic=toxicKinds.includes(name);
+  const picked=i!==0&&name===lead,known=picked||i===0||progress.sightings.includes(name),pyro=fireSpecies.includes(name),leaf=leafKinds.includes(name),sky=sparks.includes(name),cold=frostKinds.includes(name),wind=name==='Zephyris',metal=metalKinds.includes(name),toxic=toxicKinds.includes(name);
   const xx=x+14+(rw+8)*(i%cols),yy=y+74+rh*Math.floor(i/cols),sz=Math.min(rw<196?36:62,rh-9);
   box(xx,yy,rw,rh-5,11,picked?'#235561':ink,picked?aqua:border,1.4);
   if(known)drawImageFit(name,xx+4,yy+(rh-5-sz)*.5,sz,sz);
   else text('?',xx+4+sz/2,yy+rh*.46,22,dim,'center');
   text(name,xx+11+sz,yy+(rh<33?rh*.42:rh*.29),rw<196?12:compact?14:16,known?cream:dim,'left',700,rw-sz-(picked?35:18));
-  const detail=known?(picked?'Lead':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';
+  const detail=known?(picked?'Lead':i===0?'Lab guide':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';
   if(rh>=33)text(detail,xx+11+sz,yy+rh*.64,compact?12:14,dim,'left',600,rw-sz-24);
   if(picked)text('✓',xx+rw-19,yy+rh*.43,19,aqua,'center');
   hit(xx,yy,rw,rh-5,name,()=>{
-   if(picked)talk('lyra',['Your first team member follows you. Scan real barcodes to add more Scanborn.'],'Back to guide',()=>openPanel('guide'));
-   else if(i===0)talk('lyra',['Tideclaw helps us follow the signals. Your travelling partner is the first Scanborn in Team.'],'Back to guide',()=>openPanel('guide'));
+   if(i===0)talk('lyra',[!previewMode&&lead==='Tideclaw'?'I see you’ve brought '+playerPartner()+' along! Mine helps me track signals. Yours leads your team.':'Tideclaw is my guide at the lab. We follow the signals while you explore with '+playerPartner()+'.'],'Back to guide',()=>openPanel('guide'));
+   else if(picked)talk('lyra',['Your first team member follows you. Scan real barcodes to add more Scanborn.'],'Back to guide',()=>openPanel('guide'));
    else if(known)openPanel('bond',{kind:name,added:false});
    else if(region()===(toxic?'fen':metal?'iron':wind?'reach':cold?'pass':sky?'spire':leaf?'wood':pyro?'ember':'coast'))go(name);
    else if(toxic)talk('terra',[book[name].hint]);
@@ -881,7 +881,7 @@ function journal(){
  const steps=inFinale()?finaleLog():inOrigin()?originLog():inKiln()?kilnLog():inDeep()?deepLog():inStar()?starLog():inDusk()?duskLog():inFen()?fenLog():inIron()?ironLog():inWind()?windLog():inSnow()?snowLog():onMountain()?stormLog():forest?treeSteps():mountain?craterSteps():reef?reefLog():later?[
   [progress.sailed,'Cross the bay'],[coastalBonds()===3,'Wild marks  ·  '+coastalBonds()+'/3'],
   [progress.forged,'Collect the striker'],[progress.rang||progress.field?.brine?.lit.length===3,'Harbour chimes  ·  '+(progress.rang?3:progress.field?.brine?.lit.length||0)+'/3'],[progress.rang,'Ring the cove bell'],[progress.shell,'Angler’s keepsake']
- ]:[[progress.stage>=1,'Find Tideclaw at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.field?.cleared.includes(0),'Stop Cindercub at Sunwake Quay'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
+ ]:[[progress.stage>=1,'Meet Dr. Lyra at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.field?.cleared.includes(0),'Stop Cindercub at Sunwake Quay'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
  const rh=slim?38:45,yd=b-3*(rh+8)-11;
  if(!slim){
   const gap=Math.min(31,(yd-y-(card?161:yd-y>287?154:118))/(steps.length-1));

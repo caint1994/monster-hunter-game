@@ -45,6 +45,10 @@ function release(){pressed=[];holding=null;padDir=''}
 function pause(){release();clearRoute()}
 function openPanel(type,info={}){if(type==='title'&&previewMode)leavePreview();if(routeInterception(type,info))return;pause();modal={type,...info};until=0}
 function closePanel(){modal=null;pause()}
+// Resolve names when a conversation starts, after any scan or team change.
+function playerPartner(battle=false){
+ return typeof towns!=='undefined'&&towns.partnerLabel?towns.partnerLabel(battle):'your partner'
+}
 function talk(who,lines,action='Done',fn=closePanel){
  openPanel('dialogue',{who,lines,action,fn,i:0});sayLive(names[who]+'. '+lines[0])
 }
@@ -86,6 +90,7 @@ function beings(){
  if(flameMap(scene))return fall.people();
  if(reefRooms.includes(scene))return moonRooms.people(scene);
  if(thirdMap())return scene==='reef'?moon.people():shrinePeople;
+ if(scene==='lab'&&!progress.stage)return [{kind:'lyra',x:7,y:5},{kind:'labGuide',x:8,y:4}];
  if(!outsideMap())return [{kind:people[scene],x:7,y:5,skin:brine.hostSkin(scene)||tidal.hostSkin(scene)||quay.hostSkin(scene)||(scene==='lodge'?'neighbour':scene==='smithy'?'merchant':undefined)}];
  return scene==='city'?[...outside,...quay.walkers]:scene==='coast'?[...beachNPC,...tidal.walkers]:[...coveNPC,...brine.walkers]
 }
@@ -246,7 +251,8 @@ function moveFrame(dt){
  if(step){
   step.f+=dt/145;
   if(step.f<1)return;
-  follower={x:player.x,y:player.y,dir:player.dir};player={...step.to,dir:player.dir};step=null;
+  if(guideTile)guideTile=step.guideTo;
+  follower={x:player.x,y:player.y,dir:facing(follower,player)};player={...step.to,dir:player.dir};step=null;
   if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'&&
      (progress.roads.active!==0||!pier.outage()&&Math.abs(player.y-27)<=1&&!arrive)&&
      (progress.roads.active!==10||!mirrorShoals.tracing()&&Math.abs(player.y-roadY(10,player.x))<=1&&!arrive)&&
@@ -288,7 +294,10 @@ function moveFrame(dt){
  }else if(route.length){goal=route.shift();player.dir=facing(player,goal)}
  else{routeTarget=null;return}
  if(!walkable(goal.x,goal.y)){clearRoute();return}
- step={f:0,to:goal};hasMoved=true;walkCycle=1-walkCycle
+ step={f:0,to:goal};
+ // On a U-turn the Seeker and partner swap tiles. The guide waits clear.
+ if(guideTile)step.guideTo=same(goal,follower)?guideTile:{...follower,dir:facing(guideTile,follower)};
+ hasMoved=true;walkCycle=1-walkCycle
 }
 function useAction(){
  if(modal||step)return;
@@ -350,17 +359,17 @@ function interact(o,after=null){
    if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tideclaw.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'Come and look at the window. I’ve left those four little marks exactly where they were.'],'See the ending',()=>openPanel('finaleEnd'));
    if(progress.stage===0){
     const info=chartHost.details();
-    talk('lyra',['Welcome, Seeker. Tideclaw keeps tapping on the lab window. Every time it does, a relay in the bay flashes back.',
-     info?.starterClaimed?'You already have a collection. Open Team to choose who travels with you. Tideclaw will help us trace the signal.':'I’m giving you Tideclaw as your first partner. Scan my First Hunt barcode to add Tideclaw to your collection.',
-     'Something is tearing barcodes open. Escaped Scanborn are damaging the city. Defeat them to make them disappear. Only real barcode scans grow your collection.'],
-     info?.starterClaimed?'Continue':'Scan Lyra’s starter',acceptStarter);
+    talk('lyra',['Welcome, Seeker! See the gold scarf? That’s my Tideclaw. Every time it taps on this window, a relay in the bay flashes back.',
+     info?.starterClaimed?'You already have a collection. Open Team to choose who travels with you.':'Scan my First Hunt barcode to meet your first partner. Any species you can scan could answer. You might even find a Radiant!',
+     'My Tideclaw will travel with you to trace the signal. Your own partner will battle beside you. Scan real barcodes to find more!'],
+     info?.starterClaimed?'Continue':'Scan Lyra’s barcode',acceptStarter);
    }
-   else talk('lyra',[progress.stage===1?'Take your partner across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
+   else talk('lyra',[progress.stage===1?'Take '+playerPartner()+' across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
    break;
   case 'riven':
    if(progress.stage===0)talk('riven',['You need a partner first. Dr. Lyra is waiting in the glass-domed lab across the square.'],'Go to the lab',()=>go('lab'));
    else talk('riven',[
-    progress.stage===1?'Lyra sent you? Beat my Emberfang and I’ll tune your scanner to the city relays.':'Another practice round? Emberfang and I are ready.',
+    progress.stage===1?'Lyra sent you? Let’s see what you and '+playerPartner(true)+' can do. Beat me and I’ll tune your scanner to the city relays.':'Another practice round? I’m ready.',
     useHostArena()&&!previewMode?'Guard softens a hit and builds Signal. Check the cost on each move. Win to earn EXP for your partner.':'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
    ],'Start sparring',practiceWithRiven);
    break;
@@ -383,11 +392,22 @@ function completeLyraStarter(){
  if(previewMode||scene!=='lab'||progress.stage!==0||progress.lead!==null)return false;
  const info=chartHost.details();
  if(!info?.starterClaimed)return false;
+ // This legacy checkpoint records Lyra’s story guide. The host owns the
+ // actual First Hunt receipt, travelling companion and battle squad.
  progress.stage=1;progress.lead='Tideclaw';remember();
- follower={x:player.x,y:player.y+1,dir:'up'};
- openPanel('found',{owned:info.starterTideclaw===true});
- sayLive(info.starterTideclaw?'Tideclaw joined your collection and story.':'Your team is ready. Your existing collection is unchanged.');
+ resetFollowers();
+ const name=info.starterName||'',radiant=info.starterRadiant===true;
+ openPanel('found',{owned:!!name,name,radiant});
+ sayLive(name?'Your first partner is '+(radiant?'Radiant ':'')+name+'. Press 1 to scan another barcode or Enter to continue to Riven.':'Your team is ready. Your existing collection is unchanged.');
  return true
+}
+function scanAfterStarter(){
+ if(previewMode||scene!=='lab'||progress.stage!==1||modal?.type!=='found'||!modal.owned||chartHost.paused)return;
+ // Leave the card in place while the regular scanner is open. An item,
+ // a monster and a cancelled scan all return to the same story checkpoint.
+ const card=modal,info=chartHost.details();
+ card.scanUnavailable=!info?.starterClaimed||info.firstHunt||!chartHost.visit('scanner');
+ if(card.scanUnavailable)sayLive('Scanner unavailable. Try again or continue to Riven.')
 }
 function acceptStarter(){
  if(previewMode||scene!=='lab'||progress.stage!==0||progress.lead!==null)return;
@@ -477,7 +497,7 @@ function endTrainingBattle(won){
   if(progress.stage===2){
    const line=first?'You did it! Your scanner is tuned. Restore the three orange relays around Genesis City.':'Nice work! Follow the gold marker to the next relay.';
    talk('riven',first?[line,'Your team keeps the damage it takes. Visit the Healing Centre in town or open Team to use a potion.']: [line],'Find the next relay',()=>go(objective().target))
-  }else talk('riven',['Good round! Emberfang and I will be here whenever you want to train.'],'Finish practice')
+  }else talk('riven',['Good round! I’ll be here whenever you want to train.'],'Finish practice')
  }else toast('Talk to Riven when you’re ready to try again.')
  draw()
 }

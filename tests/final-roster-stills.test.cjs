@@ -44,3 +44,6 @@ for(const [name,required] of Object.entries(expected))test(name+' complete still
  if(['Pearlora','Aquavelle','Tidalume','Krakenor','Oaklord'].includes(name)){assert.equal(moves[12].self,true);assert.equal(moves[12].kind,'heal');}
  assert.ok(frames>1300);
 });
+
+// Check the lazy-loaded remakes as well as the original fallback sets in this suite.
+require('./roster-remakes.test.cjs');

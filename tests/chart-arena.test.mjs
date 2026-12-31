@@ -85,6 +85,33 @@ function world(){
   return {run,chartHost,settle,requests,writes,solve,back};
 }
 
+test('chapters 2–8 address the current travelling partner and keep Lyra’s Tideclaw in the signal story',()=>{
+  const {run,requests,writes}=world();
+  run(`let companion='Radiant Pangavolt';
+    const towns={partnerLabel:()=>companion};
+    progress=fresh();progress.stage=4;progress.lead='Tideclaw';
+    progress.rang=progress.shell=true;progress.storm.reply='lyra'`);
+  for(const [area,who,action] of [
+    ['cove','fisher','Sail to Moonwake Reef'],['reef','rivenReef','Start battle'],
+    ['ember','cinder','I’m ready'],['wood','terra','Follow the tracks'],
+    ['spire','juno','Study a Thunder signal'],['pass','eira','Find the basin lift'],
+    ['reach','sora','Find the letter']
+  ]){
+    const d=run(`closePanel();scene='${area}';interact({kind:'${who}',type:'person'});modal`);
+    assert.equal(d.who,who);
+    assert.equal(d.action,action);
+    assert.match(d.lines.join(' '),/Radiant Pangavolt/,area);
+    if(who==='eira')assert.match(d.lines[0],/lab guide.*Tideclaw/);
+    else assert.doesNotMatch(d.lines.join(' '),/Tideclaw/,area)
+  }
+  run(`closePanel();companion='Emberfang';scene='trail';progress.roads.active=4;
+    copper.meet(copper.people().find(o=>o.kind==='copperStation'))`);
+  assert.match(run('modal.lines[0]'),/Guard.*Emberfang/);
+  assert.doesNotMatch(run('modal.lines[0]'),/Fin Snap|Tideclaw/);
+  assert.equal(run('progress.lead'),'Tideclaw');
+  assert.equal(requests.length+writes.length,0);
+});
+
 test('all 90 rival battles use the advertised squads and open each road only on the final win',()=>{
   const {run,settle,solve}=world();
   run("scene='trail';world={post:{x:12,y:24}};progress.roads=newRoads()");
@@ -3633,4 +3660,33 @@ test('Ember Line restores earlier milestones, requires both signals for the pass
  const legacy=load({...base,roads:{active:-1,won:[0,1,2]},fire:{arrived:true,fall:{warned:true,brake:true}},field:{cleared:[0,1,2]}});
  assert.deepEqual(legacy.ember.won,[1,4]);
  assert.deepEqual(load({stage:0}).ember,{won:[],perfect:[],boards:{},targets:true})
+});
+
+test('Ironveil through Sky Vault name the current lead and keep Lyra’s Tideclaw as the guide',()=>{
+ const {run}=world();
+ run("let leadLabel='Radiant Emberfang';const towns={partnerLabel:battle=>battle?'Mossback':leadLabel}");
+ function dialogue(trigger,action,partner=run('leadLabel')){
+  run(trigger);
+  assert.equal(run('modal?.type'),'dialogue',trigger);
+  assert.equal(run('modal.action'),action);
+  const lines=run('modal.lines.join(" ")');
+  assert.ok(lines.includes(partner),lines);
+  return lines
+ }
+ dialogue("scene='foundry';reunion()",'Give Sora her wings');
+ dialogue("scene='fen';progress.fen=newFen();fenMeet({kind:'fenTerra'})",'Follow the trail');
+ dialogue("scene='beacon';openPanel('trainingBattle',{dusk:true});endBeaconBattle(true)",'Guide the ferry');
+ dialogue("scene='orrery';progress.star.won=true;startEcho();hearLyra()",'Answer Lyra');
+ dialogue("scene='archive';progress.deep.seals=['west','east'];meetDeep({kind:'abyss'})",'Face Abyssalord','Mossback');
+ run(`scene='emberdeep';Object.assign(progress.kiln,{met:true,supply:['east','west'],cooled:['east','west'],tuning:['east','west']});
+      meetKiln({kind:'firstBell'})`);
+ assert.match(run('modal.lines.join(" ")'),/Lyra’s Tideclaw/);
+ dialogue('modal.fn();wakeKiln()','Enter the Crucible');
+ run("scene='sourcehall';progress.origin.won=true;leadLabel='your Radiant Tideclaw'");
+ assert.match(dialogue('firstKnock()','Touch the water'),/My Tideclaw/);
+ for(const call of ['home','below']){
+  run(`scene='skyvault';progress.finale.won=true;progress.kiln.call='${call}';progress.origin.flower=${call==='home'}`);
+  assert.match(dialogue('afterKrakenor()','Open the bell'),/Lyra’s Tideclaw/);
+  assert.equal(run('modal.who'),call==='home'?'lyra':'riven')
+ }
 });
