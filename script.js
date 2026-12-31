@@ -7487,6 +7487,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         plan:(id,roadWins)=>storyOpponentPlan(id,roadWins),
         // Read the saved look, including legacy profiles, without sharing the profile or editor draft.
         appearance:()=>window.ScanbornSeekerAvatar?.fromProfile(expansion.profile),
+        saveLook(name,choices){
+          const profile=expansion.profile||{},api=window.ScanbornSeekerAvatar;
+          if(!api?.updateProfile||(profile.avatarV4&&profile.avatarV4.version!==1))return false;
+          const next=api.updateProfile({...profile,...(name?{name}:{}),welcomeDismissed:true},choices);
+          if(!saveExpansion({...expansion,profile:next}))return false;
+          refreshSeekerIdentityCards();
+          return true;
+        },
         details(){
           const partner=collection.find(isFirstHuntPartner);
           return {
@@ -14595,7 +14603,25 @@ function writeStoryState(state){
 function storyHealth(state,monster,max){
   return Math.min(max,state.hp.get(monster.barcode)??max);
 }
+// Rest stops sell the same supplies and use the same balance as the Market.
+// No new reward type, save key or alternate price is accepted from the map.
+function cafeSupplies(action,input){
+  const labels={potion:'Healing Potion',battery:'Signal Battery',shield:'Shield Capsule'};
+  const writable=economyWritable&&inventoryWritable&&!missionState.seekerPendingRank;
+  if(action==='cafeStock')return {coins:hunterCoins,writable,
+    items:Object.keys(labels).map(id=>({id,label:labels[id],desc:itemCatalog[id].description,price:shopPrices[id],owned:inventory[id]}))};
+  if(action!=='cafeBuy'||typeof input!=='string'||!Object.hasOwn(labels,input)||!writable||
+    !Number.isSafeInteger(inventory[input])||inventory[input]<0||inventory[input]>=9999||hunterCoins<shopPrices[input])return null;
+  const error=trainingPurchase(shopPrices[input],()=>{
+    const next={...inventory,[input]:inventory[input]+1};
+    try{gameStorage.setItem(inventoryKey,JSON.stringify(next))}catch{return false}
+    inventory[input]=next[input];return true
+  });
+  return {ok:!error,message:error||labels[input]+' added to your bag.'}
+}
+
 function storyParty(action="view",input){
+  if(action==="cafeStock"||action==="cafeBuy")return cafeSupplies(action,input);
   try{
     const state=storyState();
     const {roster,hp}=state;

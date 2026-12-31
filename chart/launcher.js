@@ -1,10 +1,43 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,appearance,battle,party,plan,coveSound,moonReward,pearlReward,stoneStatus}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,appearance,saveLook,battle,party,plan,coveSound,moonReward,pearlReward,stoneStatus}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
   const max=beta?3:16;
+  // The game keeps one story per account. Only the view preference belongs
+  // to this browser. A failed 3D load can fall back without replacing a save.
+  const viewKey='scanborn.story.view';
+  let prefer3D=!!(!beta);
+  try{if(!beta)prefer3D=window.localStorage.getItem(viewKey)!=='classic'}catch{}
+  // Classic doesn't draw the five rest stops. Preserve their receipts across
+  // ordinary Classic saves. An explicit restart discards all previous tasks.
+  function keepRestStops(previous,value){
+    if(!previous)return value;
+    try{
+      const old=JSON.parse(previous),next=JSON.parse(value);
+      if(old?.stage!==4||next?.stage!==4)return value;
+      let changed=false;
+      for(const key of ['beachCafe','wickHouse','skyLodge']){
+        if(old[key]&&typeof old[key]==='object'&&!Array.isArray(old[key])){
+          next[key]=old[key];changed=true
+        }
+      }
+      if(next.origin?.bridge&&old.origin?.mail){
+        next.origin.mail=old.origin.mail;changed=true
+      }
+      if(next.finale?.open&&Array.isArray(old.finale?.lights)){
+        const f=next.finale;
+        f.lights=[2,18,23].filter(n=>f.tokens?.includes(n)&&old.finale.lights.includes(n));
+        if(Number.isInteger(old.finale.used)&&f.lights.length){
+          f.used=Math.max(f.used||0,Math.min(old.finale.used,f.tokens.length+f.lights.length))
+        }
+        changed=true
+      }
+      return changed?JSON.stringify(next):value
+    }catch{return value}
+  }
+
   const back=byId('storyReturn');
   let active=null,sessionOnly=false,slot=null,timer,parked=false,ready=false,resumeWorld,storyLocation;
   // Rooms inherit their entrance region. All 15 roads share the 'trail' scene,
@@ -160,7 +193,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     if(active){showWorld();return}
     refresh();
     const frame=document.createElement('iframe');
-    frame.title='Scanborn • The Lost Chart';
+    const world3D=prefer3D;
+    frame.title=world3D?'Scanborn • The Lost Chart 3D':'Scanborn • The Lost Chart';
     frame.allow='camera \'none\'; microphone \'none\'; geolocation \'none\'';
     frame.referrerPolicy='no-referrer';
     const readyText=sessionOnly?'Session only':'Saved on this device';
@@ -169,6 +203,9 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function failed(){
       if(active!==frame)return;
       clearTimeout(timer);
+      if(world3D&&!ready&&!parked&&!sessionOnly){
+        prefer3D=false;close();start();return
+      }
       loading.hidden=false;
       loading.textContent='The adventure could not load. Return to Scanborn and try again.';
     }
@@ -651,7 +688,15 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       return false;
     }
     const bridge=Object.freeze({
-      beta,storyFirst:true,
+      beta,storyFirst:true,world3D,
+      switchView(){
+        if(beta||active!==frame||!ready||parked||decision||sessionOnly||!canPlay())return false;
+        try{if(read()!==slot)return false}catch{return false}
+        prefer3D=!world3D;
+        try{window.localStorage.setItem(viewKey,prefer3D?'3d':'classic')}catch{}
+        close();start();
+        return true
+      },
       unlockMusic(){if(active===frame&&ready&&!parked)window.ScanbornMusic?.unlock?.()},
       musicLocation(area,road){
         if(active!==frame)return;
@@ -670,6 +715,29 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(){return active===frame?details?.():null},
       appearance(){return active===frame?appearance?.():null},
+      cry(name,radiant=false){
+        if(active!==frame||!ready||parked||decision||typeof name!=='string'||typeof radiant!=='boolean')return;
+        const species=n=>n==='Luminox'?'Luminala':n;
+        const owned=party?.('view')?.roster?.some(m=>species(m.name)===species(name)&&(m.radiant===true)===radiant);
+        if(owned)window.ScanbornCries?.dex?.({name:species(name),radiant});
+      },
+      // Only the active world can submit a Seeker name and a complete V4 look.
+      // The parent owns profile metadata, inventory and the current account.
+      saveLook(profile){
+        if(active!==frame||!ready||parked||decision||sessionOnly||!saveLook)return false;
+        try{
+          if(read()!==slot||!canPlay())return false;
+          const avatar=profile?.avatarV4,raw=avatar?.choices,api=window.ScanbornSeekerAvatar;
+          if(avatar?.version!==1||avatar.enabled!==true||!api?.normalize||
+             !raw||typeof raw!=='object'||Array.isArray(raw))return false;
+          const choices=api.normalize(raw),keys=Object.keys(choices);
+          if(Object.keys(raw).length!==keys.length||!keys.every(k=>Object.hasOwn(raw,k)&&raw[k]===choices[k]))return false;
+          if(profile.name!=null&&typeof profile.name!=='string')return false;
+          const name=profile.name?.trim()||null;
+          if(name&&(name.length>24||/[\x00-\x1f\x7f]/.test(name)))return false;
+          return saveLook(name,choices)===true;
+        }catch{return false}
+      },
       portrait(name,radiant){
         if(active!==frame)return null;
         const asset=window.ScanbornArtwork?.portrait(name,false,false,radiant===true);
@@ -740,6 +808,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       },
       read(){if(active!==frame)throw Error('Closed');return slot},
       write(value){
+        if(active===frame&&!world3D&&!beta&&typeof value==='string'&&value.length<=65536)value=keepRestStops(slot,value);
         if(active!==frame||typeof value!=='string'||value.length>65536)throw Error('Invalid checkpoint');
         if(!sessionOnly){
           try{
@@ -765,7 +834,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261230-guide1';
+    frame.src='chart/index.html?v=20261231-world3d1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

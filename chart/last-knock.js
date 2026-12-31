@@ -41,7 +41,7 @@ const lastKnock=(()=>{
  });
  const won=o=>state().rivals.includes(o.n),found=o=>state().tokens.includes(o.n);
  const known=o=>won(o.guide)||found(o);
- const kits=()=>state().tokens.length-state().used;
+ const kits=()=>state().tokens.length+(state().lights?.length||0)-state().used;
  const lit=o=>state().echoes>o.n;
  const current=o=>state().met&&o.n===state().echoes&&(o.n<3||state().open);
  const book=(tab=0,data={})=>openPanel('map',{tab,...data});
@@ -58,7 +58,9 @@ const lastKnock=(()=>{
   const valid=(list,n)=>Array.isArray(list)&&list.includes(n);
   s.rivals=rivals.filter(o=>(o.n<8||s.open)&&valid(v.rivals,o.n)).map(o=>o.n);
   s.tokens=tokens.filter(o=>(o.n<16||s.open)&&valid(v.tokens,o.n)).map(o=>o.n);
-  if(Number.isInteger(v.used))s.used=Math.min(s.tokens.length,Math.max(0,v.used))
+  // A lantern kit earned in 3D must stay spent in both views.
+  if(s.open&&Array.isArray(v.lights))s.lights=[2,18,23].filter(n=>s.tokens.includes(n)&&valid(v.lights,n));
+  if(Number.isInteger(v.used))s.used=Math.min(s.tokens.length+(s.lights?.length||0),Math.max(0,v.used))
  }
  const goal=()=>{const o=sites[state().echoes];return {target:o.kind,title:o.title}};
  function puzzle(o,replay=false){

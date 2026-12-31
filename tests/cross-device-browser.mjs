@@ -62,7 +62,12 @@ const scannerMock = `window.Html5QrcodeSupportedFormats={EAN_13:0,EAN_8:1,UPC_A:
 const cloudMock = `let session=null;
  const auth={onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},async getSession(){return {data:{session}}},async getUser(){return {data:{user:null}}},async resetPasswordForEmail(){return {error:null}}};
  export function connectCloud(){return {client:{auth},transport:{}}};`;
-async function isolate(context) {
+async function isolate(context,view='classic') {
+ // Existing district cases exercise the Classic HUD and its original crossings.
+ // 3D and switching tests below use the same guest account and network fixtures.
+ if(view==='classic')await context.addInitScript(()=>{
+  if(window===window.top&&localStorage.getItem('scanborn.story.view')===null)localStorage.setItem('scanborn.story.view','classic');
+ });
  await context.route('**/*',route=>{
   const url=route.request().url();
   if(url.endsWith('/rest/v1/rpc/scanborn_first_hunt_v2'))return route.fulfill({json:{starterId:null,familyId:'water',name:'Tideclaw',radiant:false}});
@@ -142,11 +147,11 @@ test(engineName+' / new guest enters the story, opens the real Bag and returns t
  } finally {await context.close();}
 });
 
-test(engineName+' / Lyra First Hunt and Riven victory return to the same world',{timeout:240000},async()=>{
+for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hunt and Riven victory return to the same world',{timeout:240000},async()=>{
  const [,options]=profiles.find(([,profile])=>profile.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:engineName==='webkit'?'no-preference':'reduce'});
  try {
-  await isolate(context);
+  await isolate(context,view);
   await context.addInitScript(()=>{
    const report=(type,event)=>console.debug('SCANBORN_TUTORIAL_DIAGNOSTIC '+JSON.stringify({
     type,path:location.pathname,message:event.message||event.reason?.message||'',name:event.error?.name||event.reason?.name||'',
@@ -166,6 +171,7 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
   const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
   assert.ok(frame);
+  assert.equal(await frame.evaluate(()=>chartHost.world3D),view==='3d');
   const world=frame.locator('#world');
   const original=await world.elementHandle();
   // Start inside the lab. Follow the real route to Riven from Lyra's card.
@@ -4812,3 +4818,52 @@ for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault
  }finally{await context.close()}
 });
 assert.ok(loads[index - 1] > 0, 'Empty device shard');
+
+
+for(const [label,options] of profiles)test(engineName+' / '+label+': 3D, Classic and back keep the guest and position',{timeout:120000},async()=>{
+ const context=await browser.newContext(options);
+ try{
+  await isolate(context,'3d');
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function ready(three){
+   const title='Scanborn • The Lost Chart'+(three?' 3D':'');
+   const iframe=page.locator('#lostChartDialog.story-ready iframe[title="'+title+'"]');
+   await iframe.waitFor({state:'visible'});
+   const f=await (await iframe.elementHandle()).contentFrame();
+   assert.equal(await f.evaluate(()=>chartHost.world3D),three);
+   assert.equal(await f.locator('#genCity').isVisible(),three);
+   if(three){
+    assert.equal(await f.evaluate(()=>City3.active()),true);
+    assert.equal(await f.evaluate(()=>typeof window.storyTest),'undefined');
+   }
+   return f;
+  }
+  const pos=f=>f.evaluate(()=>[scene,player.x,player.y,progress.stage]);
+  const choose=async(f,key)=>{
+   await f.locator('#world').press('Escape');
+   const entry=f.locator('#fieldList [data-field="'+key+'"]');
+   await entry.waitFor({state:'visible'});
+   if(options.hasTouch)await entry.tap();else await entry.click();
+  };
+  const first=await ready(true);
+  const start=await pos(first);
+  assert.equal(start[0],'city');
+  assert.equal(start[3],0);
+  await choose(first,'bag');
+  await page.locator('#inventorySection').waitFor({state:'visible'});
+  await page.locator('#storyReturn').click();
+  const returned=await ready(true);
+  assert.equal(returned,first);
+  assert.deepEqual(await pos(returned),start);
+  await choose(returned,'worldView');
+  const classic=await ready(false);
+  assert.deepEqual(await pos(classic),start);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await choose(await ready(false),'worldView');
+  assert.deepEqual(await pos(await ready(true)),start);
+  assert.deepEqual(await collection(page),[]);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});
