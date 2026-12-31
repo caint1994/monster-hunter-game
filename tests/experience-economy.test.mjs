@@ -165,6 +165,7 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   const ctx=vm.createContext({currentBattle:battle,rarityXP:{},gearFor:()=>0,geneBonus:()=>0,
     applyMonsterXP:(m,amount)=>{m.xp+=amount;return amount;},saveCollection:()=>{saves++;return canSave;},finishMonsterXP:()=>finished++});
   vm.runInContext(extract("getXPRequired","// V112: species base stats"),ctx);
+  vm.runInContext(extract("earlyStoryBattleXP","function battleEXPReason"),ctx);
   ctx.tokenBoost=null;
   ctx.performance={now:()=>100};
   vm.runInContext(extract("shopBattleMultiplier","let secureWild ="),ctx);
@@ -186,6 +187,17 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   assert.deepEqual([a.xp,b.xp,c.xp],[300,150,150]);
   assert.equal(finished,6);assert.equal(saves,4);
   assert.deepEqual(Array.from(battle.rewardXP.entries,e=>[e.base,e.booster,e.amount]),[[100,100,200],[50,50,100],[50,50,100]]);
+  // A failed save must not carry the rarity bonus into the next attempt.
+  ctx.rarityXP.Legendary=200;
+  c.rarity="Legendary";
+  battle.arenaEncounter={id:"duel:oak",district:4};
+  canSave=false;commit();
+  assert.deepEqual([a.xp,b.xp,c.xp],[300,150,150]);
+  assert.equal(battle.rewardXP.saved,false);
+  assert.equal(battle.xpLedger.get(c),50);
+  canSave=true;commit();
+  assert.deepEqual([a.xp,b.xp,c.xp],[500,250,336]);
+  assert.deepEqual(Array.from(battle.rewardXP.entries,e=>[e.base,e.booster,e.amount]),[[100,100,200],[50,50,100],[93,93,186]]);
   // The ledger is created per encounter and the KO branch reaches its save
   // loop only after the final enemy is defeated; no defeat reward path exists.
   assert.match(source,/if \(currentBattle\.enemyHP <= 0\) \{\s*const recipient=currentBattle\.player;\s*recordSquadBattleXP/);

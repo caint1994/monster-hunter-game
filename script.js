@@ -11992,6 +11992,48 @@ function updateMoonTide(b){
     }
   }
 }
+// Story guardians only. Hit bounds use the active partner's max HP.
+// The soft limit uses scaled guardian HP. Openings use the authored HP
+// so that increasing a guardian's endurance does not buff its counters too.
+const storyGuardianProfiles={
+  "duel:sovereign": {hp:1.09, power:0.96, opening:1, minHit:0.24, maxHit:0.48, softLimit:0.09, pairPressure:0.685, guardBonus:0.06, excess:0.08},
+  "duel:tyrant":    {hp:0.92, power:0.86, opening:1, minHit:0.2, maxHit:0.44, softLimit:0.065, pairPressure:0.77, guardBonus:0.08, excess:0.05},
+  "duel:oak":       {hp:1.27, power:1.03, opening:1, minHit:0.18, maxHit:0.41, softLimit:0.05, pairPressure:0.82, guardBonus:0.1, excess:0.1},
+  "duel:raptor":    {hp:1.2, power:1.72, opening:1, minHit:0.24, maxHit:0.46, softLimit:0.12, pairPressure:0.69},
+  "duel:titan":     {hp:1.06, power:1.59, opening:1.46, minHit:0.12, maxHit:0.44, softLimit:0.03, pairPressure:0.76},
+  "duel:tempest":   {hp:1.54, power:1.38, opening:1.25, minHit:0.28, maxHit:0.46, softLimit:0.06, pairPressure:0.72},
+  "duel:archon":    {hp:1.79, power:1.47, opening:0.99, minHit:0.28, maxHit:0.4, softLimit:0.05, pairPressure:0.76, pairLimit:0.04},
+  "duel:scorpionyx":{hp:1.75, power:4.05, opening:1.61, minHit:0.23, maxHit:0.46, softLimit:0.04, pairPressure:0.74},
+  "dusk":           {hp:1.95, power:1.84, opening:1.4, minHit:0.3, maxHit:0.46, softLimit:0.05, pairPressure:0.63},
+  "star":           {hp:1.82, power:1.57, opening:0.95, minHit:0.33, maxHit:0.44, softLimit:0.06, pairPressure:0.66},
+  "deep":           {hp:1.75, power:1.4, opening:1.3, minHit:0.25, maxHit:0.38, softLimit:0.06, pairPressure:0.74},
+  "kiln":           {hp:1.61, power:1.3, opening:1.04, minHit:0.18, maxHit:0.44, softLimit:0.03, pairPressure:0.75},
+  "origin":         {hp:1.56, power:1.98, opening:0.71, minHit:0.28, maxHit:0.43, softLimit:0.03, pairPressure:0.76},
+  "finale":         {hp:1.75, power:2.5, opening:0.9, minHit:0.36, maxHit:0.47, softLimit:0.1, pairPressure:0.7, pairLimit:0.03, pairMinHit:0.42}
+};
+
+function configureStoryGuardian(b){
+  const size=b.squad.length;
+  if(size!==2&&size!==3)return;
+  const profile=storyGuardianProfiles[b.arenaEncounter.id];
+  if(!profile)return;
+  const pair=size===2;
+  const originalHP=b.enemyMaxHP;
+  b.enemyHP=b.enemyMaxHP=Math.ceil(originalHP*profile.hp);
+  if(pair)b.arenaEncounter.pressure=profile.pairPressure;
+  b.guardianCurve={
+    openingHP:originalHP*profile.opening,
+    power:profile.power,
+    minHit:pair?(profile.pairMinHit??profile.minHit):profile.minHit,
+    maxHit:profile.maxHit,
+    hitLimit:Math.ceil(b.enemyMaxHP*(pair?(profile.pairLimit??profile.softLimit):profile.softLimit)),
+    excess:profile.excess??.20,
+    guardBonus:Math.ceil(b.enemyMaxHP*(profile.guardBonus??0)),
+    counterReady:false,
+    ordinaryHits:0
+  };
+}
+
 function clearMoonArena(){
   delete battleArena.dataset.moonPhase;
   delete battleArena.dataset.moonWave;
@@ -12154,7 +12196,7 @@ function forecastTempest(b){
     storm.state="tailwind";
     storm.gusts=0;
   }
-  storm.bonus=storm.state==="eye"?Math.ceil(b.enemyMaxHP*.08*storm.gusts):0;
+  storm.bonus=storm.state==="eye"?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*.08*storm.gusts):0;
   battleArena.dataset.tempestPhase=String(storm.phase);
   battleArena.dataset.tempestState=storm.state;
   const strip=document.getElementById("tempestBattlePulse");
@@ -12187,7 +12229,7 @@ function forecastArchon(b){
   if(a.state==="dominion")a.state="lift";
   else if(a.state==="brace"||a.phase===3)a.state="dominion";
   else a.state="brace";
-  a.bonus=a.state==="lift"?Math.ceil(b.enemyMaxHP*a.cables/20):0;
+  a.bonus=a.state==="lift"?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*a.cables/20):0;
   battleArena.dataset.archonPhase=String(a.phase);
   battleArena.dataset.archonState=a.state;
   const strip=document.getElementById("archonBattlePulse");
@@ -12297,7 +12339,7 @@ function forecastPort(b){
   if(p.state==="dive")p.state=p.caught?"stagger":p.phase===2?"dive":"swell";
   else p.state=p.state==="swell"?"dive":"swell";
   p.caught=false;
-  p.bonus=p.state==="stagger"?Math.ceil(b.enemyMaxHP*.14):0;
+  p.bonus=p.state==="stagger"?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*.14):0;
   battleArena.dataset.portPhase=String(p.phase);
   battleArena.dataset.portState=p.state;
   const strip=document.getElementById("portBattlePulse");
@@ -12333,7 +12375,7 @@ function forecastPrism(b){
     p.state="orbit";
   }else p.state="ray";
   p.reflected=false;
-  p.bonus=p.state==="open"?Math.ceil(b.enemyMaxHP*.18):0;
+  p.bonus=p.state==="open"?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*.18):0;
   battleArena.dataset.prismState=p.state;
   battleArena.dataset.prismLit=String(p.lit);
   const strip=document.getElementById("prismBattlePulse");
@@ -12364,7 +12406,7 @@ function forecastKnock(b){
     bossVisual("Trench Armour opens");
   }
   q.count=q.opening?0:q.count%4+1;
-  q.bonus=q.opening?Math.ceil(b.enemyMaxHP*.19):0;
+  q.bonus=q.opening?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*.19):0;
   battleArena.dataset.quietState=q.opening?"open":q.count===4?"fourth":"count";
   battleArena.dataset.quietCount=String(q.count);
   const strip=document.getElementById("quietBattlePulse");
@@ -12392,7 +12434,7 @@ function forecastCaldera(b){
   if(k.counter)bossVisual(k.counter===2?"Caldera Wall quenched":"Caldera Wall cracked");
   k.counter=0;
   k.beat=k.opening?0:k.beat%3+1;
-  k.bonus=k.opening?Math.ceil(b.enemyMaxHP*.20):0;
+  k.bonus=k.opening?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*.20):0;
   const raining=activeWeather(b)===weatherRules.rain;
   const rainReady=canPlayField(b,"player","weather","rain");
   battleArena.dataset.bellState=k.opening?"open":k.beat===3?"wall":"heat";
@@ -12426,7 +12468,7 @@ function forecastSolar(b){
     s.state="wake";
   }else if((s.state==="echo"&&s.broken)||(s.state==="wake"&&s.guarded)){
     s.state="open";
-    s.bonus=Math.ceil(b.enemyMaxHP*(s.phase===1 ? .13 : s.broken ? .20 : .10));
+    s.bonus=Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*(s.phase===1 ? .13 : s.broken ? .20 : .10));
     bossVisual("Mirror open");
   }else{
     // Finish an announced sequence before switching to the shorter
@@ -12469,8 +12511,20 @@ function forecastVault(b){
   v.beat=v.chains?(b.turn-1)%4+1:0;
   v.state=v.released?"open":!v.chains?"free":v.beat===4?"undertow":v.beat===3?"warning":"knock";
   v.released=false;
-  v.bonus=v.state==="open"?Math.ceil(b.enemyMaxHP*(v.chains ? .22 : .30)):
-    v.state==="free"?Math.ceil(b.enemyMaxHP*.12):0;
+  v.bonus=v.state==="open"?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*(v.chains ? .22 : .30)):
+    v.state==="free"?Math.ceil((b.guardianCurve?.openingHP??b.enemyMaxHP)*.12):0;
+  if(b.guardianCurve){
+    // An opening follows a successful fourth-beat Guard. Only a trio
+    // that released the first chain on time can recover on turn 12.
+    if(v.state==="open"&&v.turn===5&&v.chains===1)v.firstOnTime=true;
+    if(v.state==="open"&&!v.chains){
+      const onTime=.23*b.enemyMaxHP;
+      const recovered=b.squad.length===3&&v.firstOnTime&&v.turn===13;
+      const late=(recovered ? .33 : .23)*b.enemyHP;
+      v.bonus+=Math.ceil(v.turn===9?onTime:Math.min(onTime,late));
+    }
+    if(v.state==="free")v.bonus+=Math.ceil(.03*b.enemyMaxHP);
+  }
   battleArena.dataset.vaultState=v.state;
   battleArena.dataset.vaultChains=String(v.chains);
   const strip=document.getElementById("vaultBattlePulse");
@@ -12939,6 +12993,16 @@ function recordSquadBattleXP(battle,recipient,boss=false){
     const amount=Math.max(1,Math.round(battleExperience(battle.enemy,monster,battle,boss)*rate));
     battle.xpLedger.set(monster,(battle.xpLedger.get(monster)||0)+amount);
   }
+}
+// After Riven through Chapter 5, offset 85% of the extra EXP cost at
+// the member's current level. Round once per victory, before gear and boosts.
+function earlyStoryBattleXP(encounter,monster,earned){
+  const district=encounter?.district;
+  if(!Number.isInteger(district)||district<0||district>4||encounter.id==="riven"||encounter.training||
+     !["Uncommon","Rare","Epic","Legendary"].includes(monster.rarity))return earned;
+  const common=getXPRequired({level:monster.level,rarity:"Common"});
+  const surcharge=getXPRequired(monster)-common;
+  return Math.ceil(earned*(100*common+85*surcharge)/(100*common));
 }
 function battleEXPReason(battle){
   if(battle.arenaEncounter?.training)return battle.arenaEncounter.rare?"Rare wild training bonus":"Wild training";
@@ -14303,17 +14367,33 @@ function enemyAttack(previousAction = "") {
     currentBattle.playerSignal=Math.max(0,currentBattle.playerSignal-35);
     action=jamSpecial(player)+" "+action;
   }
-  // Leave room for a lone Fire-weak partner to answer the third beat
-  // four or five times. The Wall itself keeps its full damage cap.
-  if(caldera&&!wall)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
-  if(vault&&!undertow)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*(vault.chains===2 ? .11 : .15)));
-  if(solar&&!echo&&!wake)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
-  // Modest rival pressure makes battles threatening, but a single action
-  // still cannot take more than about a third of max player HP.
-  damage = Math.min(
-    Math.ceil(currentBattle.playerMaxHP * 0.34),
-    Math.max(1, Math.round(damage * 1.10))
-  );
+  const curve=currentBattle.guardianCurve;
+  if(curve){
+    const signature=wave||dive||dominion||sting||tempest?.state==="dive"||ice?.whiteout||
+      heat?.surge||roots?.bind||cyclone||fourth||ray||wall||echo||wake||undertow;
+    // Count resolved ordinary attacks only. Warnings and redraws do not
+    // consume the heavy strike, which comes more frequently below half HP.
+    const interval=currentBattle.enemyHP*2<=currentBattle.enemyMaxHP?2:3;
+    if(!signature&&++curve.ordinaryHits>=interval){
+      damage*=1.35;
+      curve.ordinaryHits=0;
+      action="Heavy strike! "+action;
+    }
+    damage=Math.min(Math.ceil(currentBattle.playerMaxHP*curve.maxHit),
+      Math.max(1,Math.round(1.10*curve.power*damage),Math.ceil(currentBattle.playerMaxHP*curve.minHit)));
+  }else{
+    // Leave room for a lone Fire-weak partner to answer the third beat
+    // four or five times. The Wall itself keeps its full damage cap.
+    if(caldera&&!wall)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
+    if(vault&&!undertow)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*(vault.chains===2 ? .11 : .15)));
+    if(solar&&!echo&&!wake)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
+    // Modest rival pressure makes battles threatening, but a single action
+    // still cannot take more than about a third of max player HP.
+    damage = Math.min(
+      Math.ceil(currentBattle.playerMaxHP * 0.34),
+      Math.max(1, Math.round(damage * 1.10))
+    );
+  }
   if (currentBattle.tutorial) damage = Math.max(1, Math.floor(damage * 0.85));
   if(currentBattle.arenaEncounter)damage=Math.max(1,Math.floor(damage*currentBattle.arenaEncounter.pressure));
 
@@ -14345,6 +14425,10 @@ function enemyAttack(previousAction = "") {
   const typedHit=usedSpecialty?!!usedSpecialty.energy:enemyCore==="energy"||(!enemyCore&&specialMotion&&!breakingGuard);
   const elementalHit=usedSpecialty?!usedSpecialty.pierce:enemyCore?enemyCore!=="breaker":typedHit;
   damagePassiveVisuals(currentBattle,enemy,player,typedHit,elementalHit);
+  if(curve?.guardBonus&&guarded&&(wave||heat?.surge||roots?.bind)){
+    curve.counterReady=true;
+    action+="Counter ready! ";
+  }
   const survival=surviveHit(currentBattle,"player",damage);
   const actual = Math.min(currentBattle.playerHP,survival.damage);
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
@@ -14354,7 +14438,7 @@ function enemyAttack(previousAction = "") {
   if(sting&&guarded)action+=freeFenPetal(currentBattle);
   if(ice?.whiteout&&guarded&&currentBattle.playerHP>0){
     // The shard belongs to the squad, persists through misses and cannot stack.
-    ice.shard=Math.ceil(currentBattle.enemyMaxHP*(ice.phase===2 ? .18 : .12));
+    ice.shard=Math.ceil((currentBattle.guardianCurve?.openingHP??currentBattle.enemyMaxHP)*(ice.phase===2 ? .18 : .12));
     const gain=Math.min(currentBattle.playerMaxHP-currentBattle.playerHP,Math.ceil(currentBattle.playerMaxHP*.08));
     currentBattle.playerHP+=gain;
     if(gain>0)globalThis.window?.ScanbornBattleAudio?.play({kind:"heal",side:"player",move:"Ice Shard",delay:470});
@@ -15638,6 +15722,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     turn: 1
   };
 
+  if(arenaEncounter?.boss)configureStoryGuardian(currentBattle);
   if(arenaEncounter?.id==="duel:sovereign")currentBattle.moon={phase:1,turn:0};
   if(arenaEncounter?.id==="duel:tyrant")currentBattle.crater={phase:1,turn:0,next:2,last:0,surge:false,exposed:false};
   if(arenaEncounter?.id==="duel:titan")currentBattle.frost={phase:1,turn:0,next:2,last:0,shard:0};
@@ -15693,6 +15778,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     bonus="Amplified! "+bonus;
   }
   let effective = Math.max(1, Math.floor(damage));
+  // Limit the initial hit before boss-specific openings and counters.
+  const curve=currentBattle.guardianCurve;
+  if(curve&&effective>curve.hitLimit){
+    effective=curve.hitLimit+Math.ceil((effective-curve.hitLimit)*curve.excess);
+  }
   const heat=currentBattle.crater;
   if(breaker&&currentBattle.roots?.bind)currentBattle.roots.cut=true;
   if(currentBattle.spire?.grounded){
@@ -15749,7 +15839,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   }else if(fen?.state==="bloom"&&fen.petal){
     fen.petal=false;
     const heal=Math.min(currentBattle.playerMaxHP-currentBattle.playerHP,Math.ceil(currentBattle.playerMaxHP*.07));
-    const burst=Math.ceil(currentBattle.enemyMaxHP*.10);
+    const petalRate=curve&&currentBattle.squad.length===2 ? .11 : .10;
+    const burst=Math.ceil((curve?.openingHP??currentBattle.enemyMaxHP)*petalRate);
     currentBattle.playerHP+=heal;
     effective+=burst;
     blockedMessage+=" Petal burst! +"+burst+" damage."+(heal?" +"+heal+" HP.":"");
@@ -15802,6 +15893,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
   }
   if(passiveApplied)damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
+  if(curve?.counterReady){
+    effective+=curve.guardBonus;
+    blockedMessage+=" Timed Guard counter! +"+curve.guardBonus+" damage.";
+    curve.counterReady=false;
+  }
   const survival=surviveHit(currentBattle,"enemy",effective);
   const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
   if(currentBattle.solar)currentBattle.solar.lastHit=actualDamage;
@@ -15906,8 +16002,9 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     if(currentBattle.mandatoryWildBarcode&&!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
     const xpResults=[];
     const multiplier=shopBattleMultiplier(currentBattle);
-    for(const [monster,amount] of currentBattle.xpLedger){
+    for(const [monster,earned] of currentBattle.xpLedger){
       if(monster.level>=100)continue;
+      const amount=earlyStoryBattleXP(currentBattle.arenaEncounter,monster,earned);
       const before={...monster};
       const trained=Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
       const boosted=trained*multiplier;

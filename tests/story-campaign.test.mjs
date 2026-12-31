@@ -226,6 +226,19 @@ test('every road climbs towards the next guardian and all wild pools are valid',
   assert.equal(rivals,90);
   assert.equal(plan('train:16'),null);
 });
+test('early story EXP offsets 85% of the rarity surcharge through Oaklord only',()=>{
+  const {storyOpponentPlan:plan,earlyStoryBattleXP:reward}=mapProgression();
+  for(const [rarity,expected] of Object.entries({Common:100,Uncommon:122,Rare:143,Epic:164,Legendary:185,Mythical:100})){
+    for(const id of ['escape:0','route:0','wild:Emberfang','duel:oak']){
+      assert.equal(reward(plan(id),{rarity,level:1},100),expected,id+' / '+rarity);
+    }
+  }
+  const legendary={level:11,rarity:'Legendary'};
+  assert.equal(reward(plan('duel:oak'),legendary,100),143);
+  for(const encounter of [null,{},plan('riven'),plan('train:4'),plan('route:4'),plan('duel:raptor'),plan('finale')]){
+    assert.equal(reward(encounter,legendary,100),100,encounter?.id);
+  }
+});
 test('training raises a Common starter from below the final boss to parity and beyond',()=>{
   const {storyOpponentPlan:plan,applyMonsterXP,recordSquadBattleXP}=mapProgression();
   function project(extra){

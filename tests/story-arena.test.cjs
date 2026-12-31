@@ -228,6 +228,22 @@ test("a route trainer rewards the real squad without advancing the rival ladder"
   await returnToWorld(app);
 });
 
+test("early trainer EXP adjusts each member’s victory total once, including unused teammates",async()=>{
+  const lead={...starter,level:12,xp:0};
+  const app=world([lead,{...lead,barcode:"5901234123457",rarity:"Rare"},
+    {...lead,barcode:"9900000000097",rarity:"Legendary"}]);
+  app.bridge.write(JSON.stringify({stage:4,lead:"Tideclaw",roads:{active:2}}));
+  const outcomes=open(app,"route:2");
+  await fight(app);
+  assert.deepEqual(outcomes,[true]);
+  const [common,rare,legendary]=collection(app);
+  assert.equal(common.level,12);
+  assert.ok(common.xp>0);
+  assert.equal(rare.xp,Math.ceil(common.xp*(21000+85*50)/21000));
+  assert.equal(legendary.xp,Math.ceil(common.xp*(21000+85*100)/21000));
+  assert.equal(metrics(app)["Squad EXP"],"+"+(common.xp+rare.xp+legendary.xp));
+});
+
 test("the pier checks the saved road, first rival and power before a story battle",()=>{
   const app=world(),pier={active:0,beaten:[1]};
   const reject=(stage,roads,...ids)=>{
@@ -3359,4 +3375,78 @@ test("wild training is local, repeatable and only rewards EXP, with timed and ra
   const base=await train();
   assert.equal(await train({boost:true}),base*2);
   assert.ok(await train({rare:true})>base);
+});
+
+function guardianTeam(size,level=90){
+  const fire={...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"};
+  const ice={...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"};
+  return [starter,fire,ice].slice(0,size).map(m=>({...m,level}));
+}
+
+test("all 14 guardians preserve solo Tideclaw relief and use the tested HP and pressure for pairs and trios",()=>{
+  const reef=JSON.stringify({...moonSave(),area:"shrine",advice:true});
+  const crater=JSON.stringify({stage:4,area:"heart",fire:{arrived:true,bridge:true}});
+  // Exercise the story launcher so each fight uses its actual species, level and squad size.
+  for(const [id,slot,soloHP,soloPressure,teamHP,pairPressure] of [
+    ["duel:sovereign",reef,67,.70,92,.685],
+    ["duel:tyrant",crater,100,.70,115,.77],
+    ["duel:oak",rootSave,121,.70,192,.82],
+    ["duel:raptor",stormSlot("summit"),105,.46,195,.69],
+    ["duel:titan",frostSlot("icevault"),259,.86,344,.76],
+    ["duel:tempest",skySlot("eye"),266,.58,512,.72],
+    ["duel:archon",railSlot(),321,.70,718,.76],
+    ["duel:scorpionyx",fenSlot(),400,.70,875,.74],
+    ["dusk",portSlot(),480,.70,1170,.63],
+    ["star",isleSlot(),475,.70,1080,.66],
+    ["deep",quietSlot(),675,.70,1476,.74],
+    ["kiln",bellSlot(),732,.70,1474,.75],
+    ["origin",solarSlot(),766,.70,1493,.76],
+    ["finale",vaultSlot(),997,.70,2181,.70]
+  ])for(const size of [1,2,3]){
+    const app=world(guardianTeam(size),{betaScope:false});
+    app.bridge.write(slot);
+    open(app,id);
+    const b=app.browserWindow.__betaScopeTest.state().currentBattle;
+    const hp=size===1?soloHP:teamHP;
+    assert.deepEqual([b.squad.length,b.enemyHP,b.enemyMaxHP,b.arenaEncounter.pressure],
+      [size,hp,hp,size===1?soloPressure:size===2?pairPressure:1],id+" squad "+size);
+  }
+});
+
+test("Scorpionyx rewards a timed Guard with a stronger pair burst and the same 7% healing",async()=>{
+  for(const [size,burst] of [[1,40],[2,89],[3,81]]){
+    const app=world(guardianTeam(size,50));
+    app.bridge.write(fenSlot());
+    open(app,"duel:scorpionyx");
+    await app.el("attackButton").click();
+    await app.el("defendButton").click();
+    assert.match(app.el("battleLog").textContent,/freed a petal/);
+    const hp=()=>app.el("playerHealthText").textContent.split("/").map(x=>parseInt(x,10));
+    const [before,max]=hp();
+    await app.el("attackButton").click();
+    assert.ok(app.el("battleLog").textContent.includes("Petal burst! +"+burst+" damage."));
+    assert.equal(hp()[0]-before,Math.ceil(max*.07));
+  }
+});
+
+test("Krakenor gives a capped turn 13 recovery only to trios that broke the first chain on time",async()=>{
+  // Guard through ordinary turns to keep the boss healthy, then use Breaker to test below the cap.
+  for(const [size,miss,attack,expected] of [
+    [1,8,false,300], [2,8,false,831], [3,4,false,831],
+    [3,0,false,839], [3,8,false,839], [3,8,true,824]
+  ]){
+    const app=world(guardianTeam(size,100));
+    app.bridge.write(vaultSlot());
+    const result=open(app,"finale"),state=app.el("battleArena").dataset;
+    for(let turn=1;turn<=(miss?12:8);turn++){
+      if(turn%4===0)assert.equal(state.vaultState,"undertow");
+      const move=attack&&[5,9].includes(turn)?"breakerButton":
+        turn===miss||attack&&[1,6,7,10,11].includes(turn)?"attackButton":"defendButton";
+      await app.el(move).click();
+      assert.deepEqual(result,[]);
+    }
+    assert.equal(state.vaultChains,"0");
+    assert.equal(state.vaultState,"open");
+    assert.ok(app.el("vaultBattlePulse").textContent.endsWith("Free hit +"+expected));
+  }
 });
