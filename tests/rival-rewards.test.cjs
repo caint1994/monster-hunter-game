@@ -327,7 +327,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
     const h = rewardsHarness({cleared: n - 1}), seen = [], presentation = [];
     let seekerXP=0;
     Object.assign(h.c, {
-      window: {}, regions: [], battleFinished: false, pendingClubCode: null, battleBoostTimer:null,
+      window: {}, regions: [], battleFinished: false, storySettlement: null, pendingClubCode: null, battleBoostTimer:null,
       currentSection: "battleSection", reducedMotionRequested:()=>false,
       battleActionWait:()=>1800,setTimeout:(fn,delay)=>presentation.push({fn,delay}),
       currentBattle: {rivalName:"Riven", rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
