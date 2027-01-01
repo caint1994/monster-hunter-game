@@ -169,9 +169,10 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   ctx.tokenBoost=null;
   ctx.performance={now:()=>100};
   vm.runInContext(extract("shopBattleMultiplier","let secureWild ="),ctx);
-  const start=source.indexOf("const xpResults=[];"),end=source.indexOf("const levelLabel=playerBattleMonster.querySelector",start);
+  // Exercise the same victory ledger in isolation, before presentation or the story checkpoint.
+  const start=source.indexOf("function finishVictory(xpResults){"),end=source.indexOf("const levelLabel=playerBattleMonster.querySelector",start);
   assert.ok(start>=0&&end>start);
-  const commit=()=>vm.runInContext("{"+source.slice(start,end)+"}",ctx);
+  const commit=()=>vm.runInContext("("+source.slice(start,end)+"})([])",ctx);
   const before=JSON.stringify([a,b,c]);commit();assert.equal(JSON.stringify([a,b,c]),before);
   assert.equal(saves,1);assert.equal(finished,0);assert.equal(battle.rewardXP.saved,false);assert.equal(battle.rewardXP.entries.length,0);
   canSave=true;commit();assert.equal(saves,2);assert.equal(finished,3);assert.equal(battle.rewardXP.saved,true);
