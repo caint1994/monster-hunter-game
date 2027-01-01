@@ -104,8 +104,11 @@ test("scan EXP follows the accepted random reward gate, with reduced EXP for mat
   for (const args of ["true,result.radiantToken","false,null"]) {
     assert.ok(denied<scan.indexOf(`discoverMonster(rewardCode,result.day,barcode,${args},result.rosterVersion)`));
   }
-  assert.match(discover,/const duplicate=physicalBarcode!==barcode/);
-  assert.ok(discover.indexOf("if(!addXP(duplicate,duplicateScanXP(duplicate.level),receipt))")<discover.indexOf("awardSeekerXP(5)"));
+  const duplicate=section("function duplicateRecipient(","function discoverMonster(");
+  assert.match(duplicate,/physicalBarcode!==monster\.barcode/);
+  assert.match(discover,/const duplicate=duplicateRecipient\(monster,physicalBarcode\)/);
+  assert.match(discover,/if\(!saveDuplicateTraining\(duplicate,monster,receipt\)\)[\s\S]*?return;[\s\S]*?const credited=settleDuplicateMission\(\)/);
+  assert.match(duplicate,/if\(!addXP\(duplicate,duplicateScanXP\(duplicate.level\),receipt\)\)[\s\S]*?return missionEvent\("scans",5,code\)/);
   assert.equal([...source.matchAll(/missionEvent\("scans",25\)/g)].length,4);
 });
 
@@ -142,11 +145,23 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
     refreshScannerEnergy:noop,refreshScannerPanelBatch:noop,showFirstHuntDiscovery:noop
   });
   c.showSeekerScanXP=amount=>notices.push(amount);
+  c.missionDate=()=>day;
+  Object.assign(c.missionState,{day,scans:0,wins:0,evolutions:0});
+  vm.runInContext(section("function refreshMissionDay(","function seekerXPForRank("),c);
   vm.runInContext(section("function savedRosterVersion(","if (testMode)"),c);
   vm.runInContext(section("function duplicateScanXP(","let scannerBusy")+section("function normalizeBarcode","  const energyDisplay")+section('const dailyScanKey',"  function showScanRejection")+section("async function processDailyScan(","function makeScanner("),c);
   saveFails=true;await c.processDailyScan(physical);
   assert.equal(c.hunterPoints(),0);assert.equal(c.collection[0].scannerReceipts,undefined);
-  saveFails=false;await c.processDailyScan(physical);
+  assert.equal(c.missionsWritable,false);
+  assert.equal(c.missionState.pendingDuplicateScan.product,physical);
+  const issued=id;
+  // Reopening with writable storage must settle the original draw before the next scan.
+  saveFails=false;c.missionsWritable=true;
+  assert.equal(c.settleDuplicateMission(),true);
+  assert.equal(c.settleDuplicateMission(),true);
+  assert.equal(id,issued);
+  assert.equal(c.missionState.pendingDuplicateScan,undefined);
+  assert.equal(c.missionState.scans,1);
   assert.equal(c.hunterPoints(),5);assert.equal(c.collection[0].xp,73);assert.equal(c.collection[0].scannerReceipts.length,1);
   assert.deepEqual(notices,[5]);
   await c.processDailyScan(physical);assert.equal(c.hunterPoints(),5);assert.equal(rejections.at(-1),"already_scanned_today");

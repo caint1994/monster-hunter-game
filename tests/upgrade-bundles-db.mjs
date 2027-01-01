@@ -180,7 +180,7 @@ export async function checkUpgradeBundles({check,owner,ids,rpc,snapshot,row}) {
     const expansion=n=>({monsterDiscoveryExpansion:JSON.stringify({claims:{},notes:'x'.repeat(n)})});
     await seed(expansion(0));
     const {rows}=await owner.query('select octet_length(payload::text) as bytes from public.player_saves where user_id=$1',[ids.alice]);
-    await seed(expansion(2097152-rows[0].bytes-10));
+    await seed(expansion(5242880-rows[0].bytes-10));
     assert.equal((await order()).status,'storage_full');
     assert.equal((await wallet()).balance,7000);
     await seed({monsterDiscoveryExpansion:null});

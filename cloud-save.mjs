@@ -23,6 +23,10 @@ export function validateSnapshot(payload) {
 
 export function snapshot(storage, {importingGuest=false}={}) {
   const data = Object.fromEntries(SAVE_KEYS.map(key => [key, storage.getItem(key)]));
+  // A guest transfer or another tab must never upload half a reward. The
+  // game resolves the local receipt before its first account/guest save read.
+  if(storage.getItem("scanbornExpeditionClaimV1")!=null||storage.getItem("monsterInventory")!==data.monsterInventory)
+    throw Object.assign(Error("Expedition claim pending"),{code:"EXPEDITION_PENDING"});
   return validateSnapshot({format: "monster-hunter", version: 45, data:packStory(data,storage,importingGuest)});
 }
 
@@ -631,6 +635,12 @@ export function cloudTransport(client, bindToken) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("scanborn_check_radiant_backup", {p_monsters:monsters});
       return !error && data === true;
+    },
+    async incubationDays(userId) {
+      const request=await verify(userId);
+      const {data,error}=await request.rpc("scanborn_incubation_days",{});
+      if(error)throw error;
+      return data;
     },
     async registerRandomScanResult(userId, barcode, requestId, locallyClaimed = false) {
       const request=await verify(userId);

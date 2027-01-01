@@ -89,11 +89,12 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
     renderSeekerProgress:()=>{},hunterRank:()=>({rank:18,title:"Seeker",minimum:450,next:950}),hunterPoints:()=>500,seekerRewardsReady:()=>rewards,uniqueDiscoveryCount:()=>5,towerBest:()=>1,
     hunterCosmetics:()=>[["Rookie Hunter","#287eab",true,"Default"],["Arena Hunter","#000",true,"Rank"]],
     hunterAvatar:()=>new Elem("svg"),rivalCleared:()=>12,standardCleared:()=>20,animateHunter:()=>{},
-    researchTitle:()=>null,accountHuntRequest:null,readBossBadge:null
+    researchTitle:()=>null,accountHuntRequest:null,readBossBadge:null,featherAccount:null
   });
   sandbox.saveExpansion=next=>{saves++;sandbox.expansion=next;return true;};
   vm.runInContext(moduleSource,sandbox);
-  vm.runInContext(section("  const hunterAppearanceOptions =","  // Premium ownership")+section("  function renderHunterProfile(){","  async function renderClubBossBadge("),sandbox);
+  vm.runInContext(section("  function seekerStyleState(","  function goalSnapshot(")+
+    section("  const hunterAppearanceOptions =","  // Premium ownership")+section("  function renderHunterProfile(){","  async function renderClubBossBadge("),sandbox);
   const byText=(e,t)=>all(e).find(x=>x.textContent===t);
   sandbox.renderHunterProfile();
   assert.equal(saves,0);

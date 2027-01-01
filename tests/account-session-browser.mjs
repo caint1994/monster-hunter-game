@@ -37,6 +37,10 @@ let wallet={balance:config.testBalance||1200,version:1,history:[{kind:'credit',a
   owned:[],equipped:{},shards:config.initialShards??0,shardRewards:[],serverTime:new Date().toISOString(),boostUntil:null,
   club:{id:config.secondId,leader:true,owned:[],banner:null},
   rewards:[{id:'weekly',title:'Weekly scan mission',description:'Complete 10 scans.',progress:10,goal:10,amount:25,claimed:false}]};
+if(config.goalCheck){
+ wallet.feathers=config.goalCheck.feathers;
+ window.__goalWallet=()=>structuredClone(wallet);
+}
 let missingTokenReceipt=null;
 let guestStoneTicket=null;
 let energyLeft=config.initialEnergy??8;
@@ -190,6 +194,10 @@ export function createClient(url,key,options){
   rpc(name,args){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
+    if(name==='scanborn_incubation_days'&&config.eggCheck){
+      const day=new Date().toISOString().slice(0,10),previous=new Date(Date.parse(day)-86400000).toISOString().slice(0,10);
+      return {data:{day,repeats:[],newProduct:false,qualified:[previous]},error:null};
+    }
     if(config.guestKrakenor) {
      if(name==='scanborn_radiant_stones')return{data:guestStoneTicket?1:0,error:null};
      if(name==='scanborn_claim_krakenor_stone') {
@@ -202,6 +210,8 @@ export function createClient(url,key,options){
      }
     }
     if(config.seekerTokens){
+     if(config.goalCheck?.readError&&["scanborn_sovereign_feathers","scanborn_ascension_wallet"].includes(name))
+      return{data:null,error:unavailable()};
      if(name==='get_scanner_energy')return{data:{energy:energyLeft,capacity:50,developer:false,next_at:null},error:null};
      if(name==='scanborn_ascend'&&config.ascension){
       const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
@@ -387,7 +397,8 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','battle-audio.js','assets/sfx/battle-v2.mp3','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
     'reward-centre.js','reward-centre.css','radiant-stones.js',
-    'story-save.mjs','cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
+    'goal-planner.js','goal-planner.css','seeker-goals.js','seeker-goals.css','seeker-honours.js','seeker-honours.css',
+    'device-save.mjs','story-save.mjs','cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'club-war.css','club-war.mjs','club-competition.mjs','club-war.svg','club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
     'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
     'seeker-endings.js','seeker-endings.css','seeker-poses.js','assets/seeker/equipment.webp',
@@ -425,6 +436,21 @@ async function fixtureContext(options = {}) {
   const session = {access_token:'test-token',refresh_token:'test-refresh-token',user,
     expires_at:options.expired?1:Math.floor(Date.now()/1000)+3600};
   const payload=structuredClone(remotePayload);
+  if(options.goalCheck){
+    // Old guest ticket strings in an imported save cannot replace verified balances.
+    const featherTokens=Array.from({length:7},(_,n)=>'10000000-0000-4000-8000-00000000000'+n);
+    payload.data.monsterInventory=JSON.stringify({crystal:17,potion:4});
+    payload.data.monsterDiscoveryExpansion=JSON.stringify({
+      claims:{'0299770000512':{kind:'equipment',gear:'fang',tier:2}},equipped:{},eggs:{},skins:{},
+      habitats:{fire:5},profile:{name:'Reef',favourite:monster.barcode},featherTokens
+    });
+  }
+  if(options.eggCheck){
+    payload.data.monsterRewardBarcodes=JSON.stringify(Array.from({length:23},(_,i)=>String(9300000000000+i)));
+    payload.data.monsterDiscoveryExpansion=JSON.stringify({claims:{"0299770000512":{kind:"egg",baseline:1,rewardVersion:2}},
+      breeding:{id:"BREED-1788050600123-71",baseline:1,family:"fire",rarity:"Epic",attack:19,defence:18,geneticTrait:"Gifted"},
+      equipped:{},eggs:{},skins:{}});
+  }
   if(options.roster)payload.data.monsterCollection=JSON.stringify(options.roster);
   if(options.seekerTokens)payload.data.monsterHunterEconomy='73';
   if(options.ascension)payload.data.monsterCollection=JSON.stringify([{...monster,name:'Emberfang',nickname:'Spark',level:20,masteryWins:10}]);
@@ -3152,4 +3178,151 @@ for(const masteryWins of [149,150])test("Phase 5D Epic checklist at "+masteryWin
    assert.deepEqual(await saved(page),original);
    assert.ok(!(await calls(page)).some(c=>/ascend|begin.*trial|shop_action/.test(c.rpc||'')));
  }finally{await context.close();}
+});
+
+test("account capacity display survives a damaged optional backup and preserves the guest slot",async()=>{
+  const {context,newPage}=await fixtureContext({mobile:true});
+  try{
+    const key=prefix+"cloudConflictBackup";
+    await context.addInitScript(key=>localStorage.setItem(key,"~SB1~200000/0/broken"),key);
+    const page=await newPage();
+    await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+    await waitForAccountGame(page);
+    await page.waitForFunction(()=>document.querySelector("#homeSection").style.display==="block");
+    await page.evaluate(()=>showSection("settingsSection"));
+    await page.locator("#saveCapacityStatus").waitFor();
+    assert.match(await page.locator("#saveCapacityStatus").textContent(),/Estimated cloud save size \d+\.\d{2} of 5 MiB/);
+    assert.equal(await page.locator("#downloadConflictBackup").isDisabled(),true);
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),"~SB1~200000/0/broken");
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Phase 5F.3 account egg credit syncs once and survives reopening with no local scanner journal",async()=>{
+  const {context,newPage}=await fixtureContext({eggCheck:true,mobile:true});
+  try{
+    const key=prefix+"monsterDiscoveryExpansion";
+    for(const pass of [1,2]){
+      const page=await newPage();page.setDefaultTimeout(15000);
+      await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+      await waitForAccountGame(page);
+      await page.waitForFunction(()=>document.getElementById("rewardEggs")?.textContent.includes("2 eggs are ready"));
+      await page.waitForFunction(pass=>{
+        const cloud=JSON.parse(localStorage.__fixture_remote);
+        return JSON.parse(cloud.payload.data.monsterDiscoveryExpansion).eggCredits&&
+          JSON.parse(localStorage.__fixture_calls).filter(c=>c.rpc==="scanborn_incubation_days").length>=pass;
+      },pass);
+      const local=JSON.parse((await saved(page,[key]))[key]);
+      const remote=await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.__fixture_remote).payload.data.monsterDiscoveryExpansion));
+      assert.deepEqual(remote.eggCredits,local.eggCredits);
+      assert.deepEqual(Object.values(local.eggCredits).map(c=>c.points),[1,1]);
+      assert.equal((await calls(page)).filter(c=>c.rpc==="scanborn_incubation_days").length,pass);
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),prefix+"monsterHunterDailyScans"),null);
+      await assertNoGuestWrites(page);await page.close();
+    }
+  }finally{await context.close();}
+});
+
+for(const goalCheck of [
+  {awakened:false,feathers:4,spare:3,shards:127},
+  {awakened:true,feathers:5,spare:5,shards:157}
+])test("Phase 5F.4 signed-in Seeker Goals reads balances without spending "+(goalCheck.awakened?"after awakening":"and reserves Aureign's first Feather"),async()=>{
+  const {awakened,shards,spare}=goalCheck;
+  const roster=[{...monster,rarity:"Epic",level:100,xp:0,masteryWins:150,statTraining:{hp:10,attack:10,defence:10}}];
+  if(awakened)roster.push({barcode:"MYTHICAL-mythaureign",familyId:"mythaureign",name:"Aureign",
+    rarity:"Mythical",level:1,xp:0,attack:25,defence:25,power:50,abilityUnlocked:false});
+  const {context,newPage}=await fixtureContext({mobile:true,seekerTokens:true,initialShards:shards,roster,goalCheck});
+  try{
+    const page=await newPage(),errors=[];
+    page.setDefaultTimeout(15000);
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+    await waitForAccountGame(page);
+    await page.waitForFunction(()=>document.getElementById("accountSyncStatus")?.textContent==="Cloud saved");
+    const persisted=async()=>({
+      slots:await saved(page,[...saveKeys.map(key=>prefix+key),"__fixture_remote"]),
+      wallet:await page.evaluate(()=>window.__goalWallet())
+    });
+    const before=await persisted();
+    assert.equal(before.wallet.feathers,goalCheck.feathers);
+    assert.equal(before.wallet.shards,shards);
+    const goals=page.locator("#seekerGoals[open]");
+    const select=tab=>goals.locator('nav [data-page="'+tab+'"]').click();
+    const fits=async()=>assert.ok(await goals.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
+    const close=async()=>{
+      await goals.getByRole("button",{name:"Close Seeker Goals"}).click();
+      await goals.waitFor({state:"hidden"});
+    };
+    await page.locator("#seekerGoalsButton").click();
+    await goals.locator(".sg-hero-detail").filter({hasText:shards+" / 150 shards"}).waitFor();
+    await goals.locator('[data-kind="honours"]').filter({hasText:spare+" spare Feathers"}).waitFor();
+    await fits();
+    assert.deepEqual(await persisted(),before);
+    await select("trial");
+    const cost=goals.locator(".gp-cost");
+    assert.ok((await cost.innerText()).includes(shards+" / 150"));
+    assert.match(await cost.innerText(),shards<150?/23 more shards needed in total/:/7 left after victory/);
+    await fits();
+    await select("crystals");await fits();
+    await select("routes");await fits();
+    await select("honours");await fits();
+    const detail=await goals.locator(".sh-detail").filter({hasText:"Sovereign Feather"}).innerText();
+    assert.ok(detail.includes(spare+" spare Sovereign Feathers"));
+    assert.equal(detail.includes("first Feather is reserved for Aureign"),!awakened);
+    const options=goals.locator(".sh-grid-plume button");
+    assert.deepEqual(await options.evaluateAll(items=>items.map(item=>item.dataset.unlocked==="true")),[true,true,awakened]);
+    // A locked preview stays illustrative. An unlocked preview requires an explicit save.
+    await options.last().click();
+    assert.equal(await goals.locator(".sh-actions .sg-primary").isDisabled(),!awakened);
+    await close();
+    assert.deepEqual(await persisted(),before);
+    const records=await calls(page);
+    for(const name of ["scanborn_ascension_wallet","scanborn_sovereign_feathers"]){
+      const reads=records.filter(row=>row.rpc===name);
+      assert.ok(reads.length,"missing balance check "+name);
+      for(const read of reads)assert.deepEqual(read.args,{p_expected_user:accountId});
+    }
+    const changes=["scanborn_ascend","scanborn_use_sovereign_feather","scanborn_upgrade_bundle",
+      "scanborn_ascension_shop","scanborn_refill_scanner","register_daily_barcode_scan_v3"];
+    assert.deepEqual(records.filter(row=>changes.includes(row.rpc)),[]);
+    await assertNoGuestWrites(page);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Phase 5F.4 signed-in Seeker Goals never replaces failed wallet reads with guest tickets or prior balances",async()=>{
+  const {context,newPage}=await fixtureContext({seekerTokens:true,initialShards:275,mobile:true,goalCheck:{feathers:6}});
+  try{
+    const page=await newPage();page.setDefaultTimeout(15000);
+    await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+    await waitForAccountGame(page);
+    await page.waitForFunction(()=>document.getElementById("accountSyncStatus")?.textContent==="Cloud saved");
+    const keys=[...saveKeys.map(k=>prefix+k),"__fixture_remote"];
+    const before=await saved(page,keys),wallet=await page.evaluate(()=>window.__goalWallet());
+    const goals=page.locator("#seekerGoals[open]");
+    for(const denied of [false,true,false]){
+      await page.evaluate(denied=>{window.__sessionFixture.goalCheck.readError=denied;},denied);
+      await page.locator("#seekerGoalsButton").click();
+      if(denied)await goals.locator(".sg-status").filter({hasText:/Reconnect/}).waitFor();
+      else await goals.locator(".sg-hero-detail").filter({hasText:"275 / 260 shards"}).waitFor();
+      await goals.locator('nav [data-page="trial"]').click();
+      const text=await goals.locator(".gp-cost").innerText();
+      assert.equal(text.includes("275 / 260"),!denied);
+      if(denied)assert.match(text,/Reconnect to verify/);
+      await goals.locator('nav [data-page="honours"]').click();
+      const plumes=goals.locator(".sh-grid-plume button");
+      assert.equal(await plumes.count(),3);
+      assert.deepEqual(await plumes.evaluateAll(items=>items.map(item=>item.dataset.unlocked==="true")),Array(3).fill(!denied));
+      if(denied){
+        await plumes.last().click();
+        assert.ok(await goals.locator(".sh-actions .sg-primary").isDisabled());
+        assert.match(await goals.locator(".sh-message").innerText(),/Verify Feather balance/);
+      }
+      await goals.getByRole("button",{name:"Close Seeker Goals"}).click();
+      await page.locator("#seekerGoals").waitFor({state:"detached"});
+      assert.deepEqual(await saved(page,keys),before);
+      assert.deepEqual(await page.evaluate(()=>window.__goalWallet()),wallet);
+    }
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
 });
