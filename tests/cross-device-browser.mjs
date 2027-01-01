@@ -82,6 +82,19 @@ async function noOverflow(page,label) {
  const actual=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
  assert.ok(actual.width<=actual.viewport+1,label+' horizontal overflow: '+JSON.stringify(actual));
 }
+// Hiding the loading header expands the iframe. WebKit can expose story-ready
+// before the next resize updates the canvas and its logical button coordinates.
+async function readyClassicFrame(page) {
+ await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+ const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
+ await frame.waitForFunction(()=>{
+  const viewport=window.frameElement.getBoundingClientRect();
+  const canvas=screenEl.getBoundingClientRect();
+  return W>0&&H>0&&W===Math.round(viewport.width)&&H===Math.round(viewport.height)&&
+    W===Math.round(canvas.width)&&H===Math.round(canvas.height);
+ });
+ return frame;
+}
 // Each guardian fixture has one healthy partner. Re-read its saved level so a
 // rematch checks both the newly earned EXP and the unchanged guardian level.
 async function confirmGuardian(page,press,level) {
@@ -1908,10 +1921,7 @@ test(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   async function tap(label){
@@ -4317,10 +4327,7 @@ async function startBellStory(context,options,save){
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
@@ -4401,7 +4408,10 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
   await tap('Explore');await reload();
   assert.deepEqual(await status(),['emberdeep','firstBell',20,1,true]);
   await visit('firstBell','dialogue');await run(()=>{while(modal?.type==='dialogue')advance()});
-  await tap('Follow the sound');await visit('kilnDoor','crucible');
+  await tap('Follow the sound');
+  // Moving closes any open scene, so require the real bell tap to have landed.
+  await frame().waitForFunction(()=>progress.kiln.rung===true&&modal?.type==='dialogue'&&modal.who==='cinder');
+  await visit('kilnDoor','crucible');
   await board('hullPrint',5,westMode);
   await reload();assert.deepEqual(await status(),['crucible','echoForge',20,1,true]);
   await board('echoForge',6,eastMode);
