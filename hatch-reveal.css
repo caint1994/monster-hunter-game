@@ -1,0 +1,137 @@
+html:has(#hatchReveal[open]) {overflow:hidden;overscroll-behavior:none}
+#hatchReveal {
+  --glow:91,228,255; --tint:#86f3ff;
+  position:fixed; inset:0; margin:0; width:100%; height:100vh; height:100dvh;
+  max-width:none; max-height:none; border:none; border-radius:0; padding:0;
+  color:#f2faff; background:radial-gradient(ellipse at 50% 40%,rgba(var(--glow),.13),transparent 68%),#040c1e;
+  overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+  font:500 15px/1.3 system-ui,sans-serif; text-align:center;
+}
+#hatchReveal::backdrop {background:#040c1e}
+#hatchReveal [hidden] {display:none!important}
+#hatchReveal[data-kind=breeding] {--glow:155,166,255;--tint:#c9cfff}
+#hatchReveal.hatch-legendary {--glow:255,180,56;--tint:#ffda82}
+#hatchReveal.hatch-radiant {--glow:209,135,255;--tint:#ffe0ff}
+.hatch-content {
+  min-height:100%; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+    max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.hatch-stage {
+  position:relative; flex:none; width:min(94vw,55vh,460px); width:min(94vw,55dvh,460px);
+  aspect-ratio:1; isolation:isolate; pointer-events:none;
+  background:radial-gradient(circle,rgba(var(--glow),.26),transparent 70%);
+}
+.hatch-orbit,.hatch-orbit::before,.hatch-orbit::after {
+  position:absolute; inset:6%; border:1px solid rgba(var(--glow),.3); border-radius:50%;
+}
+.hatch-orbit {animation:hatch-spin 42s linear infinite}
+.hatch-orbit::before {content:"";inset:-3%;border:2px dashed rgba(var(--glow),.24)}
+.hatch-orbit::after {content:"";inset:4%;border:3px solid transparent;border-block-color:rgba(var(--glow),.4)}
+.hatch-platform {
+  position:absolute; bottom:8%; height:14%; width:74%; left:13%; border-radius:50%;
+  border:2px solid var(--tint); box-shadow:0 0 16px rgba(var(--glow),.56),inset 0 0 12px rgba(var(--glow),.65);
+  background:radial-gradient(ellipse,rgba(var(--glow),.86),rgba(var(--glow),.18) 48%,#0d1533 68%);
+}
+.hatch-shell {
+  position:absolute; left:24%; width:52%; top:19%; overflow:visible;
+  filter:drop-shadow(0 0 13px rgba(var(--glow),.7));
+  transform-origin:50% 92%; animation:hatch-rock 2.2s ease-in-out both;
+}
+.hatch-cap,.hatch-base {transform-origin:center}
+.hatch-cracks {
+  filter:drop-shadow(0 0 4px #fff497); stroke-dasharray:240;
+  animation:hatch-crack 1.35s .68s ease-out both;
+}
+.hatch-light {
+  position:absolute; inset:-12%; opacity:0;
+  background:radial-gradient(circle,#fff 5%,rgba(var(--glow),.9) 22%,transparent 68%);
+  animation:hatch-charge .46s 1.78s ease-in both;
+}
+.hatch-sparks {position:absolute;inset:0}
+.hatch-sparks i {
+  position:absolute; left:49%; top:49%; width:2%; height:2%; background:var(--tint);
+  transform:rotate(var(--angle)) translateY(-2200%) rotate(45deg);
+  animation:hatch-twinkle 1.3s var(--delay) ease-in-out infinite alternate;
+}
+.hatch-sparks i:nth-child(even) {transform:rotate(var(--angle)) translateY(-1700%) rotate(45deg)}
+.hatch-sparks i:nth-child(3n) {background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+#hatchReveal[data-revealed] .hatch-cap {animation:hatch-pop .54s ease-out both}
+#hatchReveal[data-revealed] .hatch-base {animation:hatch-pop .58s ease-out both;--y:68%;--r:-37deg}
+#hatchReveal[data-revealed] .hatch-cracks {display:none}
+#hatchReveal[data-revealed] .hatch-light {animation:hatch-burst .85s ease-out both}
+#hatchReveal[data-revealed] .hatch-sparks i {animation:hatch-scatter 1.25s var(--delay) ease-out both}
+#hatchReveal:is(.hatch-legendary,.hatch-radiant) .hatch-sparks i {
+  width:2.3%; height:2.3%; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  animation:hatch-scatter 1.7s var(--delay) ease-out both,hatch-twinkle 1.45s var(--delay) ease-in-out infinite alternate;
+}
+#hatchReveal.hatch-radiant .hatch-sparks i:nth-child(even) {background:#8affeb}
+#hatchReveal.hatch-radiant .hatch-sparks i:nth-child(3n) {background:#ffcf6c}
+#hatchReveal.hatch-radiant .hatch-orbit {border-color:#80ffef;box-shadow:0 0 24px #d18cff,inset 0 0 24px #fdb2fe}
+#hatchReveal.hatch-legendary .hatch-orbit::after {border-block-color:#ffd986;box-shadow:0 0 24px #ffbc2a66}
+.hatch-actor {
+  position:absolute; inset:0; animation:hatch-arrive .65s cubic-bezier(.2,.8,.3,1.12) both;
+}
+#hatchReveal .hatch-actor :is(canvas,.creature-artwork,img) {
+  position:absolute; inset:0; width:100%!important; height:100%!important; max-width:none!important;
+  object-fit:contain; padding:0; margin:auto; border:none; background:none; box-shadow:none;
+}
+#hatchReveal .hatch-actor .creature-artwork {inset:9%;width:82%!important;height:82%!important}
+.hatch-actor canvas:not([hidden]) + div {visibility:hidden}
+.hatch-card {width:min(100%,380px); min-height:254px; padding-top:10px; position:relative}
+#hatchReveal:not([data-revealed]) .hatch-content > * {transform:translateY(6vh)}
+#hatchReveal[data-revealed]:not(.hatch-instant) .hatch-content > * {transition:transform .4s ease-out}
+.hatch-kind {
+  display:flex; align-items:center; justify-content:center; gap:12px;
+  text-transform:uppercase; font-size:12px; letter-spacing:2px; font-weight:800; color:var(--tint);
+}
+.hatch-kind::before,.hatch-kind::after {content:"";width:30px;height:1px;background:rgba(var(--glow),.5)}
+#hatchReveal h2 {margin:4px 0; font-size:clamp(26px,7vw,36px);color:#fff;letter-spacing:-.03em;overflow-wrap:anywhere}
+.hatch-result {animation:hatch-stats .36s .2s ease-out both}
+.hatch-rarity {color:var(--tint); font-size:16px; letter-spacing:.05em}
+.hatch-facts {
+  display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:12px auto 0; padding:12px 4px;
+  border-block:1px solid rgba(var(--glow),.3); font-size:14px; text-align:left;
+}
+.hatch-facts dt {color:#b6c9dd}
+.hatch-facts dd {margin:0; text-align:right; font-weight:700}
+#hatchReveal button {
+  min-height:46px; padding:10px 24px; margin:14px auto 0; border-radius:14px;
+  border:1px solid rgba(var(--glow),.56); background:#101d34; font-size:15px;
+  letter-spacing:normal; touch-action:manipulation; color:var(--tint); transition:none;
+}
+#hatchReveal[data-revealed] button {width:100%;background:var(--tint);color:#07162c}
+#hatchReveal button:focus-visible {outline:2px solid white;outline-offset:3px}
+@media (orientation:landscape) and (max-height:540px) {
+  .hatch-content {flex-direction:row; gap:3vw}
+  .hatch-stage {width:min(42vw,82vh)}
+  .hatch-card {width:min(41vw,360px);min-height:0;padding:0}
+  #hatchReveal:not([data-revealed]) .hatch-content > * {transform:none}
+  .hatch-kind {letter-spacing:1px}
+  .hatch-facts {gap:4px 8px; padding:7px 0; margin-top:8px; font-size:13px}
+  #hatchReveal h2 {font-size:24px}
+}
+@media (max-height:630px) and (orientation:portrait) {
+  .hatch-stage {width:min(90vw,47vh);width:min(90vw,47dvh)}
+  .hatch-card {min-height:234px; padding-top:0}
+}
+@keyframes hatch-spin {to {transform:rotate(360deg)}}
+@keyframes hatch-rock {
+  0%,12%,36%,60%,80%,100% {transform:rotate(0)}
+  21%,47%,69%,84%,92% {transform:rotate(-8deg)}
+  29%,54%,75%,88%,96% {transform:rotate(8deg)}
+}
+@keyframes hatch-crack {from {stroke-dashoffset:240;opacity:0} to {stroke-dashoffset:0;opacity:1}}
+@keyframes hatch-charge {from {opacity:0;transform:scale(.4)} to {opacity:.8;transform:scale(.94)}}
+@keyframes hatch-pop {to {transform:translateY(var(--y,-88%)) rotate(var(--r,46deg));opacity:0}}
+@keyframes hatch-burst {from {opacity:.86;transform:scale(.94)} to {opacity:0;transform:scale(1.4)}}
+@keyframes hatch-twinkle {from {opacity:.16} to {opacity:1}}
+@keyframes hatch-scatter {from {transform:rotate(var(--angle)) translateY(-560%);opacity:1} to {transform:rotate(var(--angle)) translateY(-1960%);opacity:0}}
+@keyframes hatch-arrive {from {transform:scale(.24);opacity:0} to {transform:scale(1);opacity:1}}
+@keyframes hatch-stats {from {opacity:0;transform:translateY(12px)} to {opacity:1;transform:none}}
+#hatchReveal.hatch-instant * {animation:none!important}
+#hatchReveal.hatch-instant :is(.hatch-shell,.hatch-light) {display:none}
+@media (prefers-reduced-motion:reduce) {
+  #hatchReveal * {animation:none!important}
+  #hatchReveal :is(.hatch-shell,.hatch-light) {display:none}
+}

@@ -3459,9 +3459,9 @@ test("Real feature shortcuts pause the same world and preserve the starter, HP a
   const first=app.el("lostChartViewport").children.at(-1);
   for(const [key,section,activity] of [
     ["rewards","home"],["trials","adventure","story"],["expeditions","adventure","expeditions"],
-    ["habitats","adventure","habitats"],["regions","adventure","regions"],
+    ["habitats","collection"],["regions","adventure","regions"],
     ["reserve","collection"],["monsters","collection"],["lab","research"],
-    ["training","training"],["breeding","breeding"],["mythicals","inventory"],
+    ["training","training"],["breeding","collection"],["mythicals","inventory"],
     ["battles","battle"],["challenges","battle"],["online","battle"],["endgame","battle"],["market","marketplace"],["seeker","profile"]
   ]){
     assert.equal(app.bridge.visit(key),true,key);
@@ -3469,6 +3469,8 @@ test("Real feature shortcuts pause the same world and preserve the starter, HP a
     assert.equal(app.bridge.paused,true,key);
     if(activity)assert.equal(app.el("adventureSection").dataset.activity,activity);
     if(key==="rewards")assert.equal(app.el("homeRewardCentre").open,true);
+    if(key==="habitats")assert.equal(app.el("habitatPanel").hidden,false);
+    if(key==="breeding")assert.equal(app.el("breedingList").hidden,false);
     if(key==="reserve"||key==="monsters")assert.equal(app.el("reserveMonstersButton")["aria-pressed"],String(key==="reserve"));
     if(key==="battles"){
       await app.el("signalTrialsButton").click();

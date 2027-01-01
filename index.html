@@ -16,7 +16,8 @@
   <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
   <link rel="stylesheet" href="battle-hub.css?v=20270101-arena4">
   <link rel="stylesheet" href="battle-squad.css?v=20261228-wild2">
-  <link rel="stylesheet" href="collection-ui.css?v=20270101-progression5d">
+  <link rel="stylesheet" href="hatch-reveal.css?v=20270101-sanctuary5e">
+  <link rel="stylesheet" href="collection-ui.css?v=20270101-sanctuary5e">
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
@@ -272,6 +273,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="home-reward-row"><strong>Expeditions</strong><span id="homeExpeditionRewards">Check expedition progress</span><button id="homeExpeditionRewardsButton" type="button">View expedition reward</button></div>
       <div class="home-reward-row"><strong>Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
       <div class="home-reward-row" id="rewardStory" hidden><strong>The Lost Chart</strong><span></span><button type="button">Return to story</button></div>
+      <div class="home-reward-row" id="rewardEggs" hidden><strong>Hatchery</strong><span></span><button type="button">Open Hatchery</button></div>
       <div class="home-reward-row" id="rewardKrakenor" hidden><strong>Krakenor · Radiant Stone</strong><span></span><button type="button">My Scanborn</button></div>
       <div class="home-reward-row" id="rewardTokens" hidden><strong>Seeker Tokens</strong><span></span><button type="button">Earn ST</button></div>
       <div class="home-reward-row" id="rewardShards" hidden><strong>Ascension Shards</strong><span></span><button type="button">Earn shards</button></div>
@@ -314,8 +316,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')" aria-label="BornDex"><strong>BornDex</strong><small>Species and discoveries</small></button>
         <button type="button" data-section="inventorySection" onclick="showSection('inventorySection')" aria-label="Inventory"><strong>Inventory</strong><small>Supplies and equipment</small></button>
         <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')" aria-label="Training Centre"><strong>Training Centre</strong><small>EXP and specialised stats</small></button>
-        <button type="button" data-menu-destination="reserve" onclick="openMonsterReserve()" aria-label="Sanctuary"><strong>Sanctuary</strong><small>Manage stored Scanborn</small></button>
-        <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')" aria-label="Breeding Centre"><strong>Breeding Centre</strong><small>Parents and incubation</small></button>
+        <button type="button" data-menu-destination="reserve" onclick="openMonsterReserve()" aria-label="Sanctuary"><strong>Sanctuary</strong><small>Stored Scanborn, Habitats and Hatchery</small></button>
         <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')" aria-label="Market"><strong>Market</strong><small>Supplies, upgrades and cosmetics</small></button>
       </div>
     </section>
@@ -644,6 +645,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <p>If the camera fails, allow camera access in browser settings, use brighter lighting and avoid glare. Try taking or uploading a photo instead.</p>
       <button type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
     </details>
+    <details class="inventory-card" data-keywords="sanctuary breeding eggs mystery hatchery habitats research">
+      <summary>Eggs &amp; Habitats</summary>
+      <p>Open My Scanborn → Sanctuary → Hatchery. Find Mystery Eggs by scanning or pair two active, non-Mythical Scanborn of the same primary type at level 25 or above. Each egg needs 25 new unique barcode discoveries. The Reward Centre tells you when you can hatch it.</p>
+      <p>In Habitats, dual-type Scanborn count towards both elements. Upgrading a habitat spends Rare Crystals and keeps its residents available.</p>
+    </details>
     <details class="inventory-card" data-keywords="monster borndex reserve sanctuary duplicate compare pin">
       <summary>Collection &amp; Sanctuary</summary>
       <p>View a Scanborn's details, stats, moves and EXP in My Scanborn. Pin favourites to protect them from release. Use Release Scanborn in My Scanborn to select unwanted Scanborn and preview their EXP Essences. Move unused Scanborn into Sanctuary to keep them safely stored.</p>
@@ -753,7 +759,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <dialog id="scannerRevealDialog" aria-label="Scanner discovery">
   <div id="scannerRevealBody"></div>
-  <div class="scanner-reveal-footer"><button id="scannerRevealNext" type="button" autofocus>Next</button></div>
+  <div class="scanner-reveal-footer">
+    <p id="eggReadyAlert" role="status" hidden></p>
+    <p id="scannerIntelligence" hidden></p>
+    <button id="scannerRevealNext" type="button" autofocus>Next</button>
+  </div>
 </dialog>
 
 <section id="collectionSection" class="collection-panel">
@@ -771,9 +781,17 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <section id="sanctuaryOverview" class="sanctuary-overview" aria-labelledby="sanctuaryHeading" hidden>
     <h3 id="sanctuaryHeading">Sanctuary</h3>
     <p id="sanctuaryCounts"></p>
-    <p>Stored Scanborn are excluded from battle selection. Return one to your active collection when needed.</p>
-    <p>Release is permanent; pinned and favourite Scanborn remain protected.</p>
+    <div id="sanctuaryTabs" role="group" aria-label="Sanctuary">
+      <button type="button" id="sanctuaryStored" aria-pressed="true" aria-controls="collectionRoster">Stored</button>
+      <button type="button" id="sanctuaryHabitats" aria-pressed="false" aria-controls="habitatPanel">Habitats</button>
+      <button type="button" id="sanctuaryHatchery" aria-pressed="false" aria-controls="breedingList">Hatchery</button>
+    </div>
+    <p id="storedGuide">Return stored Scanborn to your active collection to battle. Releasing a Scanborn is permanent.</p>
   </section>
+  <section id="habitatPanel" aria-label="Elemental Habitats" hidden></section>
+  <section id="breedingList" aria-label="Hatchery" hidden></section>
+  <div id="collectionProfile" class="inventory-card" hidden></div>
+  <div id="collectionRoster">
   <p id="monsterReserveStatus" role="status"></p>
   <button id="collectionReleaseMode" class="secondary collection-release-open" type="button">Release Scanborn</button>
   <dialog id="bulkReleaseDialog" class="bulk-release-dialog" aria-labelledby="bulkReleaseHeading">
@@ -818,7 +836,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
   </details>
   <button id="collectionQuestRewardsButton" class="secondary" type="button" hidden>View claimable monster quests</button>
-  <div id="collectionProfile" class="inventory-card" hidden></div>
   <p id="collectionFilterStatus" role="status" aria-live="polite"></p>
   <div id="collectionList" class="monster-grid"></div>
   <nav id="collectionPager" class="collection-pager" aria-label="Collection pages" hidden>
@@ -837,6 +854,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <section id="prestigeHall" aria-label="Prestige hall of fame"></section>
     <section id="monsterShowcase" aria-label="Scanborn showcase"></section>
   </details>
+  </div>
 </section>
 
 <section id="bestiarySection" class="bestiary-panel" style="display: none;" aria-labelledby="bestiaryHeading">
@@ -910,7 +928,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button type="button" data-adventure-view="story">Trials</button>
     <button type="button" data-adventure-view="regions">Regions</button>
     <button type="button" data-adventure-view="expeditions">Expeditions</button>
-    <button type="button" data-adventure-view="habitats">Habitats</button>
   </nav>
   <button id="lostChartLaunch" type="button" hidden aria-haspopup="dialog" aria-controls="lostChartDialog">
     <span class="chart-kicker">Main story</span>
@@ -925,9 +942,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="adventureExpeditionsButton" class="adventure-menu-card" type="button">
       <strong>Expeditions</strong><span id="adventureExpeditionsNote"></span><progress id="adventureExpeditionsMenuProgress" aria-label="Expedition progress" hidden></progress>
     </button>
-    <button id="adventureHabitatsButton" class="adventure-menu-card" type="button">
-      <strong>Elemental Habitats</strong><span id="adventureHabitatsNote"></span><progress id="adventureHabitatsMenuProgress" aria-label="Habitats fully upgraded" hidden></progress>
-    </button>
   </div>
   <section id="adventureRegions" aria-labelledby="adventureRegionsHeading" hidden>
     <h3 id="adventureRegionsHeading" tabindex="-1">Elemental Regions</h3>
@@ -941,10 +955,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <section id="adventureExpeditions" aria-labelledby="adventureExpeditionsHeading" hidden>
     <h3 id="adventureExpeditionsHeading" tabindex="-1">Expeditions</h3>
     <div id="expeditionPanel"></div>
-  </section>
-  <section id="adventureHabitats" aria-labelledby="adventureHabitatsHeading" hidden>
-    <h3 id="adventureHabitatsHeading" tabindex="-1">Elemental Habitats</h3>
-    <div id="habitatPanel"></div>
   </section>
 </section>
 <section id="marketplaceSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="marketHeading">
@@ -1130,11 +1140,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </dialog>
   </div>
 </section>
-<section id="breedingSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="breedingHeading">
-  <h2 id="breedingHeading">Breeding Centre</h2><p>Pair two non-mythical Scanborn of level 25+ with the same battle type. Incubation requires 25 new barcode discoveries.</p><div id="breedingList"></div>
-</section>
 <section id="researchSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="researchHeading">
-  <h2 id="researchHeading">Genesis Lab</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p>
+  <h2 id="researchHeading">Genesis Lab</h2><p>Each milestone earns 100 permanent research points. Both battle types count towards Genetics.</p>
   <div class="secondary-feature-card research-overview"><p id="researchStatus" role="status"></p><progress id="researchOverallProgress" aria-label="Research milestones completed" hidden></progress></div>
   <div id="researchRewards"></div><h3>Research branches</h3><div id="researchList" class="adventure-regions"></div>
 </section>
@@ -1666,7 +1673,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20270101-market5c"></script>
+<script src="chart/launcher.js?v=20270101-sanctuary5e"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1678,8 +1685,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20270101-progression5d"></script>
-<script src="reward-centre.js?v=20270101-rewards5"></script>
-<script src="script.js?v=20270101-progression5d"></script>
+<script src="hatch-reveal.js?v=20270101-sanctuary5e"></script>
+<script src="reward-centre.js?v=20270101-sanctuary5e"></script>
+<script src="script.js?v=20270101-sanctuary5e"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>

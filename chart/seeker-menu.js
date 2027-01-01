@@ -38,10 +38,8 @@ const fieldMenu=(()=>{
     ['squad','My team','Choose your three and use healing kits.'],
     ['monsters','Collection',own+' collected · Stats, moves and equipment'],
     ...(chartHost.world3D?[['companions','Walking companion','Choose who travels beside you.']]:[]),
-    ['reserve','Sanctuary','Manage your reserve.'],
+    ['reserve','Sanctuary',info.eggsReady?info.eggsReady+' ready to hatch · Open Hatchery':'Stored Scanborn, Habitats and Hatchery.'],
     ['training','Training Centre','Six stat training games'],
-    ['breeding','Breeding Centre','Choose parents and check eggs.'],
-    ['habitats','Habitats','Manage elemental habitats.']
   ]];
   if(id==='journal')return ['Journal',[
     ['follow','The Lost Chart',q.title,'mainQuest'],
