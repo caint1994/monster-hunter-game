@@ -2576,7 +2576,9 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   }
   assert.equal(await page.locator('[data-st-bundle="stone"]').isDisabled(),true);
   assert.equal(await page.locator("#stBuyFeather").isDisabled(),true);
-  assert.equal(await page.locator("#stPacks,#marketplaceSection form,#marketplaceSection a[href*=checkout]").count(),0);
+  await page.locator("#stPacks summary").click();
+  assert.equal(await page.locator("#stPacks :is(button,a,form,input,iframe),#marketplaceSection form,#marketplaceSection a[href*=checkout]").count(),0);
+  assert.doesNotMatch(await page.locator("#stPacks").textContent(),/£|GBP|token packs/i);
   assert.match(await page.locator("#marketplaceSection").textContent(),/Real-money purchases are disabled/);
   await page.locator("#stShowSupplies").click();
   assert.equal(await page.locator("#marketplaceList article:visible").count(),3);

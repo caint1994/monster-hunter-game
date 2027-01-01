@@ -85,8 +85,8 @@
 #stPanel .st-learn>*+* { margin-top:10px }
 #stPanel .st-learn h3 { margin:0; font-size:1.05rem; color:var(--st-ink) }
 #stPanel #stMessage { font-size:.84rem }
-#stPanel :is(#stPackHelp,.st-sales-note) { font-size:.8rem; padding:10px 2px; color:var(--st-muted) }
-#stPanel .st-sales-note { text-align:center; margin-top:8px }
+#stPanel #stPackHelp { font-size:.8rem; padding:10px 2px; color:var(--st-muted) }
+#stPanel #stPacks { margin-top:8px }
 #stPanel #marketplaceStatus:not(:empty) { color:#f2e4a7; padding:4px 0 12px }
 #stPanel #marketSupplies { margin-bottom:12px }
 #stPanel #marketSupplies[inert] { opacity:.55 }

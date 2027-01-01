@@ -67,7 +67,8 @@ export async function checkCloudflarePages(page) {
     assert.match(home,/id="stShowEarn"/);
     assert.match(home,/Buy as often as you like with Seeker Tokens/);
     assert.match(home,/Real-money purchases are disabled/);
-    assert.doesNotMatch(home,/id="stPacks"|Token packs|£\d/);
+    assert.match(home,/Sales off/);
+    assert.doesNotMatch(home,/Token packs|£\d/);
     assert.doesNotMatch(home + read('seeker-tokens.js'),/checkout\.stripe\.com|js\.stripe\.com|buy\.stripe\.com/i);
     assert.doesNotMatch(home + read('seeker-tokens.js'),/sandbox\/checkout|scanborn-stripe-test/);
     await checkStripeSandbox(page.context().browser());

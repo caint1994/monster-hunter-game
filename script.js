@@ -3818,13 +3818,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   const trainingOffers={prism:500,chip:750};
   const trainingStatNames={hp:"HP",attack:"Attack",defence:"Defence",specialAttack:"Special Attack",specialDefence:"Special Defence",speed:"Speed"};
   function trainingPurchase(cost,commit){
-    if(typeof tokenMarket!=="undefined"&&tokenMarket?.inventoryLocked?.())return "Finish the pending Seeker Token exchange in the Market before spending HC.";
+    if(tokenMarket?.inventoryLocked?.())return "Finish the pending Seeker Token exchange in the Market before spending HC.";
     if(missionState.seekerPendingRank)return "Resume your rank reward before spending HC.";
     if(!Number.isSafeInteger(cost)||cost<1||!economyWritable||hunterCoins<cost||(!testMode&&!scanProgressCurrent()))return "Balance or save changed. Reopen the game and try again.";
     const before=hunterCoins;
     if(!saveCoins(before-cost))return "Unable to spend Honour Coins. Check Save & Recovery.";
     if(commit())return "";
     return saveCoins(before)?"Unable to save. Honour Coins refunded.":"Refund failed. Check Save & Recovery before continuing.";
+  }
+  function buyMarketStock(offer,amount,stat){
+    const prism=offer==="prism";
+    if(prism?!statCrystalKeys.includes(stat):!Object.hasOwn(shopPrices,offer))return "Choose a valid item.";
+    const id=prism?"stat_"+stat:offer;
+    const price=prism?trainingOffers.prism:shopPrices[offer];
+    const have=inventory[id];
+    if(!inventoryWritable||!Number.isSafeInteger(amount)||amount<1||
+       !Number.isSafeInteger(have)||have<0||have+amount>9999)return "Check the quantity and available Inventory space.";
+    return trainingPurchase(price*amount,()=>{
+      const next={...inventory,[id]:have+amount};
+      try{gameStorage.setItem(inventoryKey,JSON.stringify(next));}catch{return false;}
+      inventory[id]=next[id];return true;
+    });
   }
   function chipEligible(m){
     return !!m&&collection.includes(m)&&!m.reserved&&!monsterBusy(m)&&m.level>=90&&isMasterTrained(m);
@@ -3980,11 +3994,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(id!==stockId()||balance!==hunterCoins||have!==inventory[id]||!inventoryWritable||!Number.isSafeInteger(amount)||amount<1||have+amount>9999){
         renderMarketplace("Your selection or balance changed. Check the total and try again.");return;
       }
-      const error=trainingPurchase(cost,()=>{
-        const next={...inventory,[id]:have+amount};
-        try{gameStorage.setItem(inventoryKey,JSON.stringify(next));}catch{return false;}
-        inventory[id]=next[id];return true;
-      });
+      const error=buyMarketStock(offer,amount,stat?.value);
       if(!error&&event)lastMarketPurchase={id,time:event.timeStamp};
       renderMarketplace(error||amount+" × "+name+" added to Inventory · "+cost+" HC spent.");
     };

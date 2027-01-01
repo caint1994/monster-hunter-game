@@ -1613,7 +1613,8 @@ test("Bundles support repeat mobile exchanges, custom stats and relics, with rea
     const sizes=await market.locator('[data-st-size]').evaluateAll(buttons=>buttons.map(b=>b.dataset.stSize));
     assert.equal(sizes.length,26);
     assert.equal(new Set(sizes).size,26);
-    assert.equal(await market.locator('#stPacks, [data-st-pack], #stBuyStone, form, a[href*="checkout"]').count(),0);
+    assert.equal(await market.locator('#stPacks :is(button, a, form, input, iframe), [data-st-pack], #stBuyStone, form, a[href*="checkout"]').count(),0);
+    assert.match(await market.locator('#stPacks').textContent(),/Real-money purchases are disabled/);
     const copy=await market.textContent();
     assert.match(copy,/Real-money purchases are disabled/);
     assert.doesNotMatch(copy,/£|\bGBP\b|\btoken packs\b/i);
