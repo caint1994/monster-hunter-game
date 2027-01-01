@@ -1,32 +1,35 @@
-// Presentation-only Battle Centre controls. Existing battle-mode buttons retain their handlers.
+// Category names in device preferences predate the Arena and Challenges labels.
 (() => {
   "use strict";
-  const root = document.getElementById("battleModePicker");
-  if (!root) return;
-  const groups = {
-    solo: ["battleHubSolo", ["arenaModeButton", "rivalModeButton", "openDrills"]],
-    competitive: ["battleHubCompetitive", ["liveSeekerArenaButton"]],
-    special: ["battleHubSpecial", ["signalTrialsButton", "regionModeButton", "battleChampionshipButton", "battleTowerButton", "battleClubBossButton", "battleExpeditionButton"]]
-  };
-  const nav = document.getElementById("battleHubCategories");
-  const resume = document.getElementById("battleHubResume");
-  const buttons = Array.from(nav.querySelectorAll("[data-battle-category]"));
   const byId = id => document.getElementById(id);
-  const modeGroup = Object.fromEntries(Object.entries(groups).flatMap(([group, [, ids]]) => ids.map(id => [id, group])));
-  const categoryKey = "scanbornBattleHubCategoryV1";
+  const nav = byId("battleHubCategories");
+  if (!nav) return;
+  const resume = byId("battleHubResume");
+  const buttons = Array.from(nav.querySelectorAll("[data-battle-category]"));
+  const panels = new Map(buttons.map(tab => [
+    tab.dataset.battleCategory, byId(tab.getAttribute("aria-controls"))
+  ]));
+  // Only original mode buttons are resumable. Links and the suggested Arena
+  // match forward to them, so neither becomes a second saved destination.
+  const modes = new Map();
+  for (const [category, panel] of panels) {
+    for (const card of panel.querySelectorAll(".battle-mode-card")) {
+      if (card.id !== "developerPracticeButton") modes.set(card.id, category);
+    }
+  }
+  const categoryKey = "scanbornBattleHubCategoryV2";
   const modeKey = "scanbornBattleHubModeV1";
   function read(key) {
     try { return window.localStorage.getItem(key); } catch { return null; }
   }
   function write(key, value) {
-    try { window.localStorage.setItem(key, value); } catch { /* navigation still works without storage */ }
+    try { window.localStorage.setItem(key, value); } catch { /* device preferences are optional */ }
   }
-  let category = Object.hasOwn(groups, read(categoryKey)) ? read(categoryKey) : "solo";
-  let lastMode = Object.hasOwn(modeGroup, read(modeKey)) ? read(modeKey) : null;
+  const previous = read(modeKey);
+  let lastMode = modes.has(previous) ? previous : null;
   function showCategory(next, persist = true) {
-    if (!Object.hasOwn(groups, next)) return;
-    category = next;
-    for (const [name, [panel]] of Object.entries(groups)) byId(panel).hidden = name !== next;
+    if (!panels.has(next)) return;
+    for (const [name, panel] of panels) panel.hidden = name !== next;
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.battleCategory === next));
     if (persist) write(categoryKey, next);
   }
@@ -43,34 +46,16 @@
     const value = byId(id)?.getAttribute("data-reward-ready")?.match(/^\d+/)?.[0];
     return Number(value) || 0;
   }
-  function badge(button, value, label) {
-    const marker = button.querySelector(".battle-hub-tab-reward");
-    marker.hidden = value === 0;
-    marker.textContent = value > 99 ? "99+" : String(value);
-    button.setAttribute("aria-label", label + (value ? " · " + value + " reward alerts" : ""));
-  }
   function syncRewards() {
-    badge(byId("battleHubSoloTab"), count("arenaModeButton") + count("rivalModeButton"), "Solo");
-    const expeditions = count("adventureExpeditionsButton");
-    badge(byId("battleHubSpecialTab"), expeditions, "Special");
-    const shortcut = byId("battleExpeditionButton");
-    let marker = shortcut.querySelector(".reward-notification-badge");
-    if (expeditions) {
-      if (!marker) {
-        marker = document.createElement("span");
-        marker.className = "reward-notification-badge";
-        marker.setAttribute("aria-hidden", "true");
-        shortcut.append(marker);
-      }
-      marker.textContent = expeditions > 99 ? "99+" : String(expeditions);
-      shortcut.setAttribute("aria-description", expeditions + " reward alerts");
-    } else {
-      marker?.remove();
-      shortcut.removeAttribute("aria-description");
-    }
+    const value = count("arenaModeButton") + count("rivalModeButton");
+    const button = byId("battleHubSoloTab");
+    const marker = button.querySelector(".battle-hub-tab-reward");
+    marker.hidden = !value;
+    marker.textContent = value > 99 ? "99+" : String(value);
+    button.setAttribute("aria-label", value ? "Arena · " + value + " rewards ready" : "Arena");
   }
   for (const button of buttons) button.addEventListener("click", () => showCategory(button.dataset.battleCategory));
-  for (const [id, group] of Object.entries(modeGroup)) {
+  for (const [id, group] of modes) {
     const card = byId(id);
     card.addEventListener("click", () => {
       if (card.disabled) return;
@@ -80,25 +65,28 @@
       syncResume();
     }, true);
   }
-  // Home reward links must show the Solo panel before the existing claim/focus handler runs.
-  for (const id of ["homeStandardRewardsButton", "homeRivalRewardsButton"]) {
-    byId(id)?.addEventListener("click", () => showCategory("solo"), true);
-  }
   resume.addEventListener("click", () => {
-    if (!lastMode || !Object.hasOwn(modeGroup, lastMode)) return;
-    const card = byId(lastMode);
+    const card = lastMode && byId(lastMode);
     if (!card || card.disabled) { syncResume(); return; }
-    showCategory(modeGroup[lastMode]);
-    card.click(); // use existing unlock checks, pending-encounter rules and setup flows
+    card.click();
   });
-  // Reflect the real notification counts and disabled states without duplicating reward logic.
+  byId("challengeEndgameButton").addEventListener("click", () => {
+    showCategory("endgame");
+    byId("battleHubEndgameTab").focus();
+  });
+  byId("endgameRegionsButton").addEventListener("click", () => byId("regionModeButton").click());
   const observer = new MutationObserver(() => { syncResume(); syncRewards(); });
-  for (const id of [...Object.keys(modeGroup), "adventureExpeditionsButton"]) {
-    const card = byId(id);
-    if (card) observer.observe(card, {attributes:true, attributeFilter:["data-reward-ready","disabled"]});
+  for (const id of modes.keys()) {
+    observer.observe(byId(id), {attributes:true, attributeFilter:["data-reward-ready","disabled"]});
   }
-  showCategory(category, false);
+  const oldCategory = read("scanbornBattleHubCategoryV1");
+  // The old Special group included the Championship, Tower and club hunt.
+  const migrated = oldCategory === "special" && ["battleChampionshipButton","battleTowerButton","battleClubBossButton"].includes(lastMode)
+    ? modes.get(lastMode) : oldCategory;
+  const initial = read(categoryKey) ?? migrated;
+  showCategory(panels.has(initial) ? initial : "solo", false);
   syncResume();
   syncRewards();
   nav.hidden = false;
+  window.ScanbornBattleHub = Object.freeze({showCategory});
 })();

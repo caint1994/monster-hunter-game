@@ -79,10 +79,10 @@ const fieldMenu=(()=>{
   ]];
   if(id==='battles')return ['Battles',[
     ['train','Wild battles',progress.stage<2?'Win your first battle with Riven to unlock.':'Find a local opponent for EXP.'],
-    ['arena','Battle Centre','Arena, rivals, practice and online battles'],
-    ['hunt','Community Hunt','Team up to reach the shared goal.'],
-    ['trials','The United Signal','Optional trials · Equipment rewards'],
-    ['regions','Elemental Regions','Medals, Grand Championship and Tower']
+    ['arena','Arena','Standard battles, Rival Trainers and practice'],
+    ['challenges','Challenges','Elemental Regions and The United Signal'],
+    ['endgame','Endgame','Grand Championship and Endless Battle Tower'],
+    ['online','Online & clubs','Friends, matchmaking and group hunts']
   ]];
   if(id==='settings')return ['Settings',[
     ...(chartHost.world3D?[['seeker','Customise Seeker','Name, hair, outfit and accessories']]:[]),

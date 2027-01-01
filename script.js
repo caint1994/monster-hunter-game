@@ -2440,15 +2440,44 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "";
   }
   function renderChampionship() {
-    document.querySelectorAll(".championship-status").forEach(el => {
-      el.textContent = championshipLockReason() ||
-        (championshipWins ? "🏆 GRAND CHAMPION • " + championshipWins + " victories" :
-        "UNLOCKED • Defeat four elite opponents");
+    // A medal can be missing on an older save even after a region was cleared.
+    // Direct the player back to that boss without writing to the save.
+    const byId=id=>document.getElementById(id);
+    const available=regions.slice(0,campaignRegionLimit);
+    const cleared=regionDisplayCount(regionClears);
+    const missing=available.findIndex((_,i)=>i>=cleared||!bossMedals.has(i));
+    const medals=available.filter((_,i)=>bossMedals.has(i)).length;
+    const next=missing<0?"":(missing<cleared?"Replay ":"Challenge ")+regions[missing].name;
+    const reliable=regionWritable&&bossMedalsWritable;
+    byId("endgameMedalCount").textContent=bossMedalsWritable?medals+" / "+campaignRegionLimit:"Unavailable";
+    const list=byId("endgameMedals");
+    list.replaceChildren();
+    available.forEach((region,i)=>{
+      const item=document.createElement("li");
+      const earned=bossMedalsWritable&&bossMedals.has(i);
+      item.className="crest-"+region.id+(earned?" earned":"");
+      const icon=document.createElement("span");
+      icon.setAttribute("aria-hidden","true");
+      icon.textContent=region.symbol;
+      const label=document.createElement("span");
+      label.textContent=(earned?"✓ ":"")+region.medal;
+      item.append(icon,label);
+      item.setAttribute("aria-label",region.name+" · "+region.medal+" · "+(!bossMedalsWritable?"Unavailable":earned?"Earned":"Not earned"));
+      list.append(item);
     });
-    document.querySelectorAll(".championship-button").forEach(button => {
-      button.disabled = !championshipUnlocked() || !!pendingWildEncounter || !championshipWritable;
-      button.textContent = championshipSelected ? "CHAMPIONSHIP SELECTED" : "ENTER CHAMPIONSHIP";
-    });
+    byId("endgameRegionsButton").textContent=reliable&&next?next+" ›":"View Elemental Regions ›";
+    byId("endgameRegionsButton").disabled=!!pendingWildEncounter||!regionWritable;
+    byId("battleRegionModeNote").textContent=regionWritable
+      ? cleared+"/"+campaignRegionLimit+" cleared · "+(bossMedalsWritable?medals+(medals===1?" medal":" medals"):"Medals unavailable"):"Region progress unavailable";
+    byId("regionNextGoal").textContent=!reliable?"Check Save & Recovery.":next||"All medals earned · Replay any region";
+    const championship=championshipLockReason(),tower=towerLockReason();
+    byId("battleChampionshipButton").disabled=!!championship;
+    byId("battleTowerButton").disabled=!!tower;
+    byId("championshipRecord").textContent=championship?"Locked":championshipWins
+      ? championshipWins+(championshipWins===1?" title":" titles")+" · Defend your title":"Unlocked";
+    byId("battleChampionshipNote").textContent=championship.replace(/^Locked · /,"")||"Bring three Scanborn to face four elite opponents.";
+    byId("towerRecord").textContent=tower?"Locked":"Best floor "+towerBest()+" · Boss every five floors";
+    byId("battleTowerNote").textContent=tower.replace(/^Locked · /,"")||"Floor "+(towerBest()+1)+" · Three Scanborn required";
   }
   let selectedRegion = null;
   let regionClears = 0;
@@ -7255,7 +7284,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   function selectStoryTrial(i){
     if(!storyTrialUnlocked(i)||barcodeClaimed(storyTrialCode(i))||pendingWildEncounter||secureWildPending())return;
     selectBattleMode("arena");if(currentSection!=="battleSection")return;
-    selectedStoryTrial=i;renderBattleSelection();showBattleSetupStep("squad",true);
+    selectedStoryTrial=i;
+    window.ScanbornBattleHub?.showCategory("special");
+    renderBattleSelection();showBattleSetupStep("squad",true);
   }
   function storyProgress(){
     const reliable=regionWritable&&bossMedalsWritable&&championshipWritable&&missionsWritable&&collectionWritable&&expansionWritable;
@@ -7505,7 +7536,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           const destinations={
             dex:"bestiarySection",monsters:"collectionSection",bag:"inventorySection",
             scanner:firstHuntAvailable()?"firstHuntSection":"scannerSection",
-            battles:"battleSection",seeker:"profileSection",missions:"missionsSection",
+            battles:"battleSection",challenges:"battleSection",endgame:"battleSection",online:"battleSection",
+            seeker:"profileSection",missions:"missionsSection",
             lab:"researchSection",mythicals:"inventorySection",training:"trainingSection",market:"marketplaceSection",
             tokens:"marketplaceSection",
             breeding:"breedingSection",clubs:"hunterClubsSection",hunt:"communityHuntSection",
@@ -7521,6 +7553,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           window.showSection(destinations[key],key==="tokens"?"tokens":key==="monsters"?"active":undefined);
           // The entry screen's parent is the story, even after several different menu visits.
           if(currentSection===destinations[key]){
+            if(currentSection==="battleSection"){
+              const category={battles:"solo",challenges:"special",endgame:"endgame",online:"competitive"}[key];
+              window.ScanbornBattleHub?.showCategory(category);
+            }
             if(key==="trials")renderAdventure("story",true);
             else if(key==="expeditions"||key==="habitats"||key==="regions")renderAdventure(key,true);
             returnTrail=[];
@@ -7607,13 +7643,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("adventureRegionsButton").addEventListener("click", () => renderAdventure("regions", true));
   document.getElementById("adventureExpeditionsButton").addEventListener("click", () => renderAdventure("expeditions", true));
   document.getElementById("adventureHabitatsButton").addEventListener("click", () => renderAdventure("habitats", true));
-  document.getElementById("adventureTowerButton").addEventListener("click", () => selectBattleMode("tower"));
+  document.getElementById("adventureEndgameButton").addEventListener("click", () => {
+    window.showSection("battleSection");
+    if(currentSection!=="battleSection"||pendingWildEncounter||secureWildPending())return;
+    window.ScanbornBattleHub?.showCategory("endgame");
+    showBattleSetupStep("modes",true);
+  });
 
   function renderAdventureRegions() {
-    renderChampionship();
-    document.getElementById("adventureTowerInfo").textContent = towerLockReason() ||
-      "Highest floor " + towerBest() + " · Next floor " + (towerBest() + 1) + " · Boss every five floors";
-    document.getElementById("adventureTowerButton").disabled = PUBLIC_BETA_CONTENT_LIMITS || !championshipWins || !expansionWritable || Boolean(pendingWildEncounter);
     const list = document.getElementById("adventureRegionCards");
     list.replaceChildren();
     document.getElementById("adventureProgressLabel").textContent = regionWritable
@@ -7668,6 +7705,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     selectedStoryTrial=null;
     championshipSelected = false; towerSelected=false;
     selectedRegion = index;
+    globalThis.window?.ScanbornBattleHub?.showCategory("special");
     developerPracticeSelected = false;
     rivalModeSelected = false;
     renderBattleSelection();
@@ -8265,6 +8303,7 @@ function selectBattleMode(mode) {
     championshipSelected = mode === "championship";
     towerSelected = mode === "tower";
     if (currentSection !== "battleSection") window.showSection("battleSection");
+    globalThis.window?.ScanbornBattleHub?.showCategory(championshipSelected||towerSelected?"endgame":"solo");
     renderBattleSelection();
     showBattleSetupStep("squad", true);
     renderNextBattleBriefing();
@@ -8416,6 +8455,8 @@ function selectBattleMode(mode) {
   }
   function openHomeRewardMilestones(kind){
     window.showSection("battleSection");
+    if(typeof pendingWildEncounter!=="undefined"&&(pendingWildEncounter||secureWildPending()))return;
+    window.ScanbornBattleHub?.showCategory("solo");
     showBattleSetupStep("modes");
     const id=kind==="rival"?"rivalMilestones":"arenaMilestones";
     const panel=document.getElementById(id);
@@ -8695,7 +8736,42 @@ function selectBattleMode(mode) {
   };
   const missionsClaimShortcut=document.getElementById("missionsClaimShortcut");
   if(missionsClaimShortcut)missionsClaimShortcut.onclick=()=>focusClaimableMission();
+  // Pair matches of the same difficulty. The next suggestion follows the
+  // less advanced record. Either match can always be chosen independently.
+  function nextArenaMatch(){
+    const standard=standardCleared(),rival=rivalCleared();
+    if(Math.min(standard,rival)>=campaignLadderLimit)return null;
+    const trainer=rival<standard;
+    const number=(trainer?rival:standard)+1;
+    return {button:trainer?"rivalModeButton":"arenaModeButton",
+      label:(trainer?"Rival Trainer ":"Standard battle ")+number,trainer,number};
+  }
+  function continueArena(){
+    if(currentSection!=="battleSection"||pendingWildEncounter||secureWildPending()||onlineNativeActive)return;
+    const match=nextArenaMatch();
+    if(match)document.getElementById(match.button).click();
+    else window.ScanbornBattleHub?.showCategory("solo");
+  }
+  function renderArenaRecord(){
+    const standard=ladderDisplayCount(standardCleared()),rival=ladderDisplayCount(rivalCleared());
+    const next=nextArenaMatch();
+    const bar=document.getElementById("arenaJourneyBar");
+    bar.max=2*campaignLadderLimit;
+    bar.value=standard+rival;
+    document.getElementById("arenaRecord").textContent=expansionWritable?(standard+rival)+" / "+bar.max:"Unavailable";
+    document.getElementById("arenaNextButton").hidden=!next||!expansionWritable;
+    document.getElementById("arenaNextButton").disabled=!next||!expansionWritable||!!pendingWildEncounter;
+    document.getElementById("arenaNextTitle").textContent=standard+rival?"Continue Arena":"Start Arena";
+    const stage=next&&(next.trainer?rivalStage(next.number):standardStage(next.number));
+    document.getElementById("arenaNextMatch").textContent=next?next.label+" · Lv. "+stage.level:"";
+    document.getElementById("arenaChoice").textContent=!expansionWritable?"Check Save & Recovery for Arena progress.":
+      next?"Each format has its own rewards. Play either at any time.":"Arena complete. Replay either format at your chosen level.";
+    const trials=storyProgress();
+    document.getElementById("signalTrialsProgress").textContent=trials.available?
+      trials.done.filter(Boolean).length+"/"+campaignChapterLimit+" stages complete":"Progress unavailable";
+  }
   function renderBattleModeCards() {
+    renderArenaRecord();
     const standardProgress=document.getElementById("standardJourneyBar");
     const rivalProgress=document.getElementById("rivalJourneyBar");
     const standardJourney=document.getElementById("standardJourneyText");
@@ -8710,17 +8786,8 @@ function selectBattleMode(mode) {
     }
     renderArenaMilestones();
     renderRivalMilestones();
-    const standard = document.getElementById("arenaModeButton");
-    if(standard && standard.textContent.includes("Standard Arena")){const note=standard.querySelector("span");if(note)note.textContent=standardStatus().replace("STANDARD ARENA: ","");}
-    const rivalNote=rivalModeButton.querySelector("span");if(rivalNote)rivalNote.textContent=rivalStatus().replace("TRAINER CHALLENGE: ","");
-    const championship = document.getElementById("battleChampionshipButton");
-    const tower = document.getElementById("battleTowerButton");
-    championship.disabled = Boolean(pendingWildEncounter) || !championshipWritable || !championshipUnlocked();
-    tower.disabled = PUBLIC_BETA_CONTENT_LIMITS || Boolean(pendingWildEncounter) || !expansionWritable || !championshipWins;
-    document.getElementById("battleRegionModeNote").textContent = regionWritable
-      ? regionDisplayCount(regionClears) + "/"+campaignRegionLimit+" cleared · Variable XP" : "Region progress unavailable";
-    document.getElementById("battleChampionshipNote").textContent = championshipLockReason() || "Three Scanborn required · Variable XP";
-    document.getElementById("battleTowerNote").textContent = towerLockReason() || "Floor " + (towerBest() + 1) + " · Three Scanborn required";
+    document.getElementById("arenaMatchNote").textContent=standardStatus().replace("STANDARD ARENA: ","").replace(" · Variable XP","");
+    document.getElementById("rivalMatchNote").textContent=rivalStatus().replace("TRAINER CHALLENGE: ","").replace(" · Variable XP","");
   }
 
   // Squad presets store only barcode references, never a copy of monster stats or saves.
@@ -11520,8 +11587,11 @@ function selectBattleMode(mode) {
   };
   document.getElementById("battleFirstHunt").onclick = startFirstBattle;
 
-  document.querySelectorAll(".championship-button").forEach(button =>
-    button.addEventListener("click", () => selectBattleMode("championship")));
+  document.getElementById("arenaNextButton").addEventListener("click",continueArena);
+  document.getElementById("homeContinueArena").addEventListener("click",()=>{
+    window.showSection("battleSection");
+    continueArena();
+  });
   document.getElementById("battleChampionshipButton").addEventListener("click", () => selectBattleMode("championship"));
   document.getElementById("battleTowerButton").addEventListener("click", () => selectBattleMode("tower"));
   document.getElementById("arenaModeButton").addEventListener("click", () => selectBattleMode("arena"));
@@ -13187,9 +13257,10 @@ function renderBattleNextSteps(won){
       battleAgainButton.click();
       selectBattleMode(mode);
     });
-    if(cleared<campaignLadderLimit)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
+    const next=nextArenaMatch();
+    if(next)addAction("Continue Arena · "+next.label,()=>{
       battleAgainButton.click();
-      selectBattleMode(mode);
+      continueArena();
     });
     const ready=isRival?
       rivalMilestones.some(({number})=>number<=rivalCleared()&&!rivalMilestoneClaimed(number)):
@@ -13205,10 +13276,15 @@ function renderBattleNextSteps(won){
     addAction("Open elemental guide",()=>{battleAgainButton.click();const legend=document.getElementById("battleTypeLegend");const details=legend?.closest("details");if(details)details.open=true;legend?.scrollIntoView({block:"nearest"});});
   }
   if(won)addAction("View mission rewards",()=>openClaimableMissions());
-  if(battle.regionIndex!=null||battle.championship||battle.towerFloor)addAction("Return to regions",()=>{
-    window.showSection("adventureSection");
-    if(currentSection==="adventureSection")renderAdventure("regions",true);
-  });
+  if(battle.regionIndex!=null||battle.championship||battle.towerFloor){
+    const endgame=battle.regionIndex==null||!championshipLockReason();
+    addAction(endgame?"View Endgame":"Return to regions",()=>{
+      battleAgainButton.click();
+      if(pendingWildEncounter||secureWildPending())return;
+      if(endgame)window.ScanbornBattleHub?.showCategory("endgame");
+      else document.getElementById("regionModeButton").click();
+    });
+  }
   addAction(won?"Review your Scanborn":"Train your Scanborn",()=>{
     window.showSection(won?"collectionSection":"trainingSection");
   });
