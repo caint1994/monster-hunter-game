@@ -1422,7 +1422,7 @@ function atlasInfo(d){
   }
   if(!chartBeta&&i===districts.length-1&&progress.finale?.done){
    info.top='REGION 16   ·   JOURNEY COMPLETE';
-   info.line='Lyra’s Tideclaw has come home.';
+   info.line='Tide has come home.';
    info.detail=s.notes.length===crossings.length?'The Lost Chart is whole. All 15 scraps found.':'Return to any route to finish the chart.'
   }
   if(here){info.action='Area map';info.fn=()=>openPanel('map')}
@@ -1731,7 +1731,7 @@ function roadPanel(d){
   box(L,top,S,b-top-76,10,'#fff1c9',gold,2);
   const noteEnd=para(way.note,L+15,top+25,S-30,15,ink,20);
   if(i===12&&b-106-noteEnd>=32){
-   // A child's sketch of the First Bell and Tideclaw's print on the Emberdeep scrap.
+   // A child's sketch of the First Bell and Tide's print on the Emberdeep scrap.
    const q=Math.min(1,(b-108-noteEnd)/53),p='#a35438',a='#ffcc68';
    g.save();g.translate(cx,(noteEnd+b-108)/2);g.scale(q,q);
    g.rotate(-.12);g.lineJoin='round';

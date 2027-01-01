@@ -805,7 +805,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       suspend();
       const owner={};
       battleOwner=owner;
-      function settle(won){
+      function settle(won,tideCalled=false){
         if(battleOwner!==owner||active!==frame||!parked)return;
         battleOwner=null;
         const victory=won===true;
@@ -817,7 +817,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
             afterArena=()=>{prepare?.('back');resumeWorld?.()};
             return;
           }
-          finished(victory);
+          if(!preview&&victory&&tideCalled===true)finished(true,true);
+          else finished(victory);
         }
         if(active===frame&&parked&&(rush||(victory&&lead))){
           const result=rush?finished:null;
@@ -990,7 +991,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-story8';
+    frame.src='chart/index.html?v=20270101-wildtide1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

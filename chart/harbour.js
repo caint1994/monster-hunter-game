@@ -133,18 +133,18 @@ function puzzleCollection(section,name,version,firstSeed=0,folder=section){
  }
  return {open,done,practice:index=>open(null,null,index),flags,mastered:()=>flags()===14}
 }
-const harbourPuzzles=puzzleCollection('harbour','Harbour','20261228-puzzles1');
-const reefPuzzles=puzzleCollection('reef','Moonwake','20261228-reef1',1);
+const harbourPuzzles=puzzleCollection('harbour','Harbour','20270101-tide1');
+const reefPuzzles=puzzleCollection('reef','Moonwake','20270101-tide1',1);
 const emberPuzzles=puzzleCollection('ember','Ember Line','20261228-ember1',8);
 const forestPuzzles=puzzleCollection('forest','Fernway & Verdant Hollow','20261228-forest1',15);
 const voltagePuzzles=puzzleCollection('voltage','Copper Heights & Stormspire','20261229-voltage1',22);
 const ghostPuzzles=puzzleCollection('ghost','Aurora Spine & Frostlock Pass','20261229-ghost1',29);
 const flightPuzzles=puzzleCollection('wings','Cloudwalk & Skyreach','20261229-wings1',36,'flight');
 const forgePuzzles=puzzleCollection('forge','Foundry Run & Ironveil','20261229-forge1',43);
-const lotusPuzzles=puzzleCollection('lotus','Lantern Marsh & Glassfen','20261229-lotus1',50);
-const beaconPuzzles=puzzleCollection('beacon','Beacon Strait & Duskport','20261229-beacon2',57);
+const lotusPuzzles=puzzleCollection('lotus','Lantern Marsh & Glassfen','20270101-tide1',50);
+const beaconPuzzles=puzzleCollection('beacon','Beacon Strait & Duskport','20270101-tide1',57);
 const starlightPuzzles=puzzleCollection('starlight','Mirror Shoals & Starfall Isles','20261229-starlight1',64);
 const pearlPuzzles=puzzleCollection('pearl','Pearl Trench & The Undersea','20261229-pearl1',71);
-const chimePuzzles=puzzleCollection('chime','Cinderfall Rift & Emberdeep','20261229-chime1',78);
-const petalPuzzles=puzzleCollection('petal','Moonpetal Way & The Wellspring','20261229-petal1',85);
-const dawnPuzzles=puzzleCollection('dawn','Dawn Ascent, Citadel & Sky Vault','20261229-dawn1',92);
+const chimePuzzles=puzzleCollection('chime','Cinderfall Rift & Emberdeep','20270101-tide1',78);
+const petalPuzzles=puzzleCollection('petal','Moonpetal Way & The Wellspring','20270101-tide1',85);
+const dawnPuzzles=puzzleCollection('dawn','Dawn Ascent, Citadel & Sky Vault','20270101-tide1',92);

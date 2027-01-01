@@ -192,7 +192,7 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   phase='walking to Lyra';
   await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
-  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/gold scarf.*my Tideclaw.*travel with you/i);
+  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/wild Tideclaw.*gold scarf.*Tap\. Tap\..*scanner/i);
   assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
   for(let i=0;i<3;i++)await world.press('e');
   await dialog.waitFor({state:'hidden'});
@@ -4750,7 +4750,21 @@ for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault
   await visit('skyKeeper','dialogue');
   await run(()=>{openPanel('trainingBattle',{finale:true});endFinaleBattle(true);while(modal?.type==='dialogue')advance();draw()});
   await tap('Choose a way home');await tap(home?'Fly with Krakenor':'Take the midnight ferry');
-  await tap('Visit the lab');await tap('Knock back');await tap('Finish the story');
+  await tap('Visit the lab');await tap('Knock back');
+  // Homecoming is a native dialog between the final knock and the canvas credits.
+  const ending=frame().locator('#tideCompanion[open]');
+  await ending.waitFor({state:'visible'});
+  assert.equal(await ending.locator('#tideHeading').textContent(),'The last stitch');
+  const saved=await run(()=>chartHost.read());
+  assert.equal(JSON.parse(saved).finale.done,true);
+  for(const name of home?['Walk to the pier','Keep walking','Turn around','Catch him','See credits']:['Skip scene']){
+   const button=ending.getByRole('button',{name,exact:true});
+   if(options.hasTouch)await button.tap();else await button.click()
+  }
+  await ending.waitFor({state:'hidden'});
+  assert.equal(await run(()=>modal?.type),'finalCredits');
+  assert.equal(await run(()=>chartHost.read()),saved);
+  await tap('Finish the story');
   await tap('Return to Genesis');await reload();
   assert.equal(await run(()=>dawnPuzzles.flags()),5);
   assert.deepEqual(await run(()=>[scene,progress.finale.done,progress.finale.choice,progress.finale.tokens.length]),['city',true,home?'sky':'sea',24]);

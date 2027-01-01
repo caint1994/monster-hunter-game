@@ -36,6 +36,8 @@ const fieldMenu=(()=>{
   if(id==='main')return ['Seeker menu',main];
   if(id==='team')return ['My Scanborn',[
     ['squad','My team','Choose your three and use healing kits.'],
+    ...(progress.finale?.done&&!previewMode&&window.TideCompanion?
+      [['tide','Tide · Wild companion',progress.tide?.resting?'Resting at Genesis Lab · Call him back':'Walking with you · Scarf colours and homecoming']]:[]),
     ['monsters','Collection',own+' collected · Stats, moves and equipment'],
     ...(chartHost.world3D?[['companions','Walking companion','Choose who travels beside you.']]:[]),
     ['reserve','Sanctuary',info.eggsReady?info.eggsReady+' ready to hatch · Open Hatchery':'Stored Scanborn, Habitats and Hatchery.'],
@@ -196,6 +198,7 @@ const fieldMenu=(()=>{
   }
   close();
   if(key==='close')return;
+  if(key==='tide')return window.TideCompanion?.open();
   if(key==='rush')return window.GuardianRush?.open();
   if(key==='follow'){if(globalThis.City3?.active()&&City3.followObjective)return City3.followObjective();go(objective().target);return}
   if(key==='scanner')return scan();

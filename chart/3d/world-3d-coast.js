@@ -5810,15 +5810,36 @@ function runners(name,R,guide=false){
    vane(tail,[B,C],[.03,.51,.605],[s*.119,.67,.581],[s*.314,.8,.741],.124,Y,.56);
    vane(tail,[C,W],[.03,.51,.605],[s*.157,.599,.581],[s*.348,.569,.741],.096,Y,.49)
   }
-  // Lyra's guide has its own rig variant. Keep the familiar blue sash
-  // below the gold neck scarf, and leave owned and flashback models alone.
+  // Only wild Tide wears a scarf. Record its collar within the body
+  // batch so a new dye never touches the sash, fur or owned Tideclaw.
   if(guide){
    const amber=0xe78313,gold=0xffb61d,sun=0xffdd42;
+   const first=b.rgb.length/3;
    ball(b,amber,0,.315,-.012,.266,.086,.257,.08);
    ball(b,gold,0,.346,-.017,.274,.082,.267,-.08);
    ball(b,sun,0,.385,-.014,.264,.052,.246,.08);
    ball(b,gold,-.223,.352,.089,.106,.091,.1);
+   const last=b.rgb.length/3;
+   let active=null,cloth;
    const knot=q.bone(b,-.215,.361,.119,(o,t,v,p)=>{
+    const next=typeof tideScarf==='function'?tideScarf():null;
+    if(next!==active){
+     // The articulated joint and collar share three shades. Cache their
+     // vertex indices once and only upload buffers when the scarf changes.
+     const original=[amber,gold,sun];
+     cloth??=[[b,first,last],[o,0]].map(([node,from,to])=>{
+      const colours=node.children.find(m=>m.isMesh).geometry.attributes.color;
+      const shade=new T.Color(),slots=[];
+      for(let i=from;i<(to??colours.count);i++)slots.push(original.indexOf(shade.fromBufferAttribute(colours,i).getHex()));
+      return {colours,from,slots}
+     });
+     const shades=(next?[next.O,next.G,next.Y]:original).map(hex=>new T.Color(hex));
+     for(const {colours,from,slots} of cloth){
+      slots.forEach((index,i)=>{if(index>=0){const c=shades[index];colours.setXYZ(from+i,c.r,c.g,c.b)}});
+      colours.needsUpdate=true
+     }
+     active=next
+    }
     o.rotation.set(.08*sin(3*t)+v*(.31+.079*sin(p)),.07*cos(3*t),.085*sin(4*t)+v*.145*cos(p))
    });
    knot.name='Lyra scarf';

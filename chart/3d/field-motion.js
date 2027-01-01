@@ -1439,7 +1439,7 @@ const beat=(a,b,c,d,x)=>ease(a,b,x)*(1-ease(c,d,x)),delta=(a,b)=>atan2(sin(b-a),
 const moves=Object.freeze({
  idle:['Explore',0],walk:['Walk and turn',4.35],run:['Sprint and stop',3.65],look:['Look around',3.2],wave:['Wave',2],
  inspect:['Check scanner',2.6],scan:['Scan relay',2],collect:['Pick up',1.8],switch:['Activate switch',1.65],interact:['Use terminal',1.2],
- talk:['Conversation',2.4],guide:['Meet Tideclaw',3.2],pet:['Bond',2.55],call:['Call partner',1.9],trick:['Partner signature',3.4],
+ talk:['Conversation',2.4],guide:['Meet Tide',3.2],pet:['Bond',2.55],call:['Call partner',1.9],trick:['Partner signature',3.4],
  alert:['Notice danger',2.15],brace:['Brace',1.85],sniff:['Investigate',2.8],swim:['Swimming',4.5],heal:['Heal partner',2.7],
  tired:['Low health',3.8],sleep:['Rest',5.2],win:['Celebrate',2.35],loss:['Defeat',2.5]
 });

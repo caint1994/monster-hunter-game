@@ -477,7 +477,7 @@ const airshipScreen=(()=>{
   // Deck railings partially hide the passengers' feet.
   drawActor(c,'hero',6,24,t>2300?'down':'right',0,t);
   towns.drawLead(c,-17,25,'right',t);
-  drawActor(c,'labGuide',27,25,'right',0,t);
+  if(!tideResting())drawActor(c,'labGuide',27,25,'right',0,t);
   r(-43,23,90,2,ink);r(-43,23,90,1,light);
   for(let j=-42;j<=44;j+=14){r(j,19,3,7,dark);r(j,19,2,5,brass);r(j,18,3,2,light)}
   r(-43,20,87,1,ochre);r(-43,19,87,1,light);
@@ -1302,7 +1302,7 @@ const cableScreen=(()=>{
   c.save();c.beginPath();c.rect(-34,11,68,22);c.clip();
   drawActor(c,'hero',0,37,t>2300?'down':up?'right':'left',0,t);
   towns.drawLead(c,up?22:-22,37,up?'right':'left',t);
-  drawActor(c,'labGuide',up?-24:24,36,up?'right':'left',0,t);
+  if(!tideResting())drawActor(c,'labGuide',up?-24:24,36,up?'right':'left',0,t);
   c.restore();
   for(const [a,width] of [[-34,19],[-13,27],[16,18]]){
    for(let j=0;j<min(width-5,13);j++)r(a+width-5-j,12+j,2,1,'#ffffff61');
@@ -1619,7 +1619,7 @@ function relicScreen(d){
   box(cx-u*.8,d,u*1.6,2,1,'#83ffe6');
   for(let j=0;j<3;j++)disk(cx+(j-1)*r*.23,cy+r*.49,r*.068,t===0||t%2100>230+j*358?gold:'#113350',ink,1.1)
  }
- text(prism?'The prism fits a slot in the ice.':who==='lyra'?'A picture of Tideclaw appears.':'Its serial number matches yours.',cx,b-107,15,aqua,'center',800,w-24);
+ text(prism?'The prism fits a slot in the ice.':who==='lyra'?'A picture of Tide appears.':'Its serial number matches yours.',cx,b-107,15,aqua,'center',800,w-24);
  text(prism?'Three lights flicker beneath your gloves.':'Three knocks. Your scanner answers.',cx,b-83,14,cream,'center',600,w-27);
  button(x+16,b-62,w-32,46,prism?'Open the capsule':'Call '+names[who],prism?openCapsule:readCapsule)
 }

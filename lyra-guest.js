@@ -1,4 +1,4 @@
-/* Lyra's Tideclaw only. The story engine owns eligibility and turn resolution.
+/* Tide, the wild Tideclaw. The story engine owns eligibility and turn resolution.
    Images and sound never gate an action. Only load them in a guest encounter. */
 (() => {
   'use strict';
@@ -51,14 +51,14 @@
     // restores the original action layout without jumping at impact.
     const playing=action&&(state?.used||!state);
     panel.hidden=!playing&&(!state||state.used);
-    summary.querySelector('strong').textContent=playing?'Lyra’s Tideclaw':'Call Tideclaw';
-    summary.querySelector('span').textContent=playing?(action.kind==='strike'?'Relay Rush':'Beacon Guard'):'Guest · 1 turn';
+    summary.querySelector('strong').textContent=playing?'Tide':'Call Tide';
+    summary.querySelector('span').textContent=playing?(action.kind==='strike'?'Relay Rush':'Beacon Guard'):'Wild guest · 1 turn';
     panel.toggleAttribute('data-acting',!!playing);
     panel.setAttribute('aria-disabled',String(!state?.ready));
     for(const button of buttons)button.disabled=!state?.ready;
     if(!state?.ready)panel.open=false;
     if(!panel.hidden&&!playing){
-      line.textContent='Dr. Lyra’s Tideclaw taps twice. Let it step in for '+(state.ally==='Tideclaw'?'your Tideclaw':state.ally||'your partner')+'?';
+      line.textContent='Tap, tap. Tide waits beside '+state.ally+' for your signal.';
       warmArt();
       if(!audio)warmCry();
     }

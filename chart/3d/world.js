@@ -53,17 +53,22 @@ function talk(who,lines,action='Done',fn=closePanel){
  // A guide page is narration, never spoken by the NPC. The original
  // speaker stays in the panel so the camera and quest action stay put.
  const guidePage=lines.findIndex(line=>line?.guide);
+ const tideSignal=lines[guidePage]?.guide===1;
  if(guidePage>=0){
   lines=lines.slice();
   lines[guidePage]=lines[guidePage].text;
   if(typeof Image!=='undefined')lyraPortrait();
  }
- openPanel('dialogue',{who,lines,action,fn,i:0,guidePage});
- sayLive((guidePage===0?'Lyra’s Tideclaw':names[who])+'. '+lines[0])
+ openPanel('dialogue',{who,lines,action,fn,i:0,guidePage,tideSignal});
+ sayLive((guidePage===0?'Tide':names[who])+'. '+lines[0])
 }
 function advance(){
  const d=modal;
- if(d.i+1<d.lines.length){d.i++;sayLive((d.i===d.guidePage?'Lyra’s Tideclaw. ':'')+d.lines[d.i])}else{closePanel();d.fn()}
+ if(d.i+1<d.lines.length){
+  d.i++;
+  if(d.tideSignal&&d.i===d.guidePage)globalThis.window?.TideCompanion?.tap();
+  sayLive((d.i===d.guidePage?'Tide. ':'')+d.lines[d.i])
+ }else{closePanel();d.fn()}
 }
 function resize(){
  if(chartHost.paused)return;
@@ -103,6 +108,10 @@ function beings(){
  if(reefRooms.includes(scene))return moonRooms.people(scene);
  if(thirdMap())return scene==='reef'?moon.people():shrinePeople;
  if(scene==='lab'&&!progress.stage)return [{kind:'lyra',x:7,y:5},{kind:'labGuide',x:8,y:4}];
+ if(scene==='lab'&&tideResting()){
+  // Keep both research desks and Lyra accessible, including on old bookmarks.
+  return [{kind:'lyra',x:7,y:5},{kind:'labGuide',name:'Tide',x:tideMat,y:6}]
+ }
  if(!outsideMap())return [{kind:people[scene],x:7,y:5,skin:brine.hostSkin(scene)||tidal.hostSkin(scene)||quay.hostSkin(scene)||(scene==='lodge'?'neighbour':scene==='smithy'?'merchant':undefined)}];
  return scene==='city'?[...outside,...quay.walkers]:scene==='coast'?[...beachNPC,...tidal.walkers]:[...coveNPC,...brine.walkers]
 }
@@ -116,7 +125,11 @@ function baseObjects(){
  if(onBeachCafe())return [...cafeObjects(),shorePost('cafeWest','Brinebell Cove',1,10),shorePost('cafeEast','Coral Steps',22,10)];
  if(onRoad())return roadObjects();
  if(reefRooms.includes(scene))return moon.roomObjects();
- if(!outsideMap())return [{x:7,y:11,type:'exit',action:'Leave'},{...beings()[0],type:'person',action:'Talk'}];
+ if(!outsideMap()){
+  const [host,tide]=beings(),room=[{x:7,y:11,type:'exit',action:'Leave'},{...host,type:'person',action:'Talk'}];
+  if(scene==='lab'&&tide?.kind==='labGuide'&&tideResting())room.push({...tide,type:'person',action:'Visit Tide'});
+  return room
+ }
  const list=[
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
   ...beings().map(p=>({...p,type:'person',action:p.vaultSite||p.letterSite||p.bellSite||p.quietSite||p.skySite?'Battle':'Talk'}))
@@ -427,6 +440,10 @@ function interact(o,after=null){
  if(atLodge()&&lodgeCrew.some(v=>v.kind===o.kind))return towns.lodge(o.kind);
  if(atWick()&&lampCast.some(v=>v.kind===o.kind))return towns.lantern(o.kind);
  pause();if(o.type!=='building')player.dir=facing(player,o);
+ if(o.kind==='labGuide'){
+  if(scene==='lab'&&tideResting())window.TideCompanion.open('lab');
+  return
+ }
  if(o.type==='counter')return towns.useCounter(o);
  if(reefRooms.includes(scene))return moon.inside(o,after);
  if((scene==='reef'||flameMap(scene)||inWood()||onMountain()||inSnow()||inWind()||inIron()||inFen()||inDusk()||inStar()||inDeep()||inKiln()||inOrigin()||inFinale())&&o.wildPier)return towns.train();
@@ -480,12 +497,12 @@ function interact(o,after=null){
  }
  switch(o.kind){
   case 'lyra':
-   if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tideclaw.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'I offered to mend that singed fringe. Tideclaw made me leave one black thread. Now it tells the whole story whenever anyone asks.'],'See the ending',()=>openPanel('finaleEnd'));
+   if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tide.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'I gave Tide a biscuit when he showed me how he put out that spark. Now he acts out the whole eruption every breakfast.'],'See the ending',()=>openPanel('finaleEnd'));
    if(progress.stage===0){
     const info=chartHost.details();
-    talk('lyra',['Welcome, Seeker! See the gold scarf? That’s my Tideclaw. It’ll travel with you to trace a signal. Your own partner leads in battle. Watch the window!',
+    talk('lyra',['So that’s where my lunch went! Meet Tide, a wild Tideclaw. I cut him free from a fishing net and gave him that gold scarf.',
      lyraMoment(1),
-     info?.starterClaimed?'You already have a collection. Choose a walking companion in My Scanborn.':'Scan my First Hunt barcode to meet your first partner. Any species you can scan could answer. You might even find a Radiant!'],
+     info?.starterClaimed?'He’s taken a shine to you! He comes and goes as he pleases. You can pick your own walking companion in My Scanborn.':'He’s taken a shine to you! Scan my First Hunt barcode to meet your own partner. Any scannable species could answer, even a Radiant!'],
      info?.starterClaimed?'Continue':'Scan Lyra’s barcode',acceptStarter);
    }
    else talk('lyra',[progress.stage===1?'Take '+playerPartner()+' across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
@@ -493,7 +510,7 @@ function interact(o,after=null){
   case 'riven':
    if(progress.stage===0)talk('riven',['You need a partner first. Dr. Lyra is waiting in the glass-domed lab across the square.'],'Go to the lab',()=>go('lab'));
    else talk('riven',[
-    progress.stage===1?'Lyra sent you? Let’s see what you and '+playerPartner(true)+' can do. Beat me and I’ll tune your scanner to the city relays.':'Another practice round? I’m ready.',
+    progress.stage===1?'Is that Tide hiding behind you? Let’s see what you and '+playerPartner(true)+' can do. Beat me and I’ll tune your scanner to the city relays.':'Another practice round? I’m ready.',
     useHostArena()&&!previewMode?'Guard softens a hit and builds Signal. Check the cost on each move. Win to earn EXP for your partner.':'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
    ],'Start sparring',practiceWithRiven);
    break;
@@ -516,13 +533,13 @@ function completeLyraStarter(){
  if(previewMode||scene!=='lab'||progress.stage!==0||progress.lead!==null)return false;
  const info=chartHost.details();
  if(!info?.starterClaimed)return false;
- // This legacy checkpoint records Lyra’s story guide. The host owns the
+ // This legacy checkpoint records Tide joining the journey. The host owns the
  // actual First Hunt receipt, travelling companion and battle squad.
  progress.stage=1;progress.lead='Tideclaw';remember();
  resetFollowers();
  const name=info.starterName||'',radiant=info.starterRadiant===true;
  openPanel('found',{owned:!!name,name,radiant});
- sayLive(name?'Your first partner is '+(radiant?'Radiant ':'')+name+'. Press 1 to scan another barcode or Enter to continue to Riven.':'Your team is ready. Your existing collection is unchanged.');
+ sayLive(name?(name==='Tideclaw'?'Tide waves to your own Tideclaw. ':'Tide sneaks out after you. ')+'Your first partner is '+(radiant?'Radiant ':'')+name+'. Press 1 to scan another barcode or Enter to continue to Riven.':'Tide sneaks out after you. Your team is ready. Your existing collection is unchanged.');
  return true
 }
 function scanAfterStarter(){
@@ -574,12 +591,16 @@ function storyEncounter(id,finish){
  if(!previewMode&&typeof towns!=='undefined'&&!towns.beforeBattle())return;
  const from=modal,journey=progress,preview=previewMode;
  let done=false;
- const settle=won=>{
+ const settle=(won,tideCalled=false)=>{
   if(done||modal!==from||progress!==journey||previewMode!==preview)return;
   done=true;
   // Save the story outcome now, even if the user closes the victory screen.
   // The parent can keep the frame parked while showing its reward breakdown.
   if(chartHost.paused)arenaReturnAt=now;
+  // Record the guest before the original victory handler saves the chapter.
+  if(!preview&&won===true&&tideCalled===true){
+   try{globalThis.window?.TideCompanion?.record(journey,id)}catch{/* Keep the victory even if its flavour text is unavailable. */}
+  }
   finish(won===true);
   if(!preview&&progress===journey&&typeof won==='boolean')window.FieldCues?.respond(won?'win':'loss')
  };

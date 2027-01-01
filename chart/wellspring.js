@@ -1368,7 +1368,7 @@ function meetOrigin(o){
    }
    if(!lyra&&s.done)return springGuide('riven','Look on the lily terrace to the west. One flower over there never opens.');
    if(s.letters<5)return springGuide(who,'The red envelope has a picture of the last ferry. Follow the letter south. You can ride back from any landing.');
-   return springGuide(who,s.bridge?'The moonbridge reaches Source Hall. There’s a whole sky under the floor.':'If you get separated, walk against a stone. You’ll stay put while Tideclaw keeps moving.')
+   return springGuide(who,s.bridge?'The moonbridge reaches Source Hall. There’s a whole sky under the floor.':'If you get separated, walk against a stone. You’ll stay put while Tide keeps moving.')
   }
   case 'petal':
    if(s.found)return;
@@ -1415,7 +1415,7 @@ function bridgeArrived(){
   'There’s a hatchling below the hull. It can see us through the glass.'
  ]:[
   'There! Look at the writing from this side. The date belongs to the stone, but the scratches are fresh.',
-  'That little one under the ferry is making them right now. It can see Tideclaw.'
+  'That little one under the ferry is making them right now. It can see Tide.'
  ])
 }
 function endOriginBattle(won){
@@ -1431,10 +1431,10 @@ function firstKnock(){
  const play=()=>openPanel('threeKnocks',{started:now,last:-5000});
  if(s.knocks)return play();
  talk('lyra',[
-  'There’s the red thread from the letter, caught on that tiny claw. Look at the notch. It’s Tideclaw on the night of the flood.',
+  'There’s the red thread from the letter, caught on that tiny claw. Look at the notch. It’s Tide on the night of the flood.',
   'The ferry’s leaving. The hatchling is watching you and '+playerPartner()+'. It hasn’t learnt the call yet.',
   lyraMoment(15),
-  'My Tideclaw remembers. See that claw against the glass? Put your hand beside it. We can still reach the boat.'
+  'Tide remembers. See that claw against the glass? Put your hand beside it. We can still reach the boat.'
  ],'Touch the water',play)
 }
 function tapSpring(){
@@ -1449,8 +1449,8 @@ function hearAnswer(){
  s.answer=true;remember();
  talk('lyra',[
   'The hatchling copied you. Three knocks on the hull. And there’s Abyssalord’s answer. The boat is turning!',
-  'Look at the middle seat. The ferryman’s wrapping a red scarf around the little one. He kept his promise.',
-  'That’s why Tideclaw kept tapping on my window in Genesis. It remembered the hand beside its claw.',
+  'The ferryman’s wrapping his red scarf around little Tide. Look! That red thread was still on his claw the day I cut him out of the net.',
+  'Now I know why he picked you. The day he tapped your scanner, he recognised your hand.',
   'One more light just came on. It’s behind the door Veyr sealed under Verdant Hollow.'
  ],'Follow the light',showAwakening)
 }
@@ -1634,7 +1634,7 @@ function reflectionPanel(d){
  text(mirrorNames[d.bank]+(d.solved?' linked':''),l,y+51,22,cream,'left',900,a-6);
  const tw=a*.5;
  gardenSun(l+11,y+79,9);text('Seeker',l+27,y+79,14,gold,'left',800,tw-29);
- gardenMoon(l+tw+9,y+79,9);text('Tideclaw',l+tw+25,y+79,14,aqua,'left',800,a-tw-25);
+ gardenMoon(l+tw+9,y+79,9);text('Tide',l+tw+25,y+79,14,aqua,'left',800,a-tw-25);
  gardenBoard(d,ax,ay,aw,ah,reduced?0:now);
  if(d.solved){
   const q=originGoal();
@@ -1651,7 +1651,7 @@ function reflectionPanel(d){
   button(l+a*.32+4,by,a*.68-4,bh,after?'Wake the bridge':q.title,nextReflection)
  }else{
   text(d.msg||(d.hint?'Move '+d.hint:'Reach the sun and moon together.'),mid,top,15,d.msg?'#ffae92':d.hint?gold:cream,'center',800,a);
-  text('Tideclaw mirrors left and right.',mid,top+22,14,aqua,'center',600,a);
+  text('Tide mirrors left and right.',mid,top+22,14,aqua,'center',600,a);
   const bw=(a-18)/4;
   for(const [i,dir] of gardenDirections.entries()){
    const dx=l+(bw+6)*i,dy=by-bh-8,hot=dir===d.hint;
@@ -1731,7 +1731,7 @@ function petalCrossing(w,h,t){
  }
  g.save();g.scale(2,2);g.imageSmoothingEnabled=false;
  towns.drawLead(g,-21,4,'right',t);
- drawActor(g,'hero',0,1,'down',0,t);drawActor(g,'labGuide',18,4,'left',0,t);g.restore();
+ drawActor(g,'hero',0,1,'down',0,t);if(!tideResting())drawActor(g,'labGuide',18,4,'left',0,t);g.restore();
  g.restore();springScatter(w,h,t,48)
 }
 function spanMovie(w,h,t){
@@ -1898,7 +1898,7 @@ function originFilm(d){
  const n=progress.origin.knocks,ready=pool?n===3&&(reduced||now-d.last>=2450):t>=(travel?4600:bridge?3650:3350);
  const title=travel?(t>2730?'The Wellspring':sentHome()?'A light from Dr. Lyra':'The current runs uphill'):
   bridge?(t<2050?'Three reflections.':'One crossing.'):
-  pool?(n<3?'Show Tideclaw the ferry call.':ready?'A fourth knock from below.':'The hatchling taps the hull…'):
+  pool?(n<3?'Show Tide the ferry call.':ready?'A fourth knock from below.':'The hatchling taps the hull…'):
   t<1850?'The roots begin to shake.':'A door opens above Genesis.';
  text(title,W/2,y+h+(H-y-h-51)*.45,Math.min(20,w*.063),cream,'center',800,w);
  if(pool){

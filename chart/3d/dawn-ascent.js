@@ -25,7 +25,7 @@ const dawnAscent=(()=>{
   ['Falls tower','water','Divert','Restore Falls tower'],
   ['Paper fleet','fold','Sail','Launch the red sail'],
   ['Sound archive','voice','Tune','Find Veyr’s voice'],
-  ['Cloud window','glass','Trace','Answer Tideclaw'],
+  ['Cloud window','glass','Trace','Answer Tide'],
   ['Sun tower','sun','Light','Restore Sun tower'],
   ['Sky span','bridge','Raise','Raise the bridge']
  ].map(([name,page,action,goal],n)=>({...site('dawnStop'+n,name,base(n),28,action,[1,4,8].includes(n)?136:106),n,page,goal}));
@@ -325,7 +325,7 @@ const dawnAscent=(()=>{
      ['Falls tower  ·  Signal 2 of 3','Behind the water, the boy is counting.','“Three means I’m ready. Don’t pull','until you hear the fourth.”'],
      ['The sail unfolds above the clouds.','Inside is a drawing of the rescue car.','One big seat and one tiny one.','Someone crossed out the word “one”.'],
      ['Veyr’s voice crackles out of the wax.','“It left without him yesterday.','So we changed the lock. Now it waits','for a paw as well as a hand.”'],
-     ['Tideclaw presses the misted glass.','Your palm fits the other print.',home?'In the lab, Lyra hears one clear tap.':'In the Hollow, Riven feels one clear tap.','The Sky Key stirs between you.'],
+     ['Tide presses the misted glass.','Your palm fits the other print.',home?'In the lab, Lyra hears one clear tap.':'In the Hollow, Riven feels one clear tap.','The Sky Key stirs between you.'],
      ['Sun tower  ·  Signal 3 of 3','The fourth knock comes from the key.','All those years, it was waiting','for two passengers to answer.'],
      ['The sky bridge rises out of the mist.','From the far side, a scarf waves.',home?'“Riven got through!” Lyra laughs.':'“I found a way up!” Riven calls.','“Race you to the last checkpoint.”']
     ][d.n]);

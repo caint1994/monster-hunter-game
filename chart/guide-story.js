@@ -1,47 +1,49 @@
 'use strict';
 
-// One shared script for Classic and 3D. These moments belong to the existing
-// story milestones. Seeing, skipping or replaying one never changes a save.
+// Shared by Classic and 3D. The scanner's two taps are personal to Tide.
+// The ferry still has its own three-knock distress call and fourth reply.
 const lyraStory = [
- {chapter:1, place:'Genesis City', title:'An encore',
-  text:'Tap, tap, tap! The relay across the bay flashes back. Tideclaw bows so low its gold scarf slips over its eyes. It peeks out to see if you clapped.'},
- {chapter:2, place:'Brinebell Cove', title:'The pearl shell',
-  text:'Tideclaw drums on the shell before you can lift it to your ear. The hum stops. Sheepishly, it offers the shell to {partner}.'},
+ {chapter:1, place:'Genesis City', title:'Two taps',
+  text:'Tap. Tap. Tide touches your scanner. A relay flashes across the bay. He studies your hand, then slips behind you the moment Lyra looks his way.'},
+ {chapter:2, place:'Brinebell Cove', title:'The missing lunch',
+  text:'Sol opens an empty lunch tin. Tide whistles innocently. A whole bread roll falls out of his scarf. He offers half to {partner}.'},
  {chapter:3, place:'Moonwake Reef', title:'A raised paw', guest:'duel:sovereign',
-  text:'Lyra’s Tideclaw races ahead. One look at the swell and it scurries back to {partner}. This time it raises a paw to ask.'},
+  text:'A wave breaks over the steps. Tide plants himself between you and the spray. His knees are shaking. He looks at {partner} and raises a paw.'},
  {chapter:4, place:'Emberfall', title:'A scorched thread',
-  text:'Your little guide springs across a crack. A spark singes the gold fringe. By the time you catch up, the blackened thread is tucked out of sight.'},
+  text:'A spark catches the gold fringe. Tide pats it out, tries to rub the black away, then tucks the burnt thread under the knot.'},
  {chapter:5, place:'Verdant Hollow', title:'A beat under the roots',
-  text:'A paw hovers over a root. Instead of tapping, your guide copies {partner} and listens. In the pause, something small taps twice.'},
+  text:'Tide lifts a paw to drum on a root. He sees {partner} listening and presses his ear to the bark too. Something tiny taps back.'},
  {chapter:6, place:'Stormspire', title:'In the dark', guest:'duel:raptor',
-  text:'The lights die. Something tugs your sleeve. Your guide has tied the end of the gold scarf around your wrist so you can find each other.'},
- {chapter:7, place:'Frostlock Pass', title:'The missing tap',
-  text:'Tideclaw answers the ice. Two taps. Its paw shakes too hard for a third. You feel {partner} lean in. Together you finish the call.'},
+  text:'The last lamp goes out. Something tugs your sleeve. Tide has tied the end of his scarf around your wrist. One tug from you. One tug back.'},
+ {chapter:7, place:'Frostlock Pass', title:'Wait for me',
+  text:'Your tracks vanish in the snow. Tide scrambles after you, calling until you turn. He keeps checking behind him, too, until {partner} catches up.'},
  {chapter:8, place:'Skyreach', title:'A place beside Sora',
-  text:'Sora falls silent. The little show-off in the gold scarf puts its tricks away. It sits beside her, one paw resting on her boot, until she is ready.'},
+  text:'Tide balances a shell on his nose. Then he sees Sora’s face. He puts it away and sits beside her, one paw on her boot, for as long as she needs.'},
  {chapter:9, place:'Ironveil', title:'A family signal', guest:'duel:archon',
-  text:'Two short knocks, one long. Tideclaw raises a claw, then nudges Sora forward. This answer belongs to her.'},
- {chapter:10, place:'Glassfen', title:'Two heartbeats',
-  text:'A tiny face in the glass reeds mouths a silent cry. Tideclaw turns away. When {partner} comes close, it finds the courage to look again.'},
- {chapter:11, place:'Duskport', title:'Count the windows',
-  text:'Tideclaw counts the ferry windows with one claw. At the last dark window, it presses its nose to the lens. Who is it looking for?'},
+  text:'The platform shakes. Tide catches Sora’s sleeve before she slips. Two short knocks, one long. He nudges her hand to the rail to answer.'},
+ {chapter:10, place:'Glassfen', title:'On the other side',
+  text:'A tiny paw beats against the glass. Weeds close round it like a net. Tide tugs at his scarf. A nudge from {partner} breaks the reflection.'},
+ {chapter:11, place:'Duskport', title:'One dark window',
+  text:'Tide counts the ferry windows. In the last one, the harbour lights make the shape of Lyra’s lab. He taps twice. This time no one answers.'},
  {chapter:12, place:'Starfall Isles', title:'The loose end',
-  text:'Tideclaw shows Lyra the burnt thread it hid in Emberfall. “Oh, love. I can mend that. Just come home.” A paw covers her face on the glass.'},
- {chapter:13, place:'The Undersea', title:'A sound it knows', guest:'deep',
-  text:'The first knock comes from underneath the floor. Tideclaw grabs your sleeve. Then it feels {partner} beside it, lets go and offers its paw.'},
- {chapter:14, place:'Emberdeep', title:'Small enough to fit',
-  text:'Tideclaw holds its paw over the tiny dents. The old show-off has forgotten how to bow. It slips one claw into your palm and holds on.'},
+  text:'Tide holds the burnt thread up to the screen. “Oh, love. I can mend that. Just come home.” He rests his cheek against Lyra’s hand on the glass.'},
+ {chapter:13, place:'The Undersea', title:'A way through', guest:'deep',
+  text:'A shadow like a fishing net slides over the floor. Tide freezes. He watches {partner} step through it, takes a breath and offers you his paw.'},
+ {chapter:14, place:'Emberdeep', title:'Through the steam',
+  text:'Steam swallows Tide. You call. Nothing. You tap your scanner twice. Two taps answer from the far side of the bell. A wet nose finds your hand.'},
  {chapter:15, place:'The Wellspring', title:'Wait for the little one',
-  text:'Tideclaw raises its paw. The hatchling flinches. Your guide rests its claw against the glass and waits. A tiny claw reaches up to meet it.'},
+  text:'The hatchling flinches. Tide cups his paws around the glass to shield him from the glare. He waits. A tiny claw reaches up to meet his.'},
  {chapter:16, place:'The Sky Vault', title:'Your turn', guest:'finale',
-  text:'Lyra’s Tideclaw waits for {partner} to give the signal. Then its paw settles on your hand. Together you tap once. The fourth knock.'}
+  text:'Tide waits for {partner} to give the signal. Then he lays his paw on your hand. Together you tap once. The fourth knock.',
+  helped:'Tide raises a paw. You know that signal from battle. He waits for {partner}, then rests his paw on your hand. Together you sound the fourth knock.'}
 ];
 
-// Use the current travelling partner, or the first healthy fighter as the
-// battle opens. A player's own Tideclaw keeps its distinct “your” label.
+// Only a line of dialogue changes. A quiet journey, including older saves
+// without call history, reaches the same ending and has the same rewards.
 function lyraMoment(chapter){
  const beat=lyraStory[chapter-1];
- const text=beat.text.replace('{partner}',()=>playerPartner(chapter===3||chapter===13));
+ const line=beat.helped&&progress.tide?.calls?.length?beat.helped:beat.text;
+ const text=line.replace('{partner}',()=>playerPartner(chapter===3||chapter===13));
  return {guide:chapter,text}
 }
 let scarfPortrait;

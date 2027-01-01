@@ -4628,7 +4628,7 @@ window.makeAscentFlight=function(base,helper){
     yaw:b*.267*cos(k*tau)*h,bank:-b*.21*a,pitch:.111*h,k}
   }}
  }
- // The skiff carries the Seeker, their chosen lead and Lyra's Tideclaw.
+ // The skiff carries the Seeker, their chosen lead and, if travelling, Tide.
  function skiff(){
   const set=G(dynamic),g=G(),wings=[],wake=[];
   for(const [c,r,y,h] of [[bronze,1.129,-.325,.356],[night,1.761,-.071,.286],[gold,1.92,.068,.159],[sea,1.809,.167,.099],[navy,1.694,.24,.082]])drum(g,c,0,y,0,r,h,1,20).scale.z*=.632;
@@ -4657,6 +4657,7 @@ window.makeAscentFlight=function(base,helper){
     chosen=identity;pet=place(set,window.GenPartners.make(choice.name,!!choice.radiant),-.942,.259,-.133);
     pet.scale.multiplyScalar(.688);pet.rotation.y=-.39
    }
+   guide.visible=!tideResting();
    hero.userData.animate?.(t,0,t*4);pet.userData.animate?.(t,0,t*4.3);guide.userData.animate?.(t,0,t*4.1);
    set.position.set(r.x,r.y,r.z);
    set.rotation.set(r.pitch??(.089*sin(k*tau)),-r.yaw,r.bank??(.135*sin(k*tau)),'YXZ');
@@ -6673,6 +6674,7 @@ window.makeCitadelHome=function({batch,partner,people3}){
    party.rotation.z=whale.rotation.z-.019*sin(2.2*t);
   }
   hero.rotation.y=PI+.26;hero.userData.animate?.(t,0,t*3);
+  guide.visible=!tideResting();
   guide.position.set(.51,.004,seaRoute?1.01:.762);guide.rotation.y=PI+.29;guide.userData.animate?.(t,0,t*4);
   if(buddy){buddy.position.set(.586,.003,seaRoute?-.94:-.733);buddy.rotation.y=PI+.51;buddy.userData.animate?.(t,0,t*4)}
   spray.forEach((m,i)=>{
@@ -11057,7 +11059,7 @@ function markers(q){
   if(atPier()&&(o.kind==='westRoad'||o.kind==='eastRoad'))pz+=.98;
   if(o.type==='wild'&&(scene==='coast'||scene==='ember'||scene==='wood'||scene==='spire'||scene==='pass'||scene==='reach'||scene==='iron'||scene==='fen'||scene==='dusk')){const a=wildPoint(o);px=(a.x-8)/16;pz=(a.y-12)/16}
   if(o.walker){const t=quay.pose(o);px=(t.x-8)/16;pz=(t.y-12)/16}
-  const head=new T.Vector3(px,h,pz).project(cam),foot=new T.Vector3(px,.1,pz).project(cam);
+  const head=new T.Vector3(px,o.kind==='labGuide'?1.25:h,pz).project(cam),foot=new T.Vector3(px,.1,pz).project(cam);
   if(head.z>1||head.z<0||abs(head.x)>1.04)continue;
   const x=(1+head.x)*W*.5,y=(1-head.y)*H*.5,p=(1-foot.y)*H*.5;
   if(p<60||y>H)continue;

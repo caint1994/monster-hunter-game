@@ -323,24 +323,24 @@ const moonpetalWay=(()=>{
    case 'arrival':
     art('The Waiting Shore','ROUTE 14   /   MOONPETAL WAY');
     lines('The First Bell falls silent.',home?'Lyra calls from the lab window.':'Riven kneels beside the fault.',
-     home?'“Seeker, is Tideclaw still with you?”':'“There’s that name in the stone again.”',
+     home?'“Seeker, is Tide still with you?”':'“There’s that name in the stone again.”',
      home?'“Then whose paw is on my glass?”':'“Why is the writing still wet?”');
     action('Answer the bell',follow);break;
    case 'entry':{
     art(stops[d.n].name,(d.replay?'SHORE LOG':'THE WAITING SHORE')+'   /   '+(d.n+1)+' OF 10');
     lines(...[
      [home?'Lyra holds a torch to the pane.':'Riven lowers a lamp into the crack.',
-      'A small paw wipes away the mist.','On the far bank, a flower opens','in a print half the size of Tideclaw’s.'],
-     ['The last step makes two splashes.','Tideclaw lifts a foot. Across the pool,','the little one lifts the same foot.','Both wait for you to move.'],
+      'A small paw wipes away the mist.','On the far bank, a flower opens','in a print half the size of Tide’s.'],
+     ['The last step makes two splashes.','Tide lifts a foot. Across the pool,','the little one lifts the same foot.','Both wait for you to move.'],
      ['The silver koi swims upstream.','It slips through the reflection of a door.','A moment later it swims back,','trailing a strip of paper.'],
      ['A lily made from a ferry timetable.','In the folds, a child has written,','“Please keep my seat. He can’t swim','that far on his own.”'],
      [home?'A voice comes through the window.':'A voice rises through the stone.',
       '“I can see him under the ferry!','He keeps opening his mouth,','but the bell’s gone quiet.”'],
      ['The plate shows the last ferry.','Two brass rings catch the light.','Under one hangs a rope.','The other holds a single red thread.'],
-     ['Tideclaw climbs into the cradle.','It barely fits one paw inside.','On the far bank, the little one','curls up in the very same space.'],
+     ['Tide climbs into the cradle.','He barely fits one paw inside.','On the far bank, the little one','curls up in the very same space.'],
      ['A shadow slides over the water.','For a second, the boat is overhead.',
       home?'Lyra whispers, “Look at the clock.”':'Riven points to the dock clock.','The hands read 11:59.'],
-     ['The piers meet in the middle.','A tiny claw taps the wood once.','Tideclaw taps back twice.','The little one looks up at your hand.'],
+     ['The piers meet in the middle.','A tiny claw taps the wood once.','Tide taps back twice.','The little one looks up at your hand.'],
      ['Your paper ferry catches the current.',home?'It bumps against a bright window.':'A name appears backwards on the hull.',
       home?'“I’ve got it,” says Lyra.':'Riven turns his scanner to the water.',
       home?'“Meet me at the Wellspring.”':'“I can read it from the Wellspring.”']

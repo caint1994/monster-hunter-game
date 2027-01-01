@@ -637,7 +637,7 @@ test('Lyra advances only after the host confirms the actual saved starter; cance
   state.allowed=true;run('acceptStarter()');
   state.info={starterClaimed:true,starterName:'Pangavolt',starterRadiant:true,firstHunt:false};
   run('resumeLyraStarter()');
-  assert.equal(ctx.progress.stage,1);assert.equal(ctx.progress.lead,'Tideclaw','Lyra’s story guide stays separate');
+  assert.equal(ctx.progress.stage,1);assert.equal(ctx.progress.lead,'Tideclaw','wild Tide stays separate');
   assert.equal(ctx.modal.type,'found');assert.equal(ctx.modal.owned,true);assert.equal(state.writes,1);
   assert.equal(ctx.modal.name,'Pangavolt');assert.equal(ctx.modal.radiant,true);
   assert.match(state.live,/Radiant Pangavolt/);
@@ -1942,7 +1942,7 @@ test('wild training follows every district and route, can repeat and never finis
  assert.ok(find('My team'));assert.ok(!find('Train again'),'heal or switch first')
 });
 
-test('the gold scarf belongs only to Lyra’s guide, in every direction and walking pose',()=>{
+test('the gold scarf belongs only to wild Tide, in every direction and walking pose',()=>{
   const draw=renderer(),scarf=pixels=>pixels.some(p=>p[4]==='#ffbf36');
   for(const dir of ['left','right','up','down'])for(const step of [0,1,2]){
     assert.ok(scarf(spriteFrame(draw,'labGuide',dir,step)),dir+' '+step);

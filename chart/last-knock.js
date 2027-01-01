@@ -294,7 +294,7 @@ const lastKnock=(()=>{
     ['The minute hand begins to move.','A list of rescued passengers unrolls.','Riven finds his grandad’s writing.','“One more. No ticket. Two claws.”'],
     ['Three beams meet on the chart.',home?'Lyra turns it over.':'Riven turns it over.','A fourth line comes up from the sea.','It runs all the way to the Sky Vault.'],
     ['A huge eye opens beneath the ferry.','The water is level with the deck.','Krakenor is lifting the boat so the','last passenger can step aboard.'],
-    ['Tideclaw presses the broken link.','Three knocks travel down the chain.','An arm rises to meet the fourth.','Guard with it. Take the weight.']
+    ['Tide presses the broken link.','Three knocks travel down the chain.','An arm rises to meet the fourth.','Guard with it. Take the weight.']
    ][n]);
    if(d.replay)action('Play again',()=>puzzle(o,true),'Map',()=>book(3));
    else action(objective().title,follow)

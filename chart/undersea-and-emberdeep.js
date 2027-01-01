@@ -764,7 +764,7 @@ function meetDeep(o){
    if(s.done)return openPanel('deepEnd');
    if(s.won)return playPulse();
    if(s.seals.length<2)return deepGuide('marina','The two recorders are still running. Listen to the signals on both sides of the glass.');
-   return talk('marina',['Abyssalord has kept this room dry all these years. You and '+playerPartner(true)+' will have to earn its trust.',lyraMoment(13),...(useHostArena()?['You can call Lyra’s Tideclaw once against Abyssalord. Listen for the knocks before you decide.']:[]),(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
+   return talk('marina',['Abyssalord has kept this room dry all these years. You and '+playerPartner(true)+' will have to earn its trust.',lyraMoment(13),...(useHostArena()?['You can call Tide once against Abyssalord. Listen for the knocks before you decide.']:[]),(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
  }
 }
 function endDeepBattle(won){
@@ -1153,7 +1153,7 @@ function descent(w,h,t){
  g.save();g.beginPath();g.arc(0,-1,33,0,Math.PI*2);g.clip();
  starHalo(g,0,4,37,'#5bfce6bd');g.scale(1.28,1.28);
  towns.drawLead(g,-17,10,'right',t);
- drawActor(g,'hero',0,12,'down',0,t);drawActor(g,'labGuide',16,10,'down',0,t);
+ drawActor(g,'hero',0,12,'down',0,t);if(!tideResting())drawActor(g,'labGuide',16,10,'down',0,t);
  shape([[-17,10],[-4,-18],[4,-18],[-11,11]],'#ffffff3b');
  shape([[1,8],[15,-18],[18,-18],[5,8]],'#ffffff2f');g.restore();
  for(let k=0;k<27;k++){
@@ -2168,10 +2168,10 @@ function meetKiln(o){
    if(s.done)return openPanel('kilnEnd');
    if(s.cooled.length!==2)return kilnLead('cinder','The frame is still hot. Cool both towers before we lower the bell.');
    if(s.tuning.length!==2)return kilnLead('cinder','The metal is cool, but the notes still clash. Check the tuning fork and test hammer.');
-   if(s.rung)return kilnLead('cinder','Tideclaw has gone quiet. Look where it’s pointing. The gate is open.');
+   if(s.rung)return kilnLead('cinder','Tide has gone quiet. Look where he’s pointing. The gate is open.');
    return talk('cinder',[
     'When the harbour flooded, the last ferry waited for three knocks. Anything in the water could call it back.',
-    'Give Lyra’s Tideclaw a little room. Go on, show us what you did at the window.'
+    'Give Tide a little room. Go on, show us those three knocks you do at the window.'
    ],'Hang the Heartstone',()=>openPanel('bellWake',{started:now}));
   case 'kilnDoor':
    if(!s.rung)return kilnLead('cinder','No keyhole. The latch is tuned to the First Bell.');
@@ -2186,7 +2186,7 @@ function meetKiln(o){
    if(!s.found)return talk('riven',['There’s a flash of silver on the west jetty, just above the water. I thought it was a fish, but it’s been there an hour.'],'Search the jetty',()=>go('tin'));
    return talk('riven',[
     'A ferry tag! My grandad punched these. He said the last boat took one more passenger than he had tickets for.',
-    'He pressed a scrap of tin around a tiny claw instead. Tideclaw, hold still a second…'
+    'He pressed a scrap of tin around a tiny claw instead. Tide, hold still a second…'
    ],'Compare the marks',()=>{s.token=true;remember();openPanel('kilnToken')});
   case 'bastion':
    if(s.done)return openPanel('kilnEnd');
@@ -2212,7 +2212,7 @@ function endKilnBattle(won){
 }
 function listenKiln(){
  talk('cinder',[
-  'Lavabastion lifts a claw. Underneath are three little dents. Tideclaw puts its claw in the first one. An exact fit.',
+  'Lavabastion lifts a claw. Underneath are three little dents. Tide puts his claw in the first one. An exact fit.',
   lyraMoment(14),
   'I remember now. A hatchling was tapping on the hull. Abyssalord answered, and the ferry turned around.',
   'There’s a signal in the metal. The city can hear it if you send it up. Send it down and we might find out who taught that hatchling to knock.'
@@ -2232,7 +2232,7 @@ function hearKiln(){
   'It leads to the Wellspring. And Seeker? Something on the other side of the glass is tapping back.'
  ]:[
   'Watch the cracks in the floor. That light is running upstream, all the way to the Wellspring.',
-  'There’s a name scratched into the metal. Tideclaw. And a date, a hundred years before we cast this bell.'
+  'There’s a name scratched into the metal. Tide. And a date, a hundred years before we cast this bell.'
  ],'Keep the first cast',()=>openPanel('kilnEnd'))
 }
 ;
@@ -2492,7 +2492,7 @@ function riftMovie(w,h,t){
   for(let j=-3;j<=3;j++)disk(j*18,v+6,2.1,red)
  }
  g.save();g.scale(1.96,1.96);towns.drawLead(g,-22,22,'right',t);
- drawActor(g,'hero',0,22,'down',0,t);drawActor(g,'labGuide',19,22,'down',0,t);g.restore();
+ drawActor(g,'hero',0,22,'down',0,t);if(!tideResting())drawActor(g,'labGuide',19,22,'down',0,t);g.restore();
  for(let j=-3;j<=3;j++)box(-3+j*15,27,6,19,1,teal,metal,1);
  box(-54,22,108,8,2,copper,metal,2);r(-52,23,105,2,light);
  g.restore()
@@ -2611,7 +2611,7 @@ function kilnFilm(d){
  if(lift)riftMovie(w,h,t);else if(bell)bellMovie(w,h,t);else kilnSignal(w,h,t,progress.kiln.call);
  g.restore();
  const ready=t>=(lift?4580:bell?3960:3050);
- const title=lift?(t<2570?'Below the last light of the sea':'Emberdeep'):bell?(t<2860?'Tideclaw taps three times.':'The bell answers on its own.'):progress.kiln.call==='home'?'A line of light reaches Genesis.':'Light slips under the mountain.';
+ const title=lift?(t<2570?'Below the last light of the sea':'Emberdeep'):bell?(t<2860?'Tide taps three times.':'The bell answers on its own.'):progress.kiln.call==='home'?'A line of light reaches Genesis.':'Light slips under the mountain.';
  text(title,W/2,y+h+(H-y-h-51)*.45,Math.min(20,w*.06),cream,'center',800,w);
  button(W/2-111,H-59,222,43,ready?(lift?'Step off the lift':bell?'Follow the sound':'Listen'):'Skip scene',lift?stepIntoKiln:bell?wakeKiln:hearKiln,ready?'gold':'subtle')
 }
@@ -2633,8 +2633,8 @@ function kilnPanel(d){
   g.restore()
  }
  const lines=intro?['A bell waits beneath the seabed.','Follow the rails or go straight to town.','Preview progress stays separate.']:
-  choice?['Where should Tideclaw send the signal?','Home reaches Dr. Lyra in Genesis.','Below follows the source of the knock.']:
-  token?['The marks line up perfectly.','The last passenger was Tideclaw.','Visit Riven to see the tag again.']:
+  choice?['Where should Tide send the signal?','Home reaches Dr. Lyra in Genesis.','Below follows the source of the knock.']:
+  token?['The marks line up perfectly.','The last passenger was Tide.','Visit Riven to see the tag again.']:
   [progress.kiln.call==='home'?'Your signal reached Dr. Lyra.':'Your signal reached the Wellspring.','Next chapter  ·  The Origin of the Signal','The way to the Wellspring is open.'];
  (wide&&h<342&&d.type==='kilnEnd'?lines.slice(0,2):lines).forEach((line,i)=>text(line,mid,sy+7+i*23,i===0?16:14,[gold,cream,aqua][i],'center',i===0?800:600,a));
  if(intro){
