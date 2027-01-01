@@ -231,6 +231,10 @@ function drawLabels(){
      drawPointer(at.x,labelY-2);
      if(labelY>106)sign(at.x,labelY-29,o.type==='person'?names[o.kind]:o.name,1);
      hit(at.x-44,labelY-44,88,60,'Approach',()=>walkTo(o,o))
+    }else if(o.kind==='labGuide'&&labelY>58){
+     const x=at.x+(o.x>7?12:-12);
+     sign(x,labelY-5,o.name);
+     hit(x-29,labelY-24,58,40,o.name,()=>walkTo(o,o))
     }else if(o.type==='person'&&labelY>58){
      box(at.x-11,labelY-11,22,15,6,'#fffbe3',ink,1.4);
      for(let j=-1;j<=1;j++)disk(at.x+j*4,labelY-4,1.35,ink);
@@ -341,7 +345,7 @@ function dialogue(d){
  const y=H-h-(small?9:24),portrait=guide?lyraPortrait():images[portraitKey(d.who)];
  if(portrait)drawImageFit(portrait,x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
- const head=guide?'Lyra’s Tideclaw':names[d.who]||'Seeker';
+ const head=guide?'Tide':names[d.who]||'Seeker';
  const coastalSkin=typeof aurora!=='undefined'&&aurora.portraits[d.who]||typeof spire!=='undefined'&&spire.portraits[d.who]||typeof copper!=='undefined'&&copper.portraits[d.who]||typeof hollow!=='undefined'&&hollow.portraits[d.who]||typeof fern!=='undefined'&&fern.portraits[d.who]||typeof fall!=='undefined'&&fall.portraits[d.who]||typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(guide){
@@ -410,7 +414,7 @@ function celebrate(found){
  }
  if(choice){
   if(!short||landscape&&h>=268)text('Your first partner',cx,b-156,16,aqua,'center',800,w-24);
-  text(modal.scanUnavailable?'Scanner unavailable. Try again later.':'A scan can reveal a partner or an item.',cx,b-135,14,cream,'center',600,w-26);
+  text(modal.scanUnavailable?'Scanner unavailable. Try again later.':modal.name==='Tideclaw'?'Tide waves to your own Tideclaw.':'A gold scarf slips out after you.',cx,b-135,14,cream,'center',600,w-26);
   button(x+14,b-116,w-28,46,'Scan another barcode',scanAfterStarter,'sea');
   button(x+14,b-61,w-28,46,'Continue to Riven',()=>go('arena'));
   return
@@ -651,14 +655,14 @@ function draw(){
  if(modal?.type==='stepsClear')return steps.clearScene(modal);
  if(modal?.type==='moonFilm')return moonScenes.film(modal);
  if(modal?.type==='pierClear')return pier.clearScene(modal);
- if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear')return;
+ if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='tideCompanion')return;
  if(modal)overlay(modal);
  else controls();
  if(stageFade&&!reduced&&now-stageFade<245){g.fillStyle='rgba(15,32,58,'+(.84*(1-(now-stageFade)/245))+')';g.fillRect(0,0,W,H)}
 }
 function frame(ms){
  let dt=lastTime?Math.min(ms-lastTime,56):16;lastTime=ms;now=ms;
- if(!document.hidden&&!chartHost.paused&&!inRivalBattle()&&modal?.type!=='fieldMenu'&&modal?.type!=='harbour'){
+ if(!document.hidden&&!chartHost.paused&&!inRivalBattle()&&modal?.type!=='fieldMenu'&&modal?.type!=='tideCompanion'&&modal?.type!=='harbour'){
   if(modal?.type==='battle')battleTick(modal);
   if(modal?.type==='flightCard'&&modal.page==='board')cloudwalk.tick(modal);
   if(modal?.type==='scan'&&modal.started!==null&&now-modal.started>(reduced?180:850))settleScan(modal.index);
@@ -732,7 +736,7 @@ screenEl.addEventListener('pointermove',e=>{
 for(let name of ['pointerup','pointercancel','lostpointercapture'])screenEl.addEventListener(name,e=>{finishAtlasDrag(e);endGlideTouch(e);if(holding===e.pointerId){holding=null;padDir=''}});
 screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
-function keyHandle(e){
+function keyHandle(e){if(globalThis.window?.TideCompanion?.active)return;
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
  if(modal?.type==='harbour'||modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
  if(modal?.type==='moonFilm'){if(['Enter','Escape',' '].includes(e.key))moonScenes.finish(modal);return}

@@ -34,7 +34,7 @@ const puzzlePack={
    'The bag swings over the pier. Inside is a letter with a postmark of 11:59.','crane'],
   ['Flag Mast','riven','Riven','“Nell drew the flags on her letter. Look up. The wind’s pushing them towards the ferry.”',
    'A girl waves from the window seat. A second later the ferry vanishes.','mast'],
-  ['Buoy Field','Tideclaw','Tideclaw','Tideclaw taps the hull. You count the buoys by their bells, but the sound keeps coming from behind you.',
+  ['Buoy Field','Tideclaw','Tide','Tide taps the hull. You count the buoys by their bells, but the sound keeps coming from behind you.',
    'The mist splits down the middle. There’s Nell again, still waving.','buoy'],
   ['Diving Bell','marina','Marina',beaconBlue?
    '“Your blue beam lit up two wakes. I heard a child calling from the bell under the pier.”':

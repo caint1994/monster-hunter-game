@@ -506,7 +506,7 @@ function reefMeet(o){
    enterRegion('reef',44,9,'down');toast('Moonwake Reef  ·  Moon Gate');break;
   case 'keeper':
    if(progress.crest){showCrest();break}
-   talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.',lyraMoment(3),useHostArena()?'Choose Call Tideclaw once in this battle. Pick Relay Rush to attack or Beacon Guard to protect your partner. You decide when.':'Earn its trust in battle. Once the tide starts to turn, keep a close eye on your health.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
+   talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.',lyraMoment(3),useHostArena()?'If you like, choose Call Tide once this battle. He takes a turn for you. Relay Rush strikes first. Beacon Guard protects your partner.':'Earn its trust in battle. Once the tide starts to turn, keep a close eye on your health.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
   case 'sovereign':
    if(!progress.advice)talk('marina',['Just a moment, Seeker. Come and see me before you approach the guardian.'],'Talk to Marina',()=>go('keeper'));
    else talk('marina',[progress.crest?'The guardian remembers you. You can spar again whenever you like.':'The anchor is shaking. Guard to build Signal, then strike while the water is calm.'],progress.crest?'Rematch':'Meet Abyssalord',()=>progress.crest?lineup('sovereign'):moonScenes.rise());

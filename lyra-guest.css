@@ -22,4 +22,4 @@
 #guestTideclaw[data-acting] summary::after{display:none}
 #guestTideclaw[data-acting][aria-disabled="true"] summary{opacity:1}
 #battleArena .battle-stage-3d:has(canvas.lyra-action) #playerBattleMonster>p:first-of-type{font-size:0}
-#battleArena .battle-stage-3d:has(canvas.lyra-action) #playerBattleMonster>p:first-of-type::after{content:"Lyra’s Tideclaw";color:#ffe097;font-size:12px;font-weight:700}
+#battleArena .battle-stage-3d:has(canvas.lyra-action) #playerBattleMonster>p:first-of-type::after{content:"Tide · Wild guest";color:#ffe097;font-size:12px;font-weight:700}

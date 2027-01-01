@@ -8,8 +8,8 @@ const path = require("node:path");
 // Reuse the production story bridge, browser, saved checkpoints and manual
 // battle clock without registering the rest of the story regression suite.
 const arena = fs.readFileSync(path.join(__dirname,"story-arena.test.cjs"),"utf8");
-const {world,guardianTeam,moonSave,stormSlot,railSlot,quietSlot,vaultSlot} = vm.runInNewContext(
-  arena+"\n({world,guardianTeam,moonSave,stormSlot,railSlot,quietSlot,vaultSlot})",
+const {world,guardianTeam,moonSave,stormSlot,railSlot,quietSlot,vaultSlot,metrics,returnToWorld} = vm.runInNewContext(
+  arena+"\n({world,guardianTeam,moonSave,stormSlot,railSlot,quietSlot,vaultSlot,metrics,returnToWorld})",
   {__dirname,URLSearchParams,queueMicrotask,require:id=>id==="node:test"?()=>{}:require(id)}
 );
 const checkpoints = {
@@ -21,14 +21,14 @@ const checkpoints = {
 };
 function fixture(id,{size=1,preview=false,rush=false,level=90}={}){
   const app=world(guardianTeam(size,level),{manualBattleClock:true,betaScope:false});
-  const view={state:null,plays:[],outcomes:[]};
+  const view={state:null,plays:[],results:[]};
   app.browserWindow.ScanbornTideclawGuest={
     sync(state){view.state=state},
     play(kind){view.plays.push(kind)}
   };
   if(!preview)app.bridge.write(checkpoints[id]);
   const before=Array.from(app.storage);
-  assert.equal(app.bridge[rush?"rush":preview?"practice":"battle"](id,won=>view.outcomes.push(won)),true,id);
+  assert.equal(app.bridge[rush?"rush":preview?"practice":"battle"](id,(...args)=>view.results.push(args)),true,id);
   const battle=app.browserWindow.__betaScopeTest.state().currentBattle;
   return {app,view,battle,before};
 }
@@ -47,6 +47,7 @@ for(const id of Object.keys(checkpoints)){
       assert.equal(ally.name,"Tideclaw","an owned Tideclaw can still call the guide");
       const {choose}=view.state;
       assert.equal(view.state.id,id);
+      assert.equal(view.state.ally,"your Tideclaw");
       assert.equal(view.state.ready,true);
       assert.equal(choose("invalid"),false);
       assert.equal(choose(move),true);
@@ -57,10 +58,10 @@ for(const id of Object.keys(checkpoints)){
       assert.equal(b.playerSignal,initialSignal+(move==="strike"?15:45));
       if(move==="strike"){
         assert.ok(b.enemyHP<initialHP&&b.enemyHP>=initialHP-Math.ceil(b.enemyMaxHP*.12));
-        assert.match(app.el("battleLog").textContent,/Relay Rush/);
+        assert.match(app.el("battleLog").textContent,/Tideclaw calls Tide to use Relay Rush/);
       }else{
         assert.equal(b.enemyHP,initialHP);
-        assert.match(app.el("battleLog").textContent,/Beacon Guard/);
+        assert.match(app.el("battleLog").textContent,/Tide uses Beacon Guard for your Tideclaw/);
       }
       advance(app);
       assert.equal(b.turn,2);
@@ -74,7 +75,7 @@ for(const id of Object.keys(checkpoints)){
       assert.equal(b.xpLedger.size,0);
       app.browserWindow.showSection("homeSection");
       assert.equal(view.state,null);
-      assert.deepEqual(view.outcomes,[false]);
+      assert.deepEqual(view.results,[[false]],"leaving the battle never marks a call in the story");
       assert.equal(choose("strike"),false);
     }
   });
@@ -95,10 +96,10 @@ test("chapter previews permit the same guest actions without changing saves",()=
     advance(app);
     assert.equal(view.state,null);
     assert.deepEqual(Array.from(app.storage),before);
-    assert.deepEqual(view.outcomes,[false]);
+    assert.deepEqual(view.results,[[false]]);
   }
 });
-test("Guardian Rush can call Lyra’s Tideclaw without consuming anything from the real team",()=>{
+test("Guardian Rush can call Tide without consuming anything from the real team",()=>{
   for(const id of Object.keys(checkpoints)){
     const {app,view,battle,before}=fixture(id,{size:3,rush:true});
     assert.equal(battle.arenaEncounter.rush,true);
@@ -113,7 +114,7 @@ test("Guardian Rush can call Lyra’s Tideclaw without consuming anything from t
     advance(app);
     assert.equal(view.state,null);
     assert.deepEqual(Array.from(app.storage),before,id);
-    assert.deepEqual(view.outcomes,[],"hold the practice result until story resumes");
+    assert.deepEqual(view.results,[],"hold the practice result until story resumes");
   }
 });
 test("sleep skips the turn without spending the call, and stale commands cannot cross turns",()=>{
@@ -158,7 +159,6 @@ test("a finishing guest hit credits the owned partner and settles the checkpoint
   assert.equal(choose("strike"),true);
   advance(app);
   assert.equal(choose("strike"),false);
-  assert.deepEqual(view.outcomes,[true]);
   assert.equal(view.state,null);
   const owned=app.read("monsterCollection");
   assert.equal(owned.length,1);
@@ -166,4 +166,65 @@ test("a finishing guest hit credits the owned partner and settles the checkpoint
   assert.ok(owned[0].xp>50||owned[0].level>10);
   assert.equal(b.xpLedger.size,1);
   assert.ok(b.xpLedger.has(b.player));
+  assert.deepEqual(view.results,[[true,true]]);
+});
+
+test("practice victories never mark guest calls in the story or grant rewards",async()=>{
+  for(const rush of [false,true]){
+    const {app,view,battle,before}=fixture("duel:sovereign",{preview:!rush,rush});
+    battle.enemyHP=1;
+    assert.ok(view.state.choose("strike"));
+    advance(app);
+    await returnToWorld(app);
+    assert.deepEqual(view.results,[[true]]);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+});
+
+test("a defeat after a guest call keeps the retry independent",async()=>{
+  const {app,view,battle}=fixture("duel:sovereign",{level:10});
+  battle.playerHP=1;
+  assert.ok(view.state.choose("strike"));
+  advance(app);
+  assert.deepEqual(view.results,[[false]]);
+  assert.equal(app.read("monsterCollection")[0].xp,50);
+  assert.equal(battle.xpLedger.size,0);
+  await returnToWorld(app);
+  assert.ok(app.bridge.party("centre"));
+  assert.ok(app.bridge.battle("duel:sovereign",(...args)=>view.results.push(args)));
+  assert.ok(view.state.ready);
+  assert.equal(view.state.used,false);
+  const retry=app.browserWindow.__betaScopeTest.state().currentBattle;
+  retry.enemyHP=1;
+  await app.el("attackButton").click();
+  advance(app);
+  assert.deepEqual(view.results,[[false],[true]]);
+});
+
+test("all five guardians can be beaten with or without Tide for the same rewards",async()=>{
+  async function play(id,level,call){
+    const {app,view,battle}=fixture(id,{level});
+    const state=app.el("battleArena").dataset;
+    for(let i=0;i<60&&!view.results.length;i++){
+      const guard=state.moonWave==="ready"||state.spireState==="dive"||state.archonState==="dominion"||
+        state.quietState==="fourth"||state.vaultState==="undertow";
+      if(call&&guard&&!view.state.used)assert.ok(view.state.choose("guard"));
+      else{
+        const elemental=(id==="duel:sovereign"||id==="duel:raptor")&&!app.el("elementalButton").disabled;
+        await app.el(guard?"defendButton":elemental?"elementalButton":"attackButton").click();
+      }
+      advance(app);
+    }
+    assert.deepEqual(view.results,call?[[true,true]]:[[true]],id+" guest "+call);
+    assert.deepEqual(view.plays,call?["guard"]:[]);
+    assert.equal(battle.squad.length,1);
+    const [ally]=app.read("monsterCollection");
+    assert.equal(ally.barcode,battle.player.barcode);
+    return {rewards:{...metrics(app)},coins:app.read("monsterHunterEconomy"),xp:ally.xp,level:ally.level};
+  }
+  for(const [id,level] of [["duel:sovereign",10],["duel:raptor",25],["duel:archon",43],["deep",69],["finale",95]]){
+    const solo=await play(id,level,false);
+    assert.ok(Number(solo.rewards["Squad EXP"])>0);
+    assert.deepEqual(await play(id,level,true),solo,id);
+  }
 });

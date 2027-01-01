@@ -3258,7 +3258,7 @@ function ironMeet(o){
    if(!s.met)talk('sora',[
     progress.roads.foundry?.step===8?'Hear that? The same knock we heard on Foundry Run! Mum’s still in that carriage. We can reach her from here.':'Shh. Two short knocks, then one long one. Mum used to knock like that on my cabin door. It’s coming from the old railway!',
     lyraMoment(9),
-    ...(useHostArena()?['If we get to Steelarchon, you can call Lyra’s Tideclaw for a turn while we secure the carriage.']:[]),
+    ...(useHostArena()?['If we get to Steelarchon, you can call Tide for a turn while we secure the carriage.']:[]),
     'Mum used to hide messages behind the ticket clock. Wind it to her flight number. Look for the clock tower east of the station.',
     'Ferravex can prise the west wheel loose. Gearmantis can cut the vines on the east wheel. Match their signals or win their trust in battle.'
    ],'Follow the signal',()=>{s.met=true;remember();go(ironGoal().target)});

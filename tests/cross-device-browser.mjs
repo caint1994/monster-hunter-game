@@ -192,7 +192,7 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   phase='walking to Lyra';
   await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
-  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/gold scarf.*my Tideclaw.*travel with you/i);
+  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/wild Tideclaw.*gold scarf.*Tap\. Tap\..*scanner/i);
   assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
   for(let i=0;i<3;i++)await world.press('e');
   await dialog.waitFor({state:'hidden'});

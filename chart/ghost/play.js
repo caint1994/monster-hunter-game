@@ -124,7 +124,7 @@ function openBoard(i,keepList=false){
  const [title,art,name,quote]=episodes[i];
  document.body.dataset.board=i;
  document.body.classList.toggle('monster',/^[A-Z]/.test(art));
- const src=(/^[A-Z]/.test(art)?'../../artwork/roster-v2/':'../../assets/story/')+art+'.webp';
+ const src=art==='Tideclaw'&&name==='Tide'?'../../assets/lyra/portrait.webp':(/^[A-Z]/.test(art)?'../../artwork/roster-v2/':'../../assets/story/')+art+'.webp';
  by('portrait').src=src;by('portrait').alt=name;
  by('story').innerHTML='<img alt="" src="'+src+'">';
  by('name').textContent=name;by('quote').textContent=quote;

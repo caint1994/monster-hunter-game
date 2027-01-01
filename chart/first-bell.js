@@ -228,7 +228,7 @@ const firstBell=(()=>{
       'The wire is wrapped in red thread.','Riven unwinds a length of it.','“It matches the sling on the railway.”'],
      ['Two notes slide into one.','A child’s voice travels up the fork.','“If he can hear my bell,','he’ll know which boat I’m on.”'],
      ['The hammer stops in mid-air.','A chime rings out below the floor.','Cinder lowers the handle.','“Who struck the bell first?”'],
-     ['Three marks, close together.','Two are deep. The third trails off.','Tideclaw curls a paw over the print.','A splinter is missing from the hull.'],
+     ['Three marks, close together.','Two are deep. The third trails off.','Tide curls a paw over the print.','A splinter is missing from the hull.'],
      ['A low note rises beneath the taps.','The fourth knock came from the sea.','Cinder turns towards the casting.','“Someone answered the little one.”']
     ][o.n]);
     if(replay)actions(['Back to log','Replay puzzle'],[()=>openPanel('map',{tab:3}),()=>puzzle(o,true)]);

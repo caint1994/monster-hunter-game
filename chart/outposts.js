@@ -366,7 +366,7 @@ const towns=(()=>{
    const saved=chartHost.party('order',next);
    team(saved?'':'Choose up to three available Scanborn, including at most one Mythical.')
   }
-  node('p',msg||'Your lead follows you alongside Lyra’s guide. Your first healthy Scanborn opens each battle.',msg?'warning':'note',body);
+  node('p',msg||'Your first healthy Scanborn opens each battle. Tide travels independently of your team.',msg?'warning':'note',body);
   for(const [j,m] of memberList().entries()){
    const row=member(m,j,body),tools=node('div',null,'tools',row);
    const others=order.filter(code=>code!==m.code);

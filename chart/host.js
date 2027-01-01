@@ -22,7 +22,7 @@ if(!chartHost){
   // 3D uses the live battle and save bridge. Load the renderer before the
   // region scripts, and keep the existing module order in both views.
   const world3D=chartHost.world3D===true&&!chartBeta;
-  const build='20270101-story8';
+  const build='20270101-wildtide1';
   const variants=new Set([
     'genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier',
     'steps','cut-land','cut','fern-land','fernway','copper-land','copper',
@@ -47,7 +47,7 @@ if(!chartHost){
     }
   }
   const guideFiles=new Set([
-    'guide-story','brine','genesis','seeker-menu','world','controls','coast','outposts',
+    'guide-story','tide-companion','harbour','cinderfall-rift','first-bell','moonpetal-way','spring-letters','brine','genesis','seeker-menu','world','controls','coast','outposts',
     'storm-and-ice','atlas','roads','quay','reef-and-hollow','wind-and-roots',
     'tidal','copper','wind-and-iron','glassfen','dusk-and-starfall','undersea-and-emberdeep',
     'petal-art','wellspring','dawn-ascent','awakening'
@@ -85,7 +85,7 @@ if(!chartHost){
   const pierFiles=new Set(['roads','pier-art','pier','world','coast','atlas','controls']);
   const arenaFiles=new Set(['quay','wind-and-roots','outposts','coast','genesis','controls','world','duels','roads','atlas','seeker-menu','reef-and-hollow','storm-and-ice',
     'wind-and-iron','glassfen','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening']);
-  for(const file of ['compat', 'guide-story', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'pier-art', 'pier', 'steps-land', 'steps-reef', 'steps', 'cut-land', 'cut-art', 'cut', 'fern-land', 'fern-art', 'fernway', 'copper-land', 'copper-art', 'copper', 'aurora-land', 'aurora-art', 'aurora', 'cloudwalk-land', 'cloudwalk-art', 'cloudwalk', 'foundry-land', 'foundry-art', 'foundry-run', 'marsh-land', 'marsh-art', 'lantern-marsh', 'strait-land', 'strait-art', 'beacon-strait', 'shoals-land', 'shoals-art', 'mirror-shoals', 'moon-land', 'moon-rooms', 'moonwake', 'moon-scenes', 'fall-land', 'crater-land', 'emberfall', 'hollow-land', 'bough-land', 'hollow', 'spire-land', 'array-land', 'spire', 'icefall-land', 'frost-art', 'frostlock', 'skyreach-land', 'skyreach-art', 'skyreach', 'iron-land', 'iron-art', 'iron-rail', 'fen-land', 'fen-art', 'fen-heart', 'port-land', 'port-rooms', 'port-art', 'last-ferry', 'starfall-land', 'sky-gallery', 'sky-art', 'sky-below', 'trench-land', 'trench-art', 'pearl-trench', 'rift-land', 'rift-art', 'cinderfall-rift', 'petal-land', 'petal-art', 'moonpetal-way', 'dawn-land', 'dawn-art', 'dawn-ascent', 'dusk-and-starfall', 'quiet-land', 'quiet-art', 'quiet-minute', 'bell-land', 'bell-art', 'first-bell', 'undersea-and-emberdeep', 'letter-art', 'spring-letters', 'wellspring', 'last-knock', 'awakening', 'quay', 'tidal-houses', 'tidal-land', 'brine-houses', 'brine-land', 'brine-bell', 'world', 'tidal', 'brine', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'harbour', 'seeker-menu', 'outposts', 'controls']){
+  for(const file of ['compat', 'guide-story', 'tide-companion', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'pier-art', 'pier', 'steps-land', 'steps-reef', 'steps', 'cut-land', 'cut-art', 'cut', 'fern-land', 'fern-art', 'fernway', 'copper-land', 'copper-art', 'copper', 'aurora-land', 'aurora-art', 'aurora', 'cloudwalk-land', 'cloudwalk-art', 'cloudwalk', 'foundry-land', 'foundry-art', 'foundry-run', 'marsh-land', 'marsh-art', 'lantern-marsh', 'strait-land', 'strait-art', 'beacon-strait', 'shoals-land', 'shoals-art', 'mirror-shoals', 'moon-land', 'moon-rooms', 'moonwake', 'moon-scenes', 'fall-land', 'crater-land', 'emberfall', 'hollow-land', 'bough-land', 'hollow', 'spire-land', 'array-land', 'spire', 'icefall-land', 'frost-art', 'frostlock', 'skyreach-land', 'skyreach-art', 'skyreach', 'iron-land', 'iron-art', 'iron-rail', 'fen-land', 'fen-art', 'fen-heart', 'port-land', 'port-rooms', 'port-art', 'last-ferry', 'starfall-land', 'sky-gallery', 'sky-art', 'sky-below', 'trench-land', 'trench-art', 'pearl-trench', 'rift-land', 'rift-art', 'cinderfall-rift', 'petal-land', 'petal-art', 'moonpetal-way', 'dawn-land', 'dawn-art', 'dawn-ascent', 'dusk-and-starfall', 'quiet-land', 'quiet-art', 'quiet-minute', 'bell-land', 'bell-art', 'first-bell', 'undersea-and-emberdeep', 'letter-art', 'spring-letters', 'wellspring', 'last-knock', 'awakening', 'quay', 'tidal-houses', 'tidal-land', 'brine-houses', 'brine-land', 'brine-bell', 'world', 'tidal', 'brine', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'harbour', 'seeker-menu', 'outposts', 'controls']){
     const tag=document.createElement('script');
     tag.async=false;
     tag.src=world3D&&variants.has(file)?'3d/'+file+'.js?v='+build:

@@ -91,10 +91,10 @@ function makeHarbour(seed){
    hints:['Each beacon has a short cable. Join that end to the power core in the middle.',
     'The '+tileName(panel.square(8))+' beacon needs three pieces. Take its cable through the '+tileName(panel.square(6))+' corner.'],
    init:()=>({w:wires.slice(),terminals:terminals.slice(),wired:wired.slice()})},
-  {title:'An echo in the bay',who:'Tideclaw',art:'Tideclaw',spot:'Genesis City',badge:'echo-wave',
-   say:'Tideclaw taps the relay. Something out at sea taps back.',
+  {title:'An echo in the bay',who:'Tide',art:'Tideclaw',spot:'Genesis City',badge:'echo-wave',
+   say:'Tide taps the relay. Something out at sea taps back.',
    goal:'Play the signal. Tap the four symbols in reverse. Replay as often as you like.',
-   win:'Tideclaw answers the last note with a splash. The signal is coming from Sunwake Pier.',
+   win:'Tide answers the last note with a splash. The signal is coming from Sunwake Pier.',
    hints:['Start with the last symbol you saw. Replay the signal without losing your answer.','The original call stays on screen now. Read it from right to left.'],
    init:()=>({call:call.slice(),seq:[],heard:false})},
   {title:'The stowaway',who:'Riven',art:'riven',spot:'Sunwake Pier',badge:'ferry',
@@ -108,7 +108,7 @@ function makeHarbour(seed){
    say:'Push the crate onto the gold plate to lower the ramp. Mind the gaps!',
    goal:'Tap a plank to walk there. Tap the crate from beside it to push. You can’t pull it back.',
    win:'The ramp drops into place. Across the water, three chimes are swaying in the wind.',
-   hints:['Every push moves the crate away from Tideclaw. Leave space to walk around it.',
+   hints:['Every push moves the crate away from Tide. Leave space to walk around it.',
     'Move the crate into the same '+(vertical?'column':'row')+' as the plate, then push it towards the plate. Undo a push if you get stuck.'],
    init:()=>({pos:start,box:cargo,gaps:gaps.slice(),goal:plate})},
   {title:'Harbour chimes',who:'Keeper Marina',art:'marina',spot:'Brinebell Cove',badge:'echo-star',
@@ -212,7 +212,7 @@ function suggestion(page,s,history=1){
    const plan=dockPlan(s);
    if(!plan)return [history?'The crate is trapped. Undo one move.':'Reset the board for a fresh start.',back];
    const d=plan[0],push=s.pos+d===s.box;
-   return [(push?'Push the crate ':'Move Tideclaw ')+dirWord[dockDirs.indexOf(d)]+' one square.','step'+d]
+   return [(push?'Push the crate ':'Move Tide ')+dirWord[dockDirs.indexOf(d)]+' one square.','step'+d]
   }
   case 4:{
    const j=ringPlan(s.angles)[0];return ['Turn '+pairs[j].map(i=>markNames[i]).join(' and ')+' together once.',j]

@@ -10,7 +10,7 @@ if(!session){
  home.href='../../';home.textContent='Open Scanborn';home.style.color='white';
  document.body.replaceChildren(home)
 }
-const portrait=guide=>(/^[A-Z]/.test(guide)?'../../artwork/roster-v2/':'../../assets/story/')+guide+'.webp';
+const portrait=guide=>guide==='Tideclaw'?'../../assets/lyra/portrait.webp':(/^[A-Z]/.test(guide)?'../../artwork/roster-v2/':'../../assets/story/')+guide+'.webp';
 
 const $=id=>document.getElementById(id);
 const art=(f,alt='',cls='')=>'<img class="'+cls+'" draggable="false" src="art/'+f+'.png" alt="'+alt+'">';
@@ -134,9 +134,9 @@ function moveMap(c,s){
  }
  let html=labels(5,c.map.map((ch,i)=>{
   const me=s.pos===i,gem=ch==='*'&&!on(s.got,c.pearls.indexOf(i)),blocked=!ice&&!dry(c,s,i);
-  const desc=addr(i)+' '+(me?'Tideclaw on ':'')+(gem?'pearl':names[ch])+(blocked?', underwater':'');
+  const desc=addr(i)+' '+(me?'Tide on ':'')+(gem?'pearl':names[ch])+(blocked?', underwater':'');
   const kind=gem?'pearl':ch==='*'&&ice?'water':land[ch];
-  const body=art(kind,'','object')+(me?'<img class="pawn" src="../../artwork/roster-v2/Tideclaw.webp" alt="Tideclaw">':'');
+  const body=art(kind,'','object')+(me?'<img class="pawn" src="../../assets/lyra/portrait.webp" alt="Tide">':'');
   const cls='seaCell '+kind+(me?' player':'')+(blocked?' under':'');
   const k=actions[i];
   if(!k)return inert(body,cls,desc);

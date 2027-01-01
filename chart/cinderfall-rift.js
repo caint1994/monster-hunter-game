@@ -272,13 +272,13 @@ const cinderfallRift=(()=>{
       'Two sets of tracks cross the glass.','Small boots heading uphill.','Little claw marks heading back.'],
      ['A note in a child’s handwriting','“We made it onto the last boat.','I left my bell on the platform.','If you find it, wait for my friend.”'],
      ['The switch clicks into place.','A brass plate slides out of the ash.','LAST SERVICE   ·   11:59','RETURN REQUEST   ·   12:00'],
-     ['Cold water rushes under the rails.','In the quiet you hear a little chime.','Tideclaw leans into the spray.','It knows that sound.'],
+     ['Cold water rushes under the rails.','In the quiet you hear a little chime.','Tide leans into the spray.','He knows that sound.'],
      ['A child’s voice comes through.','“I rang it every day after school.','Even in the fog, he could always','find his way home.”'],
      ['A pawprint high on the window.','The strap hangs low over the brake.','A little passenger could have pulled it','by standing on that seat.'],
      ['A red thread unravels from the sling.','At the end of it hangs a little bell.','A tooth has dented the brass.','Someone carried it all this way.'],
      [bell?'Marina catches a flash of gold.':'Riven hears the line crackle.',
       '“I told him to wait on the boat.”','A laugh breaks through the static.','“He went back for my bell.”'],
-     ['The last line fills with a tiny print.','Tideclaw puts a paw beside it.','The marks fit exactly.','The lift starts down to Emberdeep.']
+     ['The last line fills with a tiny print.','Tide puts a paw beside it.','The marks fit exactly.','The lift starts down to Emberdeep.']
     ][d.n]);
     if(d.replay)action('Replay puzzle',()=>puzzle(stops[d.n],true),'Log',log);
     else action(roadGoal().title,follow);

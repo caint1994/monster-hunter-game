@@ -13529,6 +13529,8 @@ function syncTideclawGuest(b){
   const ui=globalThis.window?.ScanbornTideclawGuest;
   if(!ui||!tideclawGuardians.has(b?.arenaEncounter?.id))return;
   const {turn,player}=b;
+  // Even a partner nicknamed Tide stays distinct from the visiting Tideclaw.
+  const ally=player.nickname&&player.nickname!=="Tide"?player.nickname:"your "+player.name;
   const ready=canCallTideclaw(b);
   const choose=kind=>{
     if(!ready||b.turn!==turn||b.player!==player||!canCallTideclaw(b)||
@@ -13542,16 +13544,16 @@ function syncTideclawGuest(b){
       playerIsDefending=true;
       gainSignal("player",45);
       battleEffect("player",null,"guard",false,"Beacon Guard",false,false,false,false,{key:"guest"});
-      endPlayerTurn("Dr. Lyra’s Tideclaw uses Beacon Guard for "+player.name+" (+45 Signal).");
+      endPlayerTurn("Tide uses Beacon Guard for "+ally+" (+45 Signal).");
     }else{
       // Resolve as a priority hit, including armour, openings, the final
       // guardian's chain thresholds and ordinary knockout settlement.
-      applyPlayerAttack(Math.ceil(b.enemyMaxHP*.12),"calls Dr. Lyra’s Tideclaw to use Relay Rush",
+      applyPlayerAttack(Math.ceil(b.enemyMaxHP*.12),"calls Tide to use Relay Rush",
         false,"",15,false,false,"guest");
     }
     return true;
   };
-  ui.sync?.({id:b.arenaEncounter.id,turn,ally:player.nickname||player.name,ready,used:!!b.tideclawCalled,choose});
+  ui.sync?.({id:b.arenaEncounter.id,turn,ally,ready,used:!!b.tideclawCalled,choose});
 }
 
 function updateBattleSignals() {
@@ -16522,7 +16524,14 @@ function settleArenaEncounter(battle,won){
   const finished=encounter.finished;
   encounter.finished=null;
   if(tideclawGuardians.has(encounter.id))globalThis.window?.ScanbornTideclawGuest?.sync?.(null);
-  try{finished(won);}catch(error){console.error("Story checkpoint failed",error);}
+  // Only a real victory can colour the story. Preserve the one-argument
+  // result for every other caller, including previews and Guardian Rush.
+  const tideHelped=won===true&&battle.tideclawCalled===true&&encounter.party&&
+    !encounter.preview&&!encounter.rush&&tideclawGuardians.has(encounter.id);
+  try{
+    if(tideHelped)finished(true,true);
+    else finished(won);
+  }catch(error){console.error("Story checkpoint failed",error);}
 }
 
 function startArenaBattle(tutorial = false, arenaEncounter = null) {

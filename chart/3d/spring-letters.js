@@ -368,7 +368,7 @@ const springLetters=(()=>{
   }
   if(hall){
    text('Source Hall   /   '+(s.won?'The mirror pool':'Solmystra’s trial'),mid,top+dy*.43,17,gold,'center',800,width);
-   line(.2,s.won?'Tideclaw waits by the glass.':'Solar Echo  ·  Tactics → Quick Jab');
+   line(.2,s.won?'Tide waits by the glass.':'Solar Echo  ·  Tactics → Quick Jab');
    line(.65,s.won?'Listen for the fourth knock.':'Moonwake  ·  Guard, then strike.',cream);
    pair(2,q.title,follow,'gold');
    if(s.done)pair(3,'Review sky key',()=>go('keeperLight'));

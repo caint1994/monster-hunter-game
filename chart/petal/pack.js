@@ -32,21 +32,21 @@ const puzzlePack={
  order:petalHome?[0,1,2,3,4,5,6]:[0,1,2,4,3,5,6],
  area:i=>i<3?'Moonpetal Way':i<5?(i===3?'Sea Glass':'Singing Reeds'):'The Wellspring',
  episodes:[
-  ['Koi Lock','Tideclaw','Tideclaw','Tideclaw taps the lock wheel. A silver koi presses against the bars. Each time it turns, its reflection slips through.',
+  ['Koi Lock','Tideclaw','Tide','Tide taps the lock wheel. A silver koi presses against the bars. Each time it turns, its reflection slips through.',
    'The gate lifts. A flash of silver darts between the open bars and vanishes under a door made of moonlight.','koi'],
   ['Paper Garden',petalHome?'lyra':'riven',petalHome?'Dr. Lyra':'Riven',petalHome?
    '“I recognise that paper. We used to fold the ferry timetables into lilies and float them home from school.”':
    '“There’s writing between the creases. I used to hide notes like that. Try folding it back into a lily.”',
    'Four petals open on the water. The ink that ran off the timetable has gathered into a line of tiny letters.','lily'],
-  ['Mirror Pier','Tideclaw','Tideclaw','Across the gap, a little paw reaches for Tideclaw. Its claws are just short of the last plank.',
-   'The two planks touch. Tideclaw leans down until its whiskers brush the water. The little one is waiting.','piers'],
+  ['Mirror Pier','Tideclaw','Tide','Across the gap, a little paw reaches for Tide. Its claws are just short of the last plank.',
+   'The two planks touch. Tide leans down until his whiskers brush the water. The little one is waiting.','piers'],
   ['Glassworks','Prismwing','Prismwing','Prismwing tilts a wing. Three spots of light dance across a photograph. Most of the ferry is still in shadow.',
    'Light reaches the rail. You can see a loose rope at one end of the ferry and something fine and red at the other.','panes'],
   ['Reed Choir',petalHome?'lyra':'riven',petalHome?'Dr. Lyra':'Riven',petalHome?
    '“Hold the letter near the reeds. Those little marks in the margin match the holes in the pipes.”':
    '“Grandad used to play these while we waited for the ferry. I’d hold my breath to hear the last note.”',
    'The last reed keeps humming after you stop. A man clears his throat. Riven reaches for the letter.','reeds'],
-  ['Old Quay','Tideclaw','Tideclaw','A red thread trails from the second step. Tideclaw reaches over the side of the skiff, but the current pulls you away.',
+  ['Old Quay','Tideclaw','Tide','A red thread trails from the second step. Tide reaches over the side of the skiff, but the current pulls you away.',
    'The rope settles over the mooring ring. Under the jetty, the reflection of the old clock comes into focus.','quay'],
   ['Waiting Ferry',petalHome?'lyra':'riven',petalHome?'Dr. Lyra':'Riven',petalHome?
    '“Someone’s put a folded lily on that seat. Leave it in the shade. Light the way on either side.”':

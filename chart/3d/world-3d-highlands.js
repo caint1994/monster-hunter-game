@@ -3891,8 +3891,9 @@ window.makeAshTrail=function({batch,makeHero,partner,hollow=false}){
   const sign=back?-1:1,f=back?1-p:p,t=p*2.9,x=(f-.5)*12.91;
   scene.background.copy(dusk).lerp(dawn,f);scene.fog.color.copy(scene.background);
   moving.position.x=x;
+  guide.visible=!tideResting();
   for(const [i,o] of [hero,buddy,guide].entries()){
-   const shadow=shadows[i];shadow.visible=!!o;if(!o)continue;
+   const shadow=shadows[i];shadow.visible=!!o&&o.visible;if(!shadow.visible)continue;
    const dx=[.31,-.914,-1.53][i]*sign,z=[.09,-.61,.69][i];
    o.position.set(dx,.047,z);o.rotation.y=-sign*PI*.5;o.userData.animate?.(t,1,t*(14.3+i)+i);
    shadow.position.set(dx,.027,z);shadow.scale.set(i?.94:.79,i?.55:.47,1)

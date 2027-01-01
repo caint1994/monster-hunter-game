@@ -26,7 +26,7 @@ const puzzlePack={
  episodes:[
   ['Lily Run','Mossback','Mossback','A frog circles the same lily for the third time. Mossback dips a branch into the water. Tiny tails flick beneath it.',
    'The little frog waits for the last tadpole, then leads you to a rusty sluice.','leaf'],
-  ['Old Sluice','Tideclaw','Tideclaw','Tideclaw scratches the mud off a post. Two white rings mark the old waterline. A rope tugs at the bridge.',
+  ['Old Sluice','Tideclaw','Tide','Tide scratches the mud off a post. Two white rings mark the old waterline. A rope tugs at the bridge.',
    'The skiff floats free. Something is beating its wings behind the shutters.','sluice'],
   ['Firefly Nursery','Luminala','Luminala','One jar flashes. Two others answer. Luminala folds its wings to let the oldest brood lead the way.',
    'A ribbon of fireflies weaves between the reeds. A second ribbon glimmers under the water.','firefly'],
