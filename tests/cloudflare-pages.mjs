@@ -23,7 +23,7 @@ export async function checkCloudflarePages(page) {
       'supabase/functions/scanborn-wild-battle/index.ts','balance/check.mjs','docs','node_modules']) {
       assert.ok(!isPublicFile(file) && !existsSync(join(output,file)),file);
     }
-    for (const file of ['script.js','account-session.mjs','account-storage.mjs','cloud-save.mjs','story-save.mjs',
+    for (const file of ['script.js','account-session.mjs','account-storage.mjs','cloud-save.mjs','device-save.mjs','story-save.mjs',
       'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
       'seeker-tokens.js','scanner-encounter.js','chart/index.html','chart/host.js','balance/dashboard.mjs',
       'assets/beta/trailer.mp4','assets/seeker/end/OFL.txt','artwork/scanborn-wordmark.webp']) {

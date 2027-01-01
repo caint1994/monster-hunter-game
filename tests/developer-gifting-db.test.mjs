@@ -27,13 +27,16 @@ const {default: EmbeddedPostgres} = await import(pathToFileURL(require.resolve('
 const {Client} = require('pg');
 const root = new URL('../', import.meta.url);
 const fixture = new URL('./gifting/auth-fixture.sql', import.meta.url);
+const capacityMigration = '20270101173000_player_save_capacity.sql';
+const protection = await readFile(new URL('supabase/save-protection.sql', root), 'utf8');
 const knockturnMigration = '20261228181000_knockturn.sql';
 // The roster migration extends the exact-species gift catalogue as well as
 // the battle tables. Install it after both in the legacy upgrade exercise.
 const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration
   || name.endsWith('_four_scanborn.sql') || name.endsWith('_insect_warrior.sql')
   || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql')
-  || name.endsWith('_species_068_072.sql') || name.endsWith('_sovereign_feather.sql');
+  || name.endsWith('_species_068_072.sql') || name.endsWith('_sovereign_feather.sql')
+  || name === capacityMigration;
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -497,10 +500,35 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.equal((await giftRow(gift)).claimed_at, null);
     });
 
+    await check('large v45 saves and backup checks accept the inclusive 5 MiB boundary only', async () => {
+      const payload = snapshot({monsterDiscoveryExpansion:'{"padding":""}'});
+      const bytes = (await owner.query('select octet_length($1::jsonb::text) as size', [payload])).rows[0].size;
+      const padding = 'x'.repeat(5242880 - bytes);
+      const store = revision => asUser('alice', client => client.query(
+        'select public.write_player_save($1,45,$2) as revision', [payload,revision]));
+      payload.data.monsterDiscoveryExpansion = JSON.stringify({padding});
+      assert.equal(Number((await store(7)).rows[0].revision),8);
+      const before = await row();
+      assert.deepEqual(before.payload,payload);
+      await assert.rejects(store(7),conflict);
+      payload.data.monsterDiscoveryExpansion = JSON.stringify({padding:padding+'x'});
+      await assert.rejects(store(8),{code:'23514'});
+      assert.deepEqual(await row(),before);
+      await owner.query("insert into private.radiant_entitlements values($1,'large-backup','light','Luminox','Rare','stone')", [ids.alice]);
+      const entry = {barcode:'large-backup',familyId:'light',name:'Luminala',rarity:'Rare',notes:''};
+      const roster = () => JSON.stringify([entry]);
+      const overhead = (await owner.query('select octet_length($1::jsonb::text) as size',[roster()])).rows[0].size;
+      entry.notes = 'x'.repeat(5242880-overhead);
+      assert.equal(await rpc('alice','scanborn_check_radiant_backup',[roster()]),true);
+      assert.equal(await rpc('bob','scanborn_check_radiant_backup',[roster()]),false);
+      entry.notes += 'x';
+      assert.equal(await rpc('alice','scanborn_check_radiant_backup',[roster()]),false);
+    });
+
     await check('the existing save-size constraint rolls back rewards and claim status together', async () => {
       const payload = snapshot({monsterDiscoveryExpansion: '{"padding":""}'});
       const length = (await owner.query('select octet_length($1::jsonb::text) as size', [payload])).rows[0].size;
-      payload.data.monsterDiscoveryExpansion = JSON.stringify({padding: 'x'.repeat(2097152 - length - 10)});
+      payload.data.monsterDiscoveryExpansion = JSON.stringify({padding: 'x'.repeat(5242880 - length - 10)});
       await owner.query('update public.player_saves set payload=$1 where user_id=$2', [payload, ids.alice]);
       const before = await row();
       const gift = await send([{type: 'monster', familyId: 'fire', rarity: 'Epic', level: 1}]);
@@ -621,7 +649,36 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
         const originalSave = (await upgrade.query('select * from public.player_saves')).rows;
         const originalGift = (await upgrade.query('select * from scanborn_gifting.gifts')).rows[0];
         for (const filename of migrations.filter(requiresGiftSchema)) {
-          await applyMigration(upgrade, filename);
+          if (filename === capacityMigration) {
+            // Simulate the standalone save guard installed before this release.
+            const original = protection.replace('> 5242880','> 2097152');
+            assert.notEqual(original,protection);
+            await upgrade.query('begin;\n'+original+'\ncommit;');
+            const definitions = async () => (await upgrade.query(`select p.proname,pg_get_functiondef(p.oid),p.proacl
+              from pg_proc p where p.pronamespace='private'::regnamespace and p.proname in
+              ('scanborn_valid_save','scanborn_check_radiant_backup','scanborn_upgrade_bundle') order by p.proname`)).rows;
+            const before = await definitions();
+            assert.equal(before.length,3);
+            // Force a late migration failure after the function replacements.
+            await upgrade.query('alter table public.player_saves rename constraint player_saves_payload_check to unrelated_check');
+            await assert.rejects(applyMigration(upgrade,filename),{code:'P0002'});
+            await upgrade.query('rollback');
+            assert.deepEqual(await definitions(),before);
+            await upgrade.query('alter table public.player_saves rename constraint unrelated_check to player_saves_payload_check');
+            await applyMigration(upgrade,filename);
+            assert.deepEqual(await definitions(),before.map(fn=>({...fn,pg_get_functiondef:fn.pg_get_functiondef.replace('2097152','5242880')})));
+            assert.deepEqual((await upgrade.query('select * from public.player_saves')).rows,originalSave);
+            const large = snapshot({monsterDiscoveryExpansion:JSON.stringify({notes:'x'.repeat(3*1024*1024)})});
+            await upgrade.query('begin');
+            await upgrade.query('update public.player_saves set revision=8,payload=$1',[large]);
+            await upgrade.query('savepoint oversized');
+            await assert.rejects(upgrade.query('update public.player_saves set revision=9,payload=$1',
+              [snapshot({monsterDiscoveryExpansion:JSON.stringify({notes:'x'.repeat(5242880)})})]),{code:'23514'});
+            await upgrade.query('rollback to oversized');
+            assert.deepEqual((await upgrade.query('select payload from public.player_saves where revision=8')).rows,[{payload:large}]);
+            assert.deepEqual((await upgrade.query('select payload from private.scanborn_save_history where revision=7')).rows,[{payload:snapshot()}]);
+            await upgrade.query('rollback');
+          } else await applyMigration(upgrade,filename);
         }
         assert.deepEqual((await upgrade.query('select * from public.player_saves')).rows, originalSave);
         assert.deepEqual((await upgrade.query('select user_id from scanborn_gifting.developers')).rows, [{user_id: ids.developer}]);

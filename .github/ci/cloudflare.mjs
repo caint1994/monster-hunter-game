@@ -89,7 +89,7 @@ export function build(output = join(root, 'dist')) {
   const files = new Set(paths);
   for (const path of [...pages,'script.js','chart/index.html','chart/launcher.js','cloud-save.mjs',
     'sandbox/checkout.html','sandbox/checkout.mjs','sandbox/checkout.css',
-    'story-save.mjs','account-session.mjs','seeker-tokens.js','scanner-encounter.js','assets/beta/cover.jpg']) {
+    'device-save.mjs','story-save.mjs','account-session.mjs','seeker-tokens.js','scanner-encounter.js','assets/beta/cover.jpg']) {
     assert.ok(files.has(path), 'Missing ' + path);
   }
   const extras = new Map([

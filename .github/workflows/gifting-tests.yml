@@ -49,7 +49,7 @@ jobs:
         run: node --test tests/gifting-client.test.mjs tests/gifting-transport.test.mjs tests/game-music.test.cjs
       - name: Run database permission, transaction and concurrency checks
         if: matrix.suite == 'security'
-        run: node --test tests/developer-gifting-db.test.mjs tests/scanner-energy-db.test.mjs tests/wild-encounter-settlement-db.test.mjs
+        run: node --test tests/developer-gifting-db.test.mjs tests/scanner-energy-db.test.mjs tests/wild-encounter-settlement-db.test.mjs tests/egg-incubation-db.mjs
       - name: Run gift game and browser interaction checks
         if: matrix.suite == 'media'
         run: node --test tests/gifting-game.test.mjs tests/gifting-ui-browser.mjs

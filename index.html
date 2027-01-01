@@ -173,6 +173,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="field-pages.css?v=20261231-field3">
 <link rel="stylesheet" href="phase5-missions.css?v=20270101-rewards5">
 <link rel="stylesheet" href="reward-centre.css?v=20270101-rewards5">
+  <link rel="stylesheet" href="seeker-goals.css?v=20270101-goals5f4">
+  <link rel="stylesheet" href="goal-planner.css?v=20270101-goals5f4">
+  <link rel="stylesheet" href="seeker-honours.css?v=20270101-goals5f4">
 </head>
 <body>
   <div id="scanbornArrival" role="status">Loading Scanborn…</div>
@@ -259,6 +262,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <button type="button" onclick="showSection('trainingSection')"><span aria-hidden="true">↗</span><span>Training Centre</span></button>
     </nav>
   </section>
+  <button id="seekerGoalsButton" class="sg-entry" hidden type="button" aria-haspopup="dialog"><span><strong>Seeker Goals</strong><small>Legendary Trial · Crystals · Expeditions · Style</small></span><span aria-hidden="true">›</span></button>
   <section id="homeExpeditionTracker" class="inventory-card expedition-tracker" aria-labelledby="homeExpeditionTitle" hidden>
     <h3 id="homeExpeditionTitle">Active expedition</h3>
     <progress id="homeExpeditionProgress" aria-label="Active expedition discoveries"></progress>
@@ -607,7 +611,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <h3 id="saveRecoveryHeading" tabindex="-1">Save &amp; Recovery</h3>
     <div class="recovery-status-grid">
       <div><strong>On this device</strong><p id="recoveryLocalStatus">Checking local save…</p></div>
-      <div><strong>Cloud sync</strong><p id="recoveryCloudStatus">Guest progress is stored on this device.</p><button id="retryCloudSave" type="button" hidden>Retry cloud sync</button></div>
+      <div><strong>Cloud sync</strong><p id="recoveryCloudStatus">Guest progress is stored on this device.</p><p id="saveCapacityStatus" role="status" hidden></p><button id="retryCloudSave" type="button" hidden>Retry cloud sync</button></div>
     </div>
     <div id="recoverySaveComparison" hidden>
       <h4>Review different saves</h4>
@@ -660,7 +664,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
     <details class="inventory-card" data-keywords="sanctuary breeding eggs mystery hatchery habitats research">
       <summary>Eggs &amp; Habitats</summary>
-      <p>Open My Scanborn → Sanctuary → Hatchery. Find Mystery Eggs by scanning or pair two active, non-Mythical Scanborn of the same primary type at level 25 or above. Each egg needs 25 new unique barcode discoveries. The Reward Centre tells you when you can hatch it.</p>
+      <p>Open My Scanborn → Sanctuary → Hatchery. Find Mystery Eggs by scanning or pair two active, non-Mythical Scanborn of the same primary type at level 25 or above. Eggs hatch at 25 points. Each new product adds 1 point to all incubating eggs. If you discover no new products, 3 different accepted repeat scans earn 1 point per egg at midnight UTC. The Reward Centre tells you when you can hatch it.</p>
       <p>In Habitats, dual-type Scanborn count towards both elements. Upgrading a habitat spends Rare Crystals and keeps its residents available.</p>
     </details>
     <details class="inventory-card" data-keywords="monster borndex reserve sanctuary duplicate compare pin">
@@ -1701,6 +1705,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
 <script src="chart/launcher.js?v=20270101-wildtide1"></script>
+<script type="module" id="deviceSaveModule">
+  import * as deviceSave from "./device-save.mjs?v=20270101-save5f";
+  window.ScanbornDeviceSave = deviceSave;
+</script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1715,7 +1723,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="hatch-reveal.js?v=20270101-sanctuary5e"></script>
 <script src="reward-centre.js?v=20270101-sanctuary5e"></script>
 <script src="lyra-guest.js?v=2"></script>
-<script src="script.js?v=20270101-wildtide1"></script>
+<script src="goal-planner.js?v=20270101-goals5f4"></script>
+<script src="seeker-honours.js?v=20270101-goals5f4"></script>
+<script src="seeker-goals.js?v=20270101-goals5f4"></script>
+<script src="script.js?v=20270101-wildtide2"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2248,7 +2259,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261230-traits1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20270101-goals5f4');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){
