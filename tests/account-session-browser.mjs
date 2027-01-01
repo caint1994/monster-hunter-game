@@ -34,10 +34,11 @@ const authKey='mh-account-auth-v1';
 const listeners=new Set();
 const config=window.__sessionFixture;
 let wallet={balance:config.testBalance||1200,version:1,history:[{kind:'credit',amount:config.testBalance||1200,at:'2026-12-01T10:00:00Z'}],
-  owned:[],equipped:{},shards:0,shardRewards:[],serverTime:new Date().toISOString(),boostUntil:null,
+  owned:[],equipped:{},shards:config.initialShards??0,shardRewards:[],serverTime:new Date().toISOString(),boostUntil:null,
   club:{id:config.secondId,leader:true,owned:[],banner:null},
   rewards:[{id:'weekly',title:'Weekly scan mission',description:'Complete 10 scans.',progress:10,goal:10,amount:25,claimed:false}]};
 let missingTokenReceipt=null;
+let guestStoneTicket=null;
 let energyLeft=config.initialEnergy??8;
 const readSession=()=>JSON.parse(localStorage.getItem(authKey)||'null');
 const mode=()=>localStorage.getItem('__fixture_mode')||'online';
@@ -189,6 +190,17 @@ export function createClient(url,key,options){
   rpc(name,args){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
+    if(config.guestKrakenor) {
+     if(name==='scanborn_radiant_stones')return{data:guestStoneTicket?1:0,error:null};
+     if(name==='scanborn_claim_krakenor_stone') {
+      if(args.p_expected_user!==config.accountId||!args.p_story.guest_ticket||!args.p_story.finale.won)return{data:null,error:{code:'invalid'}};
+      const replay=guestStoneTicket!==null;
+      if(replay&&guestStoneTicket!==args.p_story.guest_ticket)return{data:null,error:{code:'ticket_changed'}};
+      guestStoneTicket=args.p_story.guest_ticket;
+      if(!replay&&config.loseClaimReply)return{data:null,error:unavailable()};
+      return{data:{status:replay?'already_claimed':'issued',available:true},error:null};
+     }
+    }
     if(config.seekerTokens){
      if(name==='get_scanner_energy')return{data:{energy:energyLeft,capacity:50,developer:false,next_at:null},error:null};
      if(name==='scanborn_ascend'&&config.ascension){
@@ -374,6 +386,7 @@ export function createClient(url,key,options){
 before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','battle-audio.js','assets/sfx/battle-v2.mp3','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
+    'reward-centre.js','reward-centre.css','radiant-stones.js',
     'story-save.mjs','cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'club-war.css','club-war.mjs','club-competition.mjs','club-war.svg','club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
     'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
@@ -428,6 +441,7 @@ async function fixtureContext(options = {}) {
     for (const key of Object.keys(initial).filter(key => key.startsWith(prefix))) delete initial[key];
   }
   if (options.damagedGuest) initial.scanbornLostChartV1="{";
+  if (options.guestKrakenor) initial.scanbornLostChartV1=JSON.stringify({stage:4,origin:{done:true},finale:{won:true}});
   if (options.damagedAccount) {
     initial[prefix+"scanbornLostChartV1"]="{";
     initial[prefix+"scanbornStoryPartyV1"]='{"order":["a"],"hp":[["a",4]]}';
@@ -1901,6 +1915,63 @@ test("Seeker Tokens earn, boost, apply and reset each style without touching acc
   }finally{await context.close();}
 });
 
+for (const radiant of [false,true]) test("Krakenor guest reward on mobile · "+(radiant?"all Radiant with lost claim reply":"fresh profile"),async()=>{
+  const {context,newPage,initial}=await fixtureContext({mobile:true,seekerTokens:true,guestKrakenor:true,loseClaimReply:radiant,roster:[{...monster,radiant}]});
+  try{
+    const page=await newPage();
+    page.removeAllListeners('dialog');
+    page.on('dialog',dialog=>dialog.accept());
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.locator('#homeRewardsHeading').click();
+    await page.locator('#rewardKrakenor button').click();
+    const panel=page.locator((radiant?'#homeRewardCentre':'#collectionProfile')+' .radiant-stone-panel[open]');
+    await panel.waitFor();
+    if(!radiant){
+      assert.match(await page.locator('#collectionProfile [aria-selected=true]').innerText(),/Progression/i);
+      assert.match(await panel.innerText(),/Market → Special/);
+      assert.match(await panel.innerText(),/Permanent Radiant form.*\+3%.*\+5%/);
+    }
+    const claim=panel.getByRole('button',{name:'Claim guest Krakenor reward'});
+    await claim.click();
+    if(radiant){
+      await panel.getByRole('status').filter({hasText:/can only be claimed once/}).waitFor();
+      await claim.click();
+    }
+    await panel.getByRole('status').filter({hasText:'1 stone available'}).waitFor();
+    assert.ok(!await claim.isVisible());
+    assert.equal(await panel.getByRole('button',{name:'Use 1 Radiant Stone'}).isVisible(),!radiant);
+    const requests=await calls(page);
+    assert.ok(!requests.some(c=>c.rpc==='scanborn_use_radiant_stone'));
+    const claims=requests.filter(c=>c.rpc==='scanborn_claim_krakenor_stone');
+    assert.equal(claims.length,radiant?2:1);
+    assert.equal(new Set(claims.map(c=>c.args.p_story.guest_ticket)).size,1);
+    const local=await saved(page,['scanbornLostChartV1','monsterCollection',prefix+'scanbornLostChartV1']);
+    assert.equal(local.scanbornLostChartV1,initial.scanbornLostChartV1);
+    assert.equal(local.monsterCollection,guestCollection);
+    assert.equal(local[prefix+'scanbornLostChartV1'],null);
+  }finally{await context.close();}
+});
+
+test("Aureign displays its Mythical origin and maximum rarity with no Legendary path",async()=>{
+  const roster=[{...monster,barcode:'MYTHICAL-mythaureign',familyId:'mythaureign',name:'Aureign',rarity:'Mythical'}];
+  const {context,newPage}=await fixtureContext({mobile:true,seekerTokens:true,roster});
+  try{
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.evaluate(()=>showSection('collectionSection'));
+    await page.locator('#collectionList .monster-card').first().getByRole('button',{name:'View details'}).click();
+    const open=page.locator('#ascensionOpen');
+    assert.match(await open.innerText(),/Max rarity/i);
+    assert.doesNotMatch(await open.innerText(),/Guardian/);
+    await open.click();
+    const details=await page.locator('#ascensionDialog').innerText();
+    assert.match(details,/Sovereign Feather/);
+    assert.doesNotMatch(details,/Path to Legendary|Earn shards|Sign in|Guardian/);
+  }finally{await context.close();}
+});
+
 test("Ascension spends shop-only shards once and recovers a lost promotion reply on mobile",async()=>{
   const {context,newPage}=await fixtureContext({seekerTokens:true,ascension:true,lostAscension:true});
   try{
@@ -3057,4 +3128,28 @@ test("a second mobile browser restores the account checkpoint, team order and ex
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.__fixture_remote).revision),row.revision);
    await assertNoGuestWrites(page);
  }finally{await receiver.context.close();}
+});
+
+for(const masteryWins of [149,150])test("Phase 5D Epic checklist at "+masteryWins+" wins reads shards without spending or starting a trial",async()=>{
+ const roster=[{...monster,rarity:'Epic',level:100,xp:0,masteryWins,statTraining:{hp:10,attack:10,defence:10}}];
+ const {context,newPage}=await fixtureContext({mobile:true,seekerTokens:true,initialShards:150,roster});
+ try{
+   const page=await newPage();
+   await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+   await waitForAccountGame(page);
+   await page.evaluate(()=>showSection('collectionSection'));
+   const original=await saved(page);
+   await page.locator('#collectionList .monster-card').first().getByRole('button',{name:'View details'}).click();
+   await page.getByRole('tab',{name:'Progression'}).click();
+   const profile=page.locator('#collectionProfile');
+   await profile.locator('.growth-goals div').filter({hasText:'Ascension Shards'}).filter({hasText:'150 / 150'}).waitFor();
+   assert.match(await profile.locator('.growth-goals').innerText(),/Inseparable/);
+   assert.match(await profile.locator('.growth-hint').innerText(),masteryWins===149?/Win 1 more battle /:/Ready for the solo Legendary Trial/);
+   assert.equal(await profile.getByRole('button',{name:'Use EXP'}).count(),0);
+   await profile.getByRole('button',{name:'Review Ascension'}).click();
+   await page.locator('#ascensionBalance').filter({hasText:/^150$/}).waitFor();
+   assert.equal(await page.isDisabled('#ascensionReview'),masteryWins===149);
+   assert.deepEqual(await saved(page),original);
+   assert.ok(!(await calls(page)).some(c=>/ascend|begin.*trial|shop_action/.test(c.rpc||'')));
+ }finally{await context.close();}
 });

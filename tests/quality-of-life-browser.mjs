@@ -328,7 +328,8 @@ test("EXP quantity shortcuts preview exact progress, keep unused items at maximu
  try{
   await openCollection(page);
   await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
-  await page.getByRole("tab",{name:"Training",exact:true}).click();
+  await page.getByRole("tab",{name:"Progression",exact:true}).click();
+  await page.getByRole("button",{name:"Use EXP",exact:true}).click();
   await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
   const picker=page.locator("#trainingTarget");
   await picker.waitFor({state:"visible"});
@@ -352,7 +353,8 @@ test("bulk EXP rollback restores inventory if the monster save fails",async()=>{
  try{
   await openCollection(page);
   await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
-  await page.getByRole("tab",{name:"Training",exact:true}).click();
+  await page.getByRole("tab",{name:"Progression",exact:true}).click();
+  await page.getByRole("button",{name:"Use EXP",exact:true}).click();
   await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
   const picker=page.locator("#trainingTarget");await picker.waitFor({state:"visible"});
   await picker.getByRole("button",{name:"Max useful"}).click();
@@ -1026,7 +1028,8 @@ test("Training Centre searches the owned roster and opens an explicit EXP previe
   await page.getByRole("searchbox",{name:"Find a Scanborn to train"}).fill("Fixture-3");
   assert.equal(await page.locator(".training-roster button:visible").count(),1);
   await page.locator(".training-roster button:visible").click();
-  await page.getByRole("button",{name:/Preview EXP —/}).click();
+  await page.getByRole("button",{name:"Use EXP",exact:true}).click();
+  await page.locator(".exp-upgrade:visible").getByRole("button",{name:/Recommended/}).click();
   await page.locator("#trainingTarget").waitFor({state:"visible"});
   assert.match(await page.locator("#trainingTarget").textContent(),/Fixture-3|Level 4/);
   assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
@@ -1471,6 +1474,7 @@ test("training centre shows real EXP and mastery progress and previews permanent
   await page.locator(".training-roster").getByRole("button",{name:/Fixture-0/}).click();
   const panel=page.locator("#trainingCentreContent");
   assert.match(await panel.locator(".training-progress-summary").textContent(),/10 \/ \d+ EXP toward Level 13.*Mastery: Unranked · 2 victories to Bronze.*38 levels remaining/);
+  await panel.getByRole("button",{name:"Use EXP",exact:true}).click();
   const plan=panel.getByRole("button",{name:/Plan next level/});
   await plan.click();
   const picker=page.locator("#trainingTarget");await picker.waitFor({state:"visible"});
@@ -2241,8 +2245,11 @@ test("Mobile BornDex pages large collections and opens dedicated tabbed profiles
    const other=await moves.nth(1).inputValue();
    await moves.first().selectOption(other);
    assert.equal(await moves.nth(1).inputValue(),former,"swapping existing unlocked moves preserves the four-slot draft");
-   await page.getByRole("tab",{name:"Training",exact:true}).click();
-   assert.equal(await profile.getByRole("button",{name:"OPEN TRAINING CENTRE"}).isVisible(),true);
+   await page.getByRole("tab",{name:"Progression",exact:true}).click();
+   assert.equal(await profile.getByRole("button",{name:"Open Training Centre"}).isVisible(),true);
+   const exp=profile.getByRole("button",{name:"Use EXP",exact:true});
+   assert.equal(await exp.getAttribute("aria-expanded"),"false");
+   await exp.click();
    assert.equal(await profile.getByRole("button",{name:/Plan next level/}).isVisible(),true);
    assert.equal(await profile.locator(".monster-six-stats").isVisible(),false);
    await page.getByRole("tab",{name:"Moves",exact:true}).click();
@@ -3357,4 +3364,107 @@ test("Market quantities, cancel, Max, reload and the HC reward route work on a s
     assert.deepEqual(await state(),[15,10]);
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
+});
+
+test("Phase 5D returns to the same monster, shows per-stat Potential and settles each quest once",async()=>{
+ const {context,page,errors}=await fixture({width:320,highLevel:true});
+ try{
+  await openCollection(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  const profile=page.locator("#collectionProfile"),before=await saved(page);
+  assert.equal(await profile.locator(".collection-stat-potential").count(),6);
+  assert.equal(await profile.locator(".collection-stat-next").count(),6);
+  assert.doesNotMatch(await profile.textContent(),/genetic potential.{0,18}\/ 48/i);
+  const tab=profile.getByRole("tab",{name:"Progression"});
+  await tab.click();
+  assert.equal(await tab.getAttribute("data-quest-count"),"2");
+  await profile.getByRole("button",{name:"Open Training Centre"}).click();
+  assert.match(await page.locator("#trainingCentreContent").innerText(),/Fixture-0/);
+  await page.locator("#secondaryBackButton").click();
+  assert.equal(await tab.getAttribute("aria-selected"),"true");
+  assert.equal(await page.locator("#collectionMonsterName").textContent(),"Fixture-0");
+  assert.deepEqual(await saved(page),before);
+  await profile.locator(".monster-quest-claim:enabled").first().click();
+  await page.locator(".reward-dialog button").click();
+  assert.equal(await tab.getAttribute("data-quest-count"),"1");
+  assert.match(await profile.locator(".growth-quests summary").innerText(),/1\/6 claimed/);
+  const coins=await page.evaluate(()=>localStorage.monsterHunterEconomy);
+  assert.equal(Number(coins),25);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor();
+  await openCollection(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await tab.click();
+  assert.equal(await profile.locator(".monster-quest-claim:enabled").count(),1);
+  assert.equal(await page.evaluate(()=>localStorage.monsterHunterEconomy),coins);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Phase 5D separates ordinary, extracted and retained EXP and previews without spending",async()=>{
+ const {context,page,errors}=await fixture({width:390});
+ try{
+  await page.evaluate(()=>{
+    const team=JSON.parse(localStorage.monsterCollection);
+    const add=(barcode,capsuleXP,extractedEssence)=>team.push({...team[0],barcode,donated:true,capsuleXP,extractedEssence});
+    add("TEST-EXTRACTED-CRYSTAL",100,"xp_charged");
+    add("TEST-RETAINED-EXP",44);
+    localStorage.monsterCollection=JSON.stringify(team);
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor();
+  await openCollection(page);
+  const before=await saved(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-1"}).getByRole("button",{name:"View details"}).click();
+  const profile=page.locator("#collectionProfile");
+  await profile.getByRole("tab",{name:"Progression"}).click();
+  for(const [source,amount] of [[/CHARGED ESSENCE \(1\).*Extracted/,"100"],[/44 base EXP.*Remaining/,"44"]]){
+    await profile.getByRole("button",{name:"Use EXP",exact:true}).click();
+    assert.ok(await profile.getByRole("button",{name:/CHARGED ESSENCE \(20\).*Bag/}).isVisible());
+    await profile.getByRole("button",{name:source}).click();
+    const picker=page.locator("#trainingTarget");
+    assert.equal(await picker.locator("select").first().inputValue(),amount);
+    assert.match(await picker.innerText(),/Fixture-1/);
+    await page.locator("#secondaryBackButton").click();
+    assert.equal(await profile.getByRole("tab",{name:"Progression"}).getAttribute("aria-selected"),"true");
+    assert.deepEqual(await saved(page),before);
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("Phase 5D interrupted equipment upgrade resumes on guest reload after inventory debit",async()=>{
+ const {context,page,errors}=await fixture({width:390});
+ try{
+  await page.evaluate(()=>{
+    const data=JSON.parse(localStorage.monsterDiscoveryExpansion);
+    data.claims={g1:{kind:"equipment",gear:"fang",tier:0}};
+    localStorage.monsterDiscoveryExpansion=JSON.stringify(data);
+    localStorage.monsterInventory=JSON.stringify({crystal:5,potion:4});
+  });
+  const reload=async()=>{await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});};
+  const check=async(crystal,tier,receipt)=>assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.monsterInventory).crystal,JSON.parse(localStorage.monsterInventory).potion,JSON.parse(localStorage.monsterDiscoveryExpansion).claims.g1.tier,!!localStorage.scanbornGearUpgradeV1]),[crystal,4,tier,receipt]);
+  const upgrade=async()=>{
+    await page.evaluate(()=>showSection("inventorySection"));
+    await page.locator('[data-inventory-category="equipment"]').click();
+    const card=page.locator("#expansionInventory .inventory-card").filter({hasText:"Common Power Fang"});
+    page.once("dialog",dialog=>dialog.accept());
+    await card.getByRole("button",{name:/UPGRADE.*3/i}).click();
+  };
+  await reload();
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+       if(key==="monsterDiscoveryExpansion"||(key==="monsterInventory"&&JSON.parse(value).crystal===5))throw Error("simulated full storage");
+       return write.call(this,key,value);
+    };
+  });
+  await upgrade();
+  await page.locator("#guestSaveGuard").waitFor();
+  await check(2,0,true);
+  await reload();await check(5,0,false);
+  await upgrade();await check(2,1,false);
+  await reload();await check(2,1,false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });

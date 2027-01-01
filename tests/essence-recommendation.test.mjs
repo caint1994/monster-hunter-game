@@ -57,7 +57,8 @@ test("max-level monsters do not receive essence recommendations",()=>{
   assert.equal(context.recommendEssence({level:100,xp:0,rarity:"Common"},options({level:100,xp:0,rarity:"Common"})),null);
 });
 test("profile quick action previews before opening the existing inventory picker",()=>{
-  assert.match(source,/Preview recommended EXP item/);
-  assert.match(source,/useRecommended\.onclick=\(\)=>openMonsterXPFromProfile\(monster,recommended\.id,recommended\.source\)/);
+  assert.match(source,/function expUpgrade\(monster\)/);
+  assert.match(source,/const recommended=recommendEssence\(monster,current\)/);
+  assert.match(source,/item\.onclick=\(\)=>openMonsterXPFromProfile\(monster,choice\.id,choice\.source,choice\.baseXP\)/);
   assert.match(source,/if\(id==="legacy_capsule"\|\|source==="capsule"/);
 });

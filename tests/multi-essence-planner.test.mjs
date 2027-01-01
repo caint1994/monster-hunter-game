@@ -54,6 +54,6 @@ test("level-100 preview distinguishes unusable surplus EXP from carried EXP",()=
   const preview=scope.estimateEssenceUse(nearCap,1500);
   assert.equal(preview.level,100);
   assert.equal(preview.wasted,400);
-  assert.match(script,/estimate\.level===100\?"EXP unused at Level 100":"EXP carried forward"/);
-  assert.match(script,/projection\.level===100\?" EXP unused at Level 100":" EXP beyond current level"/);
+  assert.match(script,/const retained=planRemainder\(monster,plan,estimate\.applied\)/);
+  assert.match(script,/estimate\.level===100\?"Base EXP kept":"EXP carried forward",estimate\.level===100\?retained:plan\.wasted/);
 });

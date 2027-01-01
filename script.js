@@ -74,6 +74,53 @@ document.addEventListener("DOMContentLoaded", async () => {
   let lostChart;
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
+  const gearUpgradeCosts=[3,6,12,24];
+  const gearReceiptKey="scanbornGearUpgradeV1";
+  let guestPaused = false, releaseGuestLock;
+  // An upgrade touches two save keys. Keep a device-only receipt in the same
+  // guest/account namespace until both writes, or the refund, are durable.
+  function gearDebit(before,gear){
+    const items=JSON.parse(before);
+    const cost=gearUpgradeCosts[gear?.tier];
+    if(gear?.kind!=="equipment"||gear.used||!Number.isInteger(gear.tier)||!cost ||
+       !Number.isSafeInteger(items?.crystal)||items.crystal<cost||items.crystal>9999)
+      throw Error("Invalid equipment upgrade");
+    return JSON.stringify({...items,crystal:items.crystal-cost});
+  }
+  function recoverGearUpgrade(storage,expected){
+    const raw=storage.getItem(gearReceiptKey);
+    if(expected!==undefined&&raw!==expected)throw Error("Upgrade receipt changed");
+    if(raw===null)return;
+    let code,gear,before,debit;
+    try{
+      ({code,gear,before}=JSON.parse(raw));
+      if(typeof code!=="string"||typeof before!=="string")throw Error("Incomplete receipt");
+      debit=gearDebit(before,gear);
+    }catch{
+      // A damaged local note cannot prove a debit. Keep it for support
+      // without blocking access to an otherwise usable save on every launch.
+      if(expected!==undefined)throw Error("Damaged receipt");
+      storage.setItem(gearReceiptKey+"Invalid",raw);
+      if(storage.getItem(gearReceiptKey)===raw)storage.removeItem(gearReceiptKey);
+      alert("An equipment upgrade receipt was unreadable. Your inventory and equipment were left unchanged.");
+      return;
+    }
+    const claim=JSON.parse(storage.getItem("monsterDiscoveryExpansion"))?.claims?.[code];
+    // An already upgraded item, a previous refund or another device's
+    // inventory must never be credited. Match the entire debit and item.
+    if(JSON.stringify(claim)===JSON.stringify(gear)&&storage.getItem("monsterInventory")===debit){
+      if(storage.getItem(gearReceiptKey)!==raw)throw Error("Upgrade receipt changed");
+      storage.setItem("monsterInventory",before);
+    }
+    if(storage.getItem(gearReceiptKey)===raw)storage.removeItem(gearReceiptKey);
+  }
+  function resumeGearSave(storage){
+    try{recoverGearUpgrade(storage);return true;}
+    catch{
+      pauseGuestSave("An equipment upgrade needs recovery. Check device storage and reload to retry before continuing.",true);
+      return false;
+    }
+  }
   let featherAccount = null, awakeningAureign = false;
   const aureignCode = "MYTHICAL-mythaureign";
   let radiantStones = null, verifyRadiantBackup = null;
@@ -258,6 +305,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (accountEnded) return;
       selectedStorage = accountStorage(localStorage, userId);
+      // Reconcile the device receipt before the cloud sees a half-written save.
+      if(!resumeGearSave(selectedStorage))return;
       await openAccountSave({
         storage: selectedStorage, transport, userId,
         initialize: (payload, revision) => seedAccount(localStorage, userId, payload, revision),
@@ -819,8 +868,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Never give two guest games independent, writable copies of the same save.
   // The scanner's shorter lock only covers a receipt, not a whole play session.
   const guestSave = !testMode && selectedStorage === window.localStorage;
-  let guestPaused = false, releaseGuestLock;
-  function pauseGuestSave(message = "Your guest save changed in another tab. Reload to use the latest progress.") {
+  function pauseGuestSave(message = "Your guest save changed in another tab. Reload to use the latest progress.", recovery=false) {
     if (guestPaused) return;
     guestPaused = true;
     const dialog = document.createElement("dialog");
@@ -829,12 +877,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     dialog.setAttribute("aria-labelledby","guestSaveHeading");
     const heading = document.createElement("h2");
     heading.id = "guestSaveHeading";
-    heading.textContent = "Guest game paused";
+    heading.textContent = recovery ? "Equipment recovery paused" : "Guest game paused";
     const note = document.createElement("p");
     note.textContent = message;
     const retry = document.createElement("button");
     retry.type = "button";
-    retry.textContent = "Reload guest game";
+    retry.textContent = recovery ? "Retry recovery" : "Reload guest game";
     retry.onclick = () => location.reload();
     dialog.oncancel = event => event.preventDefault();
     dialog.append(heading,note,retry);
@@ -857,6 +905,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
   }
+  if(guestSave&&!resumeGearSave(selectedStorage))return;
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
     : selectedStorage;
@@ -908,11 +957,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Also catch writes from a previous build or a browser without Web Locks.
   // Check all progress before changing any part, even before a storage event arrives.
   function checkGuestSave(key) {
-    if (!guestSave) return;
+    if (!guestSave && !guestPaused) return;
     if (!guestPaused && (recoveryProgressKeys.has(key) || key === "monsterHunterDailyScans") && !scanProgressCurrent()) {
       pauseGuestSave();
     }
-    if (guestPaused) throw Error("Guest save changed. Reload to continue.");
+    if (guestPaused) throw Error("Save paused. Reload to continue.");
   }
   if (guestSave) {
     window.addEventListener("storage", event => {
@@ -1142,6 +1191,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sectionNames={homeSection:"Home",collectionSection:"Monsters",scannerSection:"Rift Scanner",battleSection:"Battle",moreSection:"menu",firstHuntSection:"First Hunt",bestiarySection:"BornDex",inventorySection:"Inventory",adventureSection:"Adventure",marketplaceSection:"Market",missionsSection:"Missions",profileSection:"Seeker Profile",researchSection:"Genesis Lab",breedingSection:"Breeding Centre",trainingSection:"Training Centre",settingsSection:"Settings",helpSection:"Help & tips",communityHuntSection:"Community Hunt",hunterClubsSection:"Seeker Clubs"};
   let returnTrail=[];
   let returningToSection=false;
+  // Navigation only. Never restore a stale save object after a secondary screen.
+  let returnToMonster=null;
   function emptyGameState(message,label,action){
     const panel=document.createElement("div");panel.className="game-empty-state";
     const hint=document.createElement("p");hint.textContent=message;
@@ -1301,6 +1352,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(document.getElementById("bulkReleaseDialog")?.open)closeBulkRelease();
       rememberCollectionScroll();
       const profile=document.getElementById("collectionProfile");
+      const key=profile?.dataset?.partner;
+      returnToMonster=key && !profile.hidden && ["trainingSection","inventorySection"].includes(sectionId)
+        ? {barcode:key,tab:profile.dataset.tab} : null;
       if(profile){profile.hidden=true;profile.replaceChildren();}
     }
     const firstHuntOpen = sectionId === "firstHuntSection";
@@ -1330,7 +1384,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     const secondary = !primarySections.includes(sectionId);
     document.getElementById("secondaryPageNav").hidden = firstHuntOpen || !secondary;
-    if(!secondary||firstHuntOpen)returnTrail=[];
+    if(!secondary||firstHuntOpen){
+      returnTrail=[];
+      if(!returningToSection||sectionId!=="collectionSection")returnToMonster=null;
+    }
     else if(currentSection!==sectionId&&!returningToSection){
       if(!currentSection||currentSection==="firstHuntSection")returnTrail=["moreSection"];
       else if(primarySections.includes(currentSection))returnTrail=[currentSection];
@@ -1344,7 +1401,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       secondaryBack.onclick=()=>{
         const target=returnTrail.pop()||"moreSection";
         returningToSection=true;
-        try{window.showSection(target);}finally{returningToSection=false;}
+        try{
+          window.showSection(target);
+          if(target==="collectionSection" && currentSection===target && returnToMonster){
+            const {barcode,tab}=returnToMonster;
+            returnToMonster=null;
+            const partner=collection.find(m=>m.barcode===barcode&&!m.donated);
+            if(partner)showMonsterDetails(partner,{returnTab:tab});
+          }
+        }finally{returningToSection=false;}
       };
     }
     document.querySelectorAll(".main-navigation button[data-section]").forEach(button => {
@@ -2027,7 +2092,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function potentialSummary(m){
     const values=["hp","attack","defence","specialAttack","specialDefence","speed"].map(k=>individualPotential(m,k));
-    return values.reduce((a,b)=>a+b,0)+" / 48";
+    const min=Math.min(...values),max=Math.max(...values);
+    return (min===max?"+"+min+"%":"+"+min+"% to +"+max+"%")+" per stat";
   }
   // Cosmetic activation hooks are separate from read-only damage/speed projections.
   function statPassive(m,key,battle){
@@ -2110,8 +2176,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       add("small","One passive per monster. Standard slots 45% each, hidden slot 10%.",other);
       box.append(other);
     }
-    if(m.radiant===true)add("p","Radiant · "+potentialSummary(m)+" genetic potential. Each stat has at least +5% potential and a separate +3% bonus.");
-    else if(m.rarity!=="Mythical")add("p","Genetic potential · "+potentialSummary(m)+" across six stats. Potential ranges from +3% to +8%. Every two training points raise that stat’s minimum by one. Practise for free or use crystals.");
+    if(m.rarity==="Mythical"){
+      add("p",m.radiant?"Radiant Mythical · Fixed +5% Potential per stat and a separate +3% stat bonus.":"Mythical · Training improves stats directly. Standard Mythicals have no random Potential bonus.");
+    }else{
+      add("p","Potential · "+potentialSummary(m)+". Every two points in a stat raise its minimum from +3% towards +8%. Higher rolls are kept."+
+        (m.radiant?" Radiant also guarantees at least +5% and adds a separate +3% stat bonus.":""));
+    }
     add("strong","Signature Surge · "+surgeFor(m).name);
     add("p",surgeDescription(m));
     return box;
@@ -4060,7 +4130,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           const option=document.createElement("option");
           const xp=effectiveEssence(m,trainingCrystalXP(m));
           const plan=estimateEssenceUse(m,xp);
-          option.textContent=(m.nickname||m.name)+" · +"+plan.applied+" XP"+(plan.wasted?" ("+plan.wasted+" excess)":"");
+          const kept=unusedEssence(m,trainingCrystalXP(m),plan.applied);
+          option.textContent=(m.nickname||m.name)+" · +"+plan.applied+" EXP"+(kept?" ("+kept+" base EXP kept)":"");
           preview.append(option);
         }
         desc.textContent=recipients.length?"XP per Essence with current bonuses":"60 base XP. Research and Gifted each add 5 XP before equipment bonuses.";
@@ -4418,7 +4489,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const gearUpgradeCosts=[3,6,12,24];
   function rewardCelebration(title,detail,tier=2,symbol="✦",previous="",progression=null){
     playGameSound(tier===4?"legendary":"reward");
     const dialog=document.createElement("dialog");dialog.className="reward-dialog reward-tier-"+tier;dialog.setAttribute("aria-label",title);
@@ -4500,21 +4570,48 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return saveExpansion({...expansion,claims});
   }
-  function upgradeGear(code){
+  function upgradeGear(code,shown=expansion.claims[code]){
     if(gearLocked(code))return;
     const gear=expansion.claims[code];
     if(!inventoryWritable||!expansionWritable||!gear||gear.used||gear.kind!=="equipment"||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>=4)return;
     const cost=gearUpgradeCosts[gear.tier];
-    if(inventory.crystal<cost)return;
+    if(gear!==shown||inventory.crystal<cost)return;
     if(!confirm("Upgrade "+gearNames[gear.gear]+" to "+gearRarities[gear.tier+1]+" for "+cost+" Rare Crystals?"))return;
-    const before=inventory.crystal;
-    try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before-cost}));}
-    catch(e){alert("Upgrade failed: crystals could not be saved.");return;}
-    inventory.crystal=before-cost;
-    if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...gear,tier:gear.tier+1}}})){
-      try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;alert("Upgrade failed. Crystals refunded.");}
-      catch(e){inventoryWritable=false;alert("Upgrade interrupted. Crystal refund could not be saved. Keep your backup.");}
-    }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonus(gear.gear,gear.tier)+gearBonusUnit(gear.gear)+" → "+gearBonus(gear.gear,gear.tier+1)+gearBonusUnit(gear.gear)+" bonus",{kind:"gear",type:"metal",previousColor:["#94a3b8","#4ade80","#60a5fa","#c084fc","#fbbf24"][gear.tier],color:["#94a3b8","#4ade80","#60a5fa","#c084fc","#fbbf24"][gear.tier+1]});}
+    const current=()=>testMode||scanProgressCurrent();
+    if(!current()||gearLocked(code)||expansion.claims[code]!==gear||!inventoryWritable||!expansionWritable){
+      alert("Progress changed. Reload to check your equipment.");return;
+    }
+    let receipt,debit;
+    try{
+      const before=gameStorage.getItem(inventoryKey);
+      debit=gearDebit(before,gear);
+      if(JSON.parse(before).crystal!==inventory.crystal||gameStorage.getItem(gearReceiptKey)!==null||
+          JSON.stringify(JSON.parse(gameStorage.getItem(expansionKey))?.claims?.[code])!==JSON.stringify(gear))
+        throw Error("Equipment changed");
+      receipt=JSON.stringify({code,gear,before});
+      gameStorage.setItem(gearReceiptKey,receipt);
+    }catch{
+      alert("Could not start the upgrade. Check storage and reload. No crystals spent.");return;
+    }
+    const unchanged=()=>current()&&gameStorage.getItem(gearReceiptKey)===receipt;
+    try{
+      if(!unchanged())throw Error("Save changed");
+      let charged=false;
+      try{gameStorage.setItem(inventoryKey,debit);charged=true;}catch{}
+      if(!unchanged())throw Error("Save changed");
+      const saved=charged&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...gear,tier:gear.tier+1}}});
+      if(!unchanged())throw Error("Save changed");
+      recoverGearUpgrade(gameStorage,receipt);
+      if(!saved){alert("Upgrade failed. Your Rare Crystals were kept.");return;}
+      inventory.crystal-=cost;
+    }catch{
+      // Never upload a partial debit or overwrite it with other item activity.
+      inventoryWritable=expansionWritable=false;
+      accountAutosave?.stop();
+      pauseGuestSave("Upgrade interrupted. Check device storage and reload to finish recovery.",true);
+      return;
+    }
+    rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonus(gear.gear,gear.tier)+gearBonusUnit(gear.gear)+" → "+gearBonus(gear.gear,gear.tier+1)+gearBonusUnit(gear.gear)+" bonus",{kind:"gear",type:"metal",previousColor:["#94a3b8","#4ade80","#60a5fa","#c084fc","#fbbf24"][gear.tier],color:["#94a3b8","#4ade80","#60a5fa","#c084fc","#fbbf24"][gear.tier+1]});
     renderInventory();
   }
   function geneBonus(monster,name){
@@ -5375,7 +5472,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const cost=gearUpgradeCosts[r.tier];
       upgrade.textContent=r.tier===4?"MAXIMUM RARITY":"UPGRADE → "+gearRarities[r.tier+1]+" • "+cost+" 💎";
       upgrade.disabled=locked||r.tier>=4||!inventoryWritable||!expansionWritable||inventory.crystal<cost;
-      upgrade.onclick=()=>upgradeGear(code);
+      upgrade.onclick=()=>upgradeGear(code,r);
       const upgradePreview=document.createElement("small");upgradePreview.className="equipment-upgrade-preview";
       upgradePreview.textContent=r.tier>=4?"Maximum equipment rarity reached.":gearBonus(r.gear,r.tier)+gearBonusUnit(r.gear)+" → "+gearBonus(r.gear,r.tier+1)+gearBonusUnit(r.gear)+
         " · "+cost+" Rare Crystals · "+(locked?"Locked while the holder is busy.":!inventoryWritable||!expansionWritable?"Storage unavailable.":inventory.crystal<cost?"Need "+(cost-inventory.crystal)+" more.":(inventory.crystal-cost)+" remaining after upgrade.");
@@ -6107,15 +6204,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     const value=monster.statPractice?.[key];
     return Number.isInteger(value)?Math.min(49,Math.max(0,value)):0;
   }
-  function canTrain(monster,key,allocation,replay){
+  function canTrain(monster,key,allocation,replay,tier){
     return statCrystalKeys.includes(key)&&collection.includes(monster)&&!monster.reserved&&
       !monsterBusy(monster)&&collectionWritable&&
-      (replay||(allocation[key]<10&&Object.values(allocation).reduce((a,b)=>a+b,0)<Math.min(30,Math.floor(monster.level/3))));
+      (replay ? window.ScanbornTraining.recordUnlocked(monster,key,tier,allocation) :
+        allocation[key]<10&&Object.values(allocation).reduce((a,b)=>a+b,0)<Math.min(30,Math.floor(monster.level/3)));
   }
 
   function completeStatPractice(monster,key,points,tier,replay,result,ms){
     const current=trainingAllocation(monster);
-    if(current[key]!==points||!canTrain(monster,key,current,replay))return null;
+    if(current[key]!==points||!canTrain(monster,key,current,replay,tier))return null;
 
     // Save the record, credits and optional stat increase together. Even legacy
     // surplus practice can only buy a single upgrade per successful set.
@@ -6146,7 +6244,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const detail=replay?"Record attempt · No credits spent or earned":
       earned?"+"+credits+" credits · "+trainingStatNames[key]+" +"+points+"% → +"+(points+1)+"%":
       credits?"+"+credits+" credits · "+remaining+"/"+required+" toward +1%":"Practice unchanged · "+remaining+"/"+required+" credits";
-    return {detail,canRetry:canTrain(monster,key,allocation,replay)};
+    return {detail,canRetry:canTrain(monster,key,allocation,replay,tier)};
   }
   function applyStatUpgrade(monster,key,item=null){
     if(!statCrystalKeys.includes(key)||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||!collectionWritable)return false;
@@ -6168,7 +6266,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const allocation=trainingAllocation(monster);
     const replay=replayTier!==null,points=allocation[key];
     if(!centre||!window.ScanbornTrainingDrills||currentSection!=="trainingSection"||
-      !canTrain(monster,key,allocation,replay))return;
+      !canTrain(monster,key,allocation,replay,replayTier))return;
     const tier=replay?replayTier:centre.tierFor(points);
     const beats=Object.fromEntries(standardTypes.map(type=>[
       battleTypeNames[type],battleTypeBeats[type].map(target=>battleTypeNames[target])
@@ -6185,6 +6283,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       },
       leave(){
         renderTrainingCentre();
+        if(replay){
+          const replayButton=document.querySelector('.training-records [data-replay="'+key+'-'+tier+'"]');
+          if(replayButton){
+            replayButton.closest("details").open=true;
+            replayButton.scrollIntoView({block:"center"});
+            replayButton.focus({preventScroll:true});
+            return;
+          }
+        }
         const row=document.querySelector('.stat-training-card[data-training-stat="'+key+'"]');
         row?.scrollIntoView?.({block:"center"});
         row?.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
@@ -6192,6 +6299,61 @@ document.addEventListener("DOMContentLoaded", async () => {
       again:()=>startStatChallenge(monster,key,replayTier)
     });
   }
+  // Both entry points open the same preview. Keep stock, extracted crystals
+  // and retained base EXP separate all the way to the original confirmation.
+  function expUpgrade(monster){
+    const choices=availableEssenceChoices(monster);
+    const group=document.createElement("div");
+    group.className="exp-upgrade";
+    if(!choices.length){
+      group.textContent="Earn EXP in battles or scan barcodes to find Essence.";
+      return group;
+    }
+    const toggle=document.createElement("button");
+    toggle.type="button";
+    toggle.textContent="Use EXP";
+    toggle.disabled=!inventoryWritable||!collectionWritable||monsterBusy(monster);
+    toggle.setAttribute("aria-expanded","false");
+    const options=document.createElement("div");
+    options.hidden=true;
+    group.append(toggle,options);
+    toggle.onclick=()=>{
+      options.hidden=!options.hidden;
+      toggle.setAttribute("aria-expanded",String(!options.hidden));
+      if(options.hidden||options.childElementCount)return;
+      const current=availableEssenceChoices(monster);
+      const plan=planNextLevelEssence(monster,current);
+      const recommended=recommendEssence(monster,current);
+      const help=document.createElement("p");
+      help.textContent="Choose a preview. Nothing is spent until you confirm.";
+      options.append(help);
+      if(plan){
+        const planButton=document.createElement("button");
+        planButton.type="button";
+        planButton.textContent="Plan next level · "+plan.count+" inventory item"+(plan.count===1?"":"s");
+        planButton.onclick=()=>openSmartEssencePlan(monster);
+        options.append(planButton);
+      }
+      for(const choice of current){
+        const item=document.createElement("button");
+        item.type="button";
+        const suggested=recommended && choice.source===recommended.source &&
+          choice.id===recommended.id && choice.baseXP===recommended.baseXP;
+        const source=choice.source==="inventory"?"Bag":choice.source==="capsule"?"Extracted":"Remaining";
+        const name=choice.source==="legacy"?choice.baseXP+" base EXP":itemCatalog[choice.id].name;
+        item.textContent=(suggested?"★ ":"")+name+" ("+choice.count+") · "+source;
+        if(suggested){
+          const hint=document.createElement("small");
+          hint.textContent="Recommended · +"+recommended.applied+" EXP"+(recommended.level>monster.level?" to Lv "+recommended.level:"");
+          item.append(hint);
+        }
+        item.onclick=()=>openMonsterXPFromProfile(monster,choice.id,choice.source,choice.baseXP);
+        options.append(item);
+      }
+    };
+    return group;
+  }
+
   function renderTrainingCentre(){
     const centre=window.ScanbornTraining;
     centre?.close();
@@ -6209,7 +6371,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const entries=available.map(m=>{
         const b=document.createElement("button");b.type="button";
         const left=Math.max(0,Math.min(30,Math.floor(m.level/3))-Object.values(trainingAllocation(m)).reduce((sum,x)=>sum+x,0));
-        b.textContent=(m.nickname?m.nickname+" ("+m.name+")":m.name)+" • LV "+m.level+" • "+m.rarity+" • "+left+" training points available • ID "+m.barcode.slice(-6);
+        b.textContent=(m.nickname?m.nickname+" ("+m.name+")":m.name)+" • LV "+m.level+" • "+m.rarity+" • "+left+" training point"+(left===1?"":"s")+" available • ID "+m.barcode.slice(-6);
         b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});
         return {button:b,text:[m.name,m.nickname,m.barcode,m.rarity].filter(Boolean).join(" ").toLowerCase()};
       });
@@ -6227,29 +6389,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const progressBox=document.createElement("div");progressBox.className="training-progress-summary";
     const xpLine=document.createElement("p");xpLine.textContent=xpProgressSummary(monster);progressBox.append(xpLine,createProgressBar(monster));
     const nextMastery=masteryRanks.find(rank=>rank.wins>masteryWins(monster));
-    const mastery=document.createElement("p");mastery.textContent="Mastery: "+masteryRank(monster).name+(nextMastery?" · "+(nextMastery.wins-masteryWins(monster))+" victories to "+nextMastery.name:" · Maximum rank");
-    const ability=document.createElement("p");ability.textContent=monster.level>=50?"Special ability unlocked":"Special ability unlocks at Level 50 · "+(50-monster.level)+" levels remaining";
+    const winsLeft=nextMastery?nextMastery.wins-masteryWins(monster):0;
+    const mastery=document.createElement("p");mastery.textContent="Mastery: "+masteryRank(monster).name+(nextMastery?" · "+winsLeft+(winsLeft===1?" victory":" victories")+" to "+nextMastery.name:" · Maximum rank");
+    const ability=document.createElement("p");ability.textContent=monster.level>=50?"Special ability unlocked":"Special ability unlocks at Level 50 · "+(50-monster.level)+(monster.level===49?" level":" levels")+" remaining";
     progressBox.append(mastery,ability);panel.append(progressBox);
     globalThis.window?.ScanbornInterfaceFX?.masteryCard(progressBox,monster);
     const busy=monsterBusy(monster);
-    if(monster.level<100&&!busy){
-      const plan=planNextLevelEssence(monster,availableEssenceChoices(monster));
-      if(plan){
-        const planButton=document.createElement("button");planButton.type="button";
-        planButton.textContent="Plan next level · "+plan.count+" EXP item"+(plan.count===1?"":"s");
-        planButton.disabled=!inventoryWritable||!collectionWritable;
-        planButton.onclick=()=>openSmartEssencePlan(monster);
-        panel.append(planButton);
-      }
-      const recommended=recommendEssence(monster,availableEssenceChoices(monster));
-      if(recommended){
-        const preview=document.createElement("button");preview.type="button";
-        preview.textContent="Preview EXP — "+recommended.label;
-        preview.disabled=!collectionWritable||!inventoryWritable;
-        preview.onclick=()=>openMonsterXPFromProfile(monster,recommended.id,recommended.source);
-        panel.append(preview);
-      }
-    }
+    if(monster.level<100&&!busy)panel.append(expUpgrade(monster));
     const trainingPanel=document.createElement("div");trainingPanel.className="training-stat-panel";
     const allocation=trainingAllocation(monster);
     const spent=Object.values(allocation).reduce((a,b)=>a+b,0);
@@ -6259,8 +6405,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const allowance=document.createElement("progress");allowance.className="training-allowance";allowance.max=Math.max(1,budget);allowance.value=spent;allowance.setAttribute("aria-label","Training points used");
     trainingPanel.append(trainingTitle,allowance);
     const trainingHelp=document.createElement("p");trainingHelp.className="unlock-requirement";
-    trainingHelp.textContent=busy?"Finish the battle or expedition before training this Scanborn.":!collectionWritable?"Collection storage unavailable.":spent>=30?"All 30 lifetime training points used.":spent>=budget?"Next training point unlocks at Level "+((spent+1)*3)+".":"You have "+(budget-spent)+" training point"+(budget-spent===1?"":"s")+" available. Each stat is capped at 10%.";
+    trainingHelp.textContent=busy?"Finish the battle or expedition before training this Scanborn.":!collectionWritable?"Collection storage unavailable.":spent>=30?"All 24 medal challenges are open. Replay any tier without changing your stats or credits.":spent>=budget?"Next training point unlocks at Level "+((spent+1)*3)+".":"You have "+(budget-spent)+" training point"+(budget-spent===1?"":"s")+" available. Each stat is capped at 10%.";
     trainingPanel.append(trainingHelp);
+    if(!busy&&collectionWritable&&spent<budget){
+      const guide=document.createElement("small");
+      guide.textContent="A +1% upgrade uses one point. Fill the credit bar with free drills or use one matching crystal. Scan for crystals or choose a Training Prism in Market → Training ("+trainingOffers.prism+" HC).";
+      trainingPanel.append(guide);
+    }
     if(centre&&window.ScanbornTrainingDrills){
       trainingPanel.append(centre.records(monster,allocation,busy||!collectionWritable,
         (key,tier)=>startStatChallenge(monster,key,tier),spent>=budget));
@@ -6272,7 +6423,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(spent===30){
       const medal=document.createElement("strong");medal.textContent="🏅 MASTER TRAINED";
       const chip=document.createElement("button");chip.type="button";
-      chip.textContent="Preview Recalibration Chip · 750 HC";chip.disabled=busy||!collectionWritable;
+      chip.textContent="Preview Recalibration Chip · "+trainingOffers.chip+" HC";chip.disabled=busy||!collectionWritable;
       chip.onclick=()=>openChipPreview(monster);trainingPanel.append(medal,chip);
     }
     const currentStats=monsterStats(monster);
@@ -6291,15 +6442,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       crystal.disabled=button.disabled||!inventoryWritable||inventory[id]<=0;
       button.disabled=button.disabled||!centre||!window.ScanbornTrainingDrills;
       if(allocation[key]>=10){button.textContent+=" · STAT MAX";crystal.textContent+=" · STAT MAX";}
-      else if(!inventory[id])crystal.textContent+=" · Scan for crystals";
       const row=document.createElement("div");row.className="stat-training-card";
       row.dataset.trainingStat=key;
       const statPreview=document.createElement("p");statPreview.className="stat-training-preview";
       const statNames={hp:"HP",attack:"Attack",defence:"Defence",specialAttack:"Special Attack",specialDefence:"Special Defence",speed:"Speed"};
       const name=statNames[key];
+      const potential=individualPotential(monster,key,allocation);
+      let potentialText="Potential +"+potential+"%";
       if(allocation[key]<10&&spent<budget){
         const upgraded={...monster,statTraining:{...allocation,[key]:allocation[key]+1}};
         const next=monsterStats(upgraded)[key];
+        const nextPotential=individualPotential(upgraded,key,upgraded.statTraining);
+        if(nextPotential>potential)potentialText+=" → +"+nextPotential+"%";
         statPreview.textContent=name+" "+currentStats[key]+" → "+next+" · next allocation +"+(allocation[key]+1)+"%"+(next===currentStats[key]?" (rounding may hide a small increase at this level)":"");
       }else statPreview.textContent=name+" "+currentStats[key]+" · "+(allocation[key]>=10?"Stat fully trained":"No training points available");
       const practice=document.createElement("progress");practice.max=required;practice.value=progress;
@@ -6315,8 +6469,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }else notice.textContent="Training could not be saved. Check available points and Save & Recovery.";
       });
       const info=document.createElement("div");info.className="training-credit-info";
-      info.textContent="Potential +"+individualPotential(monster,key)+"% · "+
-        (allocation[key]>=10?"Fully trained":progress+"/"+required+" credits"+(progress>=required?" · Pass to use saved credits":""));
+      info.textContent=potentialText+" · "+
+        (allocation[key]>=10?"Fully trained":spent>=30?progress+" saved credits":progress+"/"+required+" credits"+(progress>=required&&spent<budget?" · Pass to use saved credits":""));
       const record=document.createElement("div");record.className="training-best";
       record.textContent=centre?.recordLabel(monster,key,tier)||"";
       row.append(statPreview,info,practice,button,record,crystal,notice);
@@ -6427,6 +6581,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const claimed=missionState.achievements.includes(key);
       button.textContent=claimed?"CLAIMED":count>=target?"CLAIM QUEST REWARD":"IN PROGRESS";
       button.className="monster-quest-claim";
+      if(button.dataset)button.dataset.claimed=String(claimed);
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable||Boolean(missionState.seekerPendingRank);
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>{
@@ -6434,6 +6589,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const result=claimMonsterQuestRewards([key]);
         if(!result.ok){notice.textContent=result.message;return;}
         button.disabled=true;button.textContent="CLAIMED";notice.textContent="";
+        if(button.dataset)button.dataset.claimed="true";
         globalThis.window?.ScanbornCollectionUI?.questBadge(monster.barcode,monsterQuestRewardNotificationCount(monster));
         renderCollection();
         rewardCelebration("QUEST COMPLETE!","+"+result.reward+" Honour Coins",1,"🪙",label);
@@ -6701,14 +6857,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const summary=document.createElement("div");
     summary.className="smart-essence-summary";
     const estimate=estimateEssenceUse(monster,plan.total);
+    const retained=planRemainder(monster,plan,estimate.applied);
     for(const [label,value] of [["EXP needed",plan.needed],["EXP supplied",plan.total],
-      [estimate.level===100?"EXP unused at Level 100":"EXP carried forward",estimate.level===100?estimate.wasted:plan.wasted]]){
+      [estimate.level===100?"Base EXP kept":"EXP carried forward",estimate.level===100?retained:plan.wasted]]){
       const line=document.createElement("div");line.className="smart-essence-stat";
       const name=document.createElement("span");name.textContent=label;
       const amount=document.createElement("strong");amount.textContent=String(value);
       line.append(name,amount);summary.append(line);
     }
-    const retained=planRemainder(monster,plan,estimate.applied);
     if(retained)progress.textContent+=" · "+retained+" base EXP kept in remaining Essence";
     const itemHeading=document.createElement("h4");itemHeading.textContent="Items to use";
     const itemList=document.createElement("ul");itemList.className="smart-essence-items";
@@ -6763,15 +6919,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     chooser.replaceChildren(heading,progress,summary,itemHeading,itemList,warning,status,actions);
     chooser.scrollIntoView({block:"start",behavior:"auto"});
   }
-  function openMonsterXPFromProfile(monster,id,source=null) {
+  function openMonsterXPFromProfile(monster,id,source=null,baseXP=null) {
     if(!collection.includes(monster)||monster.reserved||monster.level>=100||monsterBusy(monster))return;
+    if(!inventoryWritable||!collectionWritable)return;
+    if(source&&!availableEssenceChoices(monster).some(item=>item.id===id&&item.source===source&&(baseXP===null||item.baseXP===baseXP)))return;
     inventoryCategory="supplies";
     window.showSection("inventorySection");
     const chooser=document.getElementById("trainingTarget");
     if(!chooser)return;
     chooser.hidden=false;
     if(id==="legacy_capsule"||source==="capsule"||extractedTierCount(id)>0&&inventory[id]===0){
-      const preferred=source==="legacy"?recommendEssence(monster,availableEssenceChoices(monster))?.baseXP:null;
+      const preferred=source==="legacy"?baseXP:null;
       renderXPCapsulePicker(id==="legacy_capsule"?null:id,monster.barcode,preferred);
     }else{
       renderTrainingTargets(id,monster.barcode);
@@ -6787,6 +6945,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       !secureWildPending() && !onlineNativeActive && !(monster.rarity==="Epic" && monster.reserved);
     const options={
       training:Object.values(trainingAllocation(monster)).reduce((sum,n)=>sum+n,0),
+      onShards:count=>window.ScanbornCollectionUI?.updateShards?.(monster.barcode,count),
       bond:bondRank(monster),canUse,art:()=>createArtwork(monster,true),
       shop:()=>window.showSection("marketplaceSection","upgrades"),
       signIn:()=>location.assign(accountPage())
@@ -6851,7 +7010,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
   }
 
-  function showMonsterDetails(monster, focusClaimableQuest = false) {
+  function showMonsterDetails(monster, request = false) {
+    const focusClaimableQuest=request===true;
+    const requestedTab=request?.progression?"training":request?.returnTab;
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
     const freshProfile=profile.hidden;
@@ -6882,12 +7043,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     stats.textContent =
       `Level ${monster.level} / 100`;
     const statValues=monsterStats(monster);
+    const allocation=trainingAllocation(monster);
     const statPanel=document.createElement("div");
     statPanel.className="monster-six-stats";
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
-      const line=document.createElement("p");line.textContent=label+" "+statValues[key]+" (Potential +"+individualPotential(monster,key)+"%)";statPanel.append(line);
+      const potential=individualPotential(monster,key,allocation);
+      const line=document.createElement("p");
+      line.textContent=label+" "+statValues[key]+" (Potential +"+potential+"%)";
+      if(line.dataset){
+        const next=2*(potential-2);
+        line.dataset.potentialHint=monster.rarity==="Mythical"?(monster.radiant?"Fixed bonus":"No random bonus"):
+          potential===8?"Maximum":("+"+(potential+1)+"% at "+next+" pts");
+      }
+      statPanel.append(line);
     }
-    const statNote=document.createElement("small");statNote.textContent=(monster.radiant===true?"Radiant · +3% to all stats and a +5% minimum potential per stat. ":"")+"Potential is included in these stats. Speed determines standard attack initiative. Personality, passives, roles and equipment apply during solo battles.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent=(monster.radiant===true?"Radiant · +3% to all stats and a +5% minimum potential per stat. ":"")+"Potential is included in these stats. Points shown are training totals for that stat. Speed determines standard attack initiative. Personality, passives, roles and equipment apply during solo battles.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const trainingLink=document.createElement("button");
@@ -6906,56 +7076,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
     let battleLink=null;
     if(!monster.reserved){
-      const availableXP=itemIDs.filter(id=>(itemCatalog[id].xp>0||id==="training")&&(inventory[id]>0||extractedTierCount(id)>0));
-      if(legacyCapsules().length)availableXP.push("legacy_capsule");
-      const xpHeading=document.createElement("p");
-      xpHeading.textContent=monster.level>=100?"MAX LEVEL — no EXP needed":availableXP.length?"Use EXP on this Scanborn:":"No EXP items available. Find more by scanning and battling.";
-      quickActions.append(xpHeading);
-      if(monster.level<100&&!monsterBusy(monster)){
-        const multi=planNextLevelEssence(monster,availableEssenceChoices(monster));
-        if(multi){
-          const note=document.createElement("p");
-          const projection=estimateEssenceUse(monster,multi.total);
-          const surplus=projection.level===100?projection.wasted:multi.wasted;
-          note.textContent="Training assistant: "+multi.count+" items to reach Level "+projection.level+
-            " · "+multi.total+" EXP"+(surplus?
-              " · "+surplus+(projection.level===100?" EXP unused at Level 100":" EXP beyond current level"):"");
-          quickActions.append(note);
-          const planButton=document.createElement("button");planButton.type="button";
-          planButton.textContent="✨ Plan next level";
-          planButton.disabled=!collectionWritable||!inventoryWritable;
-          planButton.onclick=()=>openSmartEssencePlan(monster);
-          quickActions.append(planButton);
-        }
-      }
-      if(monster.level<100&&availableXP.length){
-        const recommended=recommendEssence(monster,availableEssenceChoices(monster));
-        if(recommended){
-          const tip=document.createElement("p");
-          tip.setAttribute("role","status");
-          tip.textContent="Suggested: "+recommended.label+" · Level "+monster.level+" → "+recommended.level+
-            " · +"+recommended.applied+" EXP"+
-            (recommended.wasted?" · "+recommended.wasted+" EXP would be unused":"")+
-            ". Preview before using.";
-          quickActions.append(tip);
-          const useRecommended=document.createElement("button");
-          useRecommended.type="button";
-          useRecommended.textContent="⭐ Preview recommended EXP item";
-          useRecommended.disabled=!inventoryWritable||!collectionWritable||monsterBusy(monster);
-          useRecommended.onclick=()=>openMonsterXPFromProfile(monster,recommended.id,recommended.source);
-          quickActions.append(useRecommended);
-        }
-      }
-      for(const id of availableXP){
-        const amount=id==="legacy_capsule"?legacyCapsules().length:inventory[id]+extractedTierCount(id);
-        const label=id==="legacy_capsule"?"Legacy Essence Crystals":itemCatalog[id].name;
-        const button=document.createElement("button");
-        button.type="button";
-        button.textContent=label+" ("+amount+" owned)";
-        button.disabled=monster.level>=100||monsterBusy(monster)||!inventoryWritable||!collectionWritable;
-        button.addEventListener("click",()=>openMonsterXPFromProfile(monster,id));
-        quickActions.append(button);
-      }
+      if(monster.level<100)quickActions.append(expUpgrade(monster));
       battleLink=quickAction("⚔️ Battle","battleSection");
     }
     const pinProfile=document.createElement("button");
@@ -6968,7 +7089,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const gearLink=document.createElement("button");gearLink.type="button";gearLink.textContent="🛡️ Equipment & items";
     gearLink.onclick=()=>{inventoryView.category=inventoryCategory="equipment";saveInventoryView();window.showSection("inventorySection");};
     quickActions.append(gearLink);
-    radiantStones?.mount(quickActions,monster,()=>collectionWritable && collection.includes(monster) && !monsterBusy(monster) && !secureWildPending());
+    radiantStones?.mount(quickActions,monster,()=>collectionWritable && collection.includes(monster) && !monsterBusy(monster) && !secureWildPending(),updateRewardCentre);
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${displayBarcode(monster)}`;
 
@@ -6977,7 +7098,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const xp = document.createElement("p");
     xp.textContent = monster.level >= 100
       ? "MAX LEVEL"
-      : `${monster.xp} / ${getXPRequired(monster)} XP`;
+      : `${monster.xp} / ${getXPRequired(monster)} EXP`;
 
     const ability = document.createElement("p");
     ability.textContent = monster.abilityUnlocked
@@ -7008,13 +7129,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const comparison = duplicateMonsterComparison(monster);
     if (comparison) profile.insertBefore(comparison, statPanel);
     const reserveControls=monsterReserveControls(monster);profile.insertBefore(reserveControls, statPanel);
-    globalThis.window?.ScanbornCollectionUI?.profile(profile,{monster,freshProfile,focusClaimableQuest,questReady:monsterQuestRewardNotificationCount(monster),eyebrow,title,art,identity,details,stats,progress,xp,prestige,gene,emblem,kit,traits,statPanel,trainingLink,quickActions,battleLink,pinProfile,gearLink,ability,mastery,quests,journal,bond,barcode,nickname,saveName,comparison,reserveControls,closeButton});
+    globalThis.window?.ScanbornCollectionUI?.profile(profile,{monster,freshProfile,focusClaimableQuest,requestedTab,
+      step:window.ScanbornAscension?.nextStep?.(monster),points:Object.values(allocation).reduce((a,b)=>a+b,0),
+      wins:masteryWins(monster),readShards:ascensionAccount?.shardBalance,busy:monsterBusy(monster),
+      bondName:bondRank(monster),bondValue:bondPoints(monster),questTotal:monsterQuestTasks(monster).length,
+      questReady:monsterQuestRewardNotificationCount(monster),eyebrow,title,art,identity,details,stats,progress,xp,prestige,gene,emblem,kit,traits,statPanel,trainingLink,quickActions,battleLink,pinProfile,gearLink,ability,mastery,quests,journal,bond,barcode,nickname,saveName,comparison,reserveControls,closeButton});
     window.ScanbornAscension?.mount(profile.querySelector?.(".collection-detail-hero") || quickActions,monster,ascensionOptions(monster));
     const claimTarget=focusClaimableQuest && typeof profile.querySelector==="function"
       ?profile.querySelector(".monster-quest-claim:not(:disabled)"):null;
     if(claimTarget && typeof claimTarget.scrollIntoView==="function"){
       claimTarget.scrollIntoView({block:"center",behavior:"auto"});
       claimTarget.focus?.({preventScroll:true});
+    }else if(request?.returnTab && profile.querySelector?.('[aria-selected="true"]')){
+      const selected=profile.querySelector('[aria-selected="true"]');
+      selected.scrollIntoView({block:"start",behavior:"auto"});
+      selected.focus({preventScroll:true});
     }else{
       profile.scrollIntoView({block:"start",behavior:reducedMotionRequested()?"auto":"smooth"});
     }
@@ -8747,7 +8876,7 @@ function selectBattleMode(mode) {
       if(!PUBLIC_BETA_CONTENT_LIMITS&&!testMode){
         try{
           story=rewardsUI.pendingStory(JSON.parse(gameStorage.getItem("scanbornLostChartV1")||"null"));
-          if(radiantStones?.canImport?.())stone="A guest victory is waiting. Choose a Scanborn to review it.";
+          if(radiantStones?.canImport?.())stone="Review your guest victory and claim the stone for this account.";
           else if(radiantStones?.status()==="retry")stone="Sync and reopen Radiant Stones to retry your victory reward.";
           else if(!radiantStones && window.ScanbornStones?.guestEarned?.(gameStorage) && gameStorage.getItem("scanbornKrakenorRedeemedV1")!=="1")
             stone="Sign in on this device to review your guest victory.";
@@ -8951,16 +9080,29 @@ function selectBattleMode(mode) {
   }
   function openStoneReward(){
     if(!radiantStones){location.href="account.html";return;}
-    window.showSection("collectionSection","active");
-    if(currentSection!=="collectionSection")return;
-    const monster=activeMonsters().find(m=>!m.radiant)||collection.find(m=>!m.radiant);
-    if(!monster)return;
-    showMonsterDetails(monster);
-    const fold=document.querySelector("#collectionProfile .radiant-stone-panel");
+    const eligible=m=>!m.radiant&&!m.donated;
+    const monster=activeMonsters().find(m=>eligible(m)&&!monsterBusy(m))||collection.find(eligible);
+    let fold;
+    if(monster){
+      window.showSection("collectionSection","active");
+      if(currentSection!=="collectionSection")return;
+      if(monster.reserved)showReserveTab(true);
+      showMonsterDetails(monster,{progression:true});
+      fold=document.querySelector("#collectionProfile .radiant-stone-panel");
+    }else{
+      // Claim a guest victory or retry a sync without requiring a conversion target.
+      const centre=document.getElementById("homeRewardCentre");
+      fold=centre.querySelector(".radiant-stone-panel");
+      if(!fold){
+        fold=radiantStones.mount(centre,null,null,updateRewardCentre);
+        document.getElementById("rewardResult").after(fold);
+      }
+    }
     if(fold){
       for(let parent=fold.parentElement;parent;parent=parent.parentElement)if(parent.tagName==="DETAILS")parent.open=true;
       fold.open=true;
-      fold.scrollIntoView({block:"center"});
+      fold.querySelector("summary").focus({preventScroll:true});
+      fold.scrollIntoView({block:"center",behavior:"instant"});
     }
   }
   function centreClaim(callback){

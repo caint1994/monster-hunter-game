@@ -209,15 +209,87 @@ test("genetic traits are stable, bounded and absent on mythical or temporary opp
  assert.equal(ctx.geneticTrait({barcode:"BATTLE OPPONENT"}),null);
  assert.ok(ctx.geneticTrait({barcode:"EGG-"+barcode(1)}));
 });
+function gearFixture(crystal=3,tier=0){
+ const inventoryKey="monsterInventory",expansionKey="monsterDiscoveryExpansion";
+ const inventory={crystal,potion:11},expansion={claims:{g:{kind:"equipment",gear:"fang",tier}},equipped:{partner:"g"}};
+ const disk=new Map([[inventoryKey,JSON.stringify(inventory)],[expansionKey,JSON.stringify(expansion)]]);
+ const history=[];
+ const storage=map=>({
+   getItem:key=>map.get(key)??null,
+   setItem(key,value){map.set(key,value);history.push(new Map(map));},
+   removeItem(key){map.delete(key);history.push(new Map(map));}
+ });
+ const c=vm.createContext({inventory,expansion,inventoryKey,expansionKey,inventoryWritable:true,expansionWritable:true,
+   gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearLocked:()=>false,
+   gameStorage:storage(disk),testMode:false,scanProgressCurrent:()=>true,confirm:()=>true,alert:()=>{},console:{error(){}},
+   rewardCelebration:()=>{},renderInventory:()=>{},pauseGuestSave:()=>{c.paused=true;},accountAutosave:{stop(){c.stopped=true;}}});
+ vm.runInContext([gearRules,source.slice(source.indexOf("const gearUpgradeCosts="),source.indexOf("let featherAccount =")),
+   fn("saveExpansion","// Guardian essence"),fn("upgradeGear","function geneBonus"),"this.receipt=gearReceiptKey;"].join("\n"),c);
+ const recover=map=>c.resumeGearSave(storage(map));
+ return {c,disk,history,recover};
+}
 test("crafting charges crystals once, refuses insufficient funds and refunds failed expansion saves",()=>{
- const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearLocked:()=>false,inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
- c.saveExpansion=next=>{c.expansion=next;return true;};
- vm.runInContext(gearRules+"\n"+fn("upgradeGear","function geneBonus"),c);
+ const {c,disk}=gearFixture();
  c.upgradeGear("g");assert.equal(c.inventory.crystal,0);assert.equal(c.expansion.claims.g.tier,1);
  c.upgradeGear("g");assert.equal(c.expansion.claims.g.tier,1);
- c.inventory.crystal=6;c.saveExpansion=()=>false;c.upgradeGear("g");
+ c.inventory.crystal=6;disk.set(c.inventoryKey,JSON.stringify(c.inventory));c.saveExpansion=()=>false;c.upgradeGear("g");
  assert.equal(c.inventory.crystal,6);assert.equal(c.expansion.claims.g.tier,1);
+ assert.equal(disk.get(c.inventoryKey),JSON.stringify(c.inventory));assert.equal(disk.has(c.receipt),false);
  c.expansion.claims.g.tier=4;c.upgradeGear("g");assert.equal(c.inventory.crystal,6);
+});
+test("reopening at each upgrade write boundary either keeps the tier or restores the exact original inventory once",()=>{
+ for(const [tier,cost] of [3,6,12,24].entries()){
+   const {c,history,recover}=gearFixture(27,tier);
+   const shown=c.expansion.claims.g;
+   c.upgradeGear("g",shown);c.upgradeGear("g",shown);
+   assert.equal(history.length,4);
+   for(const [i,snapshot] of history.slice().entries()){
+     assert.equal(recover(snapshot),true);assert.equal(recover(snapshot),true);
+     assert.equal(snapshot.has(c.receipt),false);
+     const item=JSON.parse(snapshot.get(c.expansionKey));
+     assert.equal(item.equipped.partner,"g");assert.equal(item.claims.g.tier,i<2?tier:tier+1);
+     assert.deepEqual(JSON.parse(snapshot.get(c.inventoryKey)),{crystal:i<2?27:27-cost,potion:11});
+   }
+ }
+});
+test("storage failure cannot upload a partial debit, and a blocked refund resumes on reload",()=>{
+ for(const failure of ["receipt","charge","tier","refund"]){
+   const {c,disk,recover}=gearFixture();
+   const save=c.gameStorage.setItem;
+   c.gameStorage.setItem=(key,value)=>{
+     if(failure==="receipt"&&key===c.receipt || failure==="charge"&&key===c.inventoryKey ||
+        failure==="tier"&&key===c.expansionKey || failure==="refund"&&(key===c.expansionKey||
+          key===c.inventoryKey&&JSON.parse(value).crystal===3))throw Error("Storage full");
+     save(key,value);
+   };
+   c.upgradeGear("g");
+   if(failure==="refund"){
+     assert.ok(c.stopped&&c.paused&&!c.inventoryWritable&&!c.expansionWritable);
+     assert.equal(JSON.parse(disk.get(c.inventoryKey)).crystal,0);
+     assert.equal(c.resumeGearSave(c.gameStorage),false);assert.ok(disk.has(c.receipt));
+   }
+   assert.ok(recover(disk));assert.equal(disk.has(c.receipt),false);
+   assert.equal(JSON.parse(disk.get(c.inventoryKey)).crystal,3);assert.equal(JSON.parse(disk.get(c.expansionKey)).claims.g.tier,0);
+ }
+});
+test("upgrading rechecks stale confirmations and recovery never rewrites changed inventory or replacement gear",()=>{
+ const {c,history,recover}=gearFixture();
+ c.confirm=()=>{c.scanProgressCurrent=()=>false;return true;};
+ c.upgradeGear("g");assert.equal(history.length,0);
+ c.scanProgressCurrent=()=>true;c.confirm=()=>true;c.upgradeGear("g");
+ for(const [key,value] of [[c.inventoryKey,{crystal:0,potion:13}],[c.expansionKey,{claims:{g:{kind:"equipment",gear:"core",tier:0}}}]]){
+   const disk=new Map(history[1]);disk.set(key,JSON.stringify(value));
+   const expected=new Map(disk);expected.delete(c.receipt);
+   assert.ok(recover(disk));assert.deepEqual(disk,expected);
+ }
+});
+test("unreadable upgrade notes leave inventory and equipment intact without blocking future launches",()=>{
+ const {c,disk,recover}=gearFixture();
+ const original=new Map(disk);
+ disk.set(c.receipt,"{broken");
+ assert.ok(recover(disk));assert.ok(recover(disk));
+ original.set(c.receipt+"Invalid","{broken");
+ assert.deepEqual(disk,original);
 });
 
 function handler(name,ctx){

@@ -14,12 +14,13 @@ function section(start, end) {
 function fixture(points, progress = 0) {
   const monster = {level:99, statTraining:{speed:points}, statPractice:{speed:progress, hp:1}};
   const c = vm.createContext({
-    window:{}, collection:[monster], collectionWritable:true, statCrystalKeys:['speed'],
-    trainingStatNames:{speed:'Speed'}, monsterBusy:m=>m.busy,
+    window:{}, collection:[monster], collectionWritable:true,
+    statCrystalKeys:['hp','attack','defence','specialAttack','specialDefence','speed'], monsterBusy:m=>m.busy,
     progressionMonster(){}, renderCollection(){}, writes:0,
     saveCollection(rows){c.writes++;return !c.fail && rows[0] !== monster;}
   });
   vm.runInContext(read('training-centre.js') +
+    section('const trainingOffers=', 'function trainingPurchase(') +
     section('function trainingAllocation(', 'function monsterStats(') +
     section('function statPracticeRequired(', 'function applyStatUpgrade('),c);
   const centre = c.window.ScanbornTraining;
@@ -34,7 +35,7 @@ function fixture(points, progress = 0) {
 
 // Render the real records panel and capture the challenge opened by each button.
 // The timed rounds are covered by training-drills-browser.cjs.
-function renderReplays({c,monster,centre}) {
+function renderReplays({c,monster,centre},prefix='Replay Gate Rush') {
   const buttons=[];
   function element(tag) {
     const node={
@@ -42,6 +43,7 @@ function renderReplays({c,monster,centre}) {
       setAttribute(name,value){this[name]=value;}
     };
     if(tag==='button')buttons.push(node);
+    if(tag==='summary')c.summary=node;
     return node;
   }
   monster.barcode='fixture';
@@ -57,7 +59,7 @@ function renderReplays({c,monster,centre}) {
   c.window.ScanbornTraining={...centre,open(challenge){c.challenge=challenge;}};
   vm.runInContext(section('function startStatChallenge(', 'function monsterQuestTasks('),c);
   c.renderTrainingCentre();
-  return buttons.filter(b=>b['aria-label']?.startsWith('Replay Gate Rush'));
+  return buttons.filter(b=>b['aria-label']?.startsWith(prefix));
 }
 
 for(const points of [3,6,9])test('point 30 unlocks record-only Speed +'+points+'% without farming credits',()=>{
@@ -73,7 +75,7 @@ for(const points of [3,6,9])test('point 30 unlocks record-only Speed +'+points+'
   assert.equal(monster.trainingBests.speed[tier],undefined);
   assert.equal(run(5),null);
   const buttons=renderReplays(f);
-  assert.equal(buttons.length,tier+1,'All unlocked tiers, including the new one');
+  assert.equal(buttons.length,4,'All four tiers, including the new one');
   const training={...monster.statTraining},practice={...monster.statPractice};
   buttons[tier].onclick();
   assert.equal(c.challenge.tier,tier);
@@ -85,6 +87,59 @@ for(const points of [3,6,9])test('point 30 unlocks record-only Speed +'+points+'
   assert.deepEqual({...monster.statTraining},training);
   assert.deepEqual({...monster.statPractice},practice);
   assert.equal(c.writes,2);
+});
+
+test('one fixed 30-point build can earn all 24 medals without moving points or spending saved credits',()=>{
+  const f=fixture(0,2);
+  const {c,monster,centre}=f;
+  Object.assign(monster.statTraining,{hp:10,attack:10,defence:10});
+  monster.trainingBests={speed:{3:{score:5,ms:7100}}};
+  const training=JSON.stringify(monster.statTraining), practice=JSON.stringify(monster.statPractice);
+  const buttons=renderReplays(f,'Replay ');
+  assert.equal(buttons.length,24);
+  assert.match(c.summary.textContent,/1\/24$/);
+  const opened=new Set();
+  for(const button of buttons){
+    assert.equal(button.disabled,false);
+    button.onclick();
+    const {key,tier,replay,settle}=c.challenge;
+    assert.equal(replay,true);
+    opened.add(key+'-'+tier);
+    const result=centre.evaluate(monster,key,tier,[true,true,true,true,true],8500);
+    assert.match(settle(result,8500).detail,/No credits spent or earned/);
+    assert.equal(settle(result,8500),null,'Duplicate completion ignored');
+    assert.equal(monster.trainingBests[key][tier].score,5);
+  }
+  assert.equal(opened.size,24);
+  renderReplays(f);
+  assert.match(c.summary.textContent,/24\/24$/);
+  assert.equal(monster.trainingBests.speed[3].ms,7100,'Previous faster time survives');
+  assert.equal(c.writes,23);
+  assert.equal(JSON.stringify(monster.statTraining),training);
+  assert.equal(JSON.stringify(monster.statPractice),practice);
+});
+
+test('a temporary level cap preserves previous records without unlocking other tiers early',()=>{
+  const f=fixture(0);
+  const {c,monster,centre}=f;
+  monster.level=87;
+  Object.assign(monster.statTraining,{hp:10,attack:10,defence:9});
+  monster.trainingBests={speed:{2:{score:4}}};
+  const replays=renderReplays(f);
+  assert.deepEqual(replays.map(b=>b.dataset.replay),['speed-0','speed-2']);
+  c.startStatChallenge(monster,'speed',3);
+  assert.equal(c.challenge,undefined);
+  replays[1].onclick();
+  assert.equal(c.challenge.tier,2);
+  monster.level=90;
+  monster.statTraining.defence=10;
+  const master=renderReplays(f)[3];
+  master.onclick();
+  assert.equal(c.challenge.tier,3);
+  const result=centre.evaluate(monster,'speed',3,[true,true,true,true,true],7000);
+  monster.statTraining.defence=9;
+  assert.equal(c.challenge.settle(result,7000),null,'Stale full-training replay blocked');
+  assert.equal(c.writes,0);
 });
 
 test('level cap allows new records but busy monsters and locked storage block replays',()=>{

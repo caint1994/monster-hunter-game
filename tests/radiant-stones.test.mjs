@@ -78,8 +78,8 @@ function panel(opts={}) {
   });
   connection.mount(actions,monster,()=>!opts.busy);
   const [fold] = actions.children;
-  const [heading,info,status,use,claim] = fold?.children || [];
-  return {fold,heading,info,status,use,claim,calls,confirmations,installs,connection,events,storage,
+  const [heading,info,preview,status,use,claim] = fold?.children || [];
+  return {fold,heading,info,preview,status,use,claim,calls,confirmations,installs,connection,events,storage,
     awards:()=>calls.filter(c=>c.name===claimName),open:async()=>{fold.open=true;await fold.toggle();}};
 }
 
@@ -184,13 +184,15 @@ test('guest import needs consent, preserves both saves and reuses its one ticket
   assert.equal(reopened.awards().length,0);
 });
 
-test('stone sales stay off and an empty account sees scan odds with no redeemable item',async()=>{
+test('an empty wallet shows earned and token routes, odds and permanent effects without enabling conversion',async()=>{
   const ui=panel({balance:0});
   assert.equal(panel({monster:{radiant:true}}).fold,undefined);
   assert.equal(panel({monster:{donated:true}}).fold,undefined);
   assert.deepEqual(ui.calls,[]);
   await ui.open();
   assert.match(ui.info.textContent,/1 in 250/);
+  assert.match(ui.info.textContent,/Krakenor.*Seeker Tokens.*Market → Special/);
+  assert.match(ui.preview.textContent,/Mythicals.*Permanent Radiant form.*\+3%.*\+5%.*progress are kept/);
   assert.match(ui.status.textContent,/0 stones/);
   assert.ok(ui.use.hidden && ui.use.disabled);
   await ui.use.click();
