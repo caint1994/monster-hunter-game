@@ -2,16 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import * as deviceModule from './device-save.mjs';
 const html=readFileSync(new URL('./account.html',import.meta.url),'utf8');
 const start=html.indexOf("playAccount.querySelector('a').addEventListener('click',");
 const end=html.indexOf(" backup.addEventListener('click',",start);
 assert.ok(start>=0&&end>start);
-const source=html.slice(start,end).replace(/await import\('\.\/cloud-migration[^']*'\)/g,'migrationModule').replace(/await import\('\.\/cloud-save[^']*'\)/g,'saveModule');
+const source=html.slice(start,end).replace(/await import\('\.\/cloud-migration[^']*'\)/g,'migrationModule').replace(/await import\('\.\/cloud-save[^']*'\)/g,'saveModule')
+ .replace(/await import\('\.\/device-save[^']*'\)/g,'deviceModule');
 async function run({status='ready',accept=true,fail=false,local=true,verified=true,backupFail=false,guestDamaged=false,switchDuringPlan=false,returning=false,currentUserId='test'}={}){
  let handler, navigated=false,copied=0,backed=0,prompts=0,locked=false;
  const message={textContent:''};
  const storage={setItem(){if(backupFail)throw Error('quota');backed++}};
- const context={playAccount:{querySelector:()=>({addEventListener:(_,fn)=>handler=fn})},busy:false,recovering:false,authEpoch:0,currentUser:{id:currentUserId},canResumeAccount:(_storage,id)=>returning&&id==='test',lock:v=>locked=v,status:message,localStorage:storage,client:{auth:{getUser:async()=>({data:{user:{id:'test',email:'test@example.invalid',email_confirmed_at:verified}}})}},transport:{},migrationModule:{prepareMigration:async()=>{if(switchDuringPlan)context.authEpoch++;return {status,monsterCount:2,confirm:async()=>{copied++;if(fail)throw Error('network')}}}},saveModule:{snapshot:()=>{if(guestDamaged)throw Error("Invalid Story Mode party");return {data:{monsterCollection:local?'[]':null}}}},confirm:()=>{prompts++;return accept},alert:()=>{},location:{assign:()=>{navigated=true}}};
+ const context={deviceModule,playAccount:{querySelector:()=>({addEventListener:(_,fn)=>handler=fn})},busy:false,recovering:false,authEpoch:0,currentUser:{id:currentUserId},canResumeAccount:(_storage,id)=>returning&&id==='test',lock:v=>locked=v,status:message,localStorage:storage,client:{auth:{getUser:async()=>({data:{user:{id:'test',email:'test@example.invalid',email_confirmed_at:verified}}})}},transport:{},migrationModule:{prepareMigration:async()=>{if(switchDuringPlan)context.authEpoch++;return {status,monsterCount:2,confirm:async()=>{copied++;if(fail)throw Error('network')}}}},saveModule:{snapshot:()=>{if(guestDamaged)throw Error("Invalid Story Mode party");return {data:{monsterCollection:local?'[]':null}}}},confirm:()=>{prompts++;return accept},alert:()=>{},location:{assign:()=>{navigated=true}}};
  vm.runInNewContext(source,context);
  await handler({preventDefault(){},currentTarget:{href:'./?account=1'}});
  return {navigated,copied,backed,prompts,locked,message:message.textContent};

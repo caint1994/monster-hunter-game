@@ -4,14 +4,14 @@ import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 const source=await readFile(new URL('../script.js',import.meta.url),'utf8');
 const extract=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start);assert.ok(start>=0&&end>start);return source.slice(start,end);};
-const code=extract('function savedRosterVersion(','function scanFamily(')+'\n'+
-  extract('function normalizeBarcode','  const energyDisplay')+'\n'+extract('const dailyScanKey','  function showScanRejection')+'\n'+extract('async function processDailyScanLocked','  function makeScanner')+'\n;globalThis.api={processDailyScanLocked,readScanJournal,readScanReceipt,writeScanReceipt,registerGuestScan,storedScanClaimed};';
+const code=extract('function incubationDate(','  let cloudEggDay=')+extract('function uniqueDiscoveryCount(','  function showExpansionReward(')+extract('function savedRosterVersion(','function scanFamily(')+'\n'+
+  extract('function normalizeBarcode','  const energyDisplay')+'\n'+extract('const dailyScanKey','  function showScanRejection')+'\n'+extract('async function processDailyScanLocked','  function makeScanner')+'\n;globalThis.api={processDailyScanLocked,readScanJournal,readScanReceipt,writeScanReceipt,registerGuestScan,storedScanClaimed,guestEggWindow,repeatDay};';
 const barcode='4006381333931',other='0036000291452',id='01234567-0123-4123-8123-0123456789ab';
 const receiptCode='029977123456'+((10-[...'029977123456'].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10)%10);
 function fixture({storage=new Map(),rpc=null,clock={day:'2026-12-19'},save=null,locking=true,current=true}={}){
  const notices=[],claims=[],random={count:0};
- const ctx={guestRoll:async()=>({radiant:false}),Date:class extends Date{constructor(){super(clock.day+'T12:00:00Z');}},crypto:{randomUUID:()=>id,getRandomValues:arr=>{arr[0]=123456+random.count++;return arr;}},navigator:{locks:locking?{}:undefined},gameStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},
-  expansion:{},barcodeClaimed:()=>false,scannerRevealActive:false,secureWildPending:()=>false,secureWild:null,document:{getElementById:()=>null},statusText:{},firstHuntBarcode:'0200000000035',firstHuntCamera:false,developerScannerSandbox:()=>false,testMode:false,registerAccountScan:rpc,inventoryWritable:true,expansionWritable:true,collectionWritable:true,scanProgressCurrent:()=>current,
+ const ctx={guestRoll:async()=>({radiant:false}),Date:class extends Date{constructor(value){super(value??clock.day+'T12:00:00Z');}},crypto:{randomUUID:()=>id,getRandomValues:arr=>{arr[0]=123456+random.count++;return arr;}},navigator:{locks:locking?{}:undefined},gameStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},
+  expansion:{claims:{}},rewardLedger:[],collection:[],donatedMonsters:[],barcodeClaimed:()=>false,scannerRevealActive:false,secureWildPending:()=>false,secureWild:null,document:{getElementById:()=>null},statusText:{},firstHuntBarcode:'0200000000035',firstHuntCamera:false,developerScannerSandbox:()=>false,testMode:false,registerAccountScan:rpc,inventoryWritable:true,expansionWritable:true,collectionWritable:true,scanProgressCurrent:()=>current,
   showScanRejection:(...a)=>notices.push(a),refreshScannerEnergy:()=>{},refreshScannerPanelBatch:()=>{},scannerFeedback:()=>{},saveExpansion:next=>{ctx.expansion=next;return true;},rewardForBarcode:()=>({kind:'monster'}),showInventoryRewardBlocked:()=>{},
   discoverMonster:(reward)=>{claims.push(reward);if(save)return save(reward,storage);storage.set('monsterCollection',JSON.stringify([{barcode:reward}]));return true;}};
  runInNewContext(code,ctx);return {ctx,api:ctx.api,storage,notices,claims,random,clock};
@@ -68,6 +68,8 @@ test('failed reward writes remain retryable only when settlement was explicitly 
 });
 test('a crash during inventory settlement never grants an additional reward',async()=>{
  const f=fixture({save:(_reward,storage)=>{storage.set('monsterInventory','{"potion":3}');throw Error('interrupted before ledger');}});
+ f.ctx.rewardForBarcode=()=>({kind:'item',items:{potion:3}});
+ f.ctx.inventoryRewardPlan=()=>({ok:true});
  await assert.rejects(f.api.processDailyScanLocked(barcode),/interrupted/);
  assert.equal(f.api.readScanReceipt(barcode).phase,'settling');
  const next=fixture({storage:f.storage});await next.api.processDailyScanLocked(barcode);
@@ -134,4 +136,27 @@ test('verified Radiant receipt bypasses ordinary loot and cannot change form on 
  radiant=false;
  await assert.rejects(app.api.processDailyScanLocked(barcode),/receipt changed/);
  assert.equal(app.api.readScanReceipt(barcode).radiant,true);
+});
+
+test('guest acceptance survives an interrupted third origin write without replaying its loot',async()=>{
+ const f=fixture(),third="5901234123457",fourth="1234567890128";
+ f.ctx.rewardLedger=[barcode,other,third];
+ await f.api.processDailyScanLocked(barcode);
+ await f.api.processDailyScanLocked(other);
+ const saved=f.ctx.expansion.eggDay;
+ assert.deepEqual([...saved.repeats],[barcode,other]);
+ f.ctx.saveExpansion=()=>false;
+ await f.api.processDailyScanLocked(third);
+ assert.equal(f.claims.length,2);
+ const after=fixture({storage:f.storage});
+ after.ctx.expansion=f.ctx.expansion;
+ const recovered=after.api.guestEggWindow(saved);
+ assert.equal(after.api.repeatDay(recovered),true);
+ assert.equal(after.api.repeatDay(fixture({storage:f.storage}).api.guestEggWindow(saved)),false);
+ assert.equal(after.claims.length,0);
+ // A later accepted NEW product must still cancel the bonus if storage failed again.
+ await f.api.processDailyScanLocked(fourth);
+ assert.equal(after.api.guestEggWindow(saved).newProduct,true);
+ assert.equal(after.api.repeatDay(after.api.guestEggWindow(saved)),false);
+ assert.equal(after.claims.length,0);
 });

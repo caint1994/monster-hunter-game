@@ -1,4 +1,5 @@
-import {SAVE_KEYS, snapshot, validateSnapshot, sameSnapshot} from "./cloud-save.mjs?v=20261230-traits1";
+import {deviceStorage} from "./device-save.mjs?v=20270101-save5f";
+import {SAVE_KEYS, snapshot, validateSnapshot, sameSnapshot} from "./cloud-save.mjs?v=20270101-goals5f4";
 
 import {unpackStory, validateStory, chartKey, partyKey, importedWinKey, equalValue} from "./story-save.mjs?v=20261229-save1";
 
@@ -7,11 +8,7 @@ export function accountStorage(storage, userId) {
     throw Error("Invalid account");
   }
   const prefix = "mh-account:" + userId.toLowerCase() + ":";
-  return {
-    getItem: key => storage.getItem(prefix + key),
-    setItem: (key, value) => storage.setItem(prefix + key, String(value)),
-    removeItem: key => storage.removeItem(prefix + key)
-  };
+  return deviceStorage(storage,prefix);
 }
 
 export function saveCloudBase(storage, payload, revision) {

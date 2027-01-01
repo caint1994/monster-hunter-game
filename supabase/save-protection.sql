@@ -18,7 +18,7 @@ begin
      or jsonb_typeof(p_payload) is distinct from 'object'
      or p_payload->>'format' is distinct from 'monster-hunter'
      or p_payload->'version' is distinct from '45'::jsonb
-     or octet_length(p_payload::text) > 2097152 then return false; end if;
+     or octet_length(p_payload::text) > 5242880 then return false; end if;
   d := p_payload->'data';
   if jsonb_typeof(d) is distinct from 'object' then return false; end if;
   if not (d ?& required_keys)
