@@ -483,10 +483,7 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  const world=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'));
-  };
+  const world=()=>readyClassicFrame(page);
   let frame=await world();
   assert.deepEqual(await frame.evaluate(()=>[playerPartner(),!!guideTile,chartHost.party().order.length]),['your Tideclaw',true,2]);
   const click=name=>frame.locator('#townPanel').getByRole('button',{name,exact:true}).click();
@@ -562,10 +559,7 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   });
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const story=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'));
-  };
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   // A real cable turn must survive leaving the board and reloading the game.
@@ -700,10 +694,7 @@ test(engineName+' / Sunwake Pier gates, side paths and manual field kits',{timeo
   });
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const story=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'));
-  };
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const icon=await frame.waitForFunction(()=>{
@@ -785,10 +776,7 @@ test(engineName+' / Tidal Coast buildings, errands, hidden rewards and Stormvex'
   });
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const story=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'));
-  };
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const icon=await frame.waitForFunction(()=>{
@@ -936,10 +924,7 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
   },checkpoint);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const story=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  };
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const icon=await frame.waitForFunction(()=>{
@@ -1134,10 +1119,7 @@ test(engineName+' / Coral Steps paths, rivals, shrine bells and the Coralith cro
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const position=await frame.waitForFunction(()=>{
@@ -1306,10 +1288,7 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const position=await frame.waitForFunction(()=>{
@@ -1480,10 +1459,7 @@ test(device+' / Fernway side trails, root travel, Briarhorn rescue and both cros
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -1605,8 +1581,7 @@ test(engineName+' / Moonwake boards resume, protect rewards and open the Moon Ga
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const story=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   const f=page.frames().find(f=>f.url().includes('/chart/index.html'));
+   const f=await readyClassicFrame(page);
    await f.evaluate(installReefSolver);
    return f
   };
@@ -1682,10 +1657,7 @@ test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewa
   });
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  const story=async()=>{
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  };
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const icon=await frame.waitForFunction(()=>{
@@ -1801,10 +1773,7 @@ test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crow
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const position=await frame.waitForFunction(()=>{
@@ -2000,10 +1969,7 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2129,10 +2095,7 @@ test(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2260,10 +2223,7 @@ test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the r
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   async function tap(label){
@@ -2353,10 +2313,7 @@ test(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aeri
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2476,10 +2433,7 @@ test(engineName+' / Aurora Spine, both rescues, the masked Seeker, future call a
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2607,10 +2561,7 @@ test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and th
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2735,10 +2686,7 @@ test(engineName+' / Cloudwalk, The Missing Flight, two glider courses and eighte
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2842,10 +2790,7 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -2965,10 +2910,7 @@ test(engineName+' / Foundry Run, eight flight clues, mail crane, trolley and the
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -3081,10 +3023,7 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -3211,10 +3150,7 @@ test(engineName+' / Lantern Marsh, The Borrowed Lights, moon drops and both beac
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -3339,10 +3275,7 @@ test(engineName+' / Glassfen, The Heart Beneath, three springs and the guardian'
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -3455,10 +3388,7 @@ test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and le
   },save);
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
   const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
@@ -3579,10 +3509,7 @@ test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11'
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
@@ -3684,10 +3611,7 @@ test(engineName+' / Mirror Shoals, all nine islands, checkpoint recovery and del
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
@@ -3801,10 +3725,7 @@ test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl 
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
@@ -3920,10 +3841,7 @@ for(const reply of ['map','warn'])test(engineName+' / Pearl Trench, The Fourth K
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
@@ -4059,10 +3977,7 @@ for(const reply of ['map','warn'])test(engineName+' / The Quiet Minute, three ex
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
@@ -4187,10 +4102,7 @@ for(const reply of ['map','warn'])test(engineName+' / Cinderfall Rift, Someone C
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
-  async function story(){
-   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
-   return page.frames().find(f=>f.url().includes('/chart/index.html'))
-  }
+  const story=()=>readyClassicFrame(page);
   let frame=await story();
   async function tap(label){
    const position=await frame.evaluate(label=>{
