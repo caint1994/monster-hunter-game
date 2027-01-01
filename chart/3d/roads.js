@@ -514,7 +514,11 @@ function leaveRoad(east){
  if(d.type==='portRide')return arrivePort(east);
  // Keep the last safe checkpoint until the arrival actually commits.
  const extra=d.type==='shaftRide'?{down:east}:d.type==='fenTrain'?{toFen:east}:{to:east?d.east:d.west};
- pause();modal={type:d.type,...extra,started:now};until=0
+ pause();modal={type:d.type,...extra,started:now};until=0;
+ if(d.type==='ferry'&&extra.to==='coast'&&!reduced&&window.Cinema7){
+  const crossing=modal;
+  Cinema7.play('ferry',()=>{if(modal===crossing)land()})
+ }
 }
 function travelKnown(i){
  if(!districtVisited(i)||!Number.isInteger(i)||i<0||i>progress.roads.won.length)return;

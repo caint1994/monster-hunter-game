@@ -363,7 +363,11 @@ function dialogue(d){
  const {rows,size,leading,h}=dialogueLayout(d.lines[d.i],width,H);
  const guide=d.guidePage===d.i;
  const y=H-h-(small?9:24),portrait=guide?lyraPortrait():images[portraitKey(d.who)];
- if(portrait)drawImageFit(portrait,x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
+ // Lyra’s guide speaks from its own illustrated page, even in a framed conversation.
+ if(guide)window.Cinema7?.endTalk();
+ const framed=!guide&&window.Cinema7?.talk(d.who,d.lines[d.i],y);
+ if(!framed&&window.Cinema7&&City3.active())drawWorld();
+ if(!framed&&portrait)drawImageFit(portrait,x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=guide?'Lyra’s Tideclaw':names[d.who]||'Seeker';
  const coastalSkin=cafeCast.find(o=>o.kind===d.who)?.skin||typeof aurora!=='undefined'&&aurora.portraits[d.who]||typeof spire!=='undefined'&&spire.portraits[d.who]||typeof copper!=='undefined'&&copper.portraits[d.who]||typeof hollow!=='undefined'&&hollow.portraits[d.who]||typeof fern!=='undefined'&&fern.portraits[d.who]||typeof fall!=='undefined'&&fall.portraits[d.who]||typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
@@ -603,7 +607,7 @@ function endDawn(){
  closePanel();City3.isleLanding?.();toast('Chapter 12  ·  The Sky Below')
 }
 function overlay(d){
- g.fillStyle=(['ebb','bridge','sprout','panorama','reboot','rod','skyEnd'].includes(d.type)||['fallCard','hollowCard','spireCard'].includes(d.type)&&d.page==='boss'||['fernCard','copperCard'].includes(d.type)&&d.page==='alert'||d.type==='ghostCard'||d.type==='flightCard'||['ironCard','lineWon','wheel','brassKey'].includes(d.type)||['heartCard','lilyRide','springWon','capSong','seed'].includes(d.type)||['dawnArrival','starGlide','islesCard'].includes(d.type)||d.type==='portCard'||d.type==='portHop'||['quietCard','deepArrival','timeJump','clockArrival','glassRide','resonance'].includes(d.type)||d.type==='quench'&&d.solved||['bellCard','kilnArrival','bellRide14','kilnIntro','bellWake','kilnEcho'].includes(d.type)||['originIntro','moonWay','moonBridge','threeKnocks','awakenGate','springRide'].includes(d.type)||d.type==='letterCard'&&!d.replay&&['puzzle','rest','entry'].includes(d.page)||['citadelArrival','openingFilm','dawnFilm','citadelGlide'].includes(d.type)||d.type==='starLock'&&d.solved||d.type==='knockCard'&&!d.replay&&['memory','puzzle'].includes(d.page)||d.type==='dawnCard'&&!d.replay&&!d.rival&&!['regroup','find'].includes(d.page)||d.type==='ascentGlide'||d.type==='petalCard'&&!d.replay&&!d.rival&&!['regroup','find'].includes(d.page)||d.type==='petalRide'||d.type==='riftCard'||d.type==='railRide13'||d.type==='trenchCard'||d.type==='tubeRide'||d.type==='shoalCard'||d.type==='starPath'||d.type==='runCard'||d.type==='straitCard'||d.type==='lifeRide'||d.type==='marshCard'||d.type==='marshSkiff'||d.type==='runCart'||['skyCard','rotor','horizon','glider'].includes(d.type)||['frostCard','chime','cleared','aurora','capsule'].includes(d.type))&&City3.active()?'#07152f15':d.type==='dialogue'?'#07152f5c':'#07152fa8';g.fillRect(0,0,W,H);
+ g.fillStyle=(['ebb','bridge','sprout','panorama','reboot','rod','skyEnd'].includes(d.type)||['fallCard','hollowCard','spireCard'].includes(d.type)&&d.page==='boss'||['fernCard','copperCard'].includes(d.type)&&d.page==='alert'||d.type==='ghostCard'||d.type==='flightCard'||['ironCard','lineWon','wheel','brassKey'].includes(d.type)||['heartCard','lilyRide','springWon','capSong','seed'].includes(d.type)||['dawnArrival','starGlide','islesCard'].includes(d.type)||d.type==='portCard'||d.type==='portHop'||['quietCard','deepArrival','timeJump','clockArrival','glassRide','resonance'].includes(d.type)||d.type==='quench'&&d.solved||['bellCard','kilnArrival','bellRide14','kilnIntro','bellWake','kilnEcho'].includes(d.type)||['originIntro','moonWay','moonBridge','threeKnocks','awakenGate','springRide'].includes(d.type)||d.type==='letterCard'&&!d.replay&&['puzzle','rest','entry'].includes(d.page)||['citadelArrival','openingFilm','dawnFilm','citadelGlide'].includes(d.type)||d.type==='starLock'&&d.solved||d.type==='knockCard'&&!d.replay&&['memory','puzzle'].includes(d.page)||d.type==='dawnCard'&&!d.replay&&!d.rival&&!['regroup','find'].includes(d.page)||d.type==='ascentGlide'||d.type==='petalCard'&&!d.replay&&!d.rival&&!['regroup','find'].includes(d.page)||d.type==='petalRide'||d.type==='riftCard'||d.type==='railRide13'||d.type==='trenchCard'||d.type==='tubeRide'||d.type==='shoalCard'||d.type==='starPath'||d.type==='runCard'||d.type==='straitCard'||d.type==='lifeRide'||d.type==='marshCard'||d.type==='marshSkiff'||d.type==='runCart'||['skyCard','rotor','horizon','glider'].includes(d.type)||['frostCard','chime','cleared','aurora','capsule'].includes(d.type))&&City3.active()?'#07152f15':d.type==='dialogue'?'#07152f0a':'#07152fa8';g.fillRect(0,0,W,H);
  buttons=[];
  switch(d.type){
   case 'brineFind':case 'brineTune':brine.panel(d);break;
@@ -750,7 +754,11 @@ function overlay(d){
 
 // The animated rival arena owns its own canvas and controls during these fights.
 function inRivalBattle(){return modal?.type==='roadBattle'||modal?.type==='trainingBattle'}
+function cinematic(){return !!window.Cinema7?.active||modal?.type==='guardianRush'}
 function draw(){
+ if(modal?.type!=='dialogue')window.Cinema7?.endTalk();
+ if(modal||chartHost.paused||cinematic()||!City3.active())window.FieldCues?.hide();
+ if(cinematic()){fieldUI.hide();return}
  if(modal||chartHost.paused||!City3.active())fieldUI.hide();
  if(W&&H)g.clearRect(0,0,W,H);
  // Dialogue and menu actions may park this frame during the same input event.
@@ -789,7 +797,7 @@ function draw(){
  if(modal?.type==='pass'){passScreen(modal);return}
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
- drawWorld();
+ if(modal?.type!=='dialogue'||!window.Cinema7||!City3.active())drawWorld();
  if(modal?.type==='brineFilm')return brine.film(modal);
  if(modal?.type==='tideClear')return tidal.clearScene(modal);
  if(modal?.type==='spireClear')return spire.clearScene(modal);
@@ -808,7 +816,7 @@ function draw(){
 function frame(ms){
  const elapsed=lastTime?ms-lastTime:16;
  let dt=Math.min(elapsed,56);lastTime=ms;now=ms;
- if(!document.hidden&&!chartHost.paused&&!inRivalBattle()&&modal?.type!=='fieldMenu'&&modal?.type!=='harbour'){
+ if(!document.hidden&&!chartHost.paused&&!cinematic()&&!inRivalBattle()&&modal?.type!=='fieldMenu'&&modal?.type!=='harbour'){
   if(modal?.type==='battle')battleTick(modal);
   if(modal?.type==='flightCard'&&modal.page==='board')cloudwalk.tick(modal);
   if(modal?.type==='scan'&&modal.started!==null&&now-modal.started>(reduced?180:850))settleScan(modal.index);
@@ -867,14 +875,15 @@ function frame(ms){
    else{
     let timeLeft=Math.min(elapsed,284);
     for(let k=0;k<4&&timeLeft>0&&!modal&&(step||route.length||arrive);k++){
-     const part=step?Math.min(timeLeft,142*(1-step.f)+.0001):0;
+     const part=step?Math.min(timeLeft,(window.FieldCues?.sprint?92:142)*(1-step.f)+.0001):0;
      moveFrame(part);timeLeft-=part;
      if(!step||!shoreEdges[shoreKey()]&&!inFinale()&&!inOrigin()&&!inKiln()&&(!onRoad()||![12,13,14].includes(progress.roads.active)))break
     }
    }
   }else moveFrame(dt);
-  draw()
+  window.FieldCues?.tick();draw()
  }
+ window.Sfx7?.tick();
  const delay=City3.trenchFrameDelay?.();
  if(delay)setTimeout(()=>requestAnimationFrame(frame),delay);
  else requestAnimationFrame(frame)
@@ -887,7 +896,7 @@ function padTo(a,b){
  const {x,y}=padInfo(),dx=a-x,dy=b-y;
  padDir=Math.hypot(dx,dy)<9?'':Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down';
 }
-function clickAt(x,y,id){if(!modal&&City3.active())return City3.click(x,y,id);
+function clickAt(x,y,id){if(chartHost.paused||cinematic())return;if(!modal&&City3.active())return City3.click(x,y,id);
  if(holding!==null||modal?.type==='harbour')return;
  if(!modal){
   const p=padInfo(),a=actionInfo();
@@ -902,7 +911,7 @@ function clickAt(x,y,id){if(!modal&&City3.active())return City3.click(x,y,id);
  selectAt(x,y)
 }
 screenEl.addEventListener('pointerdown',e=>{
- if(inRivalBattle()||modal?.type==='harbour')return;
+ if(chartHost.paused||cinematic()||inRivalBattle()||modal?.type==='harbour')return;
  e.preventDefault();screenEl.focus({preventScroll:true});
  if(e.button!==0)return;
  try{screenEl.setPointerCapture(e.pointerId)}catch{}
@@ -923,7 +932,7 @@ screenEl.addEventListener('pointermove',e=>{
 for(let name of ['pointerup','pointercancel','lostpointercapture'])screenEl.addEventListener(name,e=>{City3.up(e);finishAtlasDrag(e);endGlideTouch(e);if(holding===e.pointerId){holding=null;padDir=''}});
 screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
-function keyHandle(e){if(City3.key(e))return;
+function keyHandle(e){if(chartHost.paused||cinematic())return;if(City3.key(e))return;
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
  if(modal?.type==='harbour'||modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
  if(modal?.type==='moonFilm'){if(['Enter','Escape',' '].includes(e.key))moonScenes.finish(modal);return}
@@ -1087,7 +1096,7 @@ function keyHandle(e){if(City3.key(e))return;
  if(dir){
   if(!pressed.includes(dir))pressed.push(dir);
   clearRoute();if(!step)moveFrame(1)
- }else if(k==='q'){const q=objective();City3.questCamera?.(q);go(q.target)}
+ }else if(k==='q'&&!e.repeat){if(City3.active())City3.followObjective();else go(objective().target)}
  else if(['e','enter',' '].includes(k)){useAction();draw()}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&modal?.type==='glider'&&modal.stage==='flying')pauseRun()});

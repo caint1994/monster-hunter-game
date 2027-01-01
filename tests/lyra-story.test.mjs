@@ -9,10 +9,10 @@ const source=name=>readFileSync(new URL('../chart/'+name,import.meta.url),'utf8'
 function edition(world3D){
  const paths=[];
  const chartHost={beta:false,world3D,battle(){},practice(){},read(){return null},write(){},details:()=>({starterClaimed:false})};
- const screen={getContext:()=>({})};
+ const screen={getContext:()=>({}),addEventListener(){},setAttribute(){},classList:{toggle(){}}};
  const sandbox=vm.createContext({
   window:{frameElement:{scanbornChart:chartHost},addEventListener(){},removeEventListener(){}},
-  document:{getElementById:()=>screen,createElement:()=>screen,head:{append(o){if(o.src)paths.push(o.src.split('?')[0])}}},
+  document:{addEventListener(){},getElementById:()=>screen,createElement:()=>screen,head:{append(o){if(o.src)paths.push(o.src.split('?')[0])}}},
   matchMedia:()=>({matches:true}),performance:{now:()=>0},draw(){},
   Image:class{},cafeCast:[],City3:{active:()=>world3D}
  });

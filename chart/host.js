@@ -22,7 +22,7 @@ if(!chartHost){
   // 3D uses the live battle and save bridge. Load the renderer before the
   // region scripts, and keep the existing module order in both views.
   const world3D=chartHost.world3D===true&&!chartBeta;
-  const build='20270101-lyra1';
+  const build='20270101-story8';
   const variants=new Set([
     'genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier',
     'steps','cut-land','cut','fern-land','fernway','copper-land','copper',
@@ -39,7 +39,7 @@ if(!chartHost){
     const style=document.createElement('link');
     style.rel='stylesheet';style.href='3d/world-3d.css?v='+build;
     style.onerror=fail;document.head.append(style);
-    for(const name of ["three.js", "world-3d-coast.js", "world-3d-highlands.js", "world-3d-marsh.js", "world-3d-isles.js", "world-3d.js"]){
+    for(const name of ["three.js", "world-3d-coast.js", "world-3d-highlands.js", "world-3d-marsh.js", "world-3d-isles.js", "guidance.js", "encounter-director.js", "entrance-player.js", "world-3d.js", "field-motion.js", "field-cues.js", "cinema.js", "field-audio.js", "guardian-rush.js"]){
       const tag=document.createElement('script');
       tag.async=false;
       tag.src='3d/'+name+'?v='+build;

@@ -1105,6 +1105,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // One effects-only output; the music player uses a separate AudioContext.
   // Native creature and signature effects use this same mixer instead of bypassing it.
   if(globalThis.window)window.ScanbornSound={
+    unlock:unlockAudio,
     context:()=>soundEnabled?audioContext:null,
     output:context=>soundEnabled&&context===audioContext?soundMaster:null,
     status:()=>({enabled:soundEnabled,volume:soundVolume})
@@ -8153,7 +8154,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           return true;
         },
-        battle(id,finished,preview,roadWins){return startStoryBattle(id,finished,preview,roadWins);},
+        rollTraining:base=>rollStoryTraining(base),
+        battle(id,finished,preview,roadWins,draw){return startStoryBattle(id,finished,preview,roadWins,draw);},
+        rushBattle(id,finished){return startStoryBattle(id,finished,true,null,null,true);},
         party:(action,input)=>storyParty(action,input),
         plan:(id,roadWins)=>storyOpponentPlan(id,roadWins),
         // Read the saved look, including legacy profiles, without sharing the profile or editor draft.
@@ -14161,6 +14164,11 @@ function renderBattleNextSteps(won){
     addAction("Return to Battle Centre",()=>window.showSection("battleSection"));
     return;
   }
+  if(battle.arenaEncounter?.rush){
+    hint.textContent="Practice only · Your squad and story are unchanged.";
+    addAction("Continue Guardian Rush",()=>lostChart.start());
+    return;
+  }
   if(battle.arenaEncounter){
     hint.textContent=won?"Return to The Lost Chart to continue.":"Return to your encounter to try again.";
     addAction(won?"Continue story":"Return to story",()=>lostChart.start());
@@ -16356,15 +16364,30 @@ function practicePartner({familyId="water",name="Tideclaw"}={}){
   return partner;
 }
 
-function startStoryBattle(id,finished,preview=false,roadWins=null){
+// Random training must show and battle the same opponent. Only the host
+// chooses the species. The 3D renderer receives its display name.
+function rollStoryTraining(plan){
+  const rare=Math.random()<plan.rareChance;
+  const name=plan.pool[rare?3:Math.floor(Math.random()*3)];
+  return {...plan,rare,level:rare?plan.rareLevel:plan.level,names:[name],
+    title:(rare?"Rare wild training · ":"Wild training · ")+name};
+}
+function startStoryBattle(id,finished,preview=false,roadWins=null,draw=null,rush=false){
   const plan=storyOpponentPlan(id,roadWins);
   if(!plan||typeof finished!=="function"||(!preview&&!collectionWritable)||onlineNativeActive||
      scannerRevealActive||scannerStarting||scannerBusy||secureWildPending()||
      pendingWildEncounter||expansion.pendingWildBarcode||
      (currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block"))return false;
-  // A fainted lead still follows the player. Only healthy members enter combat.
+  // Only healthy members enter story combat. Practice can borrow the entire party.
   let team,party;
-  if(preview){
+  if(rush){
+    // A Rush round borrows the real lineup and stats at full health. Keep
+    // the snapshot detached and never attach the writable party to the plan.
+    if(!preview||PUBLIC_BETA_CONTENT_LIMITS||!plan.boss)return false;
+    try{team=JSON.parse(JSON.stringify(storyState().team))}catch{return false}
+    if(!team.length)return false;
+    plan.rush=true;
+  }else if(preview){
     // A chapter preview can be played before First Hunt. No collection
     // member, item, XP or chapter checkpoint may be consumed or earned.
     team=[practicePartner()];
@@ -16377,10 +16400,14 @@ function startStoryBattle(id,finished,preview=false,roadWins=null){
     if(!team.length)return false;
   }
   if(plan.training){
-    plan.rare=Math.random()<plan.rareChance;
+    const chosen=draw||rollStoryTraining(plan);
+    const name=chosen.names?.[0];
+    if(chosen.id!==id||typeof chosen.rare!=="boolean"||
+       (chosen.rare?name!==plan.pool[3]:!plan.pool.slice(0,3).includes(name)))return false;
+    plan.rare=chosen.rare;
     if(plan.rare)plan.level=plan.rareLevel;
-    plan.names=[plan.pool[plan.rare?3:Math.floor(Math.random()*3)]];
-    plan.title=(plan.rare?"Rare wild training · ":"Wild training · ")+plan.names[0];
+    plan.names=[name];
+    plan.title=(plan.rare?"Rare wild training · ":"Wild training · ")+name;
   }
   return launchArenaEncounter(plan,team,finished,preview);
 }

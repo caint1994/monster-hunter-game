@@ -19,7 +19,7 @@ const checkpoints = {
   deep: quietSlot(),
   finale: vaultSlot()
 };
-function fixture(id,{size=1,preview=false,level=90}={}){
+function fixture(id,{size=1,preview=false,rush=false,level=90}={}){
   const app=world(guardianTeam(size,level),{manualBattleClock:true,betaScope:false});
   const view={state:null,plays:[],outcomes:[]};
   app.browserWindow.ScanbornTideclawGuest={
@@ -28,7 +28,7 @@ function fixture(id,{size=1,preview=false,level=90}={}){
   };
   if(!preview)app.bridge.write(checkpoints[id]);
   const before=Array.from(app.storage);
-  assert.equal(app.bridge[preview?"practice":"battle"](id,won=>view.outcomes.push(won)),true,id);
+  assert.equal(app.bridge[rush?"rush":preview?"practice":"battle"](id,won=>view.outcomes.push(won)),true,id);
   const battle=app.browserWindow.__betaScopeTest.state().currentBattle;
   return {app,view,battle,before};
 }
@@ -96,6 +96,24 @@ test("chapter previews permit the same guest actions without changing saves",()=
     assert.equal(view.state,null);
     assert.deepEqual(Array.from(app.storage),before);
     assert.deepEqual(view.outcomes,[false]);
+  }
+});
+test("Guardian Rush can call Lyra’s Tideclaw without consuming anything from the real team",()=>{
+  for(const id of Object.keys(checkpoints)){
+    const {app,view,battle,before}=fixture(id,{size:3,rush:true});
+    assert.equal(battle.arenaEncounter.rush,true);
+    assert.equal(battle.arenaEncounter.preview,true);
+    assert.equal(battle.arenaEncounter.party,undefined);
+    assert.equal(battle.squad.length,3);
+    assert.ok(view.state.choose("guard"),id);
+    advance(app);
+    assert.equal(view.state.used,true);
+    assert.equal(view.state.choose("strike"),false);
+    app.browserWindow.showSection("homeSection");
+    advance(app);
+    assert.equal(view.state,null);
+    assert.deepEqual(Array.from(app.storage),before,id);
+    assert.deepEqual(view.outcomes,[],"hold the practice result until story resumes");
   }
 });
 test("sleep skips the turn without spending the call, and stale commands cannot cross turns",()=>{

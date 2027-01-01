@@ -76,6 +76,8 @@ const fieldMenu=(()=>{
   ]];
   if(id==='battles')return ['Battles',[
     ['train','Wild battles',progress.stage<2?'Win your first battle with Riven to unlock.':'Find a local opponent for EXP.'],
+    ...(chartHost.world3D&&!chartHost.beta&&!previewMode&&window.GuardianRush&&chartHost.rush?
+      [['rush','Guardian Rush','14 guardians · Practice with a copy of your team']]:[]),
     ['arena','Arena','Standard battles, Rival Trainers and practice'],
     ['challenges','Challenges','Elemental Regions and The United Signal'],
     ['endgame','Endgame','Grand Championship and Endless Battle Tower'],
@@ -194,7 +196,8 @@ const fieldMenu=(()=>{
   }
   close();
   if(key==='close')return;
-  if(key==='follow'){const q=objective();if(globalThis.City3?.active())City3.questCamera(q);go(q.target);return}
+  if(key==='rush')return window.GuardianRush?.open();
+  if(key==='follow'){if(globalThis.City3?.active()&&City3.followObjective)return City3.followObjective();go(objective().target);return}
   if(key==='scanner')return scan();
   if(key==='companions'&&chartHost.world3D)return City3.companions();
   if(key==='seeker'&&chartHost.world3D)return City3.edit();
@@ -244,11 +247,16 @@ const fieldMenu=(()=>{
    const next=buttons[i<0?0:(i+delta+n)%n];next.focus({preventScroll:true});next.scrollIntoView?.({block:'nearest'})
   }
  }
- chartHost.onResume(()=>{
+ chartHost.onResume(reason=>{
     drawActor.refreshHero();
     globalThis.City3?.refreshLook?.();
     reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    lastTime=0;release();resumeLyraStarter();resumeArenaScene();towns.refreshAfterBattle();resize();draw();if(modal?.type!=='town'&&modal?.type!=='harbour')screenEl.focus({preventScroll:true});
+    lastTime=0;release();resumeLyraStarter();resumeArenaScene();
+    // A full-health practice team may have fainted in the story. Let the
+    // round summary open without a second, unrelated healing dialogue.
+    if(reason!=='rush')towns.refreshAfterBattle();
+    resize();draw();
+    if(modal?.type!=='town'&&modal?.type!=='harbour')screenEl.focus({preventScroll:true});
   });
  return {open,keys,active,scan}
 })();

@@ -103,7 +103,7 @@ const towns=(()=>{
  let squad=null,leader=null;
  function refresh(){
   squad=chartHost.party?.()||null;
-  leader=squad?.roster.find(m=>m.code===squad.order[0]);
+  leader=memberList().find(m=>m.hp>0);
   globalThis.GenPartners?.refresh?.(squad?.roster)
  }
  refresh();
@@ -482,8 +482,13 @@ const towns=(()=>{
   const right=node('div',null,'stats',row);
   node('strong',(m.radiant===true?'Radiant ':'')+m.name+'  ·  Lv '+m.level,'',right);
   meter(m.hp,m.max,right);
-  node('small',(index===0?'Lead   ·   ':'')+(m.hp?m.hp+' / '+m.max+' HP':'Fainted'),'',right);
+  node('small',(m===leader?'Lead   ·   ':'')+(m.hp?m.hp+' / '+m.max+' HP':'Fainted'),'',right);
   return row
+ }
+ function healTeam(){
+  const saved=chartHost.party('centre');
+  if(saved)window.FieldCues?.respond('heal');
+  return saved
  }
  function clinic(msg=''){
   refresh();
@@ -492,7 +497,7 @@ const towns=(()=>{
   for(const [j,m] of memberList().entries())member(m,j,body);
   if(!memberList().length)node('p','Choose a team after meeting Dr. Lyra.','note',body);
   else if(memberList().some(m=>m.hp<m.max))action('Heal my team',()=>{
-   const saved=chartHost.party('centre');
+   const saved=healTeam();
    clinic(saved?'Your team is back at full health.':'Could not save treatment. Check Save & Recovery.')
   },'primary',body);
   else if(!msg)node('p','Everyone is at full health.','note',body);
@@ -515,7 +520,7 @@ const towns=(()=>{
    if(previewMode||!root.open||!body.isConnected||mp!==progress.origin.mail||postKits(mp)<1)return;
    refresh();
    if(!memberList().some(m=>m.hp<m.max))return team('Team at full health. Your kit is safe.');
-   if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
+   if(!healTeam())return team('Could not heal. Your kit is safe.');
    mp.used++;remember(true);team('Team restored with a post kit.')
   },'primary',body);
 
@@ -524,7 +529,7 @@ const towns=(()=>{
    if(previewMode||!root.open||!body.isConnected||sk!==lodgeState()||lodgeKits(sk)<1)return;
    refresh();
    if(!memberList().some(m=>m.hp<m.max))return team('Team at full health. Your kit is safe.');
-   if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
+   if(!healTeam())return team('Could not heal. Your kit is safe.');
    sk.used++;remember(true);team('Team restored with a Skylark kit.')
   },'primary',body);
 
@@ -533,7 +538,7 @@ const towns=(()=>{
    if(previewMode||!root.open||!body.isConnected||lp!==lampState()||lampKits(lp)<1)return;
    refresh();
    if(!memberList().some(m=>m.hp<m.max))return team('Team at full health. Your kit is safe.');
-   if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
+   if(!healTeam())return team('Could not heal. Your kit is safe.');
    lp.used++;remember(true);team('Team restored with a lantern kit.')
   },'primary',body);
 
@@ -542,7 +547,7 @@ const towns=(()=>{
    if(previewMode||!root.open||!body.isConnected||cp!==cafeState()||cafeKits(cp)<1)return;
    refresh();
    if(!memberList().some(m=>m.hp<m.max))return team('Team at full health. Your kit is safe.');
-   if(!chartHost.party('centre'))return team('Could not heal. Your kit is safe.');
+   if(!healTeam())return team('Could not heal. Your kit is safe.');
    cp.used++;remember(true);team('Team restored with a café kit.')
   },'primary',body);
 
@@ -708,7 +713,7 @@ const towns=(()=>{
    node('p','“The cold takes it out of you up here. I can get the whole team back on their feet.”','',b);
    if(memberList().some(m=>m.hp<m.max))action('Heal my team  ·  Free',()=>{
     if(!live(b)||!at(where))return;
-    const ok=chartHost.party('centre');refresh();clinic(ok?'Everyone is back at full health.':'Could not save treatment. Try again.')
+    const ok=healTeam();refresh();clinic(ok?'Everyone is back at full health.':'Could not save treatment. Try again.')
    },'primary',b);
    else node('p','Your team is at full health.','note',b);
    action('Fia’s job  ·  '+status('cable'),()=>job(jobs[1]),'',b);back(b);return
@@ -757,7 +762,7 @@ const towns=(()=>{
    else node('p',p.done?'“The bell carried all the way to the pier this morning. Someone rang back.”':p.won?'“For the first time in years I can hear the gulls over the chains.”':p.echoes===4?'“One echo left. Find the Broken Chain and listen for the fourth knock.”':p.echoes<4?'“Two echoes left across the bridge. Listen by the Tide Lens, then find the Broken Chain.”':'“Listen for three knocks. Guard on the fourth. That’s when the chain pulls tight.”','',b);
    if(memberList().some(m=>m.hp<m.max))action('Heal my team  ·  Free',()=>{
     if(!active(b)||!here())return;
-    const ok=chartHost.party('centre');refresh();
+    const ok=healTeam();refresh();
     if(ok)chartHost.coveSound?.('glass');
     lastLight('desk',ok?'Your team is back at full health.':'Could not save treatment. Please try again.')
    },'primary',b);
@@ -837,7 +842,7 @@ const towns=(()=>{
    node('p','“It’s a long way back to the landings. Sit down for a moment. I can help everyone, even those who fainted.”','',b);
    if(memberList().some(m=>m.hp<m.max))action('Heal my team  ·  Free',()=>{
     if(!active(b)||!at(postCrew[0]))return;
-    const ok=chartHost.party('centre');refresh();
+    const ok=healTeam();refresh();
     if(ok)chartHost.coveSound?.('glass');
     const a=panel('Medic Eda','Moonbridge Post');
     node('p',ok?'Your team is back at full health.':'Could not save treatment. Please try again.','',a);
@@ -941,7 +946,7 @@ const towns=(()=>{
    node('p','“Come in from the heat. I can treat your whole team, even the ones who fainted.”','',b);
    if(memberList().some(m=>m.hp<m.max))action('Heal my team  ·  Free',()=>{
     if(!active(b)||!at(where))return;
-    const ok=chartHost.party('centre');refresh();clinic(ok?'Everyone is back at full health.':'Could not save treatment. Try again.')
+    const ok=healTeam();refresh();clinic(ok?'Everyone is back at full health.':'Could not save treatment. Try again.')
    },'primary',b);
    else node('p','Your team is at full health.','note',b);
    action('Uma’s request  ·  '+status('light'),()=>job(jobs[1]),'',b);back(b);return
@@ -1052,7 +1057,7 @@ const towns=(()=>{
    node('p','“Rest here a moment. I can bring your whole team back to full health, even the ones who fainted.”','',body);
    if(memberList().some(m=>m.hp<m.max))action('Heal my team  ·  Free',()=>{
     if(!active(body)||!at('cafeMedic'))return;
-    const saved=chartHost.party('centre');
+    const saved=healTeam();
     clinic(saved?'Your team is back at full health.':'Could not save treatment. Check Save & Recovery.')
    },'primary',body);
    else node('strong',memberList().length?'Your team is at full health.':'Choose a team first.','',body);
@@ -1130,7 +1135,7 @@ const towns=(()=>{
  }
  function hud(){
   if(previewMode||!progress.stage||H<445||W<310)return;
-  const m=memberList()[0],x=W/2,y=H-67,w=Math.min(W-245,121);
+  const m=leader||memberList()[0],x=W/2,y=H-67,w=Math.min(W-245,121);
   if(!m||w<72)return;
   box(x-w/2,y-18,w,47,10,'#12243bf5','#95bbba',1.5);
   text('TEAM  ·  '+squad.order.length,x,y-6,11,cream,'center',800,w-12);
