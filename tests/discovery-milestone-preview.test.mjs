@@ -34,11 +34,12 @@ test("summary only reads existing achievement data",()=>{
 });
 
 test("discovery achievement grants only existing reward with special celebration",()=>{
-  const start=script.indexOf("function renderMissions("),end=script.indexOf("function renderMarketplace(",start);
+  const start=script.indexOf("function claimHomeMissions("),end=script.indexOf("function renderMarketplace(",start);
   assert.ok(start>0&&end>start);
   const body=script.slice(start,end);
   assert.match(body,/rewardCelebration\("DISCOVERY MILESTONE!", "\+"\+reward\+" Honour Coins"/);
   assert.match(body,/if\(!earnCoins\(reward\)\)/);
   assert.match(body,/if\(!saveMissions\(/);
-  assert.match(body,/if\(card\.dataset\)\{card\.dataset\.missionId=id/);
+  assert.match(body,/row\.dataset\.missionId=key/);
+  assert.match(body,/row\.dataset\.discoveryAchievement=key/);
 });

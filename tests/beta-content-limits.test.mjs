@@ -53,10 +53,27 @@ function harness(beta=true, saved={standardCleared:0,rivalCleared:0,claims:{}}, 
   function settle(mode,number){
     state.currentBattle={rivalNumber:mode==='rival'?number:0,standardNumber:mode==='standard'?number:0};
     state.won=true;
-    return run('(()=>{let message="";'+between('if(won&&currentBattle.rivalNumber)', 'let seekerEarned=null;')+'return message;})()');
+    return run('(()=>{let message="";'+between('let ladderNotice=', 'let seekerEarned=null;')+'return message;})()');
   }
   return {state,run,input,writes,encounter,settle};
 }
+test('Vanguard and Elite unlock on victory while Champion still offers the Legendary claim',()=>{
+  for(const mode of ['standard','rival']){
+    for(const number of [250,350,400]){
+      const f=harness(false,{standardCleared:number-1,rivalCleared:number-1,claims:{}});
+      const message=f.settle(mode,number);
+      if(number!==400){
+        assert.match(message,number===250?/Vanguard milestone earned automatically/:/Elite title earned automatically/);
+        assert.doesNotMatch(message,/claim/i);
+      }else{
+        assert.match(message,/Champion title unlocked/);
+        assert.match(message,mode==='rival'?/Claim two Legendary Scanborn/:/Claim one Legendary Scanborn/);
+      }
+      assert.equal(f.state.expansion[mode+'Cleared'],number);
+      assert.doesNotMatch(f.settle(mode,number),/earned automatically|Champion title unlocked/);
+    }
+  }
+});
 test('beta configuration exposes 50 per ladder and display clamps never rewrite existing progress',()=>{
   const f=harness(true,{standardCleared:200,rivalCleared:400,claims:{keep:{kind:'equipment'}}},4,[0,1,2,3]);
   const original=structuredClone(f.state.expansion);

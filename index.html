@@ -163,6 +163,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="seeker-endings.css?v=20261228-finale1">
 <link rel="stylesheet" href="scanner-encounter.css?v=20261228-scanner1">
 <link rel="stylesheet" href="field-pages.css?v=20261231-field3">
+<link rel="stylesheet" href="phase5-missions.css?v=20270101-rewards5">
+<link rel="stylesheet" href="reward-centre.css?v=20270101-rewards5">
 </head>
 <body>
   <main class="game">
@@ -252,15 +254,30 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div class="home-progress-grid">
   <details id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
     <summary id="homeRewardsHeading">🎁 Reward Centre <span id="homeRewardsSummary">View rewards</span></summary>
+    <div id="rewardTools" hidden>
+      <div role="group" aria-label="Show rewards">
+        <button type="button" id="rewardAll" aria-pressed="true">All</button>
+        <button type="button" id="rewardReady" aria-pressed="false">Ready</button>
+      </div>
+      <button type="button" id="rewardRefresh" hidden>Refresh</button>
+    </div>
     <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
+    <p id="rewardResult" role="status" hidden></p>
     <div class="home-reward-actions">
-      <div class="home-reward-row"><strong>🏆 Standard Arena</strong><span id="homeStandardRewards">Checking milestones…</span><button id="homeStandardRewardsButton" type="button">View Standard rewards</button></div>
-      <div class="home-reward-row"><strong>⚔️ Rival Trainers</strong><span id="homeRivalRewards">Checking milestones…</span><button id="homeRivalRewardsButton" type="button">View Rival rewards</button></div>
+      <div class="home-reward-row"><strong>Standard Arena</strong><span id="homeStandardRewards">Checking milestones…</span><button id="homeStandardRewardsButton" type="button">View Standard rewards</button></div>
+      <div class="home-reward-row"><strong>Rival Trainers</strong><span id="homeRivalRewards">Checking milestones…</span><button id="homeRivalRewardsButton" type="button">View Rival rewards</button></div>
       <div class="home-reward-row"><strong>Seeker rank</strong><span id="homeSeekerRewards">Rank rewards</span><button id="homeSeekerRewardsButton" type="button" onclick="showSection('profileSection')">View Seeker rewards</button></div>
-      <div class="home-reward-row"><strong>✅ Missions</strong><span id="homeDiscoveryMilestone">Discover barcodes to unlock achievements.</span><button id="homeMissionRewardsButton" type="button">View mission rewards</button></div>
+      <div class="home-reward-row"><strong>Missions</strong><span id="homeDiscoveryMilestone">Discover barcodes to unlock achievements.</span><button id="homeMissionRewardsButton" type="button">View mission rewards</button></div>
       <div class="home-reward-row"><strong>Monster quests</strong><span id="homeQuestRewards">Check your Scanborn quests</span><button id="homeQuestRewardsButton" type="button">View first quest</button><button id="homeQuestBoardButton" type="button">All quest rewards</button></div>
-      <div class="home-reward-row"><strong>🧭 Expeditions</strong><span id="homeExpeditionRewards">Check expedition progress</span><button id="homeExpeditionRewardsButton" type="button">View expedition reward</button></div>
-      <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
+      <div class="home-reward-row"><strong>Expeditions</strong><span id="homeExpeditionRewards">Check expedition progress</span><button id="homeExpeditionRewardsButton" type="button">View expedition reward</button></div>
+      <div class="home-reward-row"><strong>Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
+      <div class="home-reward-row" id="rewardStory" hidden><strong>The Lost Chart</strong><span></span><button type="button">Return to story</button></div>
+      <div class="home-reward-row" id="rewardKrakenor" hidden><strong>Krakenor · Radiant Stone</strong><span></span><button type="button">My Scanborn</button></div>
+      <div class="home-reward-row" id="rewardTokens" hidden><strong>Seeker Tokens</strong><span></span><button type="button">Earn ST</button></div>
+      <div class="home-reward-row" id="rewardShards" hidden><strong>Ascension Shards</strong><span></span><button type="button">Earn shards</button></div>
+      <div class="home-reward-row" id="rewardSocial" hidden><strong>Clubs &amp; Community Hunts</strong><span></span><button type="button">View goals</button></div>
+      <div class="home-reward-row" id="rewardEnergy" hidden><strong>Weekly scanner challenge</strong><span></span><button type="button">Check progress</button></div>
+      <div class="home-reward-row" id="rewardSignIn" hidden><strong>Account rewards</strong><span>Sign in to earn Seeker Tokens, Ascension Shards, weekly Scanner Energy and group rewards.</span><a class="home-reward-link" href="account.html">Sign in</a></div>
     </div>
   </details>
   <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
@@ -977,7 +994,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="stTabs" role="group" aria-label="Seeker Token shop">
       <button type="button" id="stShowItems" aria-controls="stItems" aria-pressed="true">Items</button>
       <button type="button" id="stShowBundles" aria-controls="stBundles" aria-pressed="false">Bundles</button>
-      <button type="button" id="stShowShards" aria-controls="stShards" aria-pressed="false">Shards</button>
+      <button type="button" id="stShowShards" aria-controls="stShards" aria-pressed="false">Shards <span id="stShardReady" hidden></span></button>
       <button type="button" id="stShowStyles" aria-controls="stStyles" aria-pressed="false">Styles</button>
       <button type="button" id="stShowEarn" aria-controls="stEarn" aria-pressed="false">Earn ST <span id="stReady" hidden></span></button>
     </div>
@@ -1644,19 +1661,20 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20270101-arena4"></script>
+<script src="chart/launcher.js?v=20270101-rewards5"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
 </script>
-<script src="radiant-stones.js?v=20261229-save1"></script>
+<script src="radiant-stones.js?v=20270101-rewards5"></script>
 <script src="ascension-session.js?v=20261229-save1"></script>
-<script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261229-roster72"></script>
+<script src="ascension.js?v=20270101-rewards5"></script>
+<script src="seeker-tokens.js?v=20270101-rewards5"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20270101-arena4"></script>
+<script src="reward-centre.js?v=20270101-rewards5"></script>
+<script src="script.js?v=20270101-rewards5"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>

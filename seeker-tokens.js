@@ -106,6 +106,7 @@
     const supplies = document.getElementById("marketSupplies");
     const dialog = el("Confirm");
     let account = null, wallet = null, draft = null, order = null;
+    let rewardListener, rewardExpiry = 0;
     let active = false, busy = false, needsReload = false, generation = 0, reviewId = 0;
     let boostEnd = 0, boostWall = 0, boostTimer;
     const boostRemaining = () => Math.min(boostEnd - performance.now(), boostWall - Date.now());
@@ -302,6 +303,10 @@
     function renderRewards() {
       const rewards = wallet?.rewards || [];
       const count = rewards.filter(ready).length;
+      const shards = (wallet?.shardRewards || []).filter(ready).length;
+      el("ShardReady").hidden = !shards;
+      el("ShardReady").textContent = String(shards);
+      el("ShowShards").setAttribute("aria-label",shards ? "Shards, " + shards + " ready to claim" : "Shards");
       el("Ready").hidden = !count;
       el("Ready").textContent = String(count);
       el("ShowEarn").setAttribute("aria-label",count ? "Earn ST, " + count + " ready to claim" : "Earn ST");
@@ -374,6 +379,7 @@
         button.setAttribute("aria-label", name + " · " + button.textContent);
       }
       for (const [button,claimable] of rewardButtons) button.disabled = unavailable || !claimable;
+      rewardListener?.();
     }
     function report(message, alert = false) {
       el("Message").textContent = message;
@@ -398,6 +404,9 @@
     }
     function display(value) {
       wallet = value;
+      // Don't offer yesterday's account goals after rollover, even across device sleep.
+      const now = Date.parse(value?.serverTime);
+      rewardExpiry = value ? Date.now() + 86400000 - now % 86400000 : 0;
       // Match battle rewards across device sleep and wall-clock changes.
       const duration = Date.parse(value?.boostUntil) - Date.parse(value?.serverTime);
       boostEnd = duration > 0 ? performance.now() + duration : 0;
@@ -559,11 +568,11 @@
       if (!el("Options").hidden) el("Options").querySelector("button,select").focus({preventScroll:true});
       dialog.scrollTop = 0;
     }
-    function submit(request) {
-      if (!showing() || locked() || dialog.open) return;
+    function submit(request, fromCentre = false) {
+      if ((!showing() && !(fromCentre && request.action === "claim")) || locked() || dialog.open) return;
       if (!window.crypto?.randomUUID) return report("A secure connection is needed. No tokens spent.", true);
       order = {...request, id:window.crypto.randomUUID()};
-      void exchange();
+      return exchange();
     }
     function receipt({action,item,amount,options}, status) {
       const message = {
@@ -617,7 +626,9 @@
         display(result);
         if (needsReload) return report(summary(),true);
         if (item === "energy" && (result.status === "spent" || result.status === "replayed")) void account.refreshEnergy();
-        report(receipt(request,result.status), !!offers[item]?.family || !["spent","equipped","claimed","replayed"].includes(result.status));
+        const message = receipt(request,result.status);
+        report(message, !!offers[item]?.family || !["spent","equipped","claimed","replayed"].includes(result.status));
+        return message;
       } catch {
         if (current === generation) {
           display(null);
@@ -660,12 +671,30 @@
     disconnect();
     return {
       connect(api) { disconnect(); account = api; void refresh(); },
+      watchRewards(listener) { rewardListener = listener; },
+      // Only the existing exchange flow may act on the original, current wallet.
+      // The centre receives no balance, order credentials or spending capability.
+      rewards() {
+        if (!account) return {status:"guest"};
+        if (order && !busy || needsReload) return {status:"retry", tab:order?.item.startsWith("shard_")?"shards":"earn"};
+        if (busy) return {status:"checking"};
+        if (locked() || Date.now() >= rewardExpiry) return {status:"unavailable"};
+        const source = wallet;
+        const goals = [...wallet.rewards, ...wallet.shardRewards].filter(ready).map(goal=>({
+          id:goal.id, title:goal.title, amount:goal.amount,
+          collect() {
+            if (source !== wallet || locked() || Date.now() >= rewardExpiry || !ready(goal)) return;
+            return submit({action:"claim",item:goal.id,version:wallet.version,amount:goal.amount},true);
+          }
+        }));
+        return {status:"ready",goals};
+      },
       disconnect,
       refresh,
       open(tab) {
         active = true;
-        selectTab(tab === "bundles" ? "Bundles" : tab === "shards" ? "Shards" : "Items");
-        showTokens(["tokens","shards","bundles"].includes(tab));
+        selectTab(tab === "earn" ? "Earn" : tab === "bundles" ? "Bundles" : tab === "shards" ? "Shards" : "Items");
+        showTokens(["tokens","shards","bundles","earn"].includes(tab));
       },
       leave() { if (active) { active = false; dismiss(); clearTimeout(boostTimer); } }
     };

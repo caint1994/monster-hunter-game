@@ -1,0 +1,38 @@
+/* Two independently claimable milestones share one scan progress bar. */
+#missionsSection [data-mission-track] {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto;
+  align-content:start;
+  min-width:0;
+}
+#missionsSection [data-mission-track] [data-mission-status] {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  border-top:1px solid #385771;
+  padding-block-start:6px;
+}
+#missionsSection [data-mission-track] [data-mission-status="ready"] p {
+  color:#a9f3ea;
+  font-weight:700;
+}
+#missionsSection [data-mission-track] [data-mission-status="ready"] button:enabled {
+  color:#f0fcff;
+  background:#176d78;
+  border-color:#74d3da;
+}
+#missionsSection [data-mission-track] small {
+  color:#bdd6e6;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+#missionsSection .missions-objective-card button {
+  min-height:44px;
+  max-width:9.5rem;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+@media (max-width:360px) {
+  #missionsSection .missions-objective-card button { max-width:118px; }
+}

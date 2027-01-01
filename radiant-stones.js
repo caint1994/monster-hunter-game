@@ -72,7 +72,7 @@
     function mount(actions,monster,canUse) {
       if (monster.radiant || monster.donated) return;
       const fold = document.createElement("details");
-      fold.className = "collection-detail-foldout";
+      fold.className = "collection-detail-foldout radiant-stone-panel";
       const heading = document.createElement("summary");
       heading.textContent = "Radiant Stones";
       const info = document.createElement("p");
@@ -163,7 +163,7 @@
         }
       });
     }
-    return {mount,checkStory:()=>checkStory(),status:()=>state};
+    return {mount,checkStory:()=>checkStory(),status:()=>state,canImport};
   }
-  window.ScanbornStones = Object.freeze({connect});
+  window.ScanbornStones = Object.freeze({connect,guestEarned:storage=>!!proof(storage)});
 })();

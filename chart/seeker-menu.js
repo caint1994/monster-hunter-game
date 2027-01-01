@@ -48,7 +48,7 @@ const fieldMenu=(()=>{
     ['log',onRoad()?'Route progress':'Chapter progress',p.area+' · '+(onRoad()?'Rivals and chart scraps':'Story milestones')],
     ['requests','Side quests',chartHost.world3D?'Local requests and rest stops':'Local requests'],
     ['missions','Missions & achievements','Track goals and milestones.'],
-    ['rewards','Reward Centre','Check rewards from your adventures.'],
+    ['rewards','Reward Centre',info.rewardSummary||'Check rewards from your adventures.'],
     ['puzzles','Puzzle replay','15 sets · 105 puzzles'],
     ['expeditions','Expeditions','Send your Scanborn on a mission.']
   ]];
@@ -107,6 +107,7 @@ const fieldMenu=(()=>{
  }
  function switchTo(id,focus){
   view=id;
+  if(id==='journal')info=chartHost.details(true)||info;
   const [title,rows]=pageData(id);
   const mainPage=id==='main',p=place();
   root.replaceChildren();
@@ -128,6 +129,10 @@ const fieldMenu=(()=>{
    if(mainPage){
     const icon=make('div',b,'tileArt');icon.innerHTML=fieldArt(key);
     make('span',b,'',label)
+    if(key==='journal'&&info.rewardSummary&&/ready|waiting|Story reward|Resume rank/.test(info.rewardSummary)){
+     b.setAttribute('aria-description',info.rewardSummary);
+     b.style.boxShadow='inset 0 0 0 2px #ffd576'
+    }
    }else{
     b.removeAttribute('aria-label');const words=make('span',b,'words');
     make('strong',words,'',label);make('span',words,'explain',note);
@@ -153,7 +158,7 @@ const fieldMenu=(()=>{
   if(!active())return;
   fieldUI.hide();
   root.hidden=false;screenEl.blur();screenEl.setAttribute('aria-hidden','true');
-  info=chartHost.details()||{};history=id==='main'?[]:[['main',id]];
+  info=chartHost.details(true)||{};history=id==='main'?[]:[['main',id]];
   switchTo(id);draw()
  }
  function close(){

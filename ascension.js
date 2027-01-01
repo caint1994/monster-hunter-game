@@ -122,7 +122,7 @@
       item.append(node("p","Level " + level + " · " + wins + " wins · " + shards + " shards"));
       list.append(item);
     });
-    body.append(list,node("p","For Legendary, finish all 30 stat upgrades, reach Inseparable bond and win the solo Legendary Trial. Mythical is reserved for the four Guardians."));
+    body.append(list,node("p","For Legendary, finish all 30 stat upgrades, reach Inseparable bond and win the solo Legendary Trial. The four Guardians and Aureign awaken separately."));
     return body;
   }
 
@@ -209,14 +209,14 @@
     function progress() {
       body.append(portrait);
       if (!step) {
-        body.append(node("h3",from === "Legendary" ? legendary(monster) : "Mythical Guardian"),
+        body.append(node("h3",from === "Legendary" ? legendary(monster) : "Mythical Scanborn"),
           node("p",from === "Legendary" ? "This Scanborn has reached the top. Ascended and natural Legendaries share the same rarity benefits." :
-            "Mythical rarity is exclusive to the four Guardians. They already hold the highest rarity."));
+            "The four Guardians and Aureign already hold the highest rarity."));
         return;
       }
       const group = node("div",null,"requirements");
       group.append(
-        task("Level",monster.level,step.level,"Earn EXP in battle or use EXP items in Training."),
+        task("Level",monster.level,step.level,"Earn EXP in battle or Training. Ascending keeps your original rarity’s EXP requirements."),
         task(trial ? "Master rank" : "Battle wins",monster.masteryWins || 0,step.wins,
           "Win battles with this Scanborn participating. Wins carry over after each upgrade."),
         task("Ascension Shards",wallet?.shards,step.shards,
