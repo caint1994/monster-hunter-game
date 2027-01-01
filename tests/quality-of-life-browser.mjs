@@ -883,7 +883,8 @@ test("experienced players can search help and reopen or dismiss the checklist wi
   await field.fill("not-a-topic");
   assert.match(await help.locator("#gameHelpStatus").textContent(),/No matching topics/);
   await help.getByRole("button",{name:"Clear",exact:true}).click();
-  assert.equal(await help.locator("details:visible").count(),7);
+  assert.equal(await help.locator("details:visible").count(),8);
+  assert.equal(await help.getByText("Eggs & Habitats",{exact:true}).isVisible(),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   await help.getByRole("button",{name:"Show my beginner checklist"}).click();
   await page.locator("#newSeekerGuide").waitFor({state:"visible"});
@@ -3630,7 +3631,9 @@ test("Phase 5E unique discovery makes both eggs ready, alerts once and preserves
   await page.evaluate(()=>window.openMonsterReserve("hatchery"));
   assert.equal(await panel.locator(".egg-entry").count(),0);
   await panel.getByText("Hatch history · 2").click();
-  assert.equal(await panel.locator(".hatch-fold:last-child .hatch-identity").count(),2);
+  const hatched=panel.locator(".hatch-fold:last-child .hatch-identity");
+  await hatched.first().waitFor({state:"visible"});
+  assert.equal(await hatched.count(),2);
   const owned=JSON.parse((await saved(page)).collection);
   assert.equal(owned.filter(m=>m.barcode==="EGG-"+code).length,1);
   assert.deepEqual(owned.filter(m=>m.barcode===id).map(m=>m.geneticTrait),["Gifted"]);

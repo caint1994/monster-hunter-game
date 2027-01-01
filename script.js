@@ -942,9 +942,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }catch{return false;}
   }
   let recoveryReady=false,localCheckpointTimer;
-  function progressChanged(key,previous,current){
+  function progressChanged(key,previous,current,trackResearch=true){
     if(previous===current||!recoveryProgressKeys.has(key))return;
-    if(recoveryReady && researchSources.has(key))queueResearchCredit();
+    if(recoveryReady && trackResearch && researchSources.has(key))queueResearchCredit();
     if(scheduleAccountSave)scheduleAccountSave(key,previous,current);
     else if(recoveryReady){
       clearTimeout(localCheckpointTimer);
@@ -974,12 +974,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   const gameStorage = !testMode ? {
     getItem: key => baseStorage.getItem(key),
-    setItem(key, value) {
+    setItem(key, value, {trackResearch=true}={}) {
       checkGuestSave(key);
       const previous = baseStorage.getItem(key);
       baseStorage.setItem(key, value);
       if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,String(value));
-      progressChanged(key, previous, String(value));
+      progressChanged(key, previous, String(value),trackResearch);
     },
     removeItem(key) {
       checkGuestSave(key);
@@ -3421,7 +3421,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Keep original appearance/cosmetic metadata for old backups and clients; never offer it as a choice.
       let nextProfile={...profile,name:value,favourite,appearance:profile.appearance||hunterAppearance(),cosmetic:profile.cosmetic||"Rookie Hunter"};
       if(avatarApi&&currentVersion)nextProfile=avatarApi.updateProfile(nextProfile,choices);
-      if(saveExpansion({...expansion,profile:nextProfile})){
+      if(saveSeekerProfile(nextProfile)){
         closeCreator();document.getElementById("hunterWelcome")?.remove();refreshSeekerIdentityCards();renderHunterProfile();
         const saved=document.getElementById("seekerProfileStatus");if(saved){saved.setAttribute("data-state","success");saved.textContent="Profile saved.";}
       }
@@ -4257,9 +4257,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     return changed;
   }
 
-  function saveExpansion(next){
+  // Editing a name, avatar or favourite must not settle unrelated milestones
+  // from an older save. Keep the same stale-save, backup and cloud hooks.
+  function saveSeekerProfile(profile){
+    return saveExpansion({...expansion,profile},{trackResearch:false});
+  }
+  function saveExpansion(next,options){
     if(!expansionWritable)return false;
-    try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
+    try{gameStorage.setItem(expansionKey,JSON.stringify(next),options);expansion=next;return true;}catch(e){console.error(e);return false;}
   }
 
   // Guardian essence uses the existing expansion claim format. Each completed
@@ -8160,7 +8165,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const profile=expansion.profile||{},api=window.ScanbornSeekerAvatar;
           if(!api?.updateProfile||(profile.avatarV4&&profile.avatarV4.version!==1))return false;
           const next=api.updateProfile({name:"Seeker",favourite:"",...profile,...(name?{name}:{}),welcomeDismissed:true},choices);
-          if(!saveExpansion({...expansion,profile:next}))return false;
+          if(!saveSeekerProfile(next))return false;
           refreshSeekerIdentityCards();
           return true;
         },
@@ -19098,7 +19103,7 @@ if(!testMode&&expansionWritable&&!expansion.profile?.name&&!expansion.profile?.w
   const title=document.createElement("h2");title.textContent=collection.length?"CUSTOMISE YOUR SEEKER":"WELCOME, SEEKER!";
   const intro=document.createElement("p");intro.textContent="Choose your name and customise your character. Your adventure awaits!";
   const create=document.createElement("button");create.textContent="CREATE YOUR SEEKER";create.onclick=()=>{window.showSection("profileSection");};
-  const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
+  const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveSeekerProfile({...expansion.profile,welcomeDismissed:true}))welcome.remove();};
   welcome.append(title,intro,create,later);home.insertBefore(welcome,document.getElementById("newSeekerGuide"));
 }
 // Recognise previously earned perks without writing when simply opening the game.
