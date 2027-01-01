@@ -834,7 +834,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-rewards5';
+    frame.src='chart/index.html?v=20270101-market5c';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

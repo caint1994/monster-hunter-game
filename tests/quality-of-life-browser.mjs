@@ -2555,22 +2555,31 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   assert.equal(await page.getByRole("button",{name:"CREATE BREEDING EGG"}).isEnabled(),true);
   await fit("breedingSection");
   await open("marketplaceSection");
-  assert.equal(await page.locator("#marketplaceList article:visible").count(),6);
-  await page.locator("#marketCategoryFilter").selectOption("training");
+  assert.equal(await page.locator("#marketplaceList article").count(),6);
+  assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
+  assert.deepEqual(await page.locator("#stSwitch button").allTextContents(),["Supplies","Training","Upgrades","Special","Cosmetics"]);
+  await page.locator("#stShowTraining").click();
   assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
   assert.equal(await page.locator("#marketplaceList article:visible button:disabled").count(),3);
   assert.match(await page.locator("#marketplaceList article:visible").first().textContent(),/20 more HC needed/);
-  await page.locator("#marketCategoryFilter").selectOption("battle");
+  await page.locator("#stShowSupplies").click();
   assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
   await fit("marketplaceSection");
-  await page.locator("#stShowTokens").click();
   assert.equal(await page.locator("#stSignIn").isVisible(),true);
   assert.equal(await page.locator("#stRefresh").isVisible(),false);
   assert.equal(await page.locator("#stBuyEnergy").isDisabled(),true);
-  assert.equal(await page.locator("#stBuyStone").isDisabled(),true);
+  for(const tab of ["Training","Upgrades","Styles","Coins","Earn","Shards","Special"]){
+    await page.locator("#stShow"+tab).click();
+    assert.equal(await page.locator("#stPanel [aria-pressed=true]:is(#stSwitch button,.st-wallet button)").count(),1);
+    assert.equal(await page.locator("#stShow"+tab).getAttribute("aria-pressed"),"true");
+    await fit("marketplaceSection");
+  }
+  assert.equal(await page.locator('[data-st-bundle="stone"]').isDisabled(),true);
+  assert.equal(await page.locator("#stBuyFeather").isDisabled(),true);
   await page.locator("#stPacks summary").click();
-  assert.equal(await page.locator("#stPacks button,#stPacks a,#stPacks form").count(),0);
-  await fit("marketplaceSection");
+  assert.equal(await page.locator("#stPacks :is(button,a,form,input,iframe),#marketplaceSection form,#marketplaceSection a[href*=checkout]").count(),0);
+  assert.doesNotMatch(await page.locator("#stPacks").textContent(),/£|GBP|token packs/i);
+  assert.match(await page.locator("#marketplaceSection").textContent(),/Real-money purchases are disabled/);
   await page.locator("#stShowSupplies").click();
   assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
   await openMenu();await menu.locator("[data-menu-destination=reserve]").click();
@@ -2873,7 +2882,7 @@ test("Item Balance Update spends HC only on confirmation and retains recycled an
   });
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor();
   await open("marketplaceSection");
-  await page.locator("#marketCategoryFilter").selectOption("training");
+  await page.locator("#stShowTraining").click();
   await page.locator('[data-offer="prism"] select').selectOption("speed");
   page.once("dialog",d=>d.dismiss());await page.locator('[data-offer="prism"] button').click();assert.equal(await coins(),1500);
   page.once("dialog",d=>d.accept());await page.locator('[data-offer="prism"] button').click();
@@ -3316,6 +3325,36 @@ test("Reward Centre uses verified wallet and energy claims, handles full energy 
     assert.deepEqual(await page.evaluate(()=>window.rewardCalls),["energy","streak","shard_daily","club","shard_community"]);
     assert.equal(await header.textContent(),"All caught up");
     assert.equal(await page.locator("#homeRewardCentre").isVisible(),true);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Market quantities, cancel, Max, reload and the HC reward route work on a small phone",async()=>{
+  const {page,context,errors}=await fixture({width:320,height:688});
+  try{
+    await page.evaluate(()=>localStorage.setItem("monsterHunterEconomy","315"));
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor();
+    await page.evaluate(()=>window.showSection("marketplaceSection"));
+    const card=page.locator('[data-offer="potion"]');
+    const state=()=>page.evaluate(()=>[+localStorage.monsterHunterEconomy,JSON.parse(localStorage.monsterInventory).potion||0]);
+    assert.ok(await card.locator(".market-quantities label").evaluateAll(list=>list.length===4&&list.every(el=>el.offsetHeight>=44)));
+    await card.locator('input[value="5"]').tap();
+    assert.match(await card.locator("button").innerText(),/5.*150 HC/);
+    page.once("dialog",d=>d.dismiss());
+    await card.locator("button").tap();
+    assert.deepEqual(await state(),[315,0]);
+    await card.locator('input[value="max"]').tap();
+    assert.match(await card.locator("button").innerText(),/10.*300 HC/);
+    page.once("dialog",d=>d.accept());
+    await card.locator("button").tap();
+    assert.deepEqual(await state(),[15,10]);
+    await page.locator("#stShowCoins").click();
+    await page.locator("#stCoinRewards").click();
+    assert.ok(await page.locator("#homeRewardCentre[open]").isVisible());
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor();
+    assert.deepEqual(await state(),[15,10]);
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });

@@ -132,6 +132,7 @@ test('beginner result exposes concrete actions only after help is earned',()=>{
 import "./phase5-release.test.mjs";
 import "./phase5-missions.test.mjs";
 import "./phase5-growth.test.mjs";
+import "./market-coins.test.mjs";
 
 function centre(){
  const context={window:{}};

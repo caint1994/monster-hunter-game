@@ -1293,6 +1293,7 @@ test("Training purchases, recycling and key exchange refuse stale requests and r
   let stale=false,busy=false,blocked="inv";
   const c=vm.createContext({
     statCrystalKeys:keys,collection:[trained],collectionWritable:true,inventoryWritable:true,economyWritable:true,expansionWritable:true,
+    missionState:{},tokenMarket:null,shopPrices:{potion:30},
     inventory,inventoryKey:"inv",testMode:false,scanProgressCurrent:()=>!stale,monsterBusy:()=>busy,
     expansion:{claims,equipped:{held:"f"}},gearNames:{fang:"Power Fang"},gearLocked:()=>false,hunterCoins:2000,
     gameStorage:{setItem(key){if(key===blocked)throw Error("simulated write failure");}},
@@ -1306,7 +1307,10 @@ test("Training purchases, recycling and key exchange refuse stale requests and r
   assert.deepEqual(Array.from(selected,r=>r[0]),["a","b","c"]);
   assert.equal(c.recycleGear([selected[0],selected[0],selected[1]]),false);
   assert.equal(c.recycleGear(selected),false);assert.equal(c.expansion.claims,claims);assert.equal(inventory.crystal,0);
-  assert.match(c.buyTrainingPrism("hp"),/refunded/);assert.equal(c.hunterCoins,2000);assert.equal(inventory.stat_hp,1);
+  assert.match(c.buyMarketStock("prism",1,"hp"),/refunded/);assert.equal(c.hunterCoins,2000);assert.equal(inventory.stat_hp,1);
+  for(const qty of [0,-1,1.5,Infinity,9999])assert.match(c.buyMarketStock("prism",qty,"hp"),/quantity/);
+  assert.match(c.buyMarketStock("prism",1,"invalid"),/valid item/);
+  assert.equal(c.hunterCoins,2000);
   blocked="collection";
   assert.match(c.spendRecalibrationChip(trained,before,draft),/refunded/);assert.equal(trained.statTraining.hp,10);assert.equal(c.hunterCoins,2000);
   blocked="";busy=true;assert.equal(c.chipPlan(trained,before,draft),null);busy=false;
@@ -1314,7 +1318,7 @@ test("Training purchases, recycling and key exchange refuse stale requests and r
     assert.equal(c.chipPlan(trained,before,{...before,...bad}),null);
   }
   stale=true;
-  assert.ok(c.buyTrainingPrism("hp"));assert.ok(c.spendRecalibrationChip(trained,before,draft));
+  assert.ok(c.buyMarketStock("prism",1,"hp"));assert.ok(c.spendRecalibrationChip(trained,before,draft));
   assert.equal(c.recycleGear(selected),false);assert.equal(c.exchangeSpareKey(1,"k2"),false);assert.equal(c.hunterCoins,2000);
   stale=false;
   assert.equal(c.spendRecalibrationChip(trained,before,draft),"");assert.ok(c.spendRecalibrationChip(trained,before,draft));

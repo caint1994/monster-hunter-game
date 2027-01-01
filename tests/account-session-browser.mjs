@@ -1582,35 +1582,45 @@ test("Seeker onboarding remains optional and the profile is available directly f
   }finally{await context.close();}
 });
 
-async function openBundles(newPage) {
+async function openBundles(newPage,entry) {
   const page=await newPage();
   await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
   await waitForAccountGame(page);
-  await page.evaluate(()=>showSection('marketplaceSection'));
-  await page.locator('#stShowTokens').click();
-  await page.locator('#stShowBundles').click();
-  await page.locator('#stBundles').waitFor();
+  await page.evaluate(tab=>showSection('marketplaceSection',tab),entry);
+  if(!entry)await page.locator('#stShowUpgrades').click();
+  await page.locator('[data-st-family="rare"]').waitFor();
+  assert.equal(await page.getAttribute('#stShowUpgrades','aria-pressed'),'true');
   return page;
+}
+
+async function reviewMarketPack(page,item) {
+  await page.locator('[data-st-size="'+item+'"]').click();
+  await page.locator('[data-st-bundle="'+item+'"]').click();
 }
 
 test("Bundles support repeat mobile exchanges, custom stats and relics, with real-money sales off",async()=>{
   const {context,newPage}=await fixtureContext({seekerTokens:true,testBalance:3500,mobile:true});
   try{
     const page=await openBundles(newPage);
-    const choose=async item=>{
-      await page.locator('[data-st-size="'+item+'"]').click();
-      await page.locator('[data-st-bundle="'+item+'"]').click();
-    };
+    const choose=item=>reviewMarketPack(page,item);
     const buy=async amount=>{
       await page.locator('#stAccept').click();
       await page.locator('#stBalance').filter({hasText:amount+' ST'}).waitFor();
       assert.equal(await page.locator('#stReload').isVisible(),false);
     };
-    assert.equal(await page.locator('[data-st-family]').count(),6);
-    assert.equal(await page.locator('[data-st-size]').count(),26);
-    assert.equal(await page.locator('#stPacks a,#stPacks button,#stPacks form').count(),0);
-    assert.match(await page.textContent('#stPacks'),/Real-money purchases are disabled/);
-    assert.ok(await page.locator('#stBundles').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const market=page.locator('#marketplaceSection');
+    assert.equal(await market.locator('[data-st-family]').count(),6);
+    const sizes=await market.locator('[data-st-size]').evaluateAll(buttons=>buttons.map(b=>b.dataset.stSize));
+    assert.equal(sizes.length,26);
+    assert.equal(new Set(sizes).size,26);
+    assert.equal(await market.locator('#stPacks :is(button, a, form, input, iframe), [data-st-pack], #stBuyStone, form, a[href*="checkout"]').count(),0);
+    assert.match(await market.locator('#stPacks').textContent(),/Real-money purchases are disabled/);
+    const copy=await market.textContent();
+    assert.match(copy,/Real-money purchases are disabled/);
+    assert.doesNotMatch(copy,/£|\bGBP\b|\btoken packs\b/i);
+    assert.equal(await market.getByRole('button',{name:/buy (seeker )?tokens|checkout|buy ST\b/i}).count(),0);
+    assert.ok(await market.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.ok(await page.locator('#stPanel').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await choose('rare3');
     assert.equal(await page.textContent('#stRemaining'),'3,500 ST → 3,475 ST');
     await page.locator('#stCancel').click();
@@ -1618,6 +1628,7 @@ test("Bundles support repeat mobile exchanges, custom stats and relics, with rea
     assert.equal((await orders()).length,0);
     await choose('rare3');await buy('3,475');
     await choose('rare3');await buy('3,450');
+    await page.click('#stShowTraining');
     await choose('stat3');
     assert.ok(await page.isDisabled('#stAccept'));
     await page.locator('#stSplit').click();
@@ -1626,9 +1637,14 @@ test("Bundles support repeat mobile exchanges, custom stats and relics, with rea
     assert.ok(await page.isDisabled('#stAccept'));
     for(const stat of ['hp','hp','speed'])await page.locator('[data-st-add="'+stat+'"]').click();
     await buy('3,400');
+    const prism=market.locator('[data-offer="prism"]');
+    assert.match(await prism.locator('option[value="hp"]').textContent(),/\(2\)/);
+    assert.match(await prism.locator('option[value="speed"]').textContent(),/\(1\)/);
     await choose('xp3000');await buy('3,375');
+    await page.click('#stShowUpgrades');
     await choose('relic20');await page.selectOption('#stElement','3');await buy('2,975');
     await choose('shard25');await buy('2,750');
+    await page.click('#stShowSpecial');
     await choose('stone3');await buy('50');
     assert.ok(await page.locator('[data-st-bundle="stone3"]').isDisabled());
     const ordersSent=await orders();
@@ -1659,14 +1675,19 @@ test("Bundles support repeat mobile exchanges, custom stats and relics, with rea
 test("Bundles recover a lost reply with the original request and one debit",async()=>{
   const {context,newPage}=await fixtureContext({seekerTokens:true,testBalance:25,loseTokenReply:true});
   try{
-    const page=await openBundles(newPage);
-    await page.locator('[data-st-size="rare3"]').click();
-    await page.locator('[data-st-bundle="rare3"]').click();
+    const page=await openBundles(newPage,'bundles');
+    await reviewMarketPack(page,'rare3');
     await page.locator('#stAccept').click();
     await page.locator('#stRetry').waitFor();
     assert.ok(await page.locator('[data-st-bundle="rare3"]').isDisabled());
+    // An unresolved inventory grant also blocks HC changes on another category.
+    await page.click('#stShowSupplies');
+    assert.ok(await page.locator('#marketSupplies').evaluate(panel=>panel.inert));
+    await page.locator('#marketplaceList article:visible button').first().evaluate(button=>button.click());
+    assert.equal((await saved(page,[prefix+'monsterHunterEconomy']))[prefix+'monsterHunterEconomy'],'73');
     await page.locator('#stRetry').click();
     await page.locator('#stMessage').filter({hasText:'Original purchase confirmed'}).waitFor();
+    assert.equal(await page.locator('#marketSupplies').evaluate(panel=>panel.inert),false);
     assert.equal(await page.textContent('#stBalance'),'0 ST');
     const requests=(await calls(page)).filter(c=>c.rpc==='scanborn_upgrade_bundle');
     assert.equal(requests.length,2);
@@ -1684,6 +1705,7 @@ for(const denied of [false,true]) test('Sovereign Feather on mobile '+(denied?'d
     await waitForAccountGame(page);
     const orders=async rpc=>(await calls(page)).filter(c=>c.rpc===rpc).map(c=>c.args);
     await page.evaluate(()=>showSection('marketplaceSection','tokens'));
+    assert.equal(await page.getAttribute('#stShowSpecial','aria-pressed'),'true');
     await page.locator('#stBalance').filter({hasText:'7,000 ST'}).waitFor();
     await page.click('#stBuyFeather');
     assert.equal(await page.textContent('#stRemaining'),'7,000 ST → 4,500 ST');
@@ -1771,18 +1793,20 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     await page.evaluate(()=>document.getElementById('homeEnergyRefresh').click());
     await page.waitForFunction(()=>document.getElementById('homeEnergyStatus').textContent.includes('8/50'));
     await page.evaluate(()=>showSection('marketplaceSection'));
-    await page.locator('#stShowTokens').click();
+    await page.locator('#stShowSpecial').click();
     await expectBalance('1,200 ST');
     const reads=(await calls(page)).filter(c=>c.rpc==='scanborn_ascension_wallet');
     assert.ok(reads.length);
     for(const read of reads)assert.deepEqual(read.args,{p_expected_user:accountId});
 
     const dialog=page.locator('#stConfirm');
-    await page.locator('#stBuyStone').click();
+    assert.equal(await page.getAttribute('[data-st-size="stone"]','aria-pressed'),'true');
+    await reviewMarketPack(page,'stone');
     await dialog.waitFor();
     await page.locator('#stCancel').click();
     await dialog.waitFor({state:'hidden'});
     await expectBalance('1,200 ST');
+    await page.click('#stShowSupplies');
     await page.locator('#stBuyEnergy').click();
     await dialog.waitFor();
     assert.equal(await page.textContent('#stAccept'),'Spend 42 ST');
@@ -1801,7 +1825,8 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     await page.locator('#stBuyEnergy').click();
     await page.locator('#stMessage').filter({hasText:'already full'}).waitFor();
     assert.equal((await spends()).length,1);
-    await page.locator('#stBuyStone').click();
+    await page.click('#stShowSpecial');
+    await reviewMarketPack(page,'stone');
     await dialog.waitFor();
     await page.evaluate(async()=>{
       const confirmButton=document.getElementById('stAccept');
@@ -1820,7 +1845,8 @@ test("Seeker Tokens can refill one missing energy with just one ST",async()=>{
     const page=await newPage();
     await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
     await waitForAccountGame(page);
-    await page.evaluate(()=>showSection('marketplaceSection','tokens'));
+    await page.evaluate(()=>showSection('marketplaceSection'));
+    assert.equal(await page.getAttribute('#stShowSupplies','aria-pressed'),'true');
     await page.locator('#stBuyEnergy').click();
     await page.locator('#stAccept').filter({hasText:'Spend 1 ST'}).click();
     await page.locator('#stBalance').filter({hasText:'0 ST'}).waitFor();
@@ -1842,7 +1868,7 @@ test("Seeker Tokens earn, boost, apply and reset each style without touching acc
     await claim.filter({hasText:'Claimed'}).waitFor();
     assert.equal(await claim.isDisabled(),true);
     assert.equal(await page.textContent('#stBalance'),'2,625 ST');
-    await page.click('#stShowItems');
+    await page.click('#stShowTraining');
     for (const [sku,label,price] of [['boost30m','30 minutes',60],['boost','1 hour',100],
                                     ['boost3h','3 hours',250],['boost24h','24 hours',500]]) {
       await page.locator('[data-st-boost="'+sku+'"]').click();
@@ -1890,9 +1916,17 @@ test("Ascension spends shop-only shards once and recovers a lost promotion reply
     await page.locator("#ascensionBalance").filter({hasText:/^0$/}).waitFor();
     assert.equal(await page.isDisabled("#ascensionReview"),true);
     await page.click("#ascensionShop");
-    await page.locator('#stShards').waitFor();
+    await page.locator('[data-st-family="shard"]').waitFor();
+    assert.equal(await page.getAttribute('#stShowUpgrades','aria-pressed'),'true');
+    assert.equal(await page.locator('[data-st-family="shard"] [data-st-size]').count(),7);
+    await page.click('#stShowShards');
+    assert.ok(await page.locator('#stShards').isVisible());
+    assert.equal(await page.locator('[data-st-family="shard"]').isVisible(),false);
+    await page.click('#stShardShop');
+    assert.ok(await page.locator('[data-st-family="shard"] [data-st-size][aria-pressed="true"]').evaluate(b=>b===document.activeElement));
+    assert.equal((await calls(page)).filter(c=>c.rpc==='scanborn_ascension_shop').length,0);
     for(const [id,amount] of [['shard10',10],['shard30',40],['shard60',100]]){
-      await page.click('[data-st-pack="'+id+'"]');
+      await reviewMarketPack(page,id);
       await page.click('#stAccept');
       await page.locator('#stShardBalance').filter({hasText:amount+' owned'}).waitFor();
     }
@@ -1919,19 +1953,19 @@ test("Seeker Tokens retry a lost stone reply with the original confirmation and 
     await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
     await waitForAccountGame(page);
     await page.evaluate(()=>showSection('marketplaceSection'));
-    await page.locator('#stShowTokens').click();
-    await page.locator('#stBuyStone').click();
+    await page.locator('#stShowSpecial').click();
+    await reviewMarketPack(page,'stone');
     assert.equal(await page.locator('#stRemaining').textContent(),'1,200 ST → 200 ST');
     await page.locator('#stAccept').click();
     await page.locator('#stRetry').waitFor();
-    assert.equal(await page.locator('#stBuyStone').isDisabled(),true);
+    assert.equal(await page.locator('[data-st-bundle="stone"]').isDisabled(),true);
     assert.equal(await page.locator('#stBuyEnergy').isDisabled(),true);
     assert.equal(await page.locator('#stBalance').textContent(),'— ST');
     await page.locator('#stRetry').click();
     await page.locator('#stMessage').filter({hasText:'Radiant Stone added'}).waitFor();
     assert.equal(await page.locator('#stBalance').textContent(),'200 ST');
     assert.equal(await page.locator('#stRetry').isVisible(),false);
-    assert.equal(await page.locator('#stBuyStone').isDisabled(),true);
+    assert.equal(await page.locator('[data-st-bundle="stone"]').isDisabled(),true);
     assert.equal(await page.locator('#stBuyEnergy').isEnabled(),true);
     const requests=(await calls(page)).filter(c=>c.rpc==='scanborn_ascension_shop');
     assert.equal(requests.length,2);

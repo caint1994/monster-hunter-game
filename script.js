@@ -346,6 +346,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               if(item.startsWith("relic")) expansion=JSON.parse(selectedStorage.getItem("monsterDiscoveryExpansion"));
               else Object.assign(inventory,JSON.parse(remote.payload.data.monsterInventory));
               if(currentSection==="inventorySection")renderInventory();
+              if(currentSection==="marketplaceSection")renderMarketplace();
             } catch {
               return {...receipt,needsReload:true};
             } finally { bundleAttempt=null; }
@@ -3817,19 +3818,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   const trainingOffers={prism:500,chip:750};
   const trainingStatNames={hp:"HP",attack:"Attack",defence:"Defence",specialAttack:"Special Attack",specialDefence:"Special Defence",speed:"Speed"};
   function trainingPurchase(cost,commit){
-    if(!economyWritable||hunterCoins<cost||(!testMode&&!scanProgressCurrent()))return "Balance or save changed. Reopen the game and try again.";
+    if(tokenMarket?.inventoryLocked?.())return "Finish the pending Seeker Token exchange in the Market before spending HC.";
+    if(missionState.seekerPendingRank)return "Resume your rank reward before spending HC.";
+    if(!Number.isSafeInteger(cost)||cost<1||!economyWritable||hunterCoins<cost||(!testMode&&!scanProgressCurrent()))return "Balance or save changed. Reopen the game and try again.";
     const before=hunterCoins;
     if(!saveCoins(before-cost))return "Unable to spend Honour Coins. Check Save & Recovery.";
     if(commit())return "";
     return saveCoins(before)?"Unable to save. Honour Coins refunded.":"Refund failed. Check Save & Recovery before continuing.";
   }
-  function buyTrainingPrism(key){
-    const id="stat_"+key;
-    if(!statCrystalKeys.includes(key)||!inventoryWritable||inventory[id]>=9999)return "Choose a crystal with space in Inventory.";
-    return trainingPurchase(trainingOffers.prism,()=>{
-      const next={...inventory,[id]:inventory[id]+1};
-      try{gameStorage.setItem(inventoryKey,JSON.stringify(next));}
-      catch{return false;}
+  function buyMarketStock(offer,amount,stat){
+    const prism=offer==="prism";
+    if(prism?!statCrystalKeys.includes(stat):!Object.hasOwn(shopPrices,offer))return "Choose a valid item.";
+    const id=prism?"stat_"+stat:offer;
+    const price=prism?trainingOffers.prism:shopPrices[offer];
+    const have=inventory[id];
+    if(!inventoryWritable||!Number.isSafeInteger(amount)||amount<1||
+       !Number.isSafeInteger(have)||have<0||have+amount>9999)return "Check the quantity and available Inventory space.";
+    return trainingPurchase(price*amount,()=>{
+      const next={...inventory,[id]:have+amount};
+      try{gameStorage.setItem(inventoryKey,JSON.stringify(next));}catch{return false;}
       inventory[id]=next[id];return true;
     });
   }
@@ -3903,7 +3910,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         status.textContent=available?available+" points left to assign":removed?removed+" of 5 points moved · 30/30 total":"Choose a stat to reduce.";
         if(hunterCoins<trainingOffers.chip)status.textContent+=" · "+(trainingOffers.chip-hunterCoins)+" more HC needed";
-        accept.disabled=!economyWritable||!collectionWritable||hunterCoins<trainingOffers.chip||!chipPlan(monster,original,draft);
+        accept.disabled=!!missionState.seekerPendingRank||!economyWritable||!collectionWritable||hunterCoins<trainingOffers.chip||!chipPlan(monster,original,draft);
       }
       for(const key of statCrystalKeys){
         const row=document.createElement("div"),info=document.createElement("span");
@@ -3930,6 +3937,70 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
     dialog.showModal();
   }
+  // Supplies and Prisms use the same quantity, inventory limit and refund path.
+  // Max is a quoted quantity, never permission to spend a different balance.
+  let lastMarketPurchase;
+  function marketStockControls(card,offer,price,stat=null){
+    const owned=document.createElement("span"),picker=document.createElement("div");
+    const buy=document.createElement("button"),note=document.createElement("small");
+    owned.className="market-owned";
+    picker.className="market-quantities";
+    picker.setAttribute("role","radiogroup");
+    picker.setAttribute("aria-label",(stat?"Training Prism":itemCatalog[offer].name)+" quantity");
+    buy.type="button";
+    note.className="market-requirement";
+    note.setAttribute("aria-live","polite");
+    const choices=[1,5,10,"max"].map(size=>{
+      const label=document.createElement("label"),input=document.createElement("input"),text=document.createElement("span");
+      input.type="radio";
+      input.name="marketQuantity-"+offer;
+      input.value=String(size);
+      input.checked=size===1;
+      input.onchange=()=>{if(input.checked){selection=size;refresh();}};
+      text.textContent=size==="max"?"Max":String(size);
+      label.append(input,text);
+      picker.append(label);
+      return input;
+    });
+    let selection=1,quote;
+    const stockId=()=>!stat?offer:statCrystalKeys.includes(stat.value)?"stat_"+stat.value:null;
+    function refresh(){
+      const id=stockId(),have=inventory[id],space=9999-have;
+      const limit=Math.min(space,Math.floor(hunterCoins/price));
+      const locked=!id||!inventoryWritable||!economyWritable||!Number.isSafeInteger(have)||!!missionState.seekerPendingRank;
+      for(const input of choices)input.disabled=locked||space<1||(input.value==="max"&&limit<1);
+      if(selection==="max"&&choices.at(-1).disabled){selection=1;choices[0].checked=true;}
+      const amount=selection==="max"?limit:selection,cost=amount*price;
+      const reason=missionState.seekerPendingRank?"Resume your rank reward before spending HC":
+        locked?"Storage unavailable":space<1?"Inventory full":amount>space?"Room for "+space+" more":
+        cost>hunterCoins?(cost-hunterCoins)+" more HC needed":"";
+      owned.textContent="Owned: "+(have??"—")+" · "+price+" HC each";
+      buy.textContent=(stat?"Buy crystal":"BUY")+(amount===1?"":" × "+amount)+" • "+cost+" HC";
+      buy.disabled=!!reason;
+      note.textContent=reason||(hunterCoins-cost)+" HC left after purchase";
+      quote={id,have,amount,cost,balance:hunterCoins};
+    }
+    if(stat)stat.onchange=refresh;
+    buy.onclick=event=>{
+      if(buy.disabled||currentSection!=="marketplaceSection"||card.hidden||!buy.isConnected||card.closest?.("[hidden]"))return;
+      const {id,have,amount,cost,balance}=quote;
+      // A second tap can land on the fresh card rendered by the first one.
+      if(lastMarketPurchase?.id===id&&event?.timeStamp<lastMarketPurchase.time+350)return;
+      const name=itemCatalog[id].name;
+      buy.disabled=true;
+      if((stat||amount>1)&&!confirm("Buy "+amount+" × "+name+" for "+cost+" HC? You’ll have "+(balance-cost)+" HC left."+(stat?" Use crystals in the Training Centre.":""))){
+        refresh();return;
+      }
+      if(id!==stockId()||balance!==hunterCoins||have!==inventory[id]||!inventoryWritable||!Number.isSafeInteger(amount)||amount<1||have+amount>9999){
+        renderMarketplace("Your selection or balance changed. Check the total and try again.");return;
+      }
+      const error=buyMarketStock(offer,amount,stat?.value);
+      if(!error&&event)lastMarketPurchase={id,time:event.timeStamp};
+      renderMarketplace(error||amount+" × "+name+" added to Inventory · "+cost+" HC spent.");
+    };
+    refresh();
+    card.append(owned,picker,buy,note);
+  }
   function addTrainingOffers(root,cards){
     for(const [id,cost] of Object.entries(trainingOffers)){
       const prism=id==="prism",card=document.createElement("article");
@@ -3937,10 +4008,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const title=document.createElement("strong"),description=document.createElement("p");
       title.textContent=prism?"💠 TRAINING PRISM":"🎛️ RECALIBRATION CHIP";
       description.textContent=prism?"Choose a crystal for +1% in the Training Centre. Normal training limits apply.":"Move up to five points on a fully trained Scanborn. Preview the result before paying.";
-      const buy=document.createElement("button"),note=document.createElement("small");
-      note.className="market-requirement";card.append(title,description);
-      const select=document.createElement("select");
+      card.append(title,description);
       if(prism){
+        const select=document.createElement("select");
         select.setAttribute("aria-label","Choose a stat crystal");
         for(const key of statCrystalKeys){
           const option=document.createElement("option"),item="stat_"+key;
@@ -3949,24 +4019,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         select.value=statCrystalKeys.find(key=>inventory["stat_"+key]<9999)||"hp";
         card.append(select);
-      }
-      buy.textContent=(prism?"Buy crystal":"Preview changes")+" · "+cost+" HC";
-      function refresh(){
-        const reason=!economyWritable||!(prism?inventoryWritable:collectionWritable)?"Storage unavailable":
-          prism&&inventory["stat_"+select.value]>=9999?"Crystal stack full":
-          !prism&&!collection.some(chipEligible)?"Requires an available Scanborn with 30/30 training":
+        marketStockControls(card,id,cost,select);
+      }else{
+        const buy=document.createElement("button"),note=document.createElement("small");
+        buy.type="button";buy.textContent="Preview changes · "+cost+" HC";
+        const reason=missionState.seekerPendingRank?"Resume your rank reward before spending HC":
+          !economyWritable||!collectionWritable?"Storage unavailable":
+          !collection.some(chipEligible)?"Requires an available Scanborn with 30/30 training":
           hunterCoins<cost?(cost-hunterCoins)+" more HC needed":"";
-        buy.disabled=!!reason;note.textContent=reason||(prism?"Goes to Inventory":"Applied on confirmation");
+        buy.disabled=!!reason;
+        note.className="market-requirement";note.textContent=reason||"Applied on confirmation";
+        buy.onclick=()=>{if(!buy.disabled)openChipPreview();};
+        card.append(buy,note);
       }
-      select.onchange=refresh;refresh();
-      buy.onclick=()=>{
-        if(buy.disabled)return;
-        if(!prism){openChipPreview();return;}
-        const key=select.value,name=itemCatalog["stat_"+key].name;
-        if(!confirm("Exchange "+cost+" HC for one "+name+"? Use it in the Training Centre."))return;
-        buy.disabled=true;renderMarketplace(buyTrainingPrism(key)||name+" added to Inventory.");
-      };
-      card.append(buy,note);root.append(card);cards.push({card,category:"training"});
+      root.append(card);cards.push({card,category:"training"});
     }
   }
   function renderMarketplace(message = "") {
@@ -3974,13 +4040,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const root = document.getElementById("marketplaceList");
     if (!root) return;
     root.replaceChildren();
-    document.getElementById("marketplaceStatus").textContent = message || (!economyWritable || !inventoryWritable ? "Storage unavailable. Purchases disabled." : "Spend earned Honour Coins on supplies.");
-    const filter=document.getElementById("marketCategoryFilter"),count=document.getElementById("marketCategoryCount");
+    document.getElementById("marketplaceStatus").textContent = message || (!economyWritable || !inventoryWritable ? "Storage unavailable. Purchases disabled." : "");
+    const filter=document.getElementById("marketSupplies");
     const marketCards=[];
     Object.entries(shopPrices).forEach(([id, price]) => {
       const item = itemCatalog[id];
       const card = document.createElement("article");
       card.className = "inventory-card";
+      card.dataset.offer=id;
       const title = document.createElement("strong");
       title.textContent = item.emoji + " " + (id==="training"?"TRAINING ESSENCE":item.name);
       const desc = document.createElement("p");
@@ -3999,33 +4066,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         desc.textContent=recipients.length?"XP per Essence with current bonuses":"60 base XP. Research and Gifted each add 5 XP before equipment bonuses.";
         if(recipients.length)desc.append(preview);
       }
-      const owned=document.createElement("span");owned.className="market-owned";owned.textContent="Owned: "+inventory[id];
-      const buy = document.createElement("button");
-      buy.textContent = "BUY • " + price + " HC";
-      buy.disabled = !economyWritable || !inventoryWritable || hunterCoins < price || inventory[id] >= 9999;
-      buy.addEventListener("click", () => {
-        if (!economyWritable || !inventoryWritable || hunterCoins < price || inventory[id] >= 9999) return;
-        const before = hunterCoins;
-        if (!saveCoins(before - price)) { renderMarketplace("Purchase failed: balance unavailable."); return; }
-        try {
-          gameStorage.setItem(inventoryKey, JSON.stringify({...inventory, [id]: inventory[id] + 1}));
-          inventory[id]++;
-          renderMarketplace(item.name + " purchased!");
-        } catch (error) {
-          const refunded = saveCoins(before);
-          renderMarketplace(refunded ? "Purchase failed. Coins refunded." : "Purchase failed and refund could not be saved.");
-        }
-      });
-      const reason=document.createElement("small");reason.className="market-requirement";
-      reason.textContent=!economyWritable||!inventoryWritable?"Storage unavailable":inventory[id]>=9999?"Inventory full":hunterCoins<price?(price-hunterCoins)+" more HC needed":"Available";
-      card.append(title,desc,owned,buy,reason);
+      card.append(title,desc);
+      marketStockControls(card,id,price);
       root.appendChild(card);marketCards.push({card,category:item.battle?"battle":"training"});
     });
     addTrainingOffers(root,marketCards);
     function filterMarket(){
-      const category=filter?.value||"all";let shown=0;
-      for(const entry of marketCards){entry.card.hidden=category!=="all"&&category!==entry.category;if(!entry.card.hidden)shown++;}
-      if(count)count.textContent=shown+" of "+marketCards.length+" supplies shown";
+      const category=filter?.dataset?.category||"all";
+      for(const entry of marketCards)entry.card.hidden=category!=="all"&&category!==entry.category;
     }
     if(filter)filter.onchange=filterMarket;filterMarket();
   }
@@ -6740,7 +6788,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const options={
       training:Object.values(trainingAllocation(monster)).reduce((sum,n)=>sum+n,0),
       bond:bondRank(monster),canUse,art:()=>createArtwork(monster,true),
-      shop:()=>window.showSection("marketplaceSection","shards"),
+      shop:()=>window.showSection("marketplaceSection","upgrades"),
       signIn:()=>location.assign(accountPage())
     };
     if (!session) return options;

@@ -71,8 +71,7 @@ const fieldMenu=(()=>{
    ['area','Local map',p.area+' · Places and people'],
    ['atlas','World map','All 16 chapters and 15 routes'],
    ['town','Town directory','Find healing, shops and requests.'],
-   ['market','Market','Restock supplies and check prices.'],
-   ['tokens','Seeker Tokens','Check your balance and visit the token shop.'],
+   ['market','Market','Shop for supplies and upgrades with Honour Coins (HC) or Seeker Tokens (ST).'],
    ['lab','Genesis Lab','Research and technology'],
    ['mythicals','Mythical Awakening','Check the items needed to awaken Mythical Scanborn.'],
    ['follow','Follow quest',q.title]
@@ -88,7 +87,6 @@ const fieldMenu=(()=>{
     ...(chartHost.world3D?[['seeker','Customise Seeker','Name, hair, outfit and accessories']]:[]),
     ['profile','Seeker profile','Rank, badges and milestones'],
     ...(chartHost.switchView&&!chartHost.beta?[['worldView',chartHost.world3D?'Classic 2D':'Play in 3D','Switch views and keep this checkpoint.']]:[]),
-    ['tokens','Seeker Tokens','Check your balance and visit the token shop.'],
     ['options','Game settings','Audio, accessibility, save and recovery'],
     ['help','Help','Scanning, collecting and battle guides'],
     ['more','Community and account','Discord, account links and support']

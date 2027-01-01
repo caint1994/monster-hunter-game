@@ -305,8 +305,8 @@ const towns=(()=>{
  const deskLabels={
   lab:'Research projects',mythicals:'Mythical essence',dex:'BornDex',healing:'Heal my team',
   training:'Training Centre',battles:'Arena',challenges:'Challenges',endgame:'Endgame',online:'Online & clubs',
-  breeding:'Breeding Centre',reserve:'Sanctuary',habitats:'Habitats',market:'Buy supplies',
-  tokens:'Seeker Token shop',outfit:'Try on outfits',seeker:'Seeker profile',rewards:'Reward Centre',
+  breeding:'Breeding Centre',reserve:'Sanctuary',habitats:'Habitats',market:'Supplies and upgrades · HC and ST',
+  outfit:'Try on outfits',seeker:'Seeker profile',rewards:'Reward Centre',
   clubs:'Seeker Clubs',hunt:'Community Hunt',expeditions:'Expeditions',missions:'Missions',
   picnic:'Travel supplies',requests:'Local requests',partner:'Walking companion',squad:'My team'
  };
@@ -314,7 +314,7 @@ const towns=(()=>{
   lab:[['Research',4,7,'lab','dex'],['Mythicals',10,7,'mythicals']],
   arena:[['Training Centre',2,7,'training'],['Stadium',12,7,'battles','challenges','endgame','online']],
   clinic:[['Breeding Centre',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
-  shop:[['Supplies',4,7,'market','tokens'],['Clothing shop',10,7,'outfit']],
+  shop:[['Market',4,7,'market'],['Clothing shop',10,7,'outfit']],
   postoffice:[['Expeditions',4,8,'expeditions'],['Club HQ',10,8,'clubs','hunt']],
   home:[['At home',4,7,'partner','squad'],['Seeker desk',10,6,'seeker','rewards']],
   cafe:[['Café counter',4,8,'picnic'],['Noticeboard',10,8,'requests','missions']],
@@ -381,9 +381,11 @@ const towns=(()=>{
   }else node('p','Pick a service or tap a counter inside a building.','note',body);
   if(atLodge()||atWick()||onBeachCafe())action('Rest stop services',directory,'primary',body);
   else{
-   const row=node('div',null,'pair',body);
+   // Genesis lists its Market counter below. Other towns use their local vendor.
+   const hasMarket=region()==='city';
+   const row=hasMarket?body:node('div',null,'pair',body);
    action('Healing Centre',()=>seek(area(),'clinic'),'primary',row);
-   action('Market',()=>seek(area(),'supplies'),'',row)
+   if(!hasMarket)action('Market',()=>seek(area(),'supplies'),'',row)
   }
   for(const {kind,name} of doors()){
    if(kind===scene||!stations[kind])continue;
