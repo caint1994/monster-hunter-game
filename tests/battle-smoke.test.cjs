@@ -1369,7 +1369,7 @@ test("shield capsule reduces the next rival hit and is consumed", async () => {
 async function useTrainingCrystal(app) {
   app.browserWindow.showSection("inventorySection");
   const crystal = app.el("inventoryList").children.find(card =>
-    card.children.some(child => child.textContent === "LEGACY TRAINING ESSENCE CRYSTAL"));
+    card.children.some(child => child.textContent === "TRAINING ESSENCE"));
   const use = crystal.children.find(child => child.textContent === "USE ON SCANBORN");
   await use.click();
   const picker = app.el("trainingTarget");
@@ -1502,6 +1502,16 @@ test("reserve persists through reload, hides monsters from squad selection and c
   assert.ok(findText(reopened.el("battleMonsterSelect"), "SELECT SCANBORN"));
 });
 
+// Release may settle earned quest coins before writing the collection. Test a
+// failure of the release itself and a retry with the successful claims intact.
+function blockReleaseWrite(app){
+  const save=app.localStorage.setItem;
+  app.localStorage.setItem=function(key,value){
+    if(key==="monsterCollection")throw Error("Collection storage unavailable");
+    return save.call(this,key,value);
+  };
+  return ()=>{app.localStorage.setItem=save;};
+}
 test("dismissal previews the capsule reward, supports cancelling and saves the claimed barcode", async () => {
   const donor = {...monster, barcode:"5012340000133", nickname:"Spare", familyId:"water", level:10, rarity:"Uncommon", reserved:true};
   const favorite = {...monster, nickname:"Favourite", xp:144};
@@ -1519,15 +1529,20 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   const dismiss = findText(detail, "Release Scanborn");
   await dismiss.click();
   assert.match(prompt,/Permanently release Spare .*CHARGED ESSENCE \(100 XP\)/);
+  assert.match(prompt,/25 HC in quest rewards/);
+  assert.equal(app.storage.has("monsterHunterEconomy"),false);
   assert.ok(!savedMonsters(app).some(m=>m.donated));
 
   confirmed = true;
-  app.localStorage.failWrites = true;
+  const unblock=blockReleaseWrite(app);
   await dismiss.click();
-  assert.ok(findText(detail, "Could not save the release. All selected Scanborn are still in your collection."));
+  assert.ok(findText(detail, "Could not save the release. All selected Scanborn are still in your collection. Quest rewards claimed · +25 HC."));
+  assert.equal(app.storage.get("monsterHunterEconomy"),"25");
   assert.ok(!savedMonsters(app).some(m=>m.donated));
-  app.localStorage.failWrites = false;
+  unblock();
   await dismiss.click();
+  assert.equal(app.storage.get("monsterHunterEconomy"),"25");
+  assert.doesNotMatch(prompt,/quest rewards/);
   const saved = savedMonsters(app);
   assert.equal(saved.find(m=>m.barcode===favorite.barcode).xp,144);
   assert.equal(saved.find(m=>m.barcode===donor.barcode).capsuleXP,100);
@@ -1608,12 +1623,17 @@ test("bulk release uses one collection write and protects favourite, pins, exped
   assert.ok(row(spare)&&row(stored)&&row(favourite));assert.equal(row(legendary),undefined);
   const before=app.storage.get("monsterCollection");await app.el("bulkReleaseConfirm").click();
   assert.match(prompt,/Permanently release 2 selected Scanborn/);assert.equal(app.storage.get("monsterCollection"),before);
-  approved=true;app.localStorage.failWrites=true;
+  assert.match(prompt,/25 HC in quest rewards/);
+  assert.equal(app.storage.has("monsterHunterEconomy"),false);
+  approved=true;const unblock=blockReleaseWrite(app);
   await app.el("bulkReleaseConfirm").click();assert.equal(app.storage.get("monsterCollection"),before);
   assert.match(app.el("bulkReleaseStatus").textContent,/Could not save the release/);
-  app.localStorage.failWrites=false;
+  assert.equal(app.storage.get("monsterHunterEconomy"),"25");
+  unblock();
   const writesBefore=app.writes.filter(k=>k==="monsterCollection").length;
   await app.el("bulkReleaseConfirm").click();
+  assert.equal(app.storage.get("monsterHunterEconomy"),"25");
+  assert.doesNotMatch(prompt,/quest rewards/);
   assert.equal(app.writes.filter(k=>k==="monsterCollection").length,writesBefore+1);
   const result=savedMonsters(app);
   assert.equal(result.length,7,"claimed barcode receipts are retained");
@@ -3513,7 +3533,7 @@ test("V130.1 weekly missions roll over Monday and preserve daily and lifetime pr
 });
 
 test("V130.2 weekly reward claim is single-use and expires at rollover",()=>{
- const p=script.indexOf("function renderMissions("),q=script.indexOf("function renderMarketplace(",p);
+ const p=script.indexOf("function missionRewardPlan("),q=script.indexOf("function renderMarketplace(",p);
  assert.ok(p>=0&&q>p);
  let today="2026-12-13",coins=0;
  const make=()=>({children:[],style:{},dataset:{},append(...x){this.children.push(...x)},appendChild(x){this.children.push(x)},replaceChildren(){this.children=[]},addEventListener(e,fn){this.click=fn}});
@@ -3522,8 +3542,9 @@ test("V130.2 weekly reward claim is single-use and expires at rollover",()=>{
  ctx.saveMissions=n=>{ctx.missionState=n;return true};
  vm.runInContext(script.slice(p,q),ctx);
  ctx.renderMissions();
- const scan=root.children.find(c=>c.dataset?.missionId==="week-2026-12-07-scan").children[3];
- const win=root.children.find(c=>c.dataset?.missionId==="week-2026-12-07-win").children[3];
+ const weekly=root.children.find(c=>c.dataset?.missionTrack==="weekly");
+ const scan=weekly.children.find(c=>c.dataset?.missionId==="week-2026-12-07-scan").children.at(-1);
+ const win=root.children.find(c=>c.dataset?.missionId==="week-2026-12-07-win").children.at(-1);
  assert.equal(scan.disabled,false);scan.click();scan.click();assert.equal(coins,100);
  today="2026-12-14";win.click();assert.equal(coins,100);
  assert.equal(ctx.missionState.achievements.length,1);

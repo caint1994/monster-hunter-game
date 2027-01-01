@@ -713,7 +713,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       get paused(){return active!==frame||parked||!!decision},
       get sessionOnly(){return sessionOnly},
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
-      details(){return active===frame?details?.():null},
+      details(rewards=false){return active===frame?details?.(rewards===true):null},
       appearance(){return active===frame?appearance?.():null},
       cry(name,radiant=false){
         if(active!==frame||!ready||parked||decision||typeof name!=='string'||typeof radiant!=='boolean')return;
@@ -834,7 +834,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-arena4';
+    frame.src='chart/index.html?v=20270101-rewards5';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

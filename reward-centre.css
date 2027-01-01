@@ -1,0 +1,44 @@
+/* Keep the journal reachable without scrolling through the daily checklist. */
+#homeSection #homeRewardCentre { grid-column:1/-1; container-type:inline-size; padding:14px; border-color:#376378; background:linear-gradient(160deg,#102b40,#081729 50%); }
+#homeSection #homeRewardCentre>summary { color:#f2fbff; padding:6px 0; gap:8px; }
+#homeSection #homeRewardsSummary { flex:1 1 128px; font-variant-numeric:tabular-nums; color:#98eadb; }
+#homeSection #homeRewardCentre>summary>.reward-notification-badge {display:none}
+#homeRewardCentre [hidden]{display:none!important}
+#homeRewardCentre #rewardTools, #rewardTools [role=group]{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#homeRewardCentre #rewardTools{justify-content:space-between;margin-top:6px}
+#rewardTools button,#homeRewardCentre .home-reward-row :is(button,a){
+  display:flex;align-items:center;justify-content:center;width:auto;max-width:100%;min-width:0;
+  min-height:44px; border-radius:10px; background:#15344a;color:#d8edf9;border:1px solid #345670;
+  box-shadow:none;padding:8px 12px;margin:0;font-size:.84rem;line-height:1.34;overflow-wrap:anywhere;white-space:normal;
+}
+#rewardTools button[aria-pressed=true]{background:#bbf3e8;color:#0a2934;border-color:#bbf3e8}
+#rewardTools button:disabled{opacity:.55}
+#homeRewardCentre :is(a,button):focus-visible{outline:3px solid #ffe68d;outline-offset:2px}
+#homeRewardCentre #homeRewardsStatus,#homeRewardCentre #rewardResult {font-size:.83rem;line-height:1.45;overflow-wrap:anywhere}
+#homeRewardCentre #rewardResult {background:#113641;color:#a4f6df;padding:10px 12px;border-radius:10px}
+#homeRewardCentre .home-reward-actions{gap:9px;align-items:stretch;grid-template-columns:minmax(0,1fr)}
+#homeRewardCentre.only-ready .home-reward-row:not(.reward-ready,.attention){display:none}
+#homeRewardCentre .home-reward-row{
+  min-width:0;display:flex;flex-wrap:wrap;gap:7px;align-content:flex-start;
+  padding:12px 13px;background:#10273b;border-color:#2c475e;text-align:left;
+}
+#homeRewardCentre .home-reward-row.reward-ready{background:linear-gradient(120deg,#173844,#102c3d);border-color:#438b88}
+#homeRewardCentre .home-reward-row.attention{border-color:#b9894f}
+#homeRewardCentre .home-reward-row strong{color:#f4faff;font-size:.96rem;flex:1 0 100%;overflow-wrap:anywhere}
+#homeRewardCentre .home-reward-row.reward-ready strong::after{color:#96f6df;content:"  ·  Ready"}
+#homeRewardCentre .home-reward-row>span{flex:1 0 100%;color:#b9d2e4}
+#homeRewardCentre .home-reward-row :is(button,a){flex:1 1 120px;font-weight:650}
+#homeRewardCentre .home-reward-row button.collect{color:#102a32;background:#8ce9d4;border:0;flex-basis:100%;order:1}
+#homeRewardCentre .home-reward-row button.collect:disabled{opacity:.6}
+#homeRewardCentre .home-reward-row button:hover:enabled{filter:brightness(1.15)}
+#homeRewardCentre .home-reward-row button:active:enabled{transform:translateY(1px)}
+#homeRewardCentre #homeQuestRewardsButton:not(.has-reward-notification){display:none}
+#stShardReady:not([hidden]){display:inline-block;background:#ffe277;color:#09233a;border-radius:10px;padding:1px 6px}
+@container (min-width:535px) {
+  #homeRewardCentre .home-reward-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:315px) {
+  #homeRewardCentre .home-reward-row{padding:10px}
+  #rewardTools button{padding:6px 9px}
+}
+.scanborn-large-text #homeRewardCentre :is(button,a,span:not(.reward-notification-badge),p){font-size:1rem}

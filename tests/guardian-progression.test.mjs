@@ -127,3 +127,35 @@ test('beginner result exposes concrete actions only after help is earned',()=>{
  nodes.battleNextStepsActions.children.find(x=>x.textContent==='Open elemental guide').onclick();
  assert.equal(retries,1);assert.equal(details.open,true);assert.equal(scrolled,1);
 });
+
+// This entry point is run by GitHub's Guardian progression check on every pull request.
+import "./phase5-release.test.mjs";
+import "./phase5-missions.test.mjs";
+import "./phase5-growth.test.mjs";
+
+function centre(){
+ const context={window:{}};
+ vm.runInNewContext(fs.readFileSync(new URL('../reward-centre.js',import.meta.url),'utf8'),context);
+ return context.window.ScanbornRewards;
+}
+test("Journal separates verified payouts, gifts, choices and energy capacity",()=>{
+ const {summarise,pendingStory}=centre();
+ const local={standard:2,rival:0,rank:1,missions:0,quests:0,expeditions:1,gifts:true};
+ const wallet={status:"ready",goals:["weekly","weekly","shard_tower","community","shard_club"].map(id=>({id}))};
+ const weekly={status:"ready",scans:10,target:10,claimed:false,energy:48};
+ const story=pendingStory({roads:{petal:{choices:["pending"]}},skyLodge:{cable:2}});
+ const view=summarise(local,wallet,weekly,story,"Retry");
+ assert.equal(view.ready,8);
+ assert.equal(view.full,true);
+ assert.equal(view.groups.Social.length,2);
+ assert.equal(view.groups.Shards.length,1);
+ assert.equal(view.groups.Tokens.length,1);
+ assert.match(view.summary,/8 ready · Gift waiting · Story reward/);
+ assert.match(story,/Dew Pearl.*Skylark Lodge/);
+ assert.equal(pendingStory({preview:true,skyLodge:{cable:2}}),"");
+ assert.equal(summarise(local,wallet,{...weekly,energy:47}).ready,9);
+ assert.equal(summarise(local,wallet,{...weekly,energy:47,claimed:true}).ready,8);
+ for(const status of ["guest","checking","unavailable","retry"]){
+   assert.equal(summarise(local,{...wallet,status},{...weekly,status,energy:47}).ready,4);
+ }
+});

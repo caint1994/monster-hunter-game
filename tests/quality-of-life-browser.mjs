@@ -2304,7 +2304,8 @@ test("Home dashboard keeps play actions, Seeker progress, rewards and discovery 
   await page.locator("#homeRewardCentre summary").click();
   assert.equal(await page.locator("#homeStandardRewardsButton").isVisible(),true);
   await page.locator("#homeDailyDashboard summary").click();
-  assert.equal(await page.locator("#homeDailyObjectives .home-daily-objective").count(),3);
+  assert.equal(await page.locator("#homeDailyObjectives .home-daily-objective").count(),2);
+  assert.equal(await page.locator("#homeDailyObjectives .home-daily-objective small").count(),3);
   await page.locator("#homeDailyDashboard summary").click();
   await page.locator("#homeRewardCentre summary").click();
   await page.locator("#homeSection .home-actions").getByRole("button",{name:"BornDex",exact:true}).click();
@@ -2415,7 +2416,11 @@ test("Missions dashboard groups objectives and prioritises ready rewards without
   assert.equal(await list.locator('[data-mission-category="season"]').count(),4);
   assert.equal(await list.locator('[data-mission-category="lifetime"]').count(),14);
   assert.match(await groups.first().textContent(),/0\/3 claimed · 3 ready/);
-  assert.equal(await list.locator('[data-mission-category="daily"] strong').first().textContent(),"Discover 5 new barcodes");
+  const dailyTrack=list.locator('[data-mission-track="daily"]');
+  assert.equal(await dailyTrack.locator('strong').textContent(),"Daily scans · 5/5");
+  assert.equal(await dailyTrack.locator('progress').count(),1);
+  assert.deepEqual(await dailyTrack.locator('[data-mission-id]').evaluateAll(rows=>rows.map(row=>row.dataset.missionId)),["dailyEvolve","dailyScan"]);
+  assert.equal(await list.locator('[data-mission-track]').count(),3);
   for(const width of [320,390,430]){
    await page.setViewportSize({width,height:844});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal overflow at "+width);
@@ -3219,4 +3224,88 @@ test("Endgame uses the saved medals, titles and Tower floor across both entry po
    assert.deepEqual(errors,[]);
   }finally{await context.close();}
  }
+});
+
+test("Reward Centre filters, pays local groups once and keeps earned progress after reload",async()=>{
+  const {page,context,errors}=await fixture({width:320,height:740,count:11});
+  try{
+    await page.evaluate(()=>{
+      const day=new Date().toISOString().slice(0,10);
+      localStorage.setItem("monsterHunterMissions",JSON.stringify({day,scans:5,wins:3,lifetimeWins:3,evolutions:0,
+        claimed:[],achievements:[],seekerXP:100,seekerClaimedRank:1}));
+      localStorage.setItem("monsterHunterEconomy","0");
+    });
+    await page.reload();
+    const centre=page.locator("#homeRewardCentre");
+    await centre.locator("summary").click();
+    const coins=()=>page.evaluate(()=>Number(localStorage.getItem("monsterHunterEconomy")));
+    await page.locator("#rewardReady").click();
+    assert.equal(await centre.locator(".home-reward-row:visible").count(),3);
+    assert.equal(await coins(),0);
+    for (const width of [320,390,1024]) {
+      await page.setViewportSize({width,height:760});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      for (const rect of await centre.locator("button:visible").evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().height)))assert.ok(rect>=44);
+    }
+    for (const [id,value] of [["Mission",150],["Quest",200],["Seeker",250]]){
+      await centre.locator("#collect"+id).click();
+      assert.equal(await coins(),value);
+      assert.equal(await centre.locator("#collect"+id).isVisible(),false);
+    }
+    assert.equal(await page.locator("#rewardAll").getAttribute("aria-pressed"),"true");
+    await page.reload();
+    await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+    assert.equal(await coins(),250);
+    assert.equal(await page.locator("#rewardReady").isDisabled(),true);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Reward Centre uses verified wallet and energy claims, handles full energy and ignores duplicate clicks",async()=>{
+  const {page,context,errors}=await fixture({width:390,height:844});
+  try{
+    // Stub only the account boundary. Keep the shop's real claim, lock and retry code.
+    await page.route("**/script.js?*",async route=>{
+      const source=await readFile(new URL("script.js",root),"utf8");
+      const marker="recoveryReady=true;";
+      assert.ok(source.includes(marker));
+      await route.fulfill({contentType:"text/javascript",body:source.replace(marker,marker+`
+        window.rewardCalls=[];
+        const goal=(id,amount)=>({id,amount,title:id,description:"Test",progress:1,goal:1,claimed:false});
+        const account={balance:0,shards:0,history:[],owned:[],equipped:{},club:null,version:2,serverTime:new Date().toISOString(),
+          rewards:[goal("streak",10),goal("club",50)],shardRewards:[goal("shard_daily",2),goal("shard_community",15)]};
+        window.testEnergy={scans:10,target:10,energy:49,claimed:false};
+        scannerWeeklyChallenge=async claim=>{
+          if(claim){window.rewardCalls.push("energy");window.testEnergy.claimed=true;}
+          return {...window.testEnergy};
+        };
+        tokenMarket.connect({read:async()=>structuredClone(account),
+          claim:async(id,uuid,version)=>{
+            if (version!==account.version || !uuid)throw Error("Invalid order");
+            window.rewardCalls.push(id);
+            const row=[...account.rewards,...account.shardRewards].find(g=>g.id===id);
+            row.claimed=true;account.version++;
+            return structuredClone({...account,status:"claimed"});
+          }});
+      `)});
+    });
+    await page.reload();
+    await page.locator("#homeRewardCentre summary").click();
+    const header=page.locator("#homeRewardsSummary");
+    await page.waitForFunction(()=>document.querySelector("#homeRewardsSummary").textContent.includes("Make space for Energy"));
+    assert.match(await header.textContent(),/4 ready/);
+    assert.equal(await page.locator("#rewardSocial .collect").count(),2);
+    assert.match(await page.locator("#rewardEnergy").textContent(),/47/);
+    assert.equal(await page.locator("#stShardReady").textContent(),"2");
+    await page.evaluate(()=>{window.testEnergy.energy=47;});
+    await page.locator("#rewardRefresh").click();
+    await page.waitForFunction(()=>document.querySelector("#homeRewardsSummary").textContent.includes("5 ready"));
+    for (const id of ["#rewardEnergy button","#rewardTokens .collect","#rewardShards .collect","#rewardSocial .collect","#rewardSocial .collect"]) {
+      await page.locator(id).first().evaluate(button=>{button.click();button.click();});
+    }
+    assert.deepEqual(await page.evaluate(()=>window.rewardCalls),["energy","streak","shard_daily","club","shard_community"]);
+    assert.equal(await header.textContent(),"All caught up");
+    assert.equal(await page.locator("#homeRewardCentre").isVisible(),true);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
 });
