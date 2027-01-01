@@ -1,0 +1,97 @@
+/* Scoped to the Trial and Rare Crystal pages in Seeker Goals. */
+.sg-body .gp-grid,
+.sg-body .gp-stock {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+  min-width:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.sg-body :is(.gp-card,.gp-stack,.gp-cost,.gp-picker,.gp-supplies,.gp-budget) {
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:10px; min-width:0;
+}
+.sg-body :is(.gp-card,.gp-budget,.gp-supplies) {
+  background:#10253b; border:1px solid #29405c; border-radius:16px; padding:16px;
+}
+.sg-body .gp-grid :is(h3,p),.sg-body .gp-supplies p,.sg-body .gp-budget p {
+  text-align:left; margin:0; line-height:1.4;
+}
+.sg-body .gp-grid h3 {font-size:1.12rem;letter-spacing:-.02em;color:#f8fbff}
+.sg-body .gp-grid p,.sg-body .gp-supplies p,.sg-body .gp-budget p {
+  font-size:.875rem; color:#b7cbdf;
+}
+.sg-body :is(.gp-grid,.gp-supplies,.gp-budget) .gp-accent {color:#72efda}
+.sg-body :is(.gp-grid,.gp-supplies,.gp-budget) .gp-gold {color:#ffd789}
+.sg-body .gp-grid .gp-bonus {font-weight:700;color:#b6dcff}
+.sg-body .gp-row,.sg-body .gp-pages {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:4px 10px; color:#b5c8dd; font-size:.875rem;
+}
+.sg-body .gp-row strong {color:#fff}
+.sg-body .gp-picker label {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+.sg-body .gp-label {
+  color:#a8bbd1; font-weight:700; font-size:.75rem; letter-spacing:.06em;
+}
+.sg-body .gp-picker :is(select,input) {
+  margin:0; box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:44px;
+  padding:8px; font:inherit; font-size:16px; background:#09192a; border:1px solid #3e5a75;
+  color:#fff; border-radius:10px; text-align:left; text-overflow:ellipsis;
+}
+.sg-body .gp-picker .gp-pages[hidden]{display:none!important}
+.sg-body .gp-picker .gp-pages button{min-width:44px; min-height:44px; width:auto}
+.sg-body .gp-hero {
+  display:flex; gap:6px; align-items:center; justify-content:space-between;
+}
+.sg-body .gp-hero h3 {margin:4px 0;font-size:1.32rem; line-height:1.16}
+.sg-body .gp-hero strong {font-size:.9rem}
+.sg-body .gp-art {
+  position:relative; flex:none; width:40%; max-width:150px; aspect-ratio:1;
+  background:radial-gradient(ellipse,#375d89a6,transparent 70%);
+}
+.sg-body .gp-art :is(.creature-artwork,img,canvas){
+  box-sizing:border-box; width:100%!important;height:100%!important;
+  max-height:none!important;max-width:100%!important;object-fit:contain;
+  margin:0; padding:0; background:transparent;
+}
+.sg-body .gp-cost {
+  padding:12px; border-radius:12px; background:#0a1b2e; gap:5px; font-size:.875rem;
+}
+.sg-body .gp-actions {display:flex;gap:8px;flex-wrap:wrap}
+.sg-body .gp-actions button {flex:1 1 116px;min-width:0}
+.sg-body .gp-grid :is(.sg-primary,.sg-secondary),.sg-body .gp-supplies button{
+  min-height:44px; margin:0; white-space:normal; overflow-wrap:anywhere;
+}
+.sg-body .gp-meter {display:grid;gap:5px;min-width:0}
+.sg-body .gp-meter progress {
+  display:block; width:100%; min-width:0; height:6px; margin:0;
+  appearance:none; -webkit-appearance:none; accent-color:#ffd789;
+  border:0; background:#29405c; border-radius:6px; overflow:hidden;
+}
+.sg-body .gp-meter progress::-webkit-progress-bar{background:#29405c}
+.sg-body .gp-meter progress::-webkit-progress-value{background:#ffd789;border-radius:6px}
+.sg-body .gp-meter progress::-moz-progress-bar{background:#ffd789;border-radius:6px}
+.sg-body .gp-meter[data-complete=true] strong {color:#72efda}
+.sg-body .gp-meter[data-complete=true] progress::-webkit-progress-value{background:#72efda}
+.sg-body .gp-meter[data-complete=true] progress::-moz-progress-bar{background:#72efda}
+.sg-body .gp-card details {border-top:1px solid #29405c}
+.sg-body .gp-card summary,.sg-body .gp-supplies summary {
+  min-height:44px; box-sizing:border-box; padding:11px 0; cursor:pointer;
+  font-weight:700; color:#d1e9ff; font-size:.9rem;
+}
+.sg-body .gp-card details p {margin:0 0 8px}
+.sg-body .gp-budget {
+  margin:0 0 12px;gap:4px;background:linear-gradient(110deg,#123547,#151f3c);
+}
+.sg-body .gp-budget .gp-row {font-size:1.04rem;font-weight:700;color:white}
+.sg-body .gp-budget strong {color:#72efda}
+.sg-body .gp-supplies {margin:12px 0 0;padding-block:3px}
+.sg-body .gp-supplies[open] {padding-bottom:14px}
+.sg-body .gp-stock {gap:6px 20px; margin:12px 0}
+@media(max-width:700px){
+  .sg-body .gp-grid {grid-template-columns:minmax(0,1fr);gap:10px}
+  .sg-body :is(.gp-card,.gp-budget,.gp-supplies) {padding-inline:12px; border-radius:13px}
+  .sg-body :is(.gp-card,.gp-budget) {padding-block:12px}
+  .sg-body :is(.gp-card,.gp-stack) {gap:8px}
+  .sg-body .gp-hero h3 {font-size:1.15rem}
+  .sg-body .gp-art {max-width:100px}
+}
+@media(max-width:430px){
+  .sg-body .gp-stock {grid-template-columns:minmax(0,1fr)}
+}

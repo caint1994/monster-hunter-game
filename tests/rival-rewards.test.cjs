@@ -33,6 +33,7 @@ function rewardsHarness({cleared = 0, standard = 0, storage: existing} = {}) {
   const nodes = new Map();
   const node = key => {if (!nodes.has(key)) nodes.set(key, new Element()); return nodes.get(key);};
   const c = vm.createContext({
+    window: {}, featherAccount: null,
     collection: restored.filter(m => !m.donated), donatedMonsters: restored.filter(m => m.donated),
     expansion: JSON.parse(storage.get("monsterDiscoveryExpansion")),
     collectionWritable: true, expansionWritable: true, economyWritable: true,

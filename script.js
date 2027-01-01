@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20270101-story9")
+          import("./cloud-save.mjs?v=20270101-story9-5f")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -72,10 +72,21 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   const sandbox=new Map();
   let lostChart;
-  let selectedStorage=window.localStorage;
+  const deviceSave=window.ScanbornDeviceSave;
+  // A partially loaded game must never mistake a packed slot for an empty save.
+  if(!deviceSave&&document.getElementById("deviceSaveModule")?.tagName==="SCRIPT"){
+    const warning=document.createElement("p");
+    warning.textContent="Save support could not load. Reconnect and reload the game. Keep this device’s data.";
+    warning.setAttribute("role","alert");
+    document.body.prepend(warning);
+    return;
+  }
+  const guestDevice=deviceSave?.deviceStorage(window.localStorage)??window.localStorage;
+  let selectedStorage=guestDevice, currentCloudBytes=null;
   let accountAutosave = null;
   const gearUpgradeCosts=[3,6,12,24];
   const gearReceiptKey="scanbornGearUpgradeV1";
+  const expeditionReceiptKey="scanbornExpeditionClaimV1";
   let guestPaused = false, releaseGuestLock;
   // Device-only, scoped by the same guest/account storage as the battle.
   // Save exact replacements, never increments. A replay can finish any prefix
@@ -255,7 +266,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let inviteIssueChecked = false;
   let accountBossRequest = null;
   let readBossBadge = null;
-  let registerAccountScan = null;
+  let registerAccountScan = null, readIncubationDays = null;
+  let incubationSyncDay="",onIncubationSync=null;
   let readScannerEnergy = null;
   let readScannerPanels = null;
   let scannerWeeklyChallenge = null;
@@ -267,15 +279,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       // Independent modules can download together. Identity and save checks still run in order.
       const [
-        {createClient}, {connectCloud},
+        {createClient}, {connectCloud,snapshot},
         {readAccountSession, rememberAccount, forgetAccount},
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20270101-story9"),
+        import("./cloud-save.mjs?v=20270101-story9-5f"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20270101-story9"),
-        import("./cloud-autosave.mjs?v=20270101-story9")
+        import("./account-storage.mjs?v=20270101-story9-5f"),
+        import("./cloud-autosave.mjs?v=20270101-story9-5f")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -303,7 +315,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           requestInviteReward = null;
           accountBossRequest = null;
           readBossBadge = null;
-          registerAccountScan = null;
+          registerAccountScan = null;readIncubationDays = null;
           readScannerEnergy = null;
           readScannerPanels = null;
           scannerWeeklyChallenge = null;
@@ -379,6 +391,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if (accountEnded) return;
       selectedStorage = accountStorage(localStorage, userId);
+      if(deviceSave)currentCloudBytes=()=>deviceSave.cloudBytes(snapshot(selectedStorage));
       // Reconcile the device receipt before the cloud sees a half-written save.
       if(!resumeStoryBattleSave(selectedStorage)||!resumeUpgradeSave(selectedStorage))return;
       await openAccountSave({
@@ -510,7 +523,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
         };
         radiantStones = window.ScanbornStones?.connect({
-          transport,userId,storage:selectedStorage,guestStorage:localStorage,isCurrent:()=>!accountEnded,
+          transport,userId,storage:selectedStorage,guestStorage:guestDevice,isCurrent:()=>!accountEnded,
           prepare:()=>secureWildSync(),read:()=>secureWildRead(),
           install:remote=>{
             replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
@@ -570,6 +583,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
       registerAccountScan = (barcode, requestId, locallyClaimed) => transport.registerRandomScanResult(userId, barcode, requestId, locallyClaimed);
+      readIncubationDays = () => withRequestTimeout(transport.incubationDays(userId));
       readScannerEnergy = () => transport.scannerEnergy(userId);
       readScannerPanels = includeBattleProgress => transport.scannerPanelReads(userId, includeBattleProgress);
       scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
@@ -581,7 +595,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       const useDevice = document.getElementById("useDeviceSave");
       const downloadBackup = document.getElementById("downloadConflictBackup");
       panel.hidden = false;
-      downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
+      // A damaged optional backup must not block access to a good account
+      // or abort sync status callbacks. Recheck the slot on download too.
+      function conflictBackup(){
+        try {
+          const backup=selectedStorage.getItem("cloudConflictBackup");
+          downloadBackup.hidden=!backup;
+          downloadBackup.disabled=false;
+          downloadBackup.textContent="Download previous save";
+          return backup;
+        } catch {
+          downloadBackup.hidden=false;
+          downloadBackup.disabled=true;
+          downloadBackup.textContent="Previous save unreadable. Keep your other backups.";
+          return null;
+        }
+      }
+      conflictBackup();
       accountAutosave = autosave({
         storage: selectedStorage, transport, userId,
         speciesLabel:name=>{
@@ -593,6 +623,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         canReload:()=>recoveryReady&&!document.hidden&&!secureWildPending()&&!currentBattle&&!scannerBusy&&!scannerStarting&&!scannerRevealActive&&
           !document.querySelector("dialog[open]")&&["homeSection","moreSection","settingsSection"].includes(currentSection),
         status(message, choices, comparison) {
+          // The receipt query needs the current save to identify older grants.
+          if(message==="Cloud saved"&&readIncubationDays&&incubationSyncDay!==scanDay()){
+            incubationSyncDay=scanDay();
+            onIncubationSync?.();
+          }
           banner.textContent = message;
           const recoveryCloud=document.getElementById("recoveryCloudStatus");
           if(recoveryCloud)recoveryCloud.textContent=message;
@@ -631,7 +666,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.getElementById("recoveryUseDevice").hidden=!choices?.local;
             document.getElementById("recoveryChoiceBlocked").hidden=!comparison||!!choices?.cloud||!!choices?.local;
           }
-          downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
+          conflictBackup();
         }
       });
       useCloud.onclick = () => {
@@ -647,7 +682,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("recoveryUseCloud").onclick=()=>useCloud.click();
       document.getElementById("recoveryUseDevice").onclick=()=>useDevice.click();
       downloadBackup.onclick = () => {
-        const backup = selectedStorage.getItem("cloudConflictBackup");
+        const backup = conflictBackup();
         if (!backup) return;
         const url = URL.createObjectURL(new Blob([backup], {type: "application/json"}));
         const link = document.createElement("a");
@@ -716,7 +751,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20270101-story9");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20270101-story9-5f");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -941,7 +976,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // Never give two guest games independent, writable copies of the same save.
   // The scanner's shorter lock only covers a receipt, not a whole play session.
-  const guestSave = !testMode && selectedStorage === window.localStorage;
+  const guestSave = !testMode && selectedStorage === guestDevice;
   function pauseGuestSave(message = "Your guest save changed in another tab. Reload to use the latest progress.", recovery=false, title, retrySave) {
     if (guestPaused) return;
     guestPaused = true;
@@ -1045,7 +1080,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   if (guestSave) {
     window.addEventListener("storage", event => {
-      if (event.storageArea !== baseStorage || guestPaused) return;
+      if (event.storageArea !== window.localStorage || guestPaused) return;
       if ((event.key === null || recoveryProgressKeys.has(event.key)) && !scanProgressCurrent()) pauseGuestSave();
     });
     window.addEventListener("pageshow", event => {
@@ -1094,6 +1129,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     return true;
   }
   const gameStorage = !testMode ? {
+    scanSpace(){
+      if(!deviceSave)return null;
+      try{return deviceSave.checkScanSpace(baseStorage,currentCloudBytes?.());}
+      catch{return "unavailable";}
+    },
     getItem: key => storySettlement?.has(key) ? storySettlement.get(key).value : baseStorage.getItem(key),
     setItem(key, value, {trackResearch=true}={}) {
       checkGuestSave(key);
@@ -3094,7 +3134,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     catch(error) { missionsWritable=false; return false; }
   }
   function refreshMissionDay() {
-    if (missionDate()>missionState.day) saveMissions({...missionState,day:missionDate(),scans:0,wins:0,evolutions:0,claimed:[]});
+    // Keep a pending credit attached to its original day until settlement.
+    if (missionState.pendingDuplicateScan===undefined&&missionDate()>missionState.day) saveMissions({...missionState,day:missionDate(),scans:0,wins:0,evolutions:0,claimed:[]});
   }
   function seasonProgress(state,month){
     const old=state.season;
@@ -3109,17 +3150,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     const old=state.weekly;
     return old&&old.week===week?old:{week,scans:0,wins:0,evolutions:0};
   }
-  function missionEvent(key,seekerAward=0) {
-    refreshMissionDay();
+  function missionEvent(key,seekerAward=0,duplicateCode=null) {
+    // A recovered duplicate belongs to the local day on which settlement
+    // started, even when the game reopens after midnight.
+    if(duplicateCode===null)refreshMissionDay();
+    else if(missionState.pendingDuplicateScan?.code!==duplicateCode)return false;
+    const today=duplicateCode===null?missionDate():missionState.day;
     const next={...missionState,[key]:missionState[key]+1};
-    const month=missionDate().slice(0,7);
+    if(duplicateCode!==null)delete next.pendingDuplicateScan;
+    const month=today.slice(0,7);
     const season=seasonProgress(missionState,month);
     next.season={...season,[key]:(season[key]||0)+1};
-    const week=missionWeek(missionDate()),weekly=weeklyProgress(missionState,week);
+    const week=missionWeek(today),weekly=weeklyProgress(missionState,week);
     next.weekly={...weekly,[key]:(weekly[key]||0)+1};
     if(key==="wins") next.lifetimeWins++;
     if(key==="scans"&&next.scans>=3){
-      const today=missionDate(),last=missionState.streakDay;
+      const last=missionState.streakDay;
       if(!last||today>last){
         const previous=new Date(today+"T12:00:00");previous.setDate(previous.getDate()-1);
         const yesterday=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0")+"-"+String(previous.getDate()).padStart(2,"0");
@@ -3368,6 +3414,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const bar=document.createElement("progress");bar.max=Math.max(1,progress.next-progress.minimum);bar.value=Math.max(0,points-progress.minimum);bar.setAttribute("aria-label","Seeker EXP to Rank "+(progress.rank+1));
       const exp=document.createElement("p");exp.className="seeker-home-exp";exp.textContent=bar.value.toLocaleString()+" / "+bar.max.toLocaleString()+" EXP";
       const open=document.createElement("button");open.type="button";open.className="seeker-home-open";open.textContent="View Seeker profile";open.onclick=()=>window.showSection("profileSection");
+      renderSeekerHonours(name);
       details.append(name,rankLine,bar,exp);
       const ready=seekerRewardsReady();
       if(ready){
@@ -3458,7 +3505,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Seeker";
     const rankText=document.createElement("p");rankText.className="seeker-profile-rank";rankText.textContent="Rank "+rank.rank+" • "+rank.title;
     const scienceTitle=researchTitle();
+    renderSeekerHonours(title);
     heroDetails.append(title,rankText);
+    if(window.ScanbornGoals&&window.ScanbornHonours){
+      const dress=document.createElement("button");dress.type="button";dress.textContent="Seeker style";
+      dress.onclick=()=>openSeekerGoals("honours");heroDetails.append(dress);
+    }
     if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;heroDetails.append(p);}
     const editDetails=document.createElement("button");editDetails.type="button";editDetails.className="secondary seeker-edit-details";editDetails.textContent="Edit name & favourite";editDetails.onclick=()=>{card.scrollIntoView?.({block:"start",behavior:"auto"});name.focus({preventScroll:true});};
     const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your seeker name";name.id="seekerProfileName";name.setAttribute("aria-label","Seeker name");
@@ -4468,6 +4520,117 @@ document.addEventListener("DOMContentLoaded", async () => {
     return geneticTrait({barcode:id});
   }
   function breedingEligible(m){return !m.reserved&&m.level>=25&&ordinaryFamilies.some(f=>f.id===m.familyId);}
+  // Incubation is independent of the discovery count, expedition baselines,
+  // mission dates and immutable egg draws. Only a CLOSED UTC day can pay out.
+  function incubationDate(day){
+    return typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&
+      Number.isFinite(Date.parse(day))&&new Date(day+"T00:00:00Z").toISOString().slice(0,10)===day;
+  }
+  function validEggDay(state){
+    return !!state&&incubationDate(state.day)&&typeof state.newProduct==="boolean"&&
+      Array.isArray(state.repeats)&&state.repeats.length<=3&&new Set(state.repeats).size===state.repeats.length&&
+      state.repeats.every(code=>typeof code==="string"&&/^\d{13}$/.test(code)&&normalizeBarcode(code)===code);
+  }
+  function validEggCredit(credit){
+    return !!credit&&Number.isSafeInteger(credit.points)&&credit.points>0&&credit.points<=25&&incubationDate(credit.last);
+  }
+  function validIncubation(ex){
+    const credits=ex.eggCredits;
+    return (ex.eggDay===undefined||validEggDay(ex.eggDay))&&
+      (credits===undefined||credits&&typeof credits==="object"&&!Array.isArray(credits)&&
+        Object.entries(credits).every(([id,c])=>/^(EGG-\d{13}|BREED-\d+-\d+)$/.test(id)&&validEggCredit(c)))&&
+      [ex.breeding,...Object.values(ex.claims)].every(e=>e?.incubatingSince===undefined||incubationDate(e.incubatingSince));
+  }
+  function earnedEggCredit(id,egg){
+    const credit=expansion.eggCredits?.[id];
+    return validEggCredit(credit)&&(!egg.incubatingSince||credit.last>=egg.incubatingSince)?credit:null;
+  }
+  function incubationPoints(id,egg,discoveries){
+    const extra=earnedEggCredit(id,egg)?.points||0;
+    return Math.min(25,Math.max(0,discoveries-egg.baseline)+extra);
+  }
+  function repeatDay(state){
+    return validEggDay(state)&&!state.newProduct&&state.repeats.length===3;
+  }
+  function recordEggScan(state,day,barcode,known){
+    const current=state?.day===day&&validEggDay(state)?state:{day,repeats:[],newProduct:false};
+    if(!known)return {...current,newProduct:true};
+    if(current.newProduct||current.repeats.length===3||current.repeats.includes(barcode))return current;
+    return {...current,repeats:[...current.repeats,barcode]};
+  }
+  // The per-egg watermark also makes a delayed cloud read, repeated resume,
+  // clock rollback or a restored snapshot safe. New eggs cannot bank old days.
+  function closedEggCredits(days,today){
+    const closed=[...new Set(days)].filter(day=>incubationDate(day)&&day<today).sort();
+    if(!closed.length)return null;
+    const credits={};
+    let changed=false;
+    for(const {id,egg,done,valid} of eggProgress().active){
+      const prior=earnedEggCredit(id,egg);
+      if(prior)credits[id]=prior;
+      if(!valid||done===25)continue;
+      const earned=closed.filter(day=>(!egg.incubatingSince||day>=egg.incubatingSince)&&(!prior||day>prior.last));
+      if(!earned.length)continue;
+      credits[id]={points:(prior?.points||0)+Math.min(25-done,earned.length),last:earned.at(-1)};
+      changed=true;
+    }
+    return changed?credits:null;
+  }
+  let cloudEggDay=null,eggRefreshPending=false,eggCheckedDay="",eggRetryAt=0;
+  function currentEggDay(today){
+    const saved=expansion.eggDay;
+    const state=saved?.day===today&&validEggDay(saved)?saved:{day:today,repeats:[],newProduct:false};
+    if(!readIncubationDays||cloudEggDay?.day!==today)return state;
+    return {day:today,newProduct:state.newProduct||cloudEggDay.newProduct,
+      repeats:[...new Set([...state.repeats,...cloudEggDay.repeats])].slice(0,3)};
+  }
+  function eggDayMessage(state){
+    if(state.newProduct)return "New product found today. Only discovery points apply.";
+    return state.repeats.length+"/3 repeats today"+(state.repeats.length===3?" · +1 at midnight UTC if you find no new products.":".");
+  }
+  function incubationWritable(){
+    return !testMode&&!restoringFullSave&&!secureWildPending()&&(!secureWild||readIncubationDays&&secureWildMode!=="unknown")&&
+      collectionWritable&&inventoryWritable&&expansionWritable&&scanProgressCurrent();
+  }
+  function settleEggDays(days,today){
+    if(!incubationWritable()||!validIncubation(expansion))return false;
+    const credits=closedEggCredits(days,today);
+    if(!credits)return true;
+    if(!saveExpansion({...expansion,eggCredits:credits},{trackResearch:false}))return false;
+    updateRewardCentre();
+    return true;
+  }
+  async function refreshIncubation(){
+    if(testMode||document.hidden||eggRefreshPending||!recoveryReady)return;
+    const today=scanDay(),read=readIncubationDays;
+    if(eggCheckedDay===today||Date.now()<eggRetryAt||!incubationWritable())return;
+    if(read&&accountAutosave&&incubationSyncDay!==today)return;
+    if(read&&!expansion.breeding&&!Object.values(expansion.claims).some(e=>e?.kind==="egg"))return;
+    eggRefreshPending=true;
+    try{
+      // Account receipts include server-owned wild encounters and scans whose
+      // replies never arrived. Never edit the save while a battle owns it.
+      const result=read?await read():null;
+      if(read!==readIncubationDays||today!==scanDay()||!incubationWritable())return;
+      if(read){
+        if(result?.day!==today||!validEggDay(result)||!Array.isArray(result.qualified)||
+          result.qualified.length>25||result.qualified.some(day=>!incubationDate(day)||day>=today))return;
+        cloudEggDay=result;
+      }
+      const saved=read?null:guestEggWindow(expansion.eggDay);
+      if(saved&&saved!==expansion.eggDay&&!saveExpansion({...expansion,eggDay:saved},{trackResearch:false}))return;
+      const days=read?result.qualified:repeatDay(saved)?[saved.day]:[];
+      if(!settleEggDays(days,today))return;
+      eggCheckedDay=today;
+      if(sanctuaryView==="hatchery"&&showingReserve)renderHatchery();
+    }catch{
+      // A failed read never blocks discovery progress. Retry on reconnect.
+    }finally{
+      eggRefreshPending=false;
+      eggRetryAt=eggCheckedDay===today?0:Date.now()+60000;
+    }
+  }
+
   // Issued eggs retain their original draw and baseline. A released Scanborn
   // still owns its receipt, so it belongs in history and cannot hatch again.
   function eggProgress(discoveries=uniqueDiscoveryCount()){
@@ -4475,7 +4638,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function add(kind,id,egg,code){
       if(receipts.has(id))return;
       const valid=Number.isSafeInteger(egg.baseline)&&egg.baseline>=0;
-      const done=valid?Math.min(25,Math.max(0,discoveries-egg.baseline)):0;
+      const done=valid?incubationPoints(id,egg,discoveries):0;
       active.push({kind,id,egg,code,done,valid});
     }
     const breeding=expansion.breeding;
@@ -4496,7 +4659,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(!collectionWritable||!expansionWritable){status.textContent="Check Save & Recovery before hatching.";return;}
     const current=kind==="breeding"?expansion.breeding:expansion.claims[code];
-    if(current!==egg||barcodeClaimed(id)||!entry.valid||uniqueDiscoveryCount()-egg.baseline<25)return;
+    if(current!==egg||barcodeClaimed(id)||!entry.valid||incubationPoints(id,egg,uniqueDiscoveryCount())<25)return;
     let m;
     if(kind==="breeding"){
       m={barcode:id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0,geneticTrait:geneticTrait({barcode:id,geneticTrait:egg.geneticTrait})};
@@ -4546,7 +4709,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const details=hatchNode(card,"div"),name=kind==="breeding"?"Breeding Egg":"Mystery Egg";
         hatchNode(details,"strong",name);
         const bar=hatchNode(details,"progress");bar.max=25;bar.value=done;bar.setAttribute("aria-label",name+" incubation");
-        hatchNode(details,"small",valid?done+"/25 discoveries"+(done<25?" · "+(25-done)+" to go":""):"Check Save & Recovery");
+        hatchNode(details,"small",valid?done+"/25 points"+(done<25?" · "+(25-done)+" to go":""):"Check Save & Recovery");
         if(done===25){
           const hatch=hatchNode(card,"button","Hatch egg");
           const status=hatchNode(card,"p");status.setAttribute("role","status");
@@ -4559,7 +4722,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!active.length)hatchNode(root,"p","Find a Mystery Egg with the scanner or pair two parents below.");
     if(!active.length||active.length>ready){
       const scan=hatchNode(root,"div","","hatchery-scans");
-      hatchNode(scan,"p","Each new unique barcode advances every incubating egg. Repeats don’t count.");
+      const rule=hatchNode(scan,"p");
+      hatchNode(rule,"strong",eggDayMessage(currentEggDay(scanDay())));
+      hatchNode(rule,"br");
+      hatchNode(rule,"span","Each new product adds 1 point to every egg. On days with no new products, scan 3 different familiar products for 1 point per egg at midnight UTC.");
       hatchNode(scan,"button","Open scanner").onclick=()=>window.showSection("scannerSection");
     }
     const parents=hatchNode(root,"details","","hatch-fold");
@@ -4631,7 +4797,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       line("Maximum rarity: "+rarities[cap]);
       const odds=[0,0,0,0];[55,30,12,3].forEach((p,i)=>odds[Math.min(i,cap)]+=p);
       line("Rarity odds: "+odds.map((p,i)=>p?rarities[i]+" "+p+"%":"").filter(Boolean).join(" • "));
-      line("Incubation: 25 new unique barcode discoveries. Parents are retained.");
+      line("Hatching takes 25 points. Both parents stay in your collection.");
     }
     first.addEventListener("change",updatePreview);
     second.onchange=()=>{start.disabled=!second.value;updatePreview();};
@@ -4643,7 +4809,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const baseline=uniqueDiscoveryCount(),id="BREED-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
       const hash=discoveryHash(id),rarities=["Common","Uncommon","Rare","Epic","Legendary"],ceiling=Math.max(rarities.indexOf(a.rarity),rarities.indexOf(b.rarity));
       const roll=hash%100,rank=roll<55?0:roll<85?1:roll<97?2:roll<100?3:4;
-      const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15,geneticTrait:inheritedTrait(a,b,id)};
+      const next={id,baseline,incubatingSince:scanDay(),family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15,geneticTrait:inheritedTrait(a,b,id)};
       if(!saveExpansion({...expansion,breeding:next})){status.textContent="Could not save egg.";return;}renderHatchery();
     };
     const parents=document.createElement("div");parents.className="breeding-parents";
@@ -5342,20 +5508,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%Object.keys(gearNames).length],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
   }
   function uniqueDiscoveryCount(extraCode=null){
+    return discoveredProducts(extraCode).size;
+  }
+  function discoveredProducts(extraCode=null){
     const monsterCodes = [...collection, ...donatedMonsters].flatMap(monster => [monster.barcode,...(monster.scannerReceipts||[])]);
     return new Set([...rewardLedger, ...(expansion.resolvedWildEncounters||[]), ...(expansion.pendingWildBarcode?[expansion.pendingWildBarcode]:[]), ...Object.keys(expansion.claims), ...monsterCodes, ...(extraCode?[extraCode]:[])]
-      .filter(code => /^\d{13}$/.test(code)).map(code=>expansion.scanOrigins?.[code]||code)).size;
+      .filter(code => /^\d{13}$/.test(code)).map(code=>expansion.scanOrigins?.[code]||code));
   }
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
     const title=document.createElement("h2");
     title.textContent=reward.kind==="skin"?"🎨 "+["Aurora","Solar","Phantom"][reward.variant]+" "+ordinaryFamilies.find(f=>f.id===reward.family).element+" skin":reward.kind==="fragment"?"🏺 "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" RELIC FRAGMENT":reward.kind==="key"?"🗝️ ANCIENT "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" KEY":reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Automatically unlocks a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Discover 25 more unique barcodes, then hatch it in Sanctuary → Hatchery.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonus(reward.gear,reward.tier)+gearBonusUnit(reward.gear)+". Equip from Inventory.";
+    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Automatically unlocks a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Earn 25 incubation points, then hatch it in Sanctuary → Hatchery.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonus(reward.gear,reward.tier)+gearBonusUnit(reward.gear)+". Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="DISCOVERY COLLECTED";
     {
       if(!inventoryWritable||barcodeClaimed(code))return;
-      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount(code)}:reward}})){statusText.textContent="Unable to save equipment.";return false;}
+      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount(code),incubatingSince:scanDay()}:reward}})){statusText.textContent="Unable to save equipment.";return false;}
       claim.disabled=true;missionEvent("scans",25);
       recordDiscovery("item",title.textContent,description.textContent);
       const category={skin:"skin",fragment:"relic",key:"relic",secret:"secret",egg:"egg",essence:"essence",equipment:"equipment"}[reward.kind];
@@ -7443,6 +7612,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     {name:"Lost Territory",unlock:350,scans:50,level:80,item:"xp_refined",amount:3},
     {name:"Mythical Frontier",unlock:500,scans:75,level:100,item:"crystal",amount:9}
   ];
+  function expeditionPreference(index){return ["water","fire","earth","electric","earth","fire"][index];}
   function expeditionRequired(route,active){return active?.specialised===true?Math.ceil(route.scans*0.8):route.scans;}
   function expeditionActive(){return expansion.expedition||null;}
   function onExpedition(m){return expeditionActive()?.barcode===m.barcode;}
@@ -7454,6 +7624,53 @@ document.addEventListener("DOMContentLoaded", async () => {
     const remaining=required-done;
     const blocked=!inventoryWritable||!expansionWritable?"Progress storage unavailable.":inventory[route.item]+route.amount>9999?"Inventory full for this reward. Make room before claiming.":"";
     return {active,route,required,done,remaining,blocked,claimable:remaining===0&&!blocked};
+  }
+  // Keep a short device-only receipt until both inventory and the route,
+  // history and Guardian essence transaction are durable. This recovery runs
+  // before the route table and inventory are initialized on guest/account boot.
+  function expeditionCredit({active,before,completed,item,amount}){
+    if(!Number.isSafeInteger(active?.route)||active.route<0||typeof active.barcode!=="string"||
+       !Number.isSafeInteger(active.baseline)||active.baseline<0||
+       !Number.isSafeInteger(completed)||completed<0||
+       !["potion","battery","training","crystal","xp_refined"].includes(item)||
+       !Number.isSafeInteger(amount)||amount<1||amount>9||
+       (before!==null&&typeof before!=="string"))throw Error("Invalid expedition receipt");
+    const items=JSON.parse(before??"{}"),count=items?.[item]??0;
+    if(!items||Array.isArray(items)||typeof items!=="object"||
+       !Number.isSafeInteger(count)||count<0||count+amount>9999)throw Error("Invalid expedition inventory");
+    // Preserve sparse inventories from old saves, including unrelated stacks.
+    return JSON.stringify({...items,[item]:count+amount});
+  }
+  function recoverExpeditionClaim(storage,expected){
+    const raw=storage.getItem(expeditionReceiptKey);
+    if(expected!==undefined&&raw!==expected)throw Error("Expedition receipt changed");
+    if(raw===null)return;
+    const note=JSON.parse(raw),credit=expeditionCredit(note);
+    const ex=JSON.parse(storage.getItem("monsterDiscoveryExpansion"));
+    const completed=ex?.expeditionHistory?.routes?.[note.active.route]??0;
+    const unchanged=()=>storage.getItem(expeditionReceiptKey)===raw;
+    const committed=completed===note.completed+1&&ex?.expedition===null;
+    if(!committed){
+      if(completed!==note.completed||JSON.stringify(ex?.expedition)!==JSON.stringify(note.active))
+        throw Error("Expedition changed during recovery");
+      const current=storage.getItem("monsterInventory");
+      // Undo only an exact uncommitted grant. A previous rollback needs no
+      // further inventory change. Never replace a newer or ambiguous balance.
+      if(current===credit&&unchanged()){
+        if(note.before===null)storage.removeItem("monsterInventory");
+        else storage.setItem("monsterInventory",note.before);
+      }else if(current!==note.before)throw Error("Expedition inventory changed");
+    }
+    if(!unchanged())throw Error("Expedition receipt changed");
+    storage.removeItem(expeditionReceiptKey);
+    return committed;
+  }
+  function canUpdateExpedition(){
+    if(expansionWritable&&inventoryWritable&&(testMode||
+       (!restoringFullSave&&!secureWildPending()&&scanProgressCurrent())))return true;
+    expeditionNotice="Progress changed or is unavailable. Reload before updating your expedition.";
+    renderExpeditions();
+    return false;
   }
   let expeditionNotice="";
   function renderExpeditions(){
@@ -7474,7 +7691,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const card=document.createElement("article");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=route.name;card.append(title);
       const info=document.createElement("p");info.textContent="Unlock: "+route.unlock+" discoveries • Level "+route.level+" • "+route.scans+" new scans • Reward: "+route.amount+" "+itemCatalog[route.item].name+" · Up to 5 "+guardianName(guardianExpeditionFamilies[index])+" essence";card.append(info);
-      const preferred=["water","fire","earth","electric","earth","fire"][index];
+      const preferred=expeditionPreference(index);
+      card.setAttribute("data-route-target",String(index));
       if(preferred){const hint=document.createElement("small");hint.textContent="Preferred type: "+({water:"Aqua",fire:"Pyro",earth:"Earth",electric:"Thunder"}[preferred])+" • 20% fewer discoveries";card.append(hint);}
       if(active&&active.route===index&&activeProgress){
         const progress=activeProgress,required=progress.required,done=progress.done;
@@ -7484,22 +7702,47 @@ document.addEventListener("DOMContentLoaded", async () => {
         const claim=document.createElement("button");claim.type="button";claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=!progress.claimable;
         if(typeof markClaimableReward==="function")markClaimableReward(claim,!claim.disabled);
         claim.onclick=()=>{
-          if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
+          if(expeditionActive()!==active||!expeditionProgressSummary()?.claimable||!canUpdateExpedition())return;
           const before=inventory[route.item];
-          try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before+route.amount}));}catch(e){expeditionNotice="Reward could not be saved. Your expedition is still ready; check storage and retry.";renderExpeditions();return;}
-          inventory[route.item]=before+route.amount;
           const history=expansion.expeditionHistory||{},routes=history.routes||{},monsters=history.monsters||{},rewards=history.rewards||{};
           const expeditionHistory={total:(history.total||0)+1,specialised:(history.specialised||0)+(active.specialised===true?1:0),routes:{...routes,[active.route]:(routes[active.route]||0)+1},monsters:{...monsters,[active.barcode]:(monsters[active.barcode]||0)+1},rewards:{...rewards,[route.item]:(rewards[route.item]||0)+route.amount}};
+          let receipt,credit;
+          try{
+            const note={active,completed:routes[index]??0,before:gameStorage.getItem(inventoryKey),item:route.item,amount:route.amount};
+            credit=expeditionCredit(note);
+            if((JSON.parse(note.before)?.[route.item]??0)!==before||gameStorage.getItem(expeditionReceiptKey)!==null||
+               gameStorage.getItem(gearReceiptKey)!==null||gameStorage.getItem("scanbornHabitatUpgradeV1")!==null)
+              throw Error("Save changed");
+            receipt=JSON.stringify(note);
+            gameStorage.setItem(expeditionReceiptKey,receipt);
+          }catch{
+            expeditionNotice="Reward could not be saved. Your expedition is still ready. Check storage and retry.";
+            renderExpeditions();return;
+          }
           const essence=addGuardianEssence(expansion.claims,guardianExpeditionFamilies[index],"EXP-"+index+"-"+expeditionHistory.routes[index],5);
-          if(!saveExpansion({...expansion,claims:essence.claims,expedition:null,expeditionHistory})){
-            try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;expeditionNotice="Reward could not be saved. Your expedition progress was retained; retry after checking storage.";}catch(e){inventoryWritable=false;expeditionNotice="Reward recovery failed. Keep your backup and check Save & Recovery.";alert("Reward recovery failed. Keep your backup.");}
-          }else expeditionNotice=route.name+" completed! Collected "+route.amount+" "+itemCatalog[route.item].name+(essence.added?" and "+essence.added+" "+guardianName(guardianExpeditionFamilies[index])+" essence":"")+"; "+(assigned?.nickname||assigned?.name||"your Scanborn")+" returned to your active collection.";
+          const current=()=>(testMode||scanProgressCurrent())&&gameStorage.getItem(expeditionReceiptKey)===receipt;
+          try{
+            if(!current())throw Error("Expedition changed");
+            let credited=false;
+            try{gameStorage.setItem(inventoryKey,credit);credited=true;}catch{}
+            if(!current())throw Error("Expedition changed");
+            const saved=credited&&saveExpansion({...expansion,claims:essence.claims,expedition:null,expeditionHistory});
+            if(!current()||recoverExpeditionClaim(gameStorage,receipt)!==saved)throw Error("Expedition changed");
+            inventory[route.item]=before+(saved?route.amount:0);
+            expeditionNotice=saved?route.name+" completed! Collected "+route.amount+" "+itemCatalog[route.item].name+(essence.added?" and "+essence.added+" "+guardianName(guardianExpeditionFamilies[index])+" essence":"")+"; "+(assigned?.nickname||assigned?.name||"your Scanborn")+" returned to your active collection.":
+              "Reward could not be saved. Your expedition progress was retained. Check storage and retry.";
+          }catch{
+            inventoryWritable=expansionWritable=false;
+            accountAutosave?.stop();
+            pauseGuestSave("Expedition reward interrupted. Check device storage and reload to finish recovery.",true);
+            return;
+          }
           renderExpeditions();
           if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name,globalThis.window?.ScanbornProgressionFX?{kind:"expedition",type:assigned?getBattleType(assigned):"water",art:assigned?()=>createArtwork(assigned,false):null,worldReturn:assigned?{monster:assigned,type:getBattleType(assigned),route:route.name}:null}:null);
         };card.append(claim);
-        const cancel=document.createElement("button");cancel.type="button";cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){expeditionNotice=saveExpansion({...expansion,expedition:null})?"Scanborn recalled without reward.":"Recall could not be saved; your expedition is unchanged.";renderExpeditions();}};card.append(cancel);
+        const cancel=document.createElement("button");cancel.type="button";cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")&&expeditionActive()===active&&canUpdateExpedition()){expeditionNotice=saveExpansion({...expansion,expedition:null})?"Scanborn recalled without reward.":"Recall could not be saved; your expedition is unchanged.";renderExpeditions();}};card.append(cancel);
         if(progress.remaining){
           const scan=document.createElement("button");scan.type="button";scan.textContent="Scan for expedition";scan.onclick=()=>window.showSection("scannerSection");card.append(scan);
         }
@@ -7512,7 +7755,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(start.disabled){
           const why=document.createElement("p");why.className="unlock-requirement";why.textContent=!expansionWritable?"Progress storage unavailable.":"Requires an active Level "+route.level+"+ Scanborn not currently selected in your battle squad.";card.append(why);
         }
-        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;
+        start.onclick=()=>{if(expeditionActive()||!canUpdateExpedition()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;
           const assigned=collection.find(m=>m.barcode===select.value);
           const specialised=Boolean(preferred&&getBattleType(assigned)===preferred);
           expeditionNotice=saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised}})
@@ -7614,6 +7857,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(storage.getItem(key)===raw)storage.removeItem(key);
   }
   function resumeUpgradeSave(storage){
+    try{recoverExpeditionClaim(storage);}
+    catch{
+      pauseGuestSave("Your expedition reward needs recovery. Check device storage and reload to retry.",true);
+      return false;
+    }
     if(!resumeGearSave(storage))return false;
     try{recoverHabitatUpgrade(storage);return true;}
     catch{
@@ -9534,6 +9782,141 @@ function selectBattleMode(mode) {
     if(button)button.onclick=()=>openHomeRewardMilestones(kind);
   }
   const homeExpeditionRewardsButton=document.getElementById("homeExpeditionRewardsButton");
+  // Goals project the same records used by the existing actions. The only
+  // new persistent preference is a pair of cosmetic choices in the expansion.
+  function seekerStyleState(count){
+    return {name:expansion.profile?.name||"Seeker",
+      mastered:standardTypes.filter(t=>habitatLevel(t)===5).length,
+      feathers:accountAutosave?count:guestFeathers().length,
+      awakened:barcodeClaimed(aureignCode),honours:expansion.honours};
+  }
+  function renderSeekerHonours(name){
+    const studio=window.ScanbornHonours,look=expansion.honours,account=featherAccount;
+    if(!studio||!look||!studio.valid(look))return;
+    studio.badge(name,seekerStyleState(null));
+    if(look.plume&&account){
+      // A restored account preference alone cannot prove Feather ownership.
+      withRequestTimeout(account.count()).then(n=>{
+        if(name.isConnected&&account===featherAccount&&expansion.honours===look)studio.badge(name,seekerStyleState(n));
+      }).catch(()=>{});
+    }
+  }
+  function goalSnapshot(shards,feathers){
+    const discoveries=uniqueDiscoveryCount(),trip=expeditionProgressSummary(discoveries);
+    const eggs=eggProgress(discoveries),owned=new Map(collection.map(m=>[m.barcode,m]));
+    const equipped=new Map(Object.entries(expansion.equipped).map(([code,id])=>[id,owned.get(code)]));
+    const roster=collection.map(m=>({
+      barcode:m.barcode,name:m.name,nickname:m.nickname,rarity:m.rarity,level:m.level,radiant:!!m.radiant,
+      wins:masteryWins(m),training:Object.values(trainingAllocation(m)).reduce((a,b)=>a+b,0),
+      bond:bondRank(m),bondPoints:bondPoints(m),reserved:!!m.reserved,busy:monsterBusy(m),
+      trialAllowed:m.rarity==="Epic"&&canStartLegendaryTrial(m)
+    }));
+    const habitats=standardTypes.map(id=>{
+      const level=habitatLevel(id);
+      return {id,name:battleTypeNames[id]+" Habitat",level,cost:habitatCost(level),
+        residents:habitatResidents(id).length,required:level<5?level*3:0,colour:habitatHue(id)};
+    });
+    const gear=[];
+    for(const [id,g] of Object.entries(expansion.claims)){
+      if(g?.kind!=="equipment"||g.used||!Object.hasOwn(gearNames,g.gear)||!gearRarities[g.tier])continue;
+      const bonus=t=>gearBonus(g.gear,t)+gearBonusUnit(g.gear),holder=equipped.get(id);
+      gear.push({id,name:gearNames[g.gear]+(holder?" · "+(holder.nickname||holder.name):""),
+        tier:g.tier,from:gearRarities[g.tier],to:gearRarities[g.tier+1],
+        bonus:bonus(g.tier)+(g.tier<4?" → "+bonus(g.tier+1):""),
+        cost:gearUpgradeCosts[g.tier]||0,locked:!!g.locked||!!holder&&monsterBusy(holder)});
+    }
+    const squad=new Set(selectedSquad.map(m=>m.barcode));
+    const routes=expeditionRoutes.map((r,index)=>{
+      const preferred=expeditionPreference(index),family=guardianExpeditionFamilies[index];
+      const essence=Math.max(0,Math.min(5,50-guardianEssenceCount(expansion.claims,family)));
+      return {...r,index,preferred:battleTypeNames[preferred],special:preferred?expeditionRequired(r,{specialised:true}):r.scans,
+        loot:r.amount+" × "+itemCatalog[r.item].name+(essence?" · "+essence+" "+guardianName(family)+" Essence":" · Essence full"),
+        eligible:roster.some(m=>!m.reserved&&m.level>=r.level&&!squad.has(m.barcode))};
+    });
+    const assigned=owned.get(trip?.active.barcode);
+    return {...seekerStyleState(feathers),account:!!accountAutosave,shards,discoveries,gear,habitats,routes,
+      monsters:roster,art:id=>owned.has(id)?createArtwork(owned.get(id),true):null,
+      active:trip?{...trip,index:trip.active.route,name:trip.route.name,assigned:assigned?.nickname||assigned?.name||"Scanborn",specialised:trip.active.specialised}:null,
+      eggs:eggs.ready?eggNotice(eggs.ready):eggs.active.length?eggs.active.length+" incubating · "+eggDayMessage(currentEggDay(scanDay())):"Find or breed an egg",
+      crystals:inventoryWritable&&expansionWritable?inventory.crystal:null,
+      stats:statCrystalKeys.map(key=>({name:itemCatalog["stat_"+key].name,count:inventoryWritable?inventory["stat_"+key]:null})),
+      essence:inventoryWritable?extractionTiers.reduce((n,key)=>n+inventory[key],availableXPCapsules().length):null};
+  }
+  function openSeekerGoals(tab="home"){
+    const ui=window.ScanbornGoals,studio=window.ScanbornHonours;
+    if(!ui||!studio||!window.ScanbornGoalPlanner||document.getElementById("seekerGoals")||
+       secureWildPending()||scannerBusy||scannerRevealActive||onlineNativeActive)return;
+    const dialog=document.createElement("dialog");
+    dialog.id="seekerGoals";dialog.setAttribute("aria-label","Seeker Goals");
+    document.body.append(dialog);
+    const session=ascensionAccount,account=featherAccount;
+    let shards=null,feathers=null;
+    const current=()=>dialog.open&&account===featherAccount&&session===ascensionAccount&&
+      !secureWildPending()&&!restoringFullSave&&(testMode||scanProgressCurrent());
+    const close=()=>dialog.close();
+    function handle(key,id,view){
+      if(!current()){panel.message("Progress changed. Reload to see your latest save.");return;}
+      const m=collection.find(mon=>mon.barcode===id);
+      if(key==="wear"){
+        if(!expansionWritable||!studio.allowed(id,seekerStyleState(feathers))){
+          panel.message("This look is unavailable. Check your progress and connection.");return;
+        }
+        const next={...expansion,honours:{frame:id.frame,plume:id.plume}};
+        if(!saveExpansion(next,{trackResearch:false})){panel.message("Could not save. Your previous look is unchanged.");return;}
+        refreshSeekerIdentityCards();
+        const title=document.querySelector("#seekerProfileHero .seeker-profile-identity h2");
+        if(currentSection==="profileSection"&&title)renderSeekerHonours(title);
+        panel.render();panel.message(id.frame||id.plume?"Look saved to your Seeker profile.":"Original look restored.");return;
+      }
+      if(key==="gear"||key==="habitat"){
+        const before=view[key==="gear"?"gear":"habitats"].find(v=>v.id===id);
+        if(!before||!inventoryWritable||!expansionWritable||inventory.crystal!==view.crystals||
+           (key==="gear"?before.locked||expansion.claims[id]?.tier!==before.tier:habitatLevel(id)!==before.level)){
+          panel.render();panel.message("The upgrade changed. Check its current cost before continuing.");return;
+        }
+        if(key==="gear")upgradeGear(id);else upgradeHabitat(id,before.level);
+        if(key==="gear"?expansion.claims[id]?.tier===before.tier+1:habitatLevel(id)===before.level+1)close();
+        return;
+      }
+      close();
+      if(key==="ascend"&&m)window.ScanbornAscension.open(m,ascensionOptions(m));
+      if(key==="train"&&m){trainingMonsterCode=m.barcode;window.showSection("trainingSection");}
+      if(key==="roster"&&m){window.showSection("collectionSection");if(m.reserved)showReserveTab(true);showMonsterDetails(m,{progression:true});}
+      if(key==="essence"&&m){
+        const choice=availableEssenceChoices(m)[0];
+        if(choice)openMonsterXPFromProfile(m,choice.id,choice.source,choice.baseXP);
+        else{inventoryView.category=inventoryCategory="supplies";window.showSection("inventorySection");}
+      }
+      if(key==="inventory"||key==="aureign"){inventoryView.category=inventoryCategory=key==="aureign"?"essence":"supplies";window.showSection("inventorySection");}
+      if(key==="habitats")window.openMonsterReserve("habitats");
+      if(key==="hatchery")openHatchery();
+      if(key==="signIn")location.assign(accountPage());
+      if(key==="scan")window.showSection("scannerSection");
+      if(key==="expeditions"){
+        openHomeExpedition();
+        const card=document.querySelector('[data-route-target="'+id+'"]');
+        card?.scrollIntoView?.({block:"center"});
+        card?.querySelector("select,button:not(:disabled)")?.focus?.({preventScroll:true});
+      }
+    }
+    const panel=ui.mount(dialog,()=>goalSnapshot(shards,feathers),handle,{close,tab});
+    dialog.addEventListener("close",()=>{panel.dispose();dialog.remove();},{once:true});
+    dialog.showModal();
+    if(account||session){
+      // No checkpoint, wallet claim or save writes are necessary to look.
+      Promise.allSettled([session?withRequestTimeout(session.shardBalance()):null,account?withRequestTimeout(account.count()):null])
+        .then(([s,f])=>{
+          if(!current())return;
+          shards=s.value??null;feathers=f.value??null;
+          panel.render();
+          if(s.status==="rejected"||f.status==="rejected")panel.message("Reconnect and reopen Goals to verify missing balances.");
+        });
+    }
+  }
+  const openGoalsButton=document.getElementById("seekerGoalsButton");
+  if(openGoalsButton&&window.ScanbornGoals&&window.ScanbornHonours&&window.ScanbornGoalPlanner){
+    openGoalsButton.hidden=false;openGoalsButton.onclick=()=>openSeekerGoals();
+  }
   function openHomeExpedition(){
     window.showSection("adventureSection");
     if(currentSection==="adventureSection")renderAdventure("expeditions",true);
@@ -11171,7 +11554,7 @@ function selectBattleMode(mode) {
     startArenaBattle(true);
   }
 
-  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20270101-story9")).requestGuestFirstHunt(id);
+  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20270101-story9-5f")).requestGuestFirstHunt(id);
   function firstHuntMonster(draw) {
     // The server draws a species, not a family. Only the historic save alias
     // for Luminala differs from the scanner's current species names.
@@ -11334,6 +11717,74 @@ function selectBattleMode(mode) {
     donatedMonsters=next;
     return true;
   }
+  function rolledScanMonster(barcode,rosterVersion,radiant=false,radiantToken=null) {
+    const digits = barcode.split("").map(Number);
+    const total = digits.reduce((sum, digit) => sum + digit, 0);
+    // Replayed pre-expansion receipts must produce their original monster.
+    const family = scanFamily(discoveryHash(barcode+"family"),rosterVersion);
+
+    const rarityRoll=discoveryHash(barcode+"rarity")%100;
+    const rarity=rarityRoll<50?"Common":rarityRoll<80?"Uncommon":rarityRoll<94?"Rare":rarityRoll<99?"Epic":"Legendary";
+
+    const monster = {
+      barcode,
+      ...(radiant?{radiant:true,...(radiantToken?{radiantToken}:{})}:{}),
+      familyId: family.id,
+      level: 1,
+      xp: 0,
+      attack: 10 + (total % 15),
+      defence: 10 + (digits[1] % 15),
+      rarity
+    };
+
+    updateMonsterForm(monster);
+    return monster;
+  }
+  function duplicateRecipient(monster,physicalBarcode) {
+    // Matching the same physical barcode's earlier species and rarity trains it.
+    // Different species or rarity rolls still allow unique individuals.
+    return physicalBarcode!==monster.barcode&&!monster.radiant&&collection.find(m=>m.radiant!==true&&(expansion.scanOrigins?.[m.barcode]||m.barcode)===physicalBarcode&&m.name===monster.name&&m.rarity===monster.rarity);
+  }
+  function saveDuplicateTraining(duplicate,monster,receipt) {
+    const {barcode}=monster;
+    if(duplicate.level===100){
+      const capsule={...monster,donated:true,capsuleXP:25,extractedEssence:"xp_lesser"};
+      if(!saveCollection(collection,[...donatedMonsters,capsule]))return false;
+      donatedMonsters.push(capsule);
+    }else{
+      const previous=duplicate.scannerReceipts;
+      duplicate.scannerReceipts=[...(previous||[]),barcode];
+      if(!addXP(duplicate,duplicateScanXP(duplicate.level),receipt)){
+        if(previous===undefined)delete duplicate.scannerReceipts;else duplicate.scannerReceipts=previous;
+        return false;
+      }
+    }
+    return true;
+  }
+  // One reserved duplicate per save. Its product, recipient and draw survive
+  // the UTC journal reset and a cloud restore independently of the device.
+  // The single collection write is the receipt for EXP or a max-level capsule.
+  function settleDuplicateMission(){
+    const pending=missionState.pendingDuplicateScan;
+    if(pending===undefined)return true;
+    if(!missionsWritable||!collectionWritable||(!testMode&&!scanProgressCurrent()))return false;
+    const {code,product,target,rosterVersion}=pending||{};
+    if(typeof code!=="string"||!/^029977\d{7}$/.test(code)||normalizeBarcode(code)!==code||
+       !expansionWritable||!product||expansion.scanOrigins?.[code]!==product)return false;
+    const received=m=>m.barcode===target&&Array.isArray(m.scannerReceipts)&&m.scannerReceipts.includes(code);
+    const trained=collection.some(received)||donatedMonsters.some(m=>received(m)||
+      (m.barcode===code&&m.extractedEssence==="xp_lesser"));
+    if(!trained){
+      // No training persisted. Only play back an unclaimed, matching, fixed
+      // monster roll. Never repeat a network request or a partial item write.
+      if(!inventoryWritable||savedRosterVersion(rosterVersion)!==rosterVersion||
+         rewardForBarcode(code,rosterVersion).kind!=="monster"||barcodeClaimed(code))return false;
+      try{if(storedScanClaimed(code))return false;}catch{return false;}
+      const monster=rolledScanMonster(code,rosterVersion),duplicate=duplicateRecipient(monster,product);
+      if(!duplicate||duplicate.barcode!==target||!saveDuplicateTraining(duplicate,monster,{applied:0}))return false;
+    }
+    return missionEvent("scans",5,code);
+  }
   function discoverMonster(barcode,acceptedDay=null,physicalBarcode=barcode,radiant=false,radiantToken=null,rosterVersion=radiant?1:6) {
     showScannerResult(true);
     const sharedScan = startSharedScan();
@@ -11406,53 +11857,33 @@ function selectBattleMode(mode) {
       return saved;
     }
 
-    const digits = barcode.split("").map(Number);
-    const total = digits.reduce((sum, digit) => sum + digit, 0);
-    // Replayed pre-expansion receipts must produce their original monster.
-    const family = scanFamily(discoveryHash(barcode+"family"),rosterVersion);
-
-    const rarityRoll=discoveryHash(barcode+"rarity")%100;
-    const rarity=rarityRoll<50?"Common":rarityRoll<80?"Uncommon":rarityRoll<94?"Rare":rarityRoll<99?"Epic":"Legendary";
-
-    const monster = {
-      barcode,
-      ...(radiant?{radiant:true,...(radiantToken?{radiantToken}:{})}:{}),
-      familyId: family.id,
-      level: 1,
-      xp: 0,
-      attack: 10 + (total % 15),
-      defence: 10 + (digits[1] % 15),
-      rarity
-    };
-
-    updateMonsterForm(monster);
-    // Matching the same physical barcode's earlier species and rarity trains it.
-    // Different species or rarity rolls still allow unique individuals.
-    const duplicate=physicalBarcode!==barcode&&!radiant&&collection.find(m=>m.radiant!==true&&(expansion.scanOrigins?.[m.barcode]||m.barcode)===physicalBarcode&&m.name===monster.name&&m.rarity===monster.rarity);
+    const monster=rolledScanMonster(barcode,rosterVersion,radiant,radiantToken);
+    const duplicate=duplicateRecipient(monster,physicalBarcode);
     if(duplicate){
+      if(missionState.pendingDuplicateScan!==undefined)return false;
+      refreshMissionDay();
+      const pendingDuplicateScan={code:barcode,target:duplicate.barcode,product:physicalBarcode,rosterVersion};
+      if(!saveMissions({...missionState,pendingDuplicateScan}))return false;
       const maxed=duplicate.level===100,receipt={applied:0};
-      if(maxed){
-        const capsule={...monster,donated:true,capsuleXP:25,extractedEssence:"xp_lesser"};
-        if(!saveCollection(collection,[...donatedMonsters,capsule]))return false;
-        donatedMonsters.push(capsule);
-      }else{
-        const previous=duplicate.scannerReceipts;
-        duplicate.scannerReceipts=[...(previous||[]),barcode];
-        if(!addXP(duplicate,duplicateScanXP(duplicate.level),receipt)){
-          if(previous===undefined)delete duplicate.scannerReceipts;else duplicate.scannerReceipts=previous;
-          return false;
-        }
+      if(!saveDuplicateTraining(duplicate,monster,receipt)){
+        missionsWritable=false;
+        statusText.textContent="Duplicate reward pending. Check storage, then reload.";
+        scannerFeedback("warning","Training pending","Your scan was accepted.",
+          "Check storage, then reload to finish this reward without scanning again.",
+          [{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
+        return;
       }
+      const credited=settleDuplicateMission();
       const detail=maxed?duplicate.name+" awarded 1 Lesser Essence (25 transferable EXP).":duplicate.name+" received +"+receipt.applied+" monster EXP!";
       const heading=document.createElement("h2");heading.textContent=duplicate.name;
       const message=document.createElement("p");message.textContent=detail;
       monsterPanel.replaceChildren(createArtwork(duplicate,true),heading,message);
       statusText.textContent=detail;
-      scannerFeedback("success","Duplicate Scanborn",detail,"Your duplicate reward has been added.",[scanBornDexAction()]);
+      scannerFeedback(credited?"success":"warning","Duplicate Scanborn",detail,credited?"Your duplicate reward has been added.":"Reward saved. Check storage and reload to finish mission credit.",[scanBornDexAction()]);
       recordDiscovery("monster",duplicate.name,detail);
       openScannerReveal(duplicate.rarity,"scannerSection",duplicate,"duplicate");
       discoveryReveal(duplicate.rarity,{theme:"duplicate"});
-      if(awardSeekerXP(5))showSeekerScanXP(5);countSharedDiscovery(physicalBarcode,sharedScan);
+      countSharedDiscovery(physicalBarcode,sharedScan);
       return true;
     }
     const saved=showDiscovery(monster, sharedScan,false,physicalBarcode);
@@ -11871,7 +12302,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20270101-story9")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20270101-story9-5f")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -11897,6 +12328,7 @@ function selectBattleMode(mode) {
   function validScanReceipt(receipt){
     return !!receipt&&["request","accepted","settling"].includes(receipt.phase)&&
       (receipt.requestId==null||scanUUID(receipt.requestId))&&
+      (receipt.eggRepeat===undefined||!receipt.requestId&&typeof receipt.eggRepeat==="boolean")&&
       (receipt.featherToken==null||!receipt.requestId&&scanUUID(receipt.featherToken))&&
       (receipt.guestRequest==null||!receipt.requestId&&scanUUID(receipt.guestRequest))&&
       (receipt.radiant==null||receipt.radiant===true&&!!(receipt.requestId||scanUUID(receipt.radiantToken)))&&
@@ -11912,8 +12344,27 @@ function selectBattleMode(mode) {
     if(day!==scanDay())throw Error("Scan day changed");
     if(receipt&&!validScanReceipt(receipt))throw Error("Invalid pending scan");
     const record=readScanJournal(day);
+    const previous=record.receipts[barcode];
+    if(receipt&&!receipt.requestId&&previous?.rewardCode===receipt.rewardCode&&typeof previous?.eggRepeat==="boolean")
+      receipt={...receipt,eggRepeat:previous.eggRepeat};
     if(receipt)record.receipts[barcode]=receipt;else delete record.receipts[barcode];
     gameStorage.setItem(dailyScanKey,JSON.stringify(record));
+  }
+  // A guest can close the app between the atomic acceptance and the origin
+  // write. Recover eligibility only, never the loot. A matching saved origin
+  // binds the other receipts to this save after backup or device recovery.
+  function guestEggWindow(state,acceptedCode=null){
+    if(!validEggDay(state)||state.newProduct)return state;
+    const journal=readScanJournal(state.day);
+    const entries=Object.entries(journal.receipts).filter(([code,r])=>typeof r?.eggRepeat==="boolean"&&
+      !r.requestId&&r.phase==="accepted"&&validScanReceipt(r)&&normalizeBarcode(code)===code&&journal.codes.includes(code));
+    if(!acceptedCode&&!Object.entries(journal.receipts).some(([code,r])=>r?.rewardCode&&
+        !r.requestId&&expansion.scanOrigins?.[r.rewardCode]===code))return state;
+    for(const [code,r] of entries){
+      if(r.rewardCode!==acceptedCode&&!expansion.scanOrigins?.[r.rewardCode])
+        state=recordEggScan(state,state.day,code,r.eggRepeat);
+    }
+    return state;
   }
   // Check durable saved claims, not just this tab's in-memory collection.
   function storedScanClaimed(code){
@@ -11982,6 +12433,7 @@ function selectBattleMode(mode) {
     const form=roll.radiant?{radiant:true,radiantToken:roll.token,rosterVersion:savedRosterVersion(roll.rosterVersion)}:{rosterVersion:6};
     if(scanUUID(roll.featherToken))form.featherToken=roll.featherToken;
     journal.codes.push(barcode);
+    if(!testMode)form.eggRepeat=discoveredProducts().has(barcode);
     journal.receipts[barcode]={phase:"accepted",rewardCode,...form};
     // Acceptance and its random code are persisted together in one write.
     gameStorage.setItem(dailyScanKey,JSON.stringify(journal));
@@ -12012,6 +12464,10 @@ function selectBattleMode(mode) {
   }
 
   async function processDailyScan(barcode) {
+    if(!missionsWritable||missionState.pendingDuplicateScan!==undefined){
+      statusText.textContent="Mission save paused. Check storage and reload before scanning. No energy used.";
+      return;
+    }
     // Serialise receipt registration AND local reward settlement across tabs.
     // Existing browsers without Web Locks keep normal scans; restored receipts
     // are not automatically replayed on those browsers.
@@ -12128,8 +12584,18 @@ function selectBattleMode(mode) {
       return;
     }
     let result;
-    const today=new Date().toISOString().slice(0,10);
+    const today=scanDay();
     const testScan=developerScannerSandbox();
+    if(!testMode&&!testScan&&(expansion.eggDay?.day>today||!validIncubation(expansion))){
+      statusText.textContent="Check your device date and Save & Recovery before scanning. No energy used.";return;
+    }
+    if(!testMode&&!testScan&&!registerAccountScan&&expansion.eggDay?.day<today){
+      // Preserve a final interrupted scan before replacing yesterday’s journal.
+      const prior=guestEggWindow(expansion.eggDay);
+      if(prior!==expansion.eggDay&&!saveExpansion({...expansion,eggDay:prior},{trackResearch:false})){
+        statusText.textContent="Check Save & Recovery before scanning. No energy used.";return;
+      }
+    }
     let pending=pendingLootScans.get(barcode);
     const receipt=readScanReceipt(barcode,today);
     if(receipt){
@@ -12168,6 +12634,19 @@ function selectBattleMode(mode) {
     if(!inventoryWritable||!expansionWritable||!collectionWritable){
       statusText.textContent="Progress storage is unavailable — no energy used.";
       return;
+    }
+    // Only check the margin for a fresh request. Receipts already in flight
+    // must stay resumable even at the warning threshold.
+    if(!testMode&&!testScan&&!pending&&!receipt&&!pendingAccountScans.has(barcode)){
+      const shortage=gameStorage.scanSpace?.();
+      if(shortage){
+        const why=shortage==="cloud"?"Cloud save nearly full":shortage==="device"?"Device storage nearly full":"Save check unavailable";
+        statusText.textContent=why+" — no scan energy used.";
+        scannerFeedback("warning",why,"Your progress has been kept. No energy was used.",
+          "Open Save & Recovery and export a backup. Keep this device’s data.",
+          [{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
+        return;
+      }
     }
     try {
       if (registerAccountScan&&!testScan) {
@@ -12243,7 +12722,20 @@ function selectBattleMode(mode) {
     // gameplay snapshot while a server encounter has paused account autosave.
     const bonus=!registerAccountScan&&scanUUID(result.featherToken)
       ?{featherTokens:[...new Set([...guestFeathers(),result.featherToken])]}:{};
-    if(!saveExpansion({...expansion,...bonus,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
+    // Persist daily eligibility with the reward origin, before granting loot.
+    // This also covers inventory-full retries without counting a product twice.
+    const incubation={};
+    if(!testMode&&!testScan){
+      const prior=expansion.eggDay;
+      if(!registerAccountScan&&prior?.day<today&&repeatDay(prior)){
+        const credits=closedEggCredits([prior.day],today);
+        if(credits)incubation.eggCredits=credits;
+      }
+      const known=readScanReceipt(barcode,today)?.eggRepeat??discoveredProducts().has(barcode);
+      const day=recordEggScan(prior,today,barcode,known);
+      incubation.eggDay=registerAccountScan?day:guestEggWindow(day,rewardCode);
+    }
+    if(!saveExpansion({...expansion,...bonus,...incubation,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
       showInventoryRewardBlocked(barcode,{reason:"storage"},true);return;
     }
     const scanReward=result.radiant===true?{kind:"monster"}:rewardForBarcode(rewardCode,result.rosterVersion);
@@ -12254,7 +12746,10 @@ function selectBattleMode(mode) {
     }
     // An interrupted inventory write can be ambiguous because contents and
     // ledger are separate storage keys. Never replay an uncertain settlement.
-    writeScanReceipt(barcode,{...acceptedReceipt,phase:"settling"},today);
+    // Ordinary recruits and training save their proof in one collection
+    // write. Keep them retryable until that write or the mission reservation.
+    if(scanReward.kind!=="monster"||result.radiant)
+      writeScanReceipt(barcode,{...acceptedReceipt,phase:"settling"},today);
     const saved=result.radiant===true
       ?discoverMonster(rewardCode,result.day,barcode,true,result.radiantToken,result.rosterVersion)
       :discoverMonster(rewardCode,result.day,barcode,false,null,result.rosterVersion);
@@ -18472,6 +18967,15 @@ function renderRecoveryPanel(){
  if(cloud)cloud.textContent=testMode?"Test mode does not sync progress.":accountAutosave?
    document.getElementById("accountSyncStatus")?.textContent||"Cloud status unavailable":
    "Guest progress is stored on this device only.";
+ const capacity=document.getElementById("saveCapacityStatus");
+ if(capacity&&currentCloudBytes&&!testMode){
+   capacity.hidden=false;
+   try{
+     const bytes=currentCloudBytes(),limit=deviceSave.cloudLimit;
+     capacity.textContent="Estimated cloud save size "+(bytes/1048576).toFixed(2)+" of "+(limit/1048576)+" MiB."+
+       (bytes>=limit*.8?" Approaching capacity. Export a backup and keep your device data.":"");
+   }catch{capacity.textContent="Size unavailable. Keep your backup and check sync before scanning.";}
+ }
  const retry=document.getElementById("retryCloudSave");
  if(retry)retry.hidden=!accountAutosave||testMode;
  const create=document.getElementById("createRecoveryCheckpoint");
@@ -18479,11 +18983,11 @@ function renderRecoveryPanel(){
  for(const [key,infoId,buttonId] of [["monsterHunterRecovery","latestRecoveryInfo","exportLatestRecoveryButton"],
    ["monsterHunterRecoveryPrevious","previousRecoveryInfo","exportRecoveryButton"]]){
    const info=document.getElementById(infoId),button=document.getElementById(buttonId);
-   let raw=null,payload=null;
-   if(!testMode){try{raw=gameStorage.getItem(key);payload=checkedRecovery(raw);}catch{}}
+   let raw=null,payload=null,unreadable=false;
+   if(!testMode){try{raw=gameStorage.getItem(key);payload=checkedRecovery(raw);}catch{unreadable=true;}}
    if(info){
      const count=payload?JSON.parse(payload.data.monsterCollection||"[]").filter(m=>m.donated!==true).length:0;
-     info.textContent=testMode?"Unavailable in test mode":payload?count+" Scanborn • checkpoint available":raw?"Invalid checkpoint • not exported":"No checkpoint available";
+     info.textContent=testMode?"Unavailable in test mode":payload?count+" Scanborn • checkpoint available":unreadable?"Checkpoint unreadable • keep your other backup":raw?"Invalid checkpoint • not exported":"No checkpoint available";
    }
    if(button)button.disabled=!payload;
  }
@@ -18652,6 +19156,8 @@ restoreInput.addEventListener("change", async () => {
     if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||
        (ms.streakDay!==undefined&&!validDay(ms.streakDay))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(canonicalForm(n)))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    if(!validIncubation(ex))throw Error("Invalid egg incubation data");
+    if(ex.honours!==undefined&&!window.ScanbornHonours?.valid(ex.honours))throw Error("Invalid Seeker style");
     if(ms!==null&&!validSeekerProgress(ms))throw Error("Invalid Seeker rank progress");
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!standardTypes.includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.rivalCleared!==undefined&&(!nat(ex.rivalCleared)||ex.rivalCleared>400))throw Error("Invalid rival arena record");
@@ -18785,6 +19291,10 @@ if(testMode){
 }
 globalThis.window?.ScanbornInterfaceFX?.inventorySnapshot(Object.fromEntries([...itemIDs.map(id=>[id,ownedSupplyCount(id)]),["legacy_capsule",legacyCapsules().length]]));
 initializeSeekerProgress();
+if(!settleDuplicateMission()){
+  missionsWritable=false;
+  saveNotice("Duplicate reward pending • check storage and reload");
+}
 loadPremiumSelections();
 renderCollection();
 // Persist legacy roster upgrades once, independently of opening Monsters.
@@ -19336,6 +19846,11 @@ if(!testMode&&expansionWritable&&!expansion.profile?.name&&!expansion.profile?.w
 // Recognise previously earned perks without writing when simply opening the game.
 researchProgress();
 recoveryReady=true;
+onIncubationSync=()=>void refreshIncubation();
+void refreshIncubation();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshIncubation();});
+window.addEventListener("online",()=>{eggRetryAt=0;void refreshIncubation();});
+setInterval(refreshIncubation,15000);
 accountCheckpoint();
 void refreshGiftNotice();
 });

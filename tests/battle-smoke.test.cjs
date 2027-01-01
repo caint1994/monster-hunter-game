@@ -1083,7 +1083,8 @@ test("First Hunt uses the server draw even for empty saves that previously skipp
 test("First Hunt retains a previously collected non-Tideclaw starter without granting a replacement or extra XP", async () => {
   const prior = {...monster, barcode:"FIRST-HUNT", name:"Emberfang", level:23, xp:19};
   const app = createGame(JSON.stringify([prior]), "", null, null, null, null, null, null, null, {
-    expansion:{firstHuntFamily:"fire"},missions:{seekerXP:25}
+    expansion:{firstHuntFamily:"fire"},
+    missions:{day:"2026-12-30",scans:0,wins:0,evolutions:0,lifetimeWins:0,claimed:[],achievements:[],seekerXP:25,seekerClaimedRank:1}
   });
   const before = savedMonsters(app);
   assert.equal(app.el("firstHuntSection").style.display, "none");
@@ -1093,6 +1094,18 @@ test("First Hunt retains a previously collected non-Tideclaw starter without gra
   assert.match(app.el("status").textContent, /reserved for your first Scanborn/);
   assert.deepEqual(savedMonsters(app), before);
   assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP, 25);
+});
+
+test("a partial mission record stops scanning before any award and preserves the original starter", async () => {
+  const prior={...monster,barcode:"FIRST-HUNT",name:"Emberfang",level:23,xp:19};
+  const app=createGame(JSON.stringify([prior]),"",null,null,null,null,null,null,null,{
+    expansion:{firstHuntFamily:"fire"},missions:{seekerXP:25}
+  });
+  const before=savedMonsters(app);
+  await scanFixture(app,"0200000000035");
+  assert.match(app.el("status").textContent,/Mission save paused.*No energy used/);
+  assert.deepEqual(savedMonsters(app),before);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterHunterMissions")),{seekerXP:25});
 });
 
 test("First Hunt gives a smaller, weaker rival while regular battles keep their opening balance", async () => {
@@ -3615,10 +3628,14 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  let count=500;
  const make=()=>({children:[],classList:{add(){}},setAttribute(){},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(){this.children=[]}});
  const panel=make(),m={barcode:"a",level:100,name:"Seeker"},low={barcode:"b",level:1,name:"Rookie"};
- const ctx=vm.createContext({document:{createElement:make,getElementById:()=>panel},expansion:{claims:{}},mythicalFamilies:[{id:"mythwater",forms:[{name:"Krakenor"}]},{id:"mythfire",forms:[{name:"Lavathan"}]},{id:"mythearth",forms:[{name:"Oaklord"}]},{id:"mythelectric",forms:[{name:"Thundoraptor"}]}],collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
+ const ctx=vm.createContext({document:{createElement:make,getElementById:()=>panel},expansion:{claims:{}},mythicalFamilies:[{id:"mythwater",forms:[{name:"Krakenor"}]},{id:"mythfire",forms:[{name:"Lavathan"}]},{id:"mythearth",forms:[{name:"Oaklord"}]},{id:"mythelectric",forms:[{name:"Thundoraptor"}]}],collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,inventoryKey:"monsterInventory",rewardCelebration:()=>{},alert:()=>{}});
  ctx.inventory.xp_refined=0;
  ctx.itemCatalog.xp_refined={name:"Refined Essence",emoji:""};
- ctx.saveExpansion=n=>{ctx.expansion=n;return true};
+ const disk=new Map();
+ ctx.gameStorage={getItem:key=>disk.get(key)??null,setItem:(key,value)=>disk.set(key,value),removeItem:key=>disk.delete(key)};
+ Object.assign(ctx,{testMode:false,restoringFullSave:false,scanProgressCurrent:()=>true,secureWildPending:()=>false,
+   gearReceiptKey:"scanbornGearUpgradeV1",expeditionReceiptKey:"scanbornExpeditionClaimV1"});
+ ctx.saveExpansion=n=>{ctx.gameStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(n));ctx.expansion=n;return true};
  ctx.activeMonsters = () => ctx.collection.filter(monster => !monster.reserved);
  ctx.getBattleType=()=> "water";
  const guardianStart=script.indexOf("const guardianExpeditionFamilies="),guardianEnd=script.indexOf("// V73: research",guardianStart);

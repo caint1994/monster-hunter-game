@@ -383,6 +383,12 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     await page.evaluate(()=>window.showSection("scannerSection"));
     // 0299770003490 rolls a Common Infernodrake in roster v6, matching Fixture-0.
     const code=await page.evaluate(()=>{window.__qolRewardSeeds=[349,506,629];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+    const progress=()=>page.evaluate(()=>{
+      const m=JSON.parse(localStorage.monsterHunterMissions);
+      return {count:m.scans,week:m.weekly?.scans||0,month:m.season?.scans||0,seeker:m.seekerXP,
+        xp:JSON.parse(localStorage.monsterCollection)[0].xp,coins:localStorage.getItem("monsterHunterEconomy")};
+    });
+    const before=await progress();
     async function scan(){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
@@ -391,6 +397,9 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     await scan();
     await acknowledgeDiscovery(page);
     await page.locator("#scannerRewardTitle").getByText("Duplicate Scanborn").waitFor();
+    const earned=await progress();
+    assert.deepEqual(earned,{count:before.count+1,week:before.week+1,month:before.month+1,
+      seeker:before.seeker+5,xp:before.xp+25,coins:before.coins});
     const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
     assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.equal(history[0].detail,"Infernodrake received +25 monster EXP!");assert.ok(!JSON.stringify(history).includes(code));
     await page.locator("#scannerRewardActions").getByRole("button",{name:"Open BornDex"}).click();
@@ -406,6 +415,7 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
     await page.evaluate(()=>window.showSection("scannerSection"));
     await page.locator("#discoveryHistory summary").click();assert.equal(await page.locator(".discovery-history-row").count(),1);
+    assert.deepEqual(await progress(),earned,"A same-day retry and reload cannot award duplicate credit");
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
@@ -3584,7 +3594,7 @@ test("Phase 5E unique discovery makes both eggs ready, alerts once and preserves
   const panel=page.locator("#breedingList");
   assert.equal(await panel.locator(".egg-entry").count(),2);
   assert.equal(await panel.locator(".egg-entry button").count(),0);
-  assert.equal(await panel.getByText("24/25 discoveries",{exact:false}).count(),2);
+  assert.equal(await panel.getByText("24/25 points",{exact:false}).count(),2);
   await page.evaluate(()=>{window.__qolRewardSeeds=[37,43];});
   await panel.getByRole("button",{name:"Open scanner"}).click();
   async function scan(code){
@@ -3687,4 +3697,363 @@ test("Phase 5E storing the last available Scanborn needs confirmation and can be
   assert.deepEqual(await saved(page),before);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test("packed guest backup restores, reloads and exports as ordinary JSON on a narrow screen",async()=>{
+  const {context,page,errors}=await fixture({width:320,height:568});
+  try{
+    const before=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterRecovery")));
+    const save=structuredClone(before);
+    const ex=JSON.parse(save.data.monsterDiscoveryExpansion);
+    ex.scanOrigins=Object.fromEntries(Array.from({length:2500},(_,i)=>{
+      const ean=body=>body+(10-[...body].reduce((s,d,j)=>s+Number(d)*(j%2?3:1),0)%10)%10;
+      return [ean("029977"+String(i).padStart(6,"0")),ean("5901234"+String(i).padStart(5,"0"))];
+    }));
+    save.data.monsterDiscoveryExpansion=JSON.stringify(ex);
+    save.data.monsterHunterEconomy="531";
+    const prompts=[];
+    page.on("dialog",async d=>{prompts.push(d.message());await d.accept();});
+    await page.evaluate(()=>window.showSection("settingsSection"));
+    const restart=page.waitForEvent("domcontentloaded",{timeout:15000});
+    await page.locator("#restoreCollectionInput").setInputFiles({name:"checkpoint.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(save))});
+    await restart;
+    await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+    assert.match(prompts[1],/Save restored/);
+    const proof=await page.evaluate(()=>{
+      const disk=window.ScanbornDeviceSave.deviceStorage(localStorage);
+      const previous=JSON.parse(disk.getItem("monsterFullSavePrevious"));
+      return {original:previous.monsterCollection,encoded:localStorage.monsterDiscoveryExpansion.startsWith("~SB1~"),
+        checkpoint:localStorage.monsterHunterRecovery.startsWith("~SB1~"),coins:disk.getItem("monsterHunterEconomy")};
+    });
+    assert.equal(proof.original,before.data.monsterCollection);
+    assert.ok(proof.encoded&&proof.checkpoint);
+    assert.equal(proof.coins,"531");
+    await page.evaluate(()=>{window.showSection("settingsSection");Object.defineProperty(navigator,"share",{value:undefined,configurable:true});});
+    const event=page.waitForEvent("download");
+    await page.locator("#exportLatestRecoveryButton").click();
+    const file=await event;
+    const exported=JSON.parse(await readFile(await file.path(),"utf8"));
+    assert.equal(exported.version,45);
+    assert.deepEqual(JSON.parse(exported.data.monsterDiscoveryExpansion).scanOrigins,ex.scanOrigins);
+    assert.equal(exported.data.monsterHunterEconomy,"531");
+    assert.equal(exported.data.monsterCollection,before.data.monsterCollection);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("a low-space warning stops a new scan before registration and offers Save & Recovery",async()=>{
+  const {context,page,errors}=await fixture({width:375,height:667});
+  try{
+    let calls=0;
+    await context.route("**/rest/v1/rpc/scanborn_guest_roll",r=>{calls++;return r.fulfill({json:{radiant:false}});});
+    const before=await saved(page);
+    await page.evaluate(()=>{
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if(key==="scanbornCapacityProbeV1")throw new DOMException("Device full","QuotaExceededError");
+        return set.call(this,key,value);
+      };
+      window.showSection("scannerSection");
+    });
+    await page.locator("#startButton").click();
+    await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+    await page.evaluate(()=>window.__qolScan("9900000000141",{result:{format:{formatName:"EAN_13"}}}));
+    await page.locator("#scannerRewardTitle").getByText("Device storage nearly full",{exact:true}).waitFor();
+    assert.equal(calls,0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+    assert.deepEqual(await saved(page),before);
+    await page.locator("#scannerRewardActions").getByRole("button",{name:"Save & Recovery"}).click();
+    await page.locator("#settingsSection").waitFor({state:"visible"});
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+function guestEggDay(baseline){
+  // These legacy eggs predate repeat credit. 24 physical barcodes + the Mystery Egg = 25 discoveries.
+  const claims={"0299770000512":{kind:"egg",baseline,rewardVersion:2}};
+  const breeding={id:"BREED-1788050600123-71",baseline,family:"fire",rarity:"Epic",attack:19,defence:18,geneticTrait:"Gifted"};
+  return fixture({count:24,width:320,height:568,timezoneId:"America/New_York",ladderProgress:{claims,breeding}});
+}
+async function reloadEggDay(page){
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor();
+}
+async function startEggDay(page){
+  await page.clock.setFixedTime(new Date("2027-01-04T23:58:00Z"));
+  await reloadEggDay(page);
+  return page.evaluate(()=>{
+    // Pin each guest roll to one Rare Crystal. The scanner still registers and settles each product.
+    window.__qolRewardSeeds=[37,43,47,52,63,77,147,189,193,207];
+    return JSON.parse(localStorage.monsterCollection).slice(0,3).map(m=>m.barcode);
+  });
+}
+async function scanEggBarcode(page,product){
+  await page.locator("#startButton").click();
+  await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+  await page.evaluate(async code=>{
+    await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});
+    window.__qolScan=null;
+  },product);
+}
+async function scanEggProducts(page,products){
+  await page.evaluate(()=>window.showSection("scannerSection"));
+  for(const product of products){
+    await scanEggBarcode(page,product);
+    await page.locator("#scannerRevealDialog").waitFor();
+    assert.equal(await page.locator("#eggReadyAlert").isVisible(),false);
+    await acknowledgeDiscovery(page);
+  }
+}
+async function checkEggDiscoveries(page,total){
+  await page.evaluate(()=>window.showSection("profileSection"));
+  const discoveries=page.locator("#seekerLifetimeRecord .seeker-stat-tile").filter({hasText:"Unique discoveries"});
+  assert.equal(await discoveries.locator("strong").textContent(),String(total));
+}
+test("Phase 5F.3 three settled repeats mature both legacy eggs at the next UTC reload and each hatches once",async()=>{
+  const {context,page,errors}=await guestEggDay(1);
+  try{
+    const old=await startEggDay(page);
+    const panel=page.locator("#breedingList");
+    const rewards=()=>page.evaluate(()=>{
+      const {claims,breeding,scanOrigins}=JSON.parse(localStorage.monsterDiscoveryExpansion);
+      const {scans,seekerXP,claimed}=JSON.parse(localStorage.monsterHunterMissions);
+      return {claims,breeding,scanOrigins,scans,seekerXP,claimed,ledger:JSON.parse(localStorage.getItem("monsterRewardBarcodes")),
+        inventory:JSON.parse(localStorage.monsterInventory),coins:localStorage.getItem("monsterHunterEconomy")};
+    });
+    const before=await rewards();
+    await checkEggDiscoveries(page,25);
+    await scanEggProducts(page,old);
+    const earned=await rewards();
+    assert.equal(earned.inventory.crystal,3);
+    assert.equal(earned.scans,before.scans+3);
+    assert.deepEqual(earned.ledger.map(code=>earned.scanOrigins[code]),old);
+    assert.deepEqual(earned.claims,before.claims);
+    assert.deepEqual(earned.breeding,before.breeding);
+    await checkEggDiscoveries(page,25);
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    assert.equal(await panel.getByText("24/25 points",{exact:false}).count(),2);
+    assert.equal(await panel.locator(".egg-entry button").count(),0);
+    assert.match(await panel.innerText(),/3\/3 repeats/i);
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+
+    // UTC midnight occurs while the local mission day is unchanged.
+    await page.clock.setFixedTime(new Date("2027-01-05T00:03:00Z"));
+    await reloadEggDay(page);
+    assert.match(await page.locator("#rewardEggs").textContent(),/2 eggs are ready/);
+    assert.deepEqual(await rewards(),earned);
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    assert.equal(await panel.locator(".egg-entry button").count(),2);
+    const dialog=page.locator("#hatchReveal[open]");
+    for(const [kind,name] of [["mystery","Psionyx"],["breeding","Infernodrake"]]){
+      await panel.locator(".egg-"+kind+" button").evaluate(b=>{b.click();b.click()});
+      assert.equal(await dialog.locator("h2").textContent(),name);
+      await dialog.getByRole("button",{name:"Continue"}).click();
+      await page.locator("#hatchReveal").waitFor({state:"detached"});
+    }
+    await reloadEggDay(page);
+    assert.deepEqual(await rewards(),earned);
+    await checkEggDiscoveries(page,25);
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    assert.equal(await panel.locator(".egg-entry").count(),0);
+    await panel.getByText("Hatch history · 2").click();
+    const history=panel.locator(".hatch-fold:last-child .hatch-identity strong");
+    await history.first().waitFor();
+    assert.deepEqual((await history.allTextContents()).sort(),["Infernodrake","Psionyx"]);
+    const owned=JSON.parse((await saved(page)).collection);
+    assert.equal(owned.length,26);
+    assert.deepEqual(owned.filter(m=>m.barcode==="EGG-0299770000512").map(m=>[m.familyId,m.rarity]),[["cosmic","Epic"]]);
+    assert.deepEqual(owned.filter(m=>m.barcode==="BREED-1788050600123-71").map(m=>[m.familyId,m.rarity,m.attack,m.defence,m.geneticTrait]),[["fire","Epic",19,18,"Gifted"]]);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Phase 5F.3 an open Hatchery skips rejected and mixed scans, then awards one point for a repeat-only day",async()=>{
+  const {context,page,errors}=await guestEggDay(3);
+  try{
+    const old=await startEggDay(page);
+    const panel=page.locator("#breedingList");
+    const points=()=>panel.locator(".egg-entry progress").evaluateAll(bars=>bars.map(b=>b.value));
+    async function resumeAt(time){
+      await page.clock.setFixedTime(new Date(time));
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    }
+    await scanEggProducts(page,old.slice(0,2));
+    await scanEggBarcode(page,old[0]);
+    await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    await resumeAt("2027-01-05T00:03:00Z");
+    assert.deepEqual(await points(),[22,22]);
+
+    await scanEggProducts(page,[...old,"5901234123457"]);
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    assert.match(await panel.innerText(),/New product found/i);
+    assert.deepEqual(await points(),[23,23]);
+    await resumeAt("2027-01-06T00:03:00Z");
+    assert.deepEqual(await points(),[23,23]);
+    await scanEggProducts(page,[...old,"5901234123457"]);
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    assert.deepEqual(await points(),[23,23]);
+    await resumeAt("2027-01-07T00:03:00Z");
+    assert.deepEqual(await points(),[24,24]);
+    await resumeAt("2027-01-07T00:04:00Z");
+    await reloadEggDay(page);
+    await checkEggDiscoveries(page,26);
+    await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+    assert.deepEqual(await points(),[24,24]);
+    assert.equal(JSON.parse((await saved(page)).inventory).crystal,10);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+// Phase 5F.4 runs the production Goals dialog and Sanctuary actions without
+// replacing the planner, scanner, reward calculation or guest storage adapter.
+async function guestGoals(){
+  const featherTokens=["eaf28771-4444-4dc5-8bfa-f42d313d0c0a","771245ae-e74d-4242-8899-f55f9038f604"];
+  const claims={"0299770000512":{kind:"egg",baseline:7,rewardVersion:2},
+    "0299770000727":{kind:"equipment",gear:"fang",tier:0}};
+  const app=await fixture({width:320,height:568,count:10,ladderProgress:{
+    habitats:{water:5},claims,featherTokens
+  }});
+  const {page}=app;
+  page.setDefaultTimeout(12000);
+  const goals=page.locator("#seekerGoals");
+  const reload=async()=>{
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor();
+  };
+  const open=async()=>{
+    await page.locator("#seekerGoalsButton").tap();
+    await goals.locator(".sg-overview").waitFor();
+  };
+  const checkWidth=async()=>{
+    assert.ok(await goals.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1));
+  };
+  const tab=async name=>{
+    await goals.locator(".sg-nav").getByRole("button",{name,exact:true}).tap();
+    await checkWidth();
+  };
+  const data=()=>page.evaluate(()=>{
+    const disk=window.ScanbornDeviceSave.deviceStorage(localStorage),read=k=>JSON.parse(disk.getItem(k));
+    const {honours,...rest}=read("monsterDiscoveryExpansion");
+    return {honours,rewards:{rest,items:read("monsterInventory"),roster:read("monsterCollection"),
+      missions:read("monsterHunterMissions"),ledger:read("monsterRewardBarcodes"),coins:read("monsterHunterEconomy")}};
+  });
+  return {...app,goals,reload,open,tab,data,checkWidth,featherTokens};
+}
+
+test("Phase 5F.4 saved guest styles reserve Aureign’s Feather and never alter other rewards",async()=>{
+  const {context,page,goals,open,reload,tab,data,checkWidth,errors,featherTokens}=await guestGoals();
+  try{
+    const original=await data();
+    assert.deepEqual(original.rewards.rest.featherTokens,featherTokens);
+    await open();await checkWidth();
+    assert.match(await goals.locator('[data-kind="honours"]').innerText(),/1 spare Feather/);
+    await tab("Style");
+    const choose=prefix=>goals.getByRole("button",{name:new RegExp("^"+prefix)}).tap();
+    const save=goals.getByRole("button",{name:"Wear look",exact:true});
+    await choose("Grove frame");await choose("Sunrise plume");
+    assert.ok(await goals.getByRole("button",{name:"Locked",exact:true}).isDisabled());
+    assert.deepEqual(await data(),original);
+    await choose("Dawn plume");
+    await page.evaluate(()=>{
+      const write=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if(key==="monsterDiscoveryExpansion"){Storage.prototype.setItem=write;throw Error("Simulated storage failure");}
+        return write.call(this,key,value);
+      };
+    });
+    await save.tap();
+    assert.match(await goals.locator(".sg-status").innerText(),/Could not save/);
+    assert.deepEqual(await data(),original);
+    await reload();await open();await tab("Style");
+    await choose("Grove frame");await choose("Dawn plume");await save.tap();
+    const styled={...original,honours:{frame:1,plume:1}};
+    assert.deepEqual(await data(),styled);
+    await reload();
+    const home=page.locator("#homeHunterIdentity .sh-nameplate");
+    assert.equal(await home.getAttribute("data-sh-frame"),"1");
+    assert.equal(await home.locator(".sh-plume").count(),1);
+    await page.locator("#homeHunterIdentity").getByRole("button",{name:"View Seeker profile"}).tap();
+    const name=page.locator("#seekerProfileHero .sh-nameplate");
+    assert.equal(await name.textContent(),"Test Seeker");
+    assert.equal(await name.locator(".sh-plume").count(),1);
+    assert.deepEqual(await data(),styled);
+    await page.locator("#seekerProfileName").fill("Seeker draft");
+    await page.locator("#seekerProfileHero").getByRole("button",{name:"Seeker style",exact:true}).tap();
+    await checkWidth();
+    await choose("Clear look");assert.deepEqual(await data(),styled);
+    await choose("Remove look");
+    await goals.getByRole("button",{name:"Close Seeker Goals"}).tap();
+    assert.equal(await page.locator("#seekerProfileName").inputValue(),"Seeker draft");
+    assert.equal(await name.count(),0);
+    await reload();
+    assert.equal(await home.count(),0);
+    const cleared=await data();
+    assert.deepEqual(cleared.honours??{frame:0,plume:0},{frame:0,plume:0});
+    assert.deepEqual(cleared.rewards,original.rewards);
+    await open();
+    await goals.locator('[data-kind="egg"]').tap();
+    const egg=page.locator("#breedingList .egg-mystery progress");
+    await egg.waitFor();
+    assert.deepEqual(await egg.evaluate(bar=>[bar.value,bar.max]),[5,25]);
+    assert.deepEqual(await data(),cleared);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Phase 5F.4 guest Goals show the Trial path, specialised route and shared crystal costs before review",async()=>{
+  const {context,page,goals,open,reload,tab,data,checkWidth,errors}=await guestGoals();
+  try{
+    const first=await page.evaluate(()=>{
+      const roster=JSON.parse(localStorage.monsterCollection),ex=JSON.parse(localStorage.monsterDiscoveryExpansion);
+      ex.expedition={route:0,barcode:roster[3].barcode,specialised:true,baseline:10};
+      localStorage.monsterDiscoveryExpansion=JSON.stringify(ex);
+      localStorage.monsterInventory=JSON.stringify({crystal:7,potion:4,xp_lesser:17});
+      return roster[0].barcode;
+    });
+    await reload();
+    const original=await data();
+    await open();await checkWidth();
+    await goals.getByRole("button",{name:"View requirements"}).tap();
+    await goals.getByRole("combobox",{name:"Your Scanborn"}).selectOption(first);
+    await checkWidth();
+    assert.match(await goals.locator(".gp-cost").innerText(),/260[^]*150 on Trial victory[^]*Sign in/);
+    assert.deepEqual(await goals.locator(".gp-meter progress").evaluateAll(bars=>bars.map(b=>b.max)),[3,100,150,30,500]);
+    await tab("Routes");
+    assert.equal(await goals.locator(".sg-route-item").count(),7);
+    assert.match(await goals.locator(".sg-route-focus").innerText(),/Coastal Search[^]*2 \/ 4 new products[^]*2 more to finish/);
+    await goals.getByRole("button",{name:"Manage expedition",exact:true}).tap();
+    const route=page.locator('#expeditionPanel [data-route-target="0"] progress');
+    await route.waitFor();
+    assert.deepEqual(await route.evaluate(bar=>[bar.value,bar.max]),[2,4]);
+    assert.deepEqual(await data(),original);
+    await page.evaluate(()=>window.showSection("homeSection"));
+    await open();await tab("Crystals");
+    const habitat=goals.getByRole("combobox",{name:"Habitat",exact:true});
+    await habitat.selectOption("water");
+    assert.match(await goals.innerText(),/Habitat mastered/);
+    await habitat.selectOption("fire");
+    assert.match(await goals.locator(".gp-budget").innerText(),/7 held[^]*Both upgrades cost 8 · 1 more crystal needed/);
+    assert.match(await goals.innerText(),/4 left afterwards[^]*2 left afterwards/);
+    assert.deepEqual(await data(),original);
+    const prompts=[];
+    page.on("dialog",async d=>{prompts.push(d.message());if(prompts.length===1)await d.dismiss();else await d.accept();});
+    const review=goals.getByRole("button",{name:"Review Habitat",exact:true});
+    await review.tap();
+    assert.match(prompts[0],/Pyro Habitat[^]*5 Rare Crystals/);
+    assert.deepEqual(await data(),original);
+    await review.tap();
+    const result=await data();
+    assert.equal(result.rewards.items.crystal,2);
+    assert.equal(result.rewards.rest.habitats.fire,2);
+    assert.deepEqual(result.rewards.rest.claims,original.rewards.rest.claims);
+    assert.deepEqual(result.rewards.rest.expedition,original.rewards.rest.expedition);
+    assert.deepEqual(result.rewards.rest.featherTokens,original.rewards.rest.featherTokens);
+    assert.deepEqual(result.rewards.roster,original.rewards.roster);
+    assert.equal(prompts.length,2);
+    await reload();
+    assert.equal((await data()).rewards.items.crystal,2);
+    assert.equal((await data()).rewards.rest.habitats.fire,2);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
 });

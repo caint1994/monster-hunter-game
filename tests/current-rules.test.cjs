@@ -322,7 +322,7 @@ test("egg requires 25 additional discoveries and hatches once after successful s
  const c=hatchContext(),status={};
  Object.assign(c,{window:{},testMode:false,scanProgressCurrent:()=>true,collectionWritable:true,
    expansionWritable:true,expansion:{claims:{[c.code]:c.r}},renderHatchery(){},updateRewardCentre(){}});
- vm.runInContext(fn("hatchEgg","function hatchNode"),c);
+ vm.runInContext(fn("incubationDate","function repeatDay")+fn("hatchEgg","function hatchNode"),c);
  const hatch=()=>c.hatchEgg({kind:"mystery",id:c.id,egg:c.r,code:c.code,valid:true},status);
  hatch();assert.equal(c.collection.length,0);
  c.uniqueDiscoveryCount=()=>26;c.gameStorage.setItem=()=>{throw Error("quota");};
@@ -359,7 +359,12 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  let count=14,celebrations=0;
  const active={barcode:"a",baseline:10,route:0};
  const assigned={barcode:"a",name:"Tideclaw",nickname:"Scout"};
- const c=vm.createContext({active,assigned,index:0,guardianExpeditionFamilies:["guardian"],mythicalFamilies:[{id:"guardian"}],guardianName:()=>"Guardian",expansion:{expedition:active,claims:{}},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
+ const disk=new Map([["monsterDiscoveryExpansion",JSON.stringify({expedition:active,claims:{}})]]);
+ const gameStorage={getItem:key=>disk.get(key)??null,setItem:(key,value)=>disk.set(key,value),removeItem:key=>disk.delete(key)};
+ const c=vm.createContext({active,assigned,index:0,guardianExpeditionFamilies:["guardian"],mythicalFamilies:[{id:"guardian"}],guardianName:()=>"Guardian",expansion:{expedition:active,claims:{}},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"monsterInventory",gameStorage,uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
+ Object.assign(c,{testMode:false,restoringFullSave:false,secureWildPending:()=>false,scanProgressCurrent:()=>true,
+   accountAutosave:null,pauseGuestSave:message=>assert.fail(message)});
+ vm.runInContext(source.slice(source.indexOf("const gearReceiptKey="),source.indexOf("let guestPaused")),c);
  const routesStart=source.indexOf("const expeditionRoutes="),routesEnd=source.indexOf("function expeditionRequired",routesStart);
  assert.ok(routesStart>=0&&routesEnd>routesStart);
  vm.runInContext(source.slice(routesStart,routesEnd)+fn("expeditionRequired","function renderExpeditions"),c);
@@ -374,10 +379,14 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  c.saveExpansion=()=>false;claim();assert.equal(c.inventory.potion,0);
  count=15;assert.equal(c.expeditionProgressSummary().claimable,true);claim();assert.equal(c.inventory.potion,0);assert.equal(celebrations,0);
  assert.match(vm.runInContext("expeditionNotice",c),/progress was retained/);
- c.saveExpansion=next=>{c.expansion=next;return true;};
+ assert.equal(gameStorage.getItem("monsterInventory"),null);
+ assert.equal(gameStorage.getItem("scanbornExpeditionClaimV1"),null);
+ c.saveExpansion=next=>{gameStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(next));c.expansion=next;return true;};
  c.inventory.potion=9998;assert.equal(c.expeditionProgressSummary().claimable,false);claim();assert.equal(c.inventory.potion,9998);
  c.inventory.potion=0;claim();claim();
  assert.equal(c.inventory.potion,2);assert.equal(c.expeditionActive(),null);assert.equal(celebrations,1);
+ assert.equal(JSON.parse(gameStorage.getItem("monsterInventory")).potion,2);
+ assert.equal(gameStorage.getItem("scanbornExpeditionClaimV1"),null);
  assert.equal(c.expansion.expeditionHistory.rewards.potion,2);
  assert.equal(Object.keys(c.expansion.claims).length,5);
  assert.match(vm.runInContext("expeditionNotice",c),/Scout returned/);
@@ -433,6 +442,9 @@ function restoreFixture(){
  const c=vm.createContext({testMode:false,accountAutosave:null,restoreInput:{files:[]},fullSaveKeys:keys,bestiaryKey:"bestiary",inventoryKey:"inventory",rewardLedgerKey:"ledger",regionProgressKey:"region",bossMedalsKey:"medals",championshipKey:"championship",economyKey:"coins",missionKey:"missions",expansionKey:"expansion",families:[{id:"fire"}],rarityXP:{Common:100},itemIDs:["potion"],knownForms:new Set(),regions:[0,1,2,3],gearNames:{fang:"Power Fang"},expeditionRoutes:[{}],confirm:()=>true,alert:x=>alerts.push(x),location:{reload(){reloads++;}},gameStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){writes++;storage.set(k,v);},removeItem:k=>storage.delete(k)}});
  vm.runInContext(source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove(")),c);
  vm.runInContext(fn("seekerXPForRank","const hunterAppearanceOptions"),c);
+ c.window={};
+ vm.runInContext(fs.readFileSync(path.join(__dirname,"..","seeker-honours.js"),"utf8"),c);
+ vm.runInContext(fn("normalizeBarcode","const energyDisplay")+fn("incubationDate","function earnedEggCredit"),c);
  const start=source.indexOf('restoreInput.addEventListener("change", async () => {'),end=source.indexOf("\n});",start);
  assert.ok(start>=0&&end>start);
  const restore=vm.runInContext("("+source.slice(start+'restoreInput.addEventListener("change", '.length,end+2)+")",c);

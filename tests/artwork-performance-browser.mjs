@@ -190,7 +190,7 @@ test("large mobile squad keeps existing cards through quick selections",{timeout
   try{
     const before=await page.evaluate(()=>localStorage.getItem("monsterCollection"));
     await page.evaluate(()=>{
-      const members=JSON.parse(localStorage.getItem("monsterCollection"));
+      const members=JSON.parse(window.ScanbornDeviceSave.deviceStorage(localStorage).getItem("monsterCollection"));
       localStorage.setItem("scanbornPinnedMonsters",JSON.stringify(members.slice(0,3).map(m=>m.barcode)));
       showSection("battleSection");
       document.getElementById("arenaModeButton").click();

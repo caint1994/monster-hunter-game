@@ -4,7 +4,9 @@ import fs from "node:fs";
 import vm from "node:vm";
 import {cloudTransport} from "../cloud-save.mjs";
 const source=fs.readFileSync(new URL("../script.js",import.meta.url),"utf8");
-const extract=source.slice(source.indexOf("function savedRosterVersion("),source.indexOf("function scanFamily("))+
+const extract=source.slice(source.indexOf("function incubationDate("),source.indexOf("  let cloudEggDay="))+
+  source.slice(source.indexOf("function uniqueDiscoveryCount("),source.indexOf("  function showExpansionReward("))+
+  source.slice(source.indexOf("function savedRosterVersion("),source.indexOf("function scanFamily("))+
   source.slice(source.indexOf("function normalizeBarcode"),source.indexOf("  const energyDisplay"))+source.slice(source.indexOf('  const dailyScanKey = "monsterHunterDailyScans";'),source.indexOf("  function makeScanner(){"));
 const day=new Date().toISOString().slice(0,10),code="5901234123457",rewardCode="0299771234565";
 const result=(status,replayed=false)=>({status,day,replayed,...(status==="accepted"?{rewardCode}:{})});
@@ -15,9 +17,9 @@ function fixture({account=false,claimed=false,outcomes=[],loot=false,full=false,
     Date,crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++id).padStart(12,"0"),getRandomValues:a=>{a[0]=random++;return a;}},navigator:{locks:null},testMode:true,developerScannerSandbox:()=>developer,
     rewardForBarcode:()=>loot?{kind:"material",items:{crystal:1}}:{kind:"monster"},
     inventoryRewardPlan:()=>inventoryFull?{ok:false,reason:"full"}:{ok:true},showInventoryRewardBlocked:()=>feedback.push("Inventory blocked"),
-    inventoryWritable:true,expansionWritable:true,collectionWritable:true,
+    inventoryWritable:true,expansionWritable:true,collectionWritable:true,missionsWritable:true,missionState:{},
     gameStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
-    collection:[],expansion:{},saveExpansion:next=>{sandbox.expansion=next;return true;},secureWild:null,secureWildPending:()=>false,
+    collection:[],donatedMonsters:[],rewardLedger:[],expansion:{claims:{}},saveExpansion:next=>{sandbox.expansion=next;return true;},secureWild:null,secureWildPending:()=>false,
     scannerRevealActive:false,document:{getElementById:()=>null},firstHuntBarcode:"0200000000035",firstHuntCamera:false,
     statusText:{textContent:""},barcodeNumber:{textContent:""},monsterPanel:{replaceChildren(){}},
     window:{showSection(){}},showScannerResult(){},showClaimedBarcode(){feedback.push("Reward already claimed");},
@@ -123,3 +125,23 @@ test("an active discovery reveal prevents a second scan until acknowledged",asyn
   assert.equal(f.discovered.length,1);
 });
 
+
+test("storage checks happen before a new request, without blocking an already accepted receipt", async()=>{
+  for(const reason of ["cloud","device","unavailable"]){
+    const f=fixture({account:true,outcomes:[result("accepted"),result("accepted",true)],saveOutcomes:[false,true]});
+    f.sandbox.testMode=false;f.sandbox.scanProgressCurrent=()=>true;f.sandbox.navigator.locks={request:async(_key,fn)=>fn()};
+    f.sandbox.gameStorage.scanSpace=()=>reason;
+    await f.scan();
+    assert.match(f.sandbox.statusText.textContent,/no scan energy used/i);
+    assert.equal(f.requests.length,0);
+    assert.equal(f.storage.size,0);
+    f.sandbox.gameStorage.scanSpace=()=>null;
+    await f.scan();
+    f.sandbox.gameStorage.scanSpace=()=>reason;
+    await f.scan();
+    assert.equal(f.requests.length,2);
+    assert.equal(f.requests[0].request,f.requests[1].request);
+    assert.equal(f.discovered.length,2);
+    assert.equal(f.discovered[0].reward,f.discovered[1].reward);
+  }
+});
