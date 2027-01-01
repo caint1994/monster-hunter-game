@@ -317,7 +317,7 @@ test('only the current account’s full journey travels with its cloud save',asy
   const end=game.indexOf('lostChart?.show(',begin);
   assert.ok(begin>0&&end>begin);
   function open(gameStorage,PUBLIC_BETA_CONTENT_LIMITS){
-    const context={gameStorage,PUBLIC_BETA_CONTENT_LIMITS,radiantStones:null,window:{ScanbornLostChart:options=>options},
+    const context={gameStorage,PUBLIC_BETA_CONTENT_LIMITS,storySettlement:null,radiantStones:null,window:{ScanbornLostChart:options=>options},
       lostChart:null,reducedMotionRequested:()=>false};
     vm.runInNewContext(game.slice(begin,end),context);
     return context.lostChart;

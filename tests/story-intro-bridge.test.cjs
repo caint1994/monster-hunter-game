@@ -25,9 +25,11 @@ function setup({progress={stage:1,area:'arena'},render,classic=false,reduced=fal
     if(!nodes.has(name))nodes.set(name,element());
     return nodes.get(name);
   }
-  const window={localStorage:{getItem:()=>classic?'classic':'3d'}};
-  const document={getElementById:get,createElement:element,documentElement:{classList:{add(){},remove(){}}}};
-  let serial=0;
+  const events={};
+  function addEventListener(name,fn){events[name]=fn}
+  let serial=0,now=0;
+  const window={addEventListener,performance:{now:()=>now},localStorage:{getItem:()=>classic?'classic':'3d'}};
+  const document={addEventListener,hidden:false,getElementById:get,createElement:element,documentElement:{classList:{add(){},remove(){}}}};
   vm.runInNewContext(launcher,{window,document,console:{warn(){},error(){}},
     setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial},clearTimeout(id){timers.delete(id)}});
   const data={allowed:true,saved:JSON.stringify(progress),writes:0,returns:0,teardowns:0,
@@ -66,7 +68,8 @@ function setup({progress={stage:1,area:'arena'},render,classic=false,reduced=fal
   }
   const host=start();
   const fight=(id='riven',bridge=host)=>bridge.battle(id,won=>data.results.push(won));
-  return {get,game,start,host,data,fight,timers,window};
+  return {get,game,start,host,data,fight,timers,window,events,
+    tick(ms){now+=ms},setHidden(value){document.hidden=value;events.visibilitychange()}};
 }
 
 test('3D passes the real Riven lineup and first healthy partner, then parks for the arena only once',()=>{
@@ -179,6 +182,76 @@ test('a stalled renderer cannot strand the battle, and a synchronous skip is sin
   let stops=0;
   const skipped=setup({render(spec,done){done();done(false);return ()=>stops++}});
   assert.ok(skipped.fight());assert.equal(skipped.data.calls.length,1);assert.equal(stops,1);
+});
+
+test('the introduction watchdog counts only visible time across tab switches and page restores',()=>{
+  const {fight,data,timers,tick,setHidden,events}=setup();
+  assert.ok(fight());
+  const initial=[...timers.values()][0];
+  tick(2500);setHidden(true);tick(50000);
+  assert.equal(timers.size,0);
+  initial.fn();
+  assert.equal(data.calls.length,0);
+  assert.equal(data.teardowns,0);
+  setHidden(false);
+  const resumed=[...timers.values()][0];
+  assert.equal(resumed.ms,9500);
+  initial.fn();
+  assert.equal(data.calls.length,0);
+  tick(1500);events.pagehide();setHidden(true);tick(30000);events.pageshow();
+  assert.equal(timers.size,0);
+  setHidden(false);
+  const final=[...timers.values()][0];
+  assert.equal(final.ms,8000);
+  resumed.fn();assert.equal(data.calls.length,0);
+  tick(8000);final.fn();data.scenes[0].done();
+  assert.equal(data.calls.length,1);
+  assert.equal(data.teardowns,1);
+  assert.equal(timers.size,0);
+});
+
+test('a hidden guardian handoff waits for foreground and rechecks the save and frame before proceeding',()=>{
+  for(const mode of ['normal','stale','closed']){
+    const {fight,host,data,game,get,timers,setHidden}=setup({progress:vault});
+    setHidden(true);
+    assert.equal(fight('finale'),false);
+    assert.equal(host.rush('finale',()=>assert.fail()),false);
+    setHidden(false);
+    assert.ok(fight('finale'));get('guardianFight').click();
+    setHidden(true);
+    const {done}=data.scenes[0];
+    done();done(false);
+    assert.equal(data.calls.length,0);
+    assert.equal(timers.size,0);
+    if(mode==='stale')data.saved='{"stage":1}';
+    if(mode==='closed')game.close();
+    setHidden(false);done();
+    assert.equal(data.calls.length,mode==='normal'?1:0);
+    assert.equal(data.teardowns,1);
+    assert.deepEqual(data.released,mode==='stale'?['back']:[]);
+    assert.equal(data.writes,0);
+  }
+});
+
+test('Rush neither launches nor reports a win behind a hidden tab',()=>{
+  const {game,host,data,get,timers,tick,setHidden}=setup();
+  let ending;
+  get('lostChartViewport').frame.contentWindow.playEnding7=(id,done)=>{ending=done;return true};
+  assert.ok(host.rush('finale',won=>data.results.push(won)));
+  setHidden(true);data.scenes[0].done();
+  assert.equal(data.calls.length,0);
+  setHidden(false);
+  assert.equal(data.calls.length,1);
+  data.calls[0].finish(true);game.start();
+  const timeout=[...timers.values()][0];
+  setHidden(true);tick(60000);timeout.fn();ending();
+  assert.equal(data.returns,0);
+  assert.deepEqual(data.results,[]);
+  assert.equal(timers.size,0);
+  setHidden(false);ending();
+  assert.equal(data.returns,1);
+  assert.deepEqual(data.results,[true]);
+  assert.equal(data.writes,0);
 });
 
 test('practice, classic, reduced motion and unavailable renderers launch synchronously',()=>{

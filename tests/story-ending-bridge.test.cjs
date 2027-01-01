@@ -13,8 +13,7 @@ const {world,starter,fight,returnToWorld,collection,metrics}=vm.runInNewContext(
   {require,__dirname,URLSearchParams,queueMicrotask});
 const boss='duel:tyrant';
 const save={stage:4,area:'heart',fire:{arrived:true,bridge:true}};
-function prepare(level=28){
-  const app=world([{...starter,level}]);
+function prepare(app=world([{...starter,level:28}])){
   app.bridge.write(JSON.stringify(save));
   const frame=app.el('lostChartViewport').children.at(-1);
   const scenes=[],returns=[];
@@ -60,6 +59,36 @@ test('real guardian win writes its checkpoint, HP, XP and coins once before the 
   assert.deepEqual(returns,[false]);
   assert.deepEqual(results,[true]);
   assert.deepEqual(Array.from(app.storage),settled);
+});
+
+test('story and Rush endings show the partner that won after a voluntary or forced switch',async()=>{
+  const backup={...starter,level:90,barcode:'5901234123457',name:'Emberfang',familyId:'fire',radiant:true};
+  for(const mode of ['battle','rush'])for(const manual of [false,true]){
+    const storyParty={order:[starter.barcode,backup.barcode],hp:manual?[]:[[starter.barcode,1]]};
+    const {app,scenes,resume}=prepare(world([starter,backup],{storyParty}));
+    const before=Array.from(app.storage),results=[],log=[];
+    assert.ok(app.bridge[mode](boss,won=>results.push(won)));
+    assert.match(app.el('battleLog').textContent,/Tideclaw enters/);
+    if(manual){
+      await app.el('squadSwitchButton').click();
+      await app.el('squadSwitchPanel').children.find(n=>n.textContent.startsWith('SWITCH TO ')).click();
+    }
+    // Switching costs one turn. Guard on the guardian's telegraphed strikes.
+    for(let turn=manual?1:0;turn<20&&app.el('battleResult').style.display!=='block';turn++){
+      const attack=app.el('elementalButton').disabled?'attackButton':'elementalButton';
+      await app.el([1,5,7].includes(turn)?'defendButton':attack).click();
+      log.push(app.el('battleLog').textContent);
+    }
+    if(!manual)assert.match(log.join(' '),/Tideclaw was defeated! Emberfang steps in/);
+    assert.deepEqual(results,mode==='rush'?[]:[true]);
+    await resume();
+    assert.equal(scenes.length,1);
+    assert.deepEqual({...scenes[0].options.lead},{name:'Emberfang',radiant:true});
+    assert.ok(Object.isFrozen(scenes[0].options.lead));
+    scenes[0].done();scenes[0].done();
+    assert.deepEqual(results,[true]);
+    if(mode==='rush')assert.deepEqual(Array.from(app.storage),before);
+  }
 });
 
 test('a real loss and ordinary chapter practice never play a guardian victory scene',async()=>{

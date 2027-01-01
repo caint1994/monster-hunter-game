@@ -22,6 +22,8 @@ export function validateSnapshot(payload) {
 }
 
 export function snapshot(storage, {importingGuest=false}={}) {
+  // Never import or sync part of a battle. Device recovery runs before sync.
+  if(storage.getItem("scanbornStoryBattleV1")!=null)throw Error("Battle recovery pending");
   const data = Object.fromEntries(SAVE_KEYS.map(key => [key, storage.getItem(key)]));
   return validateSnapshot({format: "monster-hunter", version: 45, data:packStory(data,storage,importingGuest)});
 }

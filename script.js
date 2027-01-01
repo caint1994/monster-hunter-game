@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261230-traits1")
+          import("./cloud-save.mjs?v=20270101-story9")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -77,6 +77,80 @@ document.addEventListener("DOMContentLoaded", async () => {
   const gearUpgradeCosts=[3,6,12,24];
   const gearReceiptKey="scanbornGearUpgradeV1";
   let guestPaused = false, releaseGuestLock;
+  // Device-only, scoped by the same guest/account storage as the battle.
+  // Save exact replacements, never increments. A replay can finish any prefix
+  // of the writes (including all of them) without awarding a second victory.
+  const storyReceiptKey="scanbornStoryBattleV1";
+  const storyBattleKeys=new Set(["scanbornLostChartV1","scanbornStoryPartyV1","scanbornImportedFinaleV1",
+    "monsterCollection","monsterBestiary","monsterHunterEconomy","monsterHunterMissions","monsterDiscoveryExpansion"]);
+  let storySettlement=null;
+  function validStoryReplacement(key,raw){
+    if(key==="scanbornImportedFinaleV1")return raw===null;
+    if(typeof raw!=="string")return false;
+    if(key==="monsterCollection")return readableCollection(raw).length>0;
+    const value=JSON.parse(raw);
+    const count=n=>Number.isSafeInteger(n)&&n>=0;
+    const record=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+    const code=s=>typeof s==="string"&&s.length>0;
+    switch(key){
+      case "scanbornLostChartV1":
+        return raw.length<=65536&&record(value)&&count(value.stage)&&value.stage<=4;
+      case "scanbornStoryPartyV1":
+        return record(value)&&Array.isArray(value.order)&&value.order.length>0&&value.order.length<=3&&
+          value.order.every(code)&&new Set(value.order).size===value.order.length&&Array.isArray(value.hp)&&
+          value.hp.every(row=>Array.isArray(row)&&row.length===2&&code(row[0])&&count(row[1]));
+      case "monsterHunterEconomy":return count(value);
+      case "monsterBestiary":return Array.isArray(value)&&value.every(code);
+      case "monsterHunterMissions":
+        return record(value)&&count(value.seekerXP)&&count(value.lifetimeWins)&&count(value.wins)&&
+          Array.isArray(value.claimed)&&Array.isArray(value.achievements);
+      case "monsterDiscoveryExpansion":return record(value)&&record(value.claims);
+      default:return false;
+    }
+  }
+  function applyStoryReceipt(storage,raw,create=false){
+    const {version,training,changes}=JSON.parse(raw);
+    if(version!==1||typeof training!=="boolean"||!Array.isArray(changes))throw Error("Unreadable battle result");
+    const keys=new Set();
+    // Validate the whole set before touching even one key. An unchanged
+    // checkpoint also guards repeatable training and replayed encounters.
+    for(const [key,before,after] of changes){
+      if(!storyBattleKeys.has(key)||keys.has(key))throw Error("Invalid battle key");
+      keys.add(key);
+      if((before!==null&&typeof before!=="string")||!validStoryReplacement(key,after))
+        throw Error("Invalid battle value");
+      const current=storage.getItem(key);
+      if(current!==before && (create||current!==after))throw Error("A newer save exists");
+    }
+    if(!keys.has("scanbornLostChartV1")||!keys.has("scanbornStoryPartyV1")||
+       keys.has("monsterHunterMissions")===training||keys.has("monsterHunterEconomy")===training)
+      throw Error("Incomplete battle result");
+    if(create){
+      if(storage.getItem(storyReceiptKey)!==null)throw Error("Pending battle result");
+      storage.setItem(storyReceiptKey,raw);
+    }
+    for(const [key,before,after] of changes){
+      const current=storage.getItem(key);
+      if(current===after)continue;
+      if(current!==before||storage.getItem(storyReceiptKey)!==raw)throw Error("Battle save changed");
+      if(after===null)storage.removeItem(key);
+      else storage.setItem(key,after);
+    }
+    if(changes.some(([key,,after])=>storage.getItem(key)!==after)||storage.getItem(storyReceiptKey)!==raw)
+      throw Error("Incomplete battle save");
+    storage.removeItem(storyReceiptKey);
+    if(storage.getItem(storyReceiptKey)!==null)throw Error("Battle save pending");
+  }
+  function resumeStoryBattleSave(storage){
+    try{
+      const raw=storage.getItem(storyReceiptKey);
+      if(raw!==null)applyStoryReceipt(storage,raw);
+      return true;
+    }catch{
+      pauseGuestSave("A battle result is still pending. Check device storage and close other game tabs, then retry. If this continues, contact support before clearing any data.",true,"Battle recovery paused");
+      return false;
+    }
+  }
   // An upgrade touches two save keys. Keep a device-only receipt in the same
   // guest/account namespace until both writes, or the refund, are durable.
   function gearDebit(before,gear){
@@ -198,10 +272,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261230-traits1"),
+        import("./cloud-save.mjs?v=20270101-story9"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261230-traits1"),
-        import("./cloud-autosave.mjs?v=20261230-traits1")
+        import("./account-storage.mjs?v=20270101-story9"),
+        import("./cloud-autosave.mjs?v=20270101-story9")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -306,7 +380,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (accountEnded) return;
       selectedStorage = accountStorage(localStorage, userId);
       // Reconcile the device receipt before the cloud sees a half-written save.
-      if(!resumeUpgradeSave(selectedStorage))return;
+      if(!resumeStoryBattleSave(selectedStorage)||!resumeUpgradeSave(selectedStorage))return;
       await openAccountSave({
         storage: selectedStorage, transport, userId,
         initialize: (payload, revision) => seedAccount(localStorage, userId, payload, revision),
@@ -319,7 +393,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261228-types15"),
-          import("./wild-battle-visuals.mjs?v=20261229-roster72")
+          import("./wild-battle-visuals.mjs?v=20270101-story9")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -642,7 +716,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261230-traits1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20270101-story9");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -868,7 +942,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Never give two guest games independent, writable copies of the same save.
   // The scanner's shorter lock only covers a receipt, not a whole play session.
   const guestSave = !testMode && selectedStorage === window.localStorage;
-  function pauseGuestSave(message = "Your guest save changed in another tab. Reload to use the latest progress.", recovery=false) {
+  function pauseGuestSave(message = "Your guest save changed in another tab. Reload to use the latest progress.", recovery=false, title, retrySave) {
     if (guestPaused) return;
     guestPaused = true;
     const dialog = document.createElement("dialog");
@@ -877,13 +951,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     dialog.setAttribute("aria-labelledby","guestSaveHeading");
     const heading = document.createElement("h2");
     heading.id = "guestSaveHeading";
-    heading.textContent = recovery ? "Upgrade recovery paused" : "Guest game paused";
+    heading.textContent = title || (recovery ? "Upgrade recovery paused" : "Guest game paused");
     const note = document.createElement("p");
     note.textContent = message;
     const retry = document.createElement("button");
     retry.type = "button";
     retry.textContent = recovery ? "Retry recovery" : "Reload guest game";
-    retry.onclick = () => location.reload();
+    retry.onclick = () => {
+      if(retrySave){
+        try{retrySave();}
+        catch{note.textContent=message+" Recovery is still pending.";return;}
+      }
+      location.reload();
+    };
     dialog.oncancel = event => event.preventDefault();
     dialog.append(heading,note,retry);
     document.body.append(dialog);
@@ -905,7 +985,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
   }
-  if(guestSave&&!resumeUpgradeSave(selectedStorage))return;
+  if(guestSave&&(!resumeStoryBattleSave(selectedStorage)||!resumeUpgradeSave(selectedStorage)))return;
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
     : selectedStorage;
@@ -972,10 +1052,52 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (event.persisted) location.reload();
     });
   }
+  // The chart callback and the arena both use gameStorage synchronously.
+  // Give them a shared view of the final values until the result is complete.
+  function stageStoryValue(key,value,trackResearch=true){
+    if(!storySettlement||!storyBattleKeys.has(key))return false;
+    storySettlement.set(key,{value,trackResearch});
+    if(trackResearch&&researchSources.has(key))queueResearchCredit();
+    return true;
+  }
+  function holdStoryBattle(message,retry){
+    accountAutosave?.stop();
+    pauseGuestSave(message,true,"Battle save paused",retry);
+    return false;
+  }
+  function commitStoryBattle(valid,training){
+    const pending=storySettlement;
+    storySettlement=null;
+    if(!valid||!pending.has("scanbornStoryPartyV1")||!scanProgressCurrent())
+      return holdStoryBattle("Your save changed or could not be read. Reload to use the last saved progress.");
+    const chart="scanbornLostChartV1";
+    if(!pending.has(chart))pending.set(chart,{value:scanProgressBaseline.get(chart)});
+    const changes=Array.from(pending,([key,{value}])=>[key,scanProgressBaseline.get(key),value]);
+    const raw=JSON.stringify({version:1,training,changes});
+    function persist(){
+      const saved=baseStorage.getItem(storyReceiptKey);
+      if(saved!==null&&saved!==raw)throw Error("Another battle is pending");
+      applyStoryReceipt(baseStorage,raw,saved===null);
+    }
+    try{persist();}
+    catch{
+      // Retry a transient failure once. When even the receipt cannot fit,
+      // the player can retry in this tab without replaying the encounter.
+      try{persist();}
+      catch{
+        return holdStoryBattle("Keep this tab open. Free device space without clearing game data, then retry to finish saving your result.",persist);
+      }
+    }
+    for(const [key,,value] of changes)scanProgressBaseline.set(key,value);
+    for(const [key,before,value] of changes)progressChanged(key,before,value,pending.get(key).trackResearch);
+    if(changes.some(([key,before,value])=>key===chart&&before!==value))radiantStones?.checkStory();
+    return true;
+  }
   const gameStorage = !testMode ? {
-    getItem: key => baseStorage.getItem(key),
+    getItem: key => storySettlement?.has(key) ? storySettlement.get(key).value : baseStorage.getItem(key),
     setItem(key, value, {trackResearch=true}={}) {
       checkGuestSave(key);
+      if(stageStoryValue(key,String(value),trackResearch))return;
       const previous = baseStorage.getItem(key);
       baseStorage.setItem(key, value);
       if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,String(value));
@@ -983,6 +1105,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     removeItem(key) {
       checkGuestSave(key);
+      if(stageStoryValue(key,null))return;
       const previous = baseStorage.getItem(key);
       baseStorage.removeItem(key);
       if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,null);
@@ -8136,7 +8259,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           if(!PUBLIC_BETA_CONTENT_LIMITS){
             if(gameStorage.getItem("scanbornImportedFinaleV1")==="1" && JSON.parse(value)?.finale?.won!==true)
               gameStorage.removeItem("scanbornImportedFinaleV1");
-            radiantStones?.checkStory();
+            if(!storySettlement)radiantStones?.checkStory();
           }
         },
         stoneStatus:()=>radiantStones?.status()||"guest",
@@ -11048,7 +11171,7 @@ function selectBattleMode(mode) {
     startArenaBattle(true);
   }
 
-  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20261230-traits1")).requestGuestFirstHunt(id);
+  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20270101-story9")).requestGuestFirstHunt(id);
   function firstHuntMonster(draw) {
     // The server draws a species, not a family. Only the historic save alias
     // for Luminala differs from the scanner's current species names.
@@ -11748,7 +11871,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261230-traits1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20270101-story9")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -14369,7 +14492,7 @@ function finishBattle(won, message) {
     const strip=document.getElementById("archonBattlePulse");
     if(strip)strip.textContent=won?"Steelarchon lowers the carriage":"Steelarchon holds on · Try again";
   }
-  if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
+  const checkpointOK=!completedBattle.arenaEncounter||settleArenaEncounter(completedBattle,won)!==false;
   // The combat outcome is committed now, but the live stage must not reflow
   // while the final move, impact and both terminal creature poses are playing.
   const utility=document.getElementById("battleUtility");
@@ -14478,6 +14601,10 @@ function finishBattle(won, message) {
   }
   renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
   const paid = won && !currentBattle.developerPractice && !trainingOnly && earnCoins(coins);
+  if(storySettlement){
+    const rewardsOK=currentBattle.rewardXP?.saved&&(trainingOnly||(paid&&seekerEarned!==null));
+    if(!commitStoryBattle(checkpointOK&&rewardsOK,trainingOnly))return;
+  }
   renderBattleResultOverview(currentBattle,won,coins,paid,seekerEarned);
   const summary=document.getElementById("battleRewardSummary");
   const xpSummary=document.getElementById("battleRewardXP");
@@ -16378,6 +16505,16 @@ function startStoryBattle(id,finished,preview=false,roadWins=null,draw=null,rush
      scannerRevealActive||scannerStarting||scannerBusy||secureWildPending()||
      pendingWildEncounter||expansion.pendingWildBarcode||
      (currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block"))return false;
+  if(!preview&&!plan.training&&!testMode&&!PUBLIC_BETA_CONTENT_LIMITS){
+    if(missionState.seekerPendingRank){
+      alert("Resume your pending Seeker rank reward in Missions before starting a story battle.");
+      return false;
+    }
+    if(!economyWritable||!missionsWritable){
+      alert("Check Save & Recovery before starting a battle that earns rewards.");
+      return false;
+    }
+  }
   // Only healthy members enter story combat. Practice can borrow the entire party.
   let team,party;
   if(rush){
@@ -16522,7 +16659,9 @@ function settleArenaEncounter(battle,won){
   const finished=encounter.finished;
   encounter.finished=null;
   if(tideclawGuardians.has(encounter.id))globalThis.window?.ScanbornTideclawGuest?.sync?.(null);
-  try{finished(won);}catch(error){console.error("Story checkpoint failed",error);}
+  const winner=won&&encounter.boss&&battle.player
+    ? Object.freeze({name:battle.player.name,radiant:battle.player.radiant===true}) : undefined;
+  try{return finished(won,winner);}catch(error){console.error("Story checkpoint failed",error);return false;}
 }
 
 function startArenaBattle(tutorial = false, arenaEncounter = null) {
@@ -16829,7 +16968,9 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   syncActiveSquadUi();
   globalThis.window?.ScanbornTransitions?.begin(currentBattle,storyPortraits[currentBattle.rivalName]?.src);
-  globalThis.window?.ScanbornCries?.entrance?.(currentBattle.player,currentBattle.enemy);
+  globalThis.window?.ScanbornCries?.entrance?.(currentBattle.player,currentBattle.enemy,{
+    wildFirst:!!(currentBattle.wildEncounter||arenaEncounter?.training||/^(?:wild|escape):/.test(arenaEncounter?.id||""))
+  });
   updateBattleBoost();
   updateBattleSignals();
   if(arenaEncounter?.legendaryTrial){
@@ -17087,6 +17228,26 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
     if(currentBattle.mandatoryWildBarcode&&!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
     const xpResults=[];
+    if(!testMode&&!PUBLIC_BETA_CONTENT_LIMITS&&currentBattle.arenaEncounter?.party){
+      if(guestPaused||!scanProgressCurrent()){
+        holdStoryBattle("Your save changed in another tab. Reload to use the latest progress.");
+        return;
+      }
+      storySettlement=new Map();
+    }
+    try{finishVictory(xpResults);}
+    finally{
+      if(storySettlement){
+        storySettlement=null;
+        holdStoryBattle("The battle result could not be prepared. Reload to use your last saved progress.");
+      }
+    }
+    return;
+  }
+
+  endPlayerTurn(actionMessage, skipCounterattack);
+
+  function finishVictory(xpResults){
     const multiplier=shopBattleMultiplier(currentBattle);
     for(const [monster,earned] of currentBattle.xpLedger){
       if(monster.level>=100)continue;
@@ -17144,10 +17305,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         ? "Regional boss defeated! " : currentBattle.championship ? "All four elite opponents defeated! " : "All three rival Scanborn defeated! "
       : "") +
       regionMessage + currentBattle.player.name + " wins! " + reward + progress);
-    return;
   }
-
-  endPlayerTurn(actionMessage, skipCounterattack);
 }
 
 const roleMoveButton=document.getElementById("roleMoveButton");
@@ -18236,6 +18394,7 @@ function checkedRecovery(raw){
   }catch{return null;}
 }
 function checkpointSave(){
+  if(guestPaused||storySettlement)return false;
   if(testMode){saveNotice("");return false;}
   if(!collectionWritable||!bestiaryWritable||!inventoryWritable||!regionWritable||!bossMedalsWritable||!championshipWritable||!economyWritable||!missionsWritable||!expansionWritable){saveNotice("Save warning • check storage or restore backup");return false;}
   try{
@@ -18266,7 +18425,7 @@ function checkpointSave(){
   }catch(e){saveNotice("Recovery checkpoint failed • export a backup");return false;}
 }
 function accountCheckpoint(){
- if(secureWildPending())return;
+ if(guestPaused||storySettlement||secureWildPending())return;
  checkpointSave();
  if(currentSection==="settingsSection")renderRecoveryPanel();
  if(accountAutosave&&collectionWritable&&bestiaryWritable&&inventoryWritable&&regionWritable&&bossMedalsWritable&&championshipWritable&&economyWritable&&missionsWritable&&expansionWritable){

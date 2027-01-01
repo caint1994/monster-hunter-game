@@ -181,18 +181,189 @@ test("story defeat keeps zero HP and blocks a retry until the player chooses to 
   assert.equal(collection(app)[0].xp,84);
 });
 
-test("a blocked save does not report or retain uncommitted EXP",async()=>{
+const receiptKey="scanbornStoryBattleV1",chartSlot="scanbornLostChartV1",partySlot="scanbornStoryPartyV1";
+const guard=app=>app.doc.body.children.find(node=>node.id==="guestSaveGuard");
+const reloadStory=savedStorage=>createGame(null,"",()=>0.6,null,null,null,null,null,null,{realLadder:true,savedStorage});
+async function fightUntilPaused(app){
+  for(let turn=0;turn<25&&!guard(app);turn++){
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.ok(guard(app),"recovery dialog visible");
+  assert.notEqual(app.el("battleResult").style.display,"block");
+  return guard(app).children.at(-1);
+}
+function startTyrant(){
+  const app=world([{...starter,level:28,masteryWins:8}],{coins:250});
+  const chart={stage:4,area:"heart",fire:{arrived:true,bridge:true}};
+  app.bridge.write(JSON.stringify(chart));
+  assert.equal(app.bridge.battle("duel:tyrant",won=>{
+    assert.equal(won,true);
+    chart.fire.won=true;
+    app.bridge.write(JSON.stringify(chart));
+  }),true);
+  return app;
+}
+function checkTyrant(storage){
+  const read=key=>JSON.parse(storage.getItem(key));
+  assert.equal(storage.getItem(receiptKey),null);
+  assert.equal(read(chartSlot).fire.won,true);
+  assert.deepEqual(read(partySlot).hp,[[starter.barcode,122]]);
+  const [monster]=read("monsterCollection");
+  assert.equal(monster.xp,85);
+  assert.equal(monster.masteryWins,9);
+  assert.equal(read("monsterHunterEconomy"),270);
+  assert.equal(read("monsterHunterMissions").lifetimeWins,1);
+  assert.equal(read("monsterHunterMissions").seekerXP,15);
+  assert.deepEqual(read("monsterInventory"),{potion:2,battery:1});
+}
+
+test("Story save • a blocked save never reports uncommitted EXP and retry completes one level-up",async()=>{
   const app=world([{...starter,xp:99}]);
   open(app);
   app.localStorage.failWrites=true;
-  await fight(app);
-  assert.equal(metrics(app)["Squad EXP"],"Not saved");
+  const retry=await fightUntilPaused(app);
+  assert.equal(metrics(app)["Squad EXP"],undefined);
   assert.equal(collection(app)[0].xp,99);
   assert.equal(collection(app)[0].level,1);
+  assert.equal(app.storage.has(receiptKey),false);
+  retry.onclick();
+  assert.equal(collection(app)[0].level,1);
   app.localStorage.failWrites=false;
-  await returnToWorld(app);
-  open(app);
-  assert.match(app.el("playerBattleMonster").children.find(b=>b.id==="p").textContent,/Level 1/);
+  retry.onclick();
+  const fresh=reloadStory(app.storage);
+  const [saved]=JSON.parse(fresh.storage.get("monsterCollection"));
+  assert.equal(saved.level,2);
+  assert.equal(saved.masteryWins,1);
+  assert.equal(fresh.storage.get("monsterHunterEconomy"),"20");
+  assert.equal(fresh.storage.has(receiptKey),false);
+});
+
+test("Story save • every interrupted guardian write recovers once across two restarts",async()=>{
+  const app=startTyrant(),snapshots=new Map();
+  const write=app.localStorage.setItem.bind(app.localStorage);
+  app.localStorage.setItem=(key,value)=>{
+    write(key,value);
+    if(app.storage.has(receiptKey))snapshots.set(key,new Map(app.storage));
+  };
+  await fight(app);
+  checkTyrant(app.localStorage);
+  const changes=JSON.parse(snapshots.get(receiptKey).get(receiptKey)).changes;
+  assert.deepEqual([...snapshots.keys()],[receiptKey,...changes.filter(([,a,b])=>a!==b).map(([key])=>key)]);
+  for(const key of ["monsterCollection",partySlot,chartSlot,"monsterHunterMissions","monsterHunterEconomy"])
+    assert.ok(snapshots.has(key),key);
+  for(const [step,saved] of snapshots){
+    const fresh=reloadStory(saved);
+    checkTyrant(fresh.localStorage);
+    for(const [key,,after] of changes)assert.equal(fresh.storage.get(key)??null,after,step+" / "+key);
+    checkTyrant(reloadStory(fresh.storage).localStorage);
+  }
+});
+
+test("Story save • a transient quota error on each key or cleanup settles before presentation",async()=>{
+  for(const rejected of [receiptKey,"monsterCollection","monsterBestiary","monsterDiscoveryExpansion",
+                          partySlot,chartSlot,"monsterHunterMissions","monsterHunterEconomy","cleanup"]){
+    const app=startTyrant(),method=rejected==="cleanup"?"removeItem":"setItem";
+    const write=app.localStorage[method].bind(app.localStorage);
+    let rejectedOnce=false;
+    app.localStorage[method]=(key,value)=>{
+      if(!rejectedOnce&&key===(rejected==="cleanup"?receiptKey:rejected)){
+        rejectedOnce=true;throw Error("QuotaExceededError");
+      }
+      write(key,value);
+    };
+    await fight(app);
+    assert.ok(rejectedOnce,rejected);
+    assert.equal(guard(app),undefined);
+    checkTyrant(app.localStorage);
+    checkTyrant(reloadStory(app.storage).localStorage);
+  }
+});
+
+test("Story save • blocked checkpoints cannot leak partial rewards to cloud, guests or other accounts",async()=>{
+  const {snapshot}=await import("../cloud-save.mjs");
+  const {accountStorage}=await import("../account-storage.mjs");
+  const {autosave}=await import("../cloud-autosave.mjs");
+  const app=startTyrant();
+  const write=app.localStorage.setItem.bind(app.localStorage);
+  app.localStorage.setItem=(k,v)=>{if(k===chartSlot)throw Error("Disk full");write(k,v)};
+  await fightUntilPaused(app);
+  assert.ok(app.storage.has(receiptKey));
+  assert.throws(()=>snapshot(app.localStorage,{importingGuest:true}),/recovery pending/);
+  const pending=new Map(app.storage);
+  checkTyrant(reloadStory(pending).localStorage);
+  const userId="10000000-1000-1000-1000-100000000001";
+  const account=accountStorage(app.localStorage,userId);
+  const other=accountStorage(app.localStorage,"10000000-1000-1000-1000-100000000002");
+  other.setItem("monsterHunterEconomy",500);
+  for(const [key,value] of pending)account.setItem(key,value);
+  account.setItem("cloudBaseRevision",0);
+  let remote=null,writes=0;
+  const sync=autosave({storage:account,userId,online:()=>true,transport:{
+    read:async()=>remote,write:async(id,payload)=>{assert.equal(id,userId);remote={payload,revision:++writes};return writes}
+  }});
+  await sync.flush();
+  assert.equal(writes,0);
+  const code=source("script.js");
+  const recover=vm.runInNewContext(code.slice(code.indexOf("const storyReceiptKey="),code.indexOf("// An upgrade touches two save keys"))+
+    code.slice(code.indexOf("function readableCollection("),code.indexOf("\n",code.indexOf("function readableCollection(")))+"\nresumeStoryBattleSave");
+  assert.equal(recover(account),true);
+  checkTyrant(account);
+  assert.equal(recover(account),true);
+  await sync.flush();
+  await sync.flush();
+  assert.equal(writes,1);
+  assert.equal(remote.payload.data.monsterHunterEconomy,"270");
+  assert.equal(JSON.parse(remote.payload.data.monsterDiscoveryExpansion).storySaveV1.chart.fire.won,true);
+  assert.equal(JSON.stringify(remote).includes(receiptKey),false);
+  assert.equal(other.getItem("monsterHunterEconomy"),"500");
+  assert.equal(other.getItem(chartSlot),null);
+  for(const [key,value] of pending)assert.equal(app.storage.get(key),value,key);
+});
+
+test("Story save • a newer slot, damaged receipt or failed callback cannot authorise a payout",async()=>{
+  const app=startTyrant(),write=app.localStorage.setItem.bind(app.localStorage);
+  app.localStorage.setItem=(k,v)=>{if(k==="monsterCollection")throw Error("Disk full");write(k,v)};
+  await fightUntilPaused(app);
+  const raw=app.storage.get(receiptKey);
+  for(const fail of ["newer","invalid","duplicate","unrelated","broken","missing"]){
+    const saved=new Map(app.storage),record=JSON.parse(raw);
+    if(fail==="newer")saved.set(chartSlot,'{"stage":3}');
+    if(fail==="invalid")record.changes.find(([k])=>k==="monsterHunterEconomy")[2]="-10";
+    if(fail==="duplicate")record.changes.push(record.changes[0]);
+    if(fail==="unrelated")record.changes.push(["cloudBase",null,"{}"]);
+    if(fail==="missing")record.changes=record.changes.filter(([key])=>key!==chartSlot);
+    saved.set(receiptKey,fail==="broken"?"{":JSON.stringify(record));
+    const fresh=reloadStory(saved);
+    assert.ok(guard(fresh),fail);
+    assert.deepEqual(new Map(fresh.storage),saved,fail);
+  }
+  const stale=startTyrant();
+  stale.storage.set(chartSlot,'{"stage":3}');
+  const before=new Map(stale.storage);
+  await fightUntilPaused(stale);
+  assert.deepEqual(new Map(stale.storage),before);
+  const closed=world();
+  assert.equal(closed.bridge.battle("riven",()=>{throw Error("closed world")}),true);
+  const prior=new Map(closed.storage);
+  await fightUntilPaused(closed);
+  assert.deepEqual(new Map(closed.storage),prior);
+});
+
+test("Story save • a pending rank claim blocks paid combat before items are spent and allows training",async()=>{
+  const app=world([{...starter,level:5}],{coins:250,missions:{
+    day:"2026-01-01",seekerXP:100,seekerClaimedRank:1,seekerPendingRank:{rank:2,coinsBefore:250,version:2},
+    scans:0,wins:0,evolutions:0,lifetimeWins:0,claimed:[],achievements:[]
+  }});
+  const before=new Map(app.storage);
+  assert.equal(app.bridge.battle("riven",()=>assert.fail()),false);
+  assert.match(app.messages.at(-1),/Resume.*rank reward/);
+  assert.deepEqual(new Map(app.storage),before);
+  app.bridge.write(JSON.stringify(coastSave));
+  open(app,"train:1");
+  await fight(app);
+  assert.equal(app.storage.get("monsterHunterEconomy"),"250");
+  assert.equal(app.read("monsterHunterMissions").seekerPendingRank.rank,2);
+  assert.ok(collection(app)[0].xp>50);
 });
 
 test("story host rejects unknown challenges and empty rosters without touching the player's save",()=>{

@@ -3,11 +3,26 @@
 (function(W){
 'use strict';
 W.playChartEntrance=function({spec,done,director,renderer,look,lead,canvas,clear,resize}){
- let duration=0,stopped=false,frame=0,start=null,root,button,title,caption,progress;
+ let duration=0,stopped=false,frame=null,elapsed=0,last=null,root,button,title,caption,progress;
+ let away=false;
+ function pause(){
+  if(frame!==null)cancelAnimationFrame(frame);
+  frame=last=null;
+ }
+ function visibility(){
+  if(stopped)return;
+  if(away||document.hidden)return pause();
+  if(frame===null)frame=requestAnimationFrame(paint)
+ }
+ function leave(){away=true;pause()}
+ function restore(){away=false;visibility()}
  function stop(){
   if(stopped)return;
   stopped=true;
-  if(frame)cancelAnimationFrame(frame);
+  pause();
+  document.removeEventListener?.('visibilitychange',visibility);
+  W.removeEventListener('pagehide',leave);
+  W.removeEventListener('pageshow',restore);
   W.removeEventListener('keydown',key,true);
   canvas.removeEventListener('webglcontextlost',finish);
   root?.remove();
@@ -25,16 +40,21 @@ W.playChartEntrance=function({spec,done,director,renderer,look,lead,canvas,clear
  }
  function paint(ms){
   if(stopped)return;
+  if(away||document.hidden)return pause();
   try{
-   if(start===null)start=ms;
-   const t=Math.max(0,(ms-start)*.001);
+   // A restored tab starts at the same shot instead of charging an entire
+   // screen lock or app switch to the gap between animation frames.
+   if(last!==null)elapsed+=Math.max(0,ms-last);
+   last=ms;
+   const t=elapsed*.001;
    const {width,height}=resize();
    if(!width||!height||t>=duration)return finish();
    const info=director.render(renderer,t,width,height);
    if(title.textContent!==info.title)title.textContent=info.title;
    if(caption.textContent!==info.caption)caption.textContent=info.caption;
    progress.style.transform='scaleX('+info.progress+')';
-   frame=requestAnimationFrame(paint)
+   frame=null;
+   visibility()
   }catch(error){console.warn('Story entrance skipped',error);finish()}
  }
  try{
@@ -56,7 +76,10 @@ W.playChartEntrance=function({spec,done,director,renderer,look,lead,canvas,clear
   button.focus({preventScroll:true});
   W.addEventListener('keydown',key,true);
   canvas.addEventListener('webglcontextlost',finish);
-  frame=requestAnimationFrame(paint);return stop
+  document.addEventListener?.('visibilitychange',visibility);
+  W.addEventListener('pagehide',leave);
+  W.addEventListener('pageshow',restore);
+  visibility();return stop
  }catch(error){stop();console.warn('Story entrance unavailable',error);return false}
 };
 // The host owns the lock and the battle outcome. This wrapper always

@@ -157,7 +157,9 @@
         if(!scope||scope===key||(scope==="battle"&&(key==="player"||key==="enemy")))cancel(key);
       }
     }
-    async function play(monster,key,delay=0){
+    // Resolve to the clip's actual end on the audio clock, or false if skipped.
+    // Both banks can load immediately. Only scheduling waits for the first call.
+    async function schedule(monster,key,after){
       cancel(key);
       const take=recording(monster),bus=mixer();
       if(!take||!bus)return false;
@@ -166,6 +168,7 @@
       channels.set(key,ticket);
       try{
         const buffer=await load(ctx,take.bank);
+        const previousEnd=after&&await after;
         // Never resurrect a dismissed dialog, a switched fighter or a muted context.
         const elapsed=(Date.now()-started)/1000;
         if(!buffer||channels.get(key)!==ticket||mixer()?.ctx!==ctx||ctx.state!=="running"||
@@ -174,7 +177,7 @@
         const side=key==="player"?-1:key==="enemy"?1:0;
         const source=ctx.createBufferSource(),gain=ctx.createGain();
         const pan=side&&ctx.createStereoPanner?ctx.createStereoPanner():null;
-        const at=ctx.currentTime+Math.max(0,delay-elapsed);
+        const at=previousEnd?Math.max(ctx.currentTime,previousEnd+.04):ctx.currentTime;
         const release=()=>{
           if(channels.get(key)===ticket)channels.delete(key);
           source.disconnect();gain.disconnect();pan?.disconnect();
@@ -188,7 +191,7 @@
         else gain.connect(output);
         source.start(at,offset,duration);
         win.ScanbornMusic?.duck?.(at-ctx.currentTime+duration);
-        return true;
+        return at+duration;
       }catch{
         ticket.release?.();
         return false;
@@ -198,19 +201,19 @@
     }
     function solo(monster,key){
       stop();
-      return play(monster,key);
+      return schedule(monster,key).then(Boolean);
     }
-    function entrance(player,enemy){
+    function entrance(player,enemy,{wildFirst=false}={}){
       stop();
-      // Stagger the two cries without delaying the first turn.
-      const first=recording(player);
-      const delay=first?Math.min(1.16,first.segment[1]*.76):0;
-      return Promise.all([play(player,"player"),play(enemy,"enemy",delay)]);
+      // Retain each side's channel and the [player, enemy] result order.
+      const first=wildFirst?schedule(enemy,"enemy"):schedule(player,"player");
+      const second=wildFirst?schedule(player,"player",first):schedule(enemy,"enemy",first);
+      return Promise.all(wildFirst?[second,first]:[first,second]).then(results=>results.map(Boolean));
     }
     return {prepare,stop,entrance,
       discovery:monster=>solo(monster,"discovery"),
       dex:monster=>solo(monster,"dex"),
-      switchIn:(monster,side)=>play(monster,side==="enemy"?"enemy":"player")
+      switchIn:(monster,side)=>schedule(monster,side==="enemy"?"enemy":"player").then(Boolean)
     };
   }
   if(root)root.ScanbornCries=createCries(root);

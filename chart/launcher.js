@@ -65,6 +65,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
   const warning=byId('guardianPrompt');
   let prepare,decision=null;
   let introduction=null,battleOwner=null,afterArena=null;
+  // Tab backgrounding and page cache suspension do not park the story like
+  // opening another game screen. Keep the same scene and its remaining time.
+  let awayFromPage=false;
+  const hidden=()=>awayFromPage||document.hidden;
+  document.addEventListener?.('visibilitychange',()=>introduction?.sync());
+  window.addEventListener?.('pagehide',()=>{awayFromPage=true;introduction?.sync()});
+  window.addEventListener?.('pageshow',()=>{awayFromPage=false;introduction?.sync()});
   function clearIntroduction(){
     const current=introduction;
     if(!current)return;
@@ -245,14 +252,37 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     // One owner, watchdog and teardown for both sides of a battle. A skip
     // may complete synchronously, even from inside a renderer's teardown.
     function present(play,complete,interrupted){
-      const request={interrupted};
+      const request={interrupted,sync};
       introduction=request;
-      let starting=true,early;
+      let starting=true,answer,remaining=12000,armed=null;
+      const clock=()=>window.performance?.now?.()??Date.now();
+      function sync(){
+        if(introduction!==request||starting)return;
+        if(hidden()){
+          if(armed){
+            remaining=Math.max(0,remaining-(clock()-armed.at));
+            clearTimeout(request.timer);
+            armed=null;
+          }
+          return;
+        }
+        if(answer!==undefined){
+          clearIntroduction();
+          if(active===frame&&!parked)complete(answer);
+          return;
+        }
+        if(armed)return;
+        const token=armed={at:clock()};
+        request.timer=setTimeout(()=>{
+          // A cleared callback can already be queued across a hide/show pair.
+          if(introduction!==request||armed!==token)return;
+          if(hidden())sync();else done();
+        },remaining);
+      }
       function done(proceed=true){
         if(introduction!==request)return;
-        if(starting){early??=proceed!==false;return}
-        clearIntroduction();
-        if(active===frame&&!parked)complete(proceed!==false);
+        answer??=proceed!==false;
+        sync();
       }
       let handle;
       try{handle=play(done)}
@@ -260,9 +290,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       starting=false;
       if(typeof handle==='function')request.stop=handle;
       if(introduction!==request){request.stop?.();return true}
-      if(early!==undefined)done(early);
-      else if(!handle){clearIntroduction();return false}
-      else request.timer=setTimeout(done,12000);
+      if(!handle&&answer===undefined){clearIntroduction();return false}
+      sync();
       return true;
     }
     // Keep the world mounted but pause its ordinary controls while the renderer
@@ -299,7 +328,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       },handoff.rush?()=>{resumeWorld?.('rush');cancel()}:null);
     }
     function launchRush(id,finished,introduced=null){
-      if(beta||!world3D||!rushBattle||active!==frame||!ready||parked||decision||introduction||
+      if(hidden()||beta||!world3D||!rushBattle||active!==frame||!ready||parked||decision||introduction||
          typeof id!=='string'||typeof finished!=='function'||!currentSlot()||!canPlay())return false;
       let foe;
       try{
@@ -326,7 +355,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       release();
     }
     function launchEncounter(id,finished,preview,confirmed=false,introduced=null){
-      if(decision||introduction)return false;
+      if(hidden()||decision||introduction)return false;
       let roadWins=null;
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
@@ -798,15 +827,15 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     }
     function enterArena(id,finished,preview,roadWins,handoff){
       const rush=handoff.rush===true;
-      let lead;
+      let guardian=false;
       try{
-        if(world3D&&(rush||(!preview&&plan?.(id,roadWins)?.boss)))lead=displayLead(rush);
+        guardian=world3D&&(rush||(!preview&&plan?.(id,roadWins)?.boss));
       }catch{} // An optional portrait must never prevent a real fight.
       suspend();
       const owner={};
       battleOwner=owner;
-      function settle(won){
-        if(battleOwner!==owner||active!==frame||!parked)return;
+      function settle(won,winner){
+        if(battleOwner!==owner||active!==frame||!parked)return false;
         battleOwner=null;
         const victory=won===true;
         // Real outcomes must reach the existing checkpoint handler before
@@ -815,11 +844,20 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(!preview&&!currentSlot()){
             // The waiting dialogue cannot be released until the frame resumes.
             afterArena=()=>{prepare?.('back');resumeWorld?.()};
-            return;
+            return false;
           }
           finished(victory);
+          if(!preview&&sessionOnly)return false;
         }
-        if(active===frame&&parked&&(rush||(victory&&lead))){
+        if(active===frame&&parked&&(rush||(victory&&guardian))){
+          // The arena knows who landed the final hit, including a forced
+          // switch or a practice squad whose saved HP never changed.
+          let lead;
+          if(victory)try{
+            lead=typeof winner?.name==='string'&&winner.name
+              ? Object.freeze({name:winner.name,radiant:winner.radiant===true})
+              : displayLead(rush);
+          }catch{} // Cosmetic fallback only. Settlement is already complete.
           const result=rush?finished:null;
           afterArena=()=>resumeAfterArena(id,lead,victory,result);
         }
@@ -872,6 +910,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       },
       cry(name,radiant=false){
         if(active!==frame||!ready||parked||decision||typeof name!=='string'||typeof radiant!=='boolean')return;
+        // Both the companion panel and the field shortcut share this channel.
+        if(world3D&&frame.contentWindow?.Sfx7?.enabled===false)return;
         const species=n=>n==='Luminox'?'Luminala':n;
         const owned=party?.('view')?.roster?.some(m=>species(m.name)===species(name)&&(m.radiant===true)===radiant);
         if(owned)window.ScanbornCries?.dex?.({name:species(name),radiant});
@@ -990,7 +1030,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-story8';
+    frame.src='chart/index.html?v=20270101-story9';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

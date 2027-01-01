@@ -173,7 +173,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     // Server redraws, repeated action frames and the later slide-in animation
     // reuse these keys. Sound the arriving fighter only on its confirmed frame.
     if(!terminal){
-      if(entering)cosmetic(()=>win.ScanbornCries?.entrance?.(current.player.monster,current.enemy.monster));
+      if(entering)cosmetic(()=>win.ScanbornCries?.entrance?.(current.player.monster,current.enemy.monster,{wildFirst:true}));
       else if(previousPlayer!==current.player.key)cosmetic(()=>win.ScanbornCries?.switchIn?.(current.player.monster,"player"));
     }
     if(!["won","lost"].includes(view.battle.status)){
