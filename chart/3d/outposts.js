@@ -304,7 +304,7 @@ const towns=(()=>{
  // move a door, change the collision map or add anything to a save.
  const deskLabels={
   lab:'Research projects',mythicals:'Mythical essence',dex:'BornDex',healing:'Heal my team',
-  training:'Training Centre',battles:'Battle Centre',trials:'The United Signal',
+  training:'Training Centre',battles:'Arena',challenges:'Challenges',endgame:'Endgame',online:'Online & clubs',
   breeding:'Breeding Centre',reserve:'Sanctuary',habitats:'Habitats',market:'Buy supplies',
   tokens:'Seeker Token shop',outfit:'Try on outfits',seeker:'Seeker profile',rewards:'Reward Centre',
   clubs:'Seeker Clubs',hunt:'Community Hunt',expeditions:'Expeditions',missions:'Missions',
@@ -312,7 +312,7 @@ const towns=(()=>{
  };
  const stations={
   lab:[['Research',4,7,'lab','dex'],['Mythicals',10,7,'mythicals']],
-  arena:[['Training Centre',2,7,'training'],['Stadium',12,7,'battles','trials']],
+  arena:[['Training Centre',2,7,'training'],['Stadium',12,7,'battles','challenges','endgame','online']],
   clinic:[['Breeding Centre',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
   shop:[['Supplies',4,7,'market','tokens'],['Clothing shop',10,7,'outfit']],
   postoffice:[['Expeditions',4,8,'expeditions'],['Club HQ',10,8,'clubs','hunt']],

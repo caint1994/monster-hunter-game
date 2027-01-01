@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="chart/launcher.css?v=20261228-curve1">
   <link rel="stylesheet" href="battle-focus.css?v=20261228-poses3">
   <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
-  <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
+  <link rel="stylesheet" href="battle-hub.css?v=20270101-arena4">
   <link rel="stylesheet" href="battle-squad.css?v=20261228-wild2">
   <link rel="stylesheet" href="collection-ui.css?v=20261228-visuals1">
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
@@ -236,7 +236,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <nav class="home-actions" aria-label="Quick game actions">
       <h3 id="homeNextHeading">Quick access</h3>
       <button type="button" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span><span>View my Scanborn</span></button>
-      <button type="button" onclick="showSection('battleSection');document.getElementById('arenaModeButton').click()"><span aria-hidden="true">⚔</span><span>Continue Standard Arena</span></button>
+      <button type="button" id="homeContinueArena"><span aria-hidden="true">⚔</span><span>Continue Arena</span></button>
       <button type="button" onclick="showSection('adventureSection')"><span aria-hidden="true">🧭</span><span>Explore Adventure</span></button>
       <button type="button" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span><span>Check missions</span></button>
       <button type="button" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span><span>BornDex</span></button>
@@ -919,22 +919,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p id="adventureMedals"></p>
     <div class="adventure-map-key"><span>◆ Available</span><span>✓ Cleared</span><span>🔒 Locked</span></div>
     <div id="adventureRegionCards" class="adventure-regions"></div>
-    <details class="adventure-details">
-      <summary>Championship and Tower</summary>
-      <div class="adventure-card-grid">
-        <article class="adventure-card">
-          <h3>Grand Championship</h3>
-          <p class="championship-status" aria-live="polite"></p>
-          <p>Bring three Scanborn. Win Variable XP and a championship trophy.</p>
-          <button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button>
-        </article>
-        <article id="towerPanel" class="adventure-card">
-          <h3>Endless Battle Tower</h3>
-          <p id="adventureTowerInfo"></p>
-          <button id="adventureTowerButton" type="button" disabled>CHALLENGE NEXT FLOOR</button>
-        </article>
-      </div>
-    </details>
+    <button id="adventureEndgameButton" type="button">Endgame · Championship &amp; Tower ›</button>
   </section>
   <section id="adventureExpeditions" aria-labelledby="adventureExpeditionsHeading" hidden>
     <h3 id="adventureExpeditionsHeading" tabindex="-1">Expeditions</h3>
@@ -1168,63 +1153,94 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="battleSetupBack" class="secondary battle-setup-back" type="button" hidden>‹ Battle modes</button>
     <section id="battleModePicker" aria-labelledby="battleModeHeading">
       <h3 id="battleModeHeading" tabindex="-1">Battle Centre</h3>
-      <button id="battleHubResume" class="battle-hub-resume" type="button" hidden></button>
       <nav id="battleHubCategories" class="battle-hub-categories" aria-label="Battle categories" hidden>
-        <button id="battleHubSoloTab" type="button" data-battle-category="solo" aria-controls="battleHubSolo" aria-pressed="true">Solo<span class="battle-hub-tab-reward" aria-hidden="true" hidden></span></button>
-        <button id="battleHubCompetitiveTab" type="button" data-battle-category="competitive" aria-controls="battleHubCompetitive" aria-pressed="false">Competitive</button>
-        <button id="battleHubSpecialTab" type="button" data-battle-category="special" aria-controls="battleHubSpecial" aria-pressed="false">Special<span class="battle-hub-tab-reward" aria-hidden="true" hidden></span></button>
+        <button id="battleHubSoloTab" type="button" data-battle-category="solo" aria-controls="battleHubSolo" aria-pressed="true">Arena<span class="battle-hub-tab-reward" aria-hidden="true" hidden></span></button>
+        <button id="battleHubSpecialTab" type="button" data-battle-category="special" aria-controls="battleHubSpecial" aria-pressed="false">Challenges</button>
+        <button id="battleHubEndgameTab" type="button" data-battle-category="endgame" aria-controls="battleHubEndgame" aria-pressed="false">Endgame</button>
+        <button id="battleHubCompetitiveTab" type="button" data-battle-category="competitive" aria-controls="battleHubCompetitive" aria-pressed="false">Online</button>
       </nav>
+      <button id="battleHubResume" class="battle-hub-resume" type="button" hidden></button>
 
-      <section id="battleHubSolo" class="battle-hub-category" aria-label="Solo battles">
-        <div class="battle-mode-grid">
-          <button id="arenaModeButton" class="battle-mode-card battle-hub-featured" type="button">
-            <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · PYRO</span>
-            <progress id="standardJourneyBar" value="0" max="400" aria-label="Standard Arena battles cleared" aria-describedby="standardJourneyText"></progress>
-            <span id="standardJourneyText" class="battle-hub-sr-only">Standard Arena progress loading…</span>
+      <section id="battleHubSolo" class="battle-hub-category" aria-label="Arena">
+        <div class="arena-record">
+          <div class="arena-summary"><h4>Arena progress</h4><strong id="arenaRecord"></strong></div>
+          <progress id="arenaJourneyBar" value="0" max="800" aria-label="Standard and Rival stages completed"></progress>
+          <button id="arenaNextButton" type="button" disabled>
+            <span id="arenaNextTitle">Continue Arena</span><span id="arenaNextMatch"></span>
           </button>
-          <button id="rivalModeButton" class="battle-mode-card" type="button">
-            <strong>Rival Trainer</strong><span>Three opponents · Enhanced rewards</span>
-            <progress id="rivalJourneyBar" value="0" max="400" aria-label="Rival Trainers defeated" aria-describedby="rivalJourneyText"></progress>
-            <span id="rivalJourneyText" class="battle-hub-sr-only">Rival Trainer progress loading…</span>
-          </button>
-          <button id="openDrills" class="battle-mode-card" type="button">
-            <strong>Arena practice</strong><span>Series &amp; Gauntlet · No rating risk</span>
-          </button>
+          <p id="arenaChoice">Each format has its own rewards. Play either at any time.</p>
+          <div class="battle-mode-grid">
+            <button id="arenaModeButton" class="battle-mode-card" type="button">
+              <strong>Standard Arena</strong><span id="arenaMatchNote">Battle 1/400 · Level 1 · PYRO</span>
+              <progress id="standardJourneyBar" value="0" max="400" aria-label="Standard Arena battles cleared" aria-describedby="standardJourneyText"></progress>
+              <span id="standardJourneyText" class="battle-hub-sr-only">Standard Arena progress loading…</span>
+            </button>
+            <button id="rivalModeButton" class="battle-mode-card" type="button">
+              <strong>Rival Trainer</strong><span id="rivalMatchNote">Three opponents · Enhanced rewards</span>
+              <progress id="rivalJourneyBar" value="0" max="400" aria-label="Rival Trainers defeated" aria-describedby="rivalJourneyText"></progress>
+              <span id="rivalJourneyText" class="battle-hub-sr-only">Rival Trainer progress loading…</span>
+            </button>
+          </div>
         </div>
-        <div class="battle-hub-rewards" aria-label="Solo milestone rewards">
+        <div class="battle-hub-rewards" aria-label="Arena milestone rewards">
           <details id="arenaMilestones" class="inventory-card"></details>
           <details id="rivalMilestones" class="inventory-card"></details>
         </div>
+        <div class="battle-mode-grid">
+          <button id="openDrills" class="battle-mode-card battle-hub-featured" type="button">
+            <strong>Arena practice</strong><span>Series &amp; Gauntlet · No rating risk</span>
+          </button>
+        </div>
       </section>
 
-      <section id="battleHubCompetitive" class="battle-hub-category" aria-label="Competitive battles">
+      <section id="battleHubSpecial" class="battle-hub-category" aria-label="Optional challenges">
+        <h4 class="hub-title">Optional challenges</h4>
+        <div class="battle-mode-grid">
+          <button id="regionModeButton" class="battle-mode-card battle-hub-featured" type="button">
+            <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
+            <small id="regionNextGoal"></small>
+          </button>
+          <button id="signalTrialsButton" type="button" class="battle-mode-card battle-hub-featured">
+            <strong>The United Signal</strong><span>Equipment rewards</span>
+            <small id="signalTrialsProgress"></small>
+          </button>
+        </div>
+        <button type="button" id="challengeEndgameButton" class="hub-link">View Championship &amp; Tower ›</button>
+      </section>
+
+      <section id="battleHubEndgame" class="battle-hub-category" aria-label="Endgame">
+        <div class="endgame-record">
+          <div class="arena-summary"><h4>Regional medals</h4><strong id="endgameMedalCount"></strong></div>
+          <ul id="endgameMedals" aria-label="Regional medal collection"></ul>
+          <button id="endgameRegionsButton" class="hub-link" type="button">Visit Elemental Regions</button>
+        </div>
+        <div class="battle-mode-grid">
+          <button id="battleChampionshipButton" class="battle-mode-card battle-hub-featured" type="button" aria-describedby="battleChampionshipNote" disabled>
+            <small id="championshipRecord"></small>
+            <strong>Grand Championship</strong><span id="battleChampionshipNote">Collect four regional medals to unlock</span>
+          </button>
+          <button id="battleTowerButton" class="battle-mode-card battle-hub-featured" type="button" aria-describedby="battleTowerNote" disabled>
+            <small id="towerRecord"></small>
+            <strong>Endless Battle Tower</strong><span id="battleTowerNote">Win the Championship to unlock</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="battleHubCompetitive" class="battle-hub-category" aria-label="Online and club battles">
+        <h4 class="hub-title">Friends &amp; matchmaking</h4>
         <div class="battle-mode-grid">
           <button id="liveSeekerArenaButton" class="battle-mode-card battle-hub-featured" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
             <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Friend &amp; Online Battles</span>
             <small>Casual Lv. 50 · Competitive Founders Season</small>
           </button>
         </div>
-      </section>
-
-      <section id="battleHubSpecial" class="battle-hub-category" aria-label="Special challenges">
+        <h4 class="hub-title">Group hunts</h4>
         <div class="battle-mode-grid">
-          <button id="signalTrialsButton" type="button" class="battle-mode-card battle-hub-featured">
-            <strong>The United Signal</strong><span>Optional trials · Equipment rewards</span>
-          </button>
-          <button id="regionModeButton" class="battle-mode-card battle-hub-featured" type="button">
-            <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
-          </button>
-          <button id="battleChampionshipButton" class="battle-mode-card" type="button" aria-describedby="battleChampionshipNote" disabled>
-            <strong>Grand Championship</strong><span id="battleChampionshipNote">Collect four regional medals to unlock</span>
-          </button>
-          <button id="battleTowerButton" class="battle-mode-card" type="button" aria-describedby="battleTowerNote" disabled>
-            <strong>Endless Battle Tower</strong><span id="battleTowerNote">Win the Championship to unlock</span>
-          </button>
           <button id="battleClubBossButton" class="battle-mode-card" type="button" onclick="showSection('hunterClubsSection','hunts')">
             <strong>Club Boss Hunt</strong><span>Team up against Abyssalord</span>
           </button>
-          <button id="battleExpeditionButton" class="battle-mode-card" type="button" onclick="document.getElementById('homeExpeditionRewardsButton').click()">
-            <strong>Expeditions</strong><span>Adventure routes &amp; rewards</span>
+          <button id="battleCommunityHuntButton" class="battle-mode-card" type="button" onclick="showSection('communityHuntSection')">
+            <strong>Community Hunt</strong><span>Work together towards a shared goal</span>
           </button>
         </div>
       </section>
@@ -1628,7 +1644,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20261231-field3"></script>
+<script src="chart/launcher.js?v=20270101-arena4"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1640,9 +1656,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
-<script src="script.js?v=20261231-field3"></script>
+<script src="script.js?v=20270101-arena4"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
-<script src="battle-hub.js?v=20261231-field3"></script>
+<script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261227-radiant1"></script>
 <style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>

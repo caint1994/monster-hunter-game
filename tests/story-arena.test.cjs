@@ -3462,7 +3462,7 @@ test("Real feature shortcuts pause the same world and preserve the starter, HP a
     ["habitats","adventure","habitats"],["regions","adventure","regions"],
     ["reserve","collection"],["monsters","collection"],["lab","research"],
     ["training","training"],["breeding","breeding"],["mythicals","inventory"],
-    ["battles","battle"],["market","marketplace"],["seeker","profile"]
+    ["battles","battle"],["challenges","battle"],["online","battle"],["endgame","battle"],["market","marketplace"],["seeker","profile"]
   ]){
     assert.equal(app.bridge.visit(key),true,key);
     assert.equal(app.el(section+"Section").style.display,"block",key);

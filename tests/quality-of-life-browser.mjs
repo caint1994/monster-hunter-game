@@ -480,12 +480,14 @@ test("locked game mode, region and expedition explain real remaining requirement
  const {context,page,errors}=await fixture({regions:1,medals:[0]});
  try{
   await page.evaluate(()=>window.showSection("battleSection"));
-  await page.locator("#battleHubSpecialTab").click();
+  await page.locator("#battleHubEndgameTab").click();
   assert.equal(await page.locator("#battleChampionshipButton").isDisabled(),true);
   assert.match(await page.locator("#battleChampionshipNote").textContent(),/regions \(1\/4\).*medals \(1\/4\)/);
   assert.equal(await page.locator("#battleTowerButton").isDisabled(),true);
   assert.match(await page.locator("#battleTowerNote").textContent(),/Win the Grand Championship/);
-  await page.locator("#regionModeButton").click();
+  assert.equal(await page.locator("#endgameMedals .earned").count(),1);
+  assert.match(await page.locator("#endgameRegionsButton").textContent(),/Ember Crater/);
+  await page.locator("#endgameRegionsButton").click();
   const blocked=page.locator("#regionButtons .type-earth");
   assert.equal(await blocked.isDisabled(),true);assert.match(await blocked.textContent(),/Clear Ember Crater first/);
   await page.evaluate(()=>window.showSection("adventureSection"));
@@ -504,7 +506,7 @@ test("unlocked Championship retains its three-member requirement and explains mi
  const {context,page,errors}=await fixture({regions:4,medals:[0,1,2,3]});
  try{
   await page.evaluate(()=>window.showSection("battleSection"));
-  await page.locator("#battleHubSpecialTab").click();
+  await page.locator("#battleHubEndgameTab").click();
   assert.equal(await page.locator("#battleChampionshipButton").isEnabled(),true);
   await page.locator("#battleChampionshipButton").click();
   const select=page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true});
@@ -1999,7 +2001,7 @@ test("Battle Centre categories, original routes, illustrated cards and saved ret
    assert.equal(await page.locator("#standardJourneyBar").evaluate(el=>el.max),400);
    assert.equal(await page.locator("#rivalJourneyBar").evaluate(el=>el.max),400);
    const before=await saved(page);
-   for(const tab of ["Solo","Competitive","Special"]){
+   for(const tab of ["Solo","Competitive","Endgame","Special"]){
     await page.locator("#battleHub"+tab+"Tab").click();
     assert.equal(await page.locator("#battleHub"+tab+"Tab").getAttribute("aria-pressed"),"true");
     assert.equal(await picker.locator(".battle-hub-category:visible").count(),1);
@@ -2039,12 +2041,19 @@ test("Battle Centre categories, original routes, illustrated cards and saved ret
    await page.locator("#battleSetupBack").click();
    assert.equal(await page.locator("#battleHubResume").textContent(),"Return to Rival Trainer");
    await page.locator("#battleHubSpecialTab").click();
-   // Existing home milestone links must switch to the Solo category before focus/scroll.
+   // Existing home milestone links must switch to the Arena category before focus/scroll.
    await page.evaluate(()=>{window.showSection("homeSection");document.getElementById("homeStandardRewardsButton").click();});
    assert.equal(await page.locator("#battleHubSoloTab").getAttribute("aria-pressed"),"true");
    assert.equal(await page.locator("#arenaMilestones").evaluate(el=>el.open),true);
    await page.locator("#battleHubSpecialTab").click();
-   await page.locator("#battleExpeditionButton").click();
+   await page.locator("#challengeEndgameButton").click();
+   assert.equal(await page.locator("#battleHubEndgameTab").getAttribute("aria-pressed"),"true");
+   await page.locator("#battleHubCompetitiveTab").click();
+   assert.ok(await page.locator("#battleClubBossButton").isVisible());
+   assert.ok(await page.locator("#battleCommunityHuntButton").isVisible());
+   // Expeditions stay in Adventure and the field Journal.
+   await page.evaluate(()=>window.showSection("adventureSection"));
+   await page.locator("#adventureExpeditionsButton").click();
    assert.equal(await page.locator("#adventureExpeditions").isVisible(),true);
    assert.deepEqual(await saved(page),before,"navigating the hub must not change collection or inventory");
    assert.deepEqual(errors,[]);
@@ -2077,8 +2086,10 @@ test("Battle Centre shows earned reward counts even from another category and re
   assert.equal(await page.locator("#arenaModeButton .reward-notification-badge").count(),0);
   assert.equal(await page.locator("#rivalModeButton .reward-notification-badge").textContent(),"1");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await page.locator("#battleHubSpecialTab").click();
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  for(const id of ["Special","Endgame","Competitive"]){
+    await page.locator("#battleHub"+id+"Tab").click();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
@@ -2600,7 +2611,7 @@ test("public beta scope displays only three chapters and 50 victories per ladder
   assert.equal(await page.locator("#adventureRegionCards > article").count(),1);
   assert.match(await page.locator("#adventureProgressLabel").textContent(),/1\/1/);
   await page.evaluate(()=>window.showSection("battleSection"));
-  await page.locator("#battleHubSpecialTab").click();
+  await page.locator("#battleHubEndgameTab").click();
   assert.equal(await page.locator("#battleChampionshipButton").isDisabled(),true);
   assert.equal(await page.locator("#battleTowerButton").isDisabled(),true);
   await page.locator("#battleHubSoloTab").click();
@@ -3150,4 +3161,62 @@ test("Backup without Story Mode preserves the existing device checkpoint and par
     assert.deepEqual(await deviceStory(page),story);
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
+});
+
+test("Arena pairs existing victories, suggests the next match and keeps manual choices and records",async()=>{
+ for(const [standard,rival,expected] of [[0,0,"Standard battle 1"],[10,9,"Rival Trainer 10"],[11,76,"Standard battle 12"],[400,400,null]]){
+  const {context,page,errors}=await fixture({width:320,height:568,ladderProgress:{standardCleared:standard,rivalCleared:rival}});
+  try{
+   const records=()=>page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion"));
+   const before=await records();
+   await page.evaluate(()=>window.showSection("battleSection"));
+   assert.deepEqual(await page.locator("#arenaJourneyBar").evaluate(el=>[el.value,el.max]),[standard+rival,800]);
+   assert.equal(await page.locator("#arenaNextButton").isVisible(),Boolean(expected));
+   if(expected){
+    assert.ok((await page.locator("#arenaNextMatch").innerText()).startsWith(expected));
+    await page.locator("#arenaNextButton").click();
+    assert.ok(await page.locator("#battleSquadPicker").isVisible());
+    assert.match(await page.locator("#rivalModeStatus").innerText(),expected.startsWith("Rival")?/TRAINER CHALLENGE/i:/STANDARD ARENA/i);
+    await page.locator("#battleSetupBack").click();
+   }else assert.match(await page.locator("#arenaChoice").innerText(),/Replay/);
+   await page.locator("#rivalModeButton").click();
+   assert.match(await page.locator("#rivalModeStatus").innerText(),/TRAINER CHALLENGE/i);
+   assert.equal(await records(),before);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
+});
+test("Endgame uses the saved medals, titles and Tower floor across both entry points",async()=>{
+ for(const [medals,wins] of [[[0,1,3],0],[[0,1,2,3],2]]){
+  const {context,page,errors}=await fixture({regions:4,medals,championship:wins,ladderProgress:{towerBest:wins?7:0}});
+  try{
+   const records=()=>page.evaluate(()=>["monsterChampionshipWins","monsterRegionProgress","monsterRegionBossMedals","monsterDiscoveryExpansion"].map(key=>localStorage.getItem(key)));
+   const before=await records();
+   await page.evaluate(()=>window.showSection("adventureSection"));
+   await page.locator("#adventureRegionsButton").click();
+   await page.locator("#adventureEndgameButton").click();
+   assert.equal(await page.locator("#battleHubEndgameTab").getAttribute("aria-pressed"),"true");
+   assert.equal(await page.locator("#endgameMedals .earned").count(),medals.length);
+   if(!wins){
+    assert.match(await page.locator("#endgameRegionsButton").innerText(),/Replay Verdant Hollow/i);
+    assert.ok(await page.locator("#battleChampionshipButton").isDisabled());
+    assert.ok(await page.locator("#battleTowerButton").isDisabled());
+   }else{
+    assert.match(await page.locator("#championshipRecord").textContent(),/2 titles/);
+    assert.match(await page.locator("#towerRecord").textContent(),/Best floor 7/);
+    await page.locator("#battleTowerButton").click();
+    assert.match(await page.locator("#rivalModeStatus").innerText(),/TOWER FLOOR 8/i);
+    await page.locator("#battleSetupBack").click();
+    assert.ok(await page.locator("#battleTowerButton").isVisible());
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+    await page.evaluate(()=>window.showSection("battleSection"));
+    assert.ok(await page.locator("#battleHubEndgame").isVisible());
+    await page.locator("#battleHubResume").click();
+    assert.match(await page.locator("#rivalModeStatus").innerText(),/TOWER FLOOR 8/i);
+   }
+   assert.deepEqual(await records(),before);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
 });

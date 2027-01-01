@@ -4912,3 +4912,72 @@ test(engineName+' / 3D Building guide walks to training and returns to the same 
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
+
+test(engineName+' / 3D Battles opens Arena and Endgame, keeps the checkpoint and returns from Regions to Challenges',{timeout:90000},async()=>{
+ const [,options]=profiles.find(([,profile])=>profile.viewport.width===320)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context,'3d');
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  const dialog=page.locator('#lostChartDialog.story-ready');
+  await dialog.waitFor({state:'visible'});
+  const world=page.frames().find(frame=>frame.url().includes('/chart/index.html'));
+  const press=target=>options.hasTouch?target.tap():target.click();
+  const menu=()=>press(world.locator('#explore [data-do=menu]'));
+  const field=key=>press(world.locator('#fieldList [data-field="'+key+'"]'));
+  const position=()=>world.evaluate(()=>[scene,player.x,player.y,progress.stage]);
+  const checkpoint=()=>page.evaluate(()=>localStorage.getItem('scanbornLostChartV1'));
+  const start=await position();
+  await menu();
+  await press(world.locator('#seekerMenu [data-field=save]'));
+  const saved=await checkpoint();
+  assert.equal(JSON.parse(saved).bookmark.scene,start[0]);
+  async function returnToWorld(){
+   await press(page.locator('#storyReturn'));
+   await dialog.waitFor({state:'visible'});
+   assert.deepEqual(await position(),start);
+   assert.equal(await checkpoint(),saved);
+  }
+  const tab=id=>page.locator('#battleHub'+id+'Tab');
+  async function checkTab(active){
+   await page.locator('#battleModePicker').waitFor({state:'visible'});
+   for(const [id,name] of Object.entries({Solo:'Arena',Special:'Challenges',Endgame:'Endgame',Competitive:'Online'})){
+    const button=tab(id);
+    assert.ok(await button.isVisible(),name);
+    assert.equal((await button.innerText()).trim().toLowerCase(),name.toLowerCase());
+    assert.equal(await button.getAttribute('aria-pressed'),String(active===id),name);
+   }
+   await noOverflow(page,active);
+  }
+  await field('battles');
+  await field('arena');
+  await checkTab('Solo');
+  assert.ok(await page.locator('#arenaModeButton').isVisible());
+  assert.ok(await page.locator('#rivalModeButton').isVisible());
+  await press(tab('Competitive'));
+  await checkTab('Competitive');
+  assert.ok(await page.locator('#liveSeekerArenaButton').isVisible());
+  await returnToWorld();
+
+  // A direct Endgame visit must override the previously selected Online tab.
+  await menu();
+  await field('battles');
+  await field('endgame');
+  await checkTab('Endgame');
+  for(const id of ['battleChampionshipButton','battleTowerButton']){
+   const card=page.locator('#'+id);
+   assert.ok(await card.isVisible()&&await card.isDisabled(),id);
+  }
+  await press(page.locator('#endgameRegionsButton'));
+  await page.locator('#battleRegionPicker').waitFor({state:'visible'});
+  await press(page.locator('#battleSetupBack'));
+  await checkTab('Special');
+  assert.ok(await page.locator('#regionModeButton').isVisible());
+  assert.ok(await page.locator('#signalTrialsButton').isVisible());
+  await returnToWorld();
+  assert.deepEqual(await collection(page),[]);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});
