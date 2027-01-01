@@ -1,0 +1,25 @@
+/* The guest is a temporary action, never a new slot in the party. */
+#battleUtility #guestTideclaw{grid-column:1/-1;background:linear-gradient(116deg,#073c4b,#0d273b);border:1px solid #5cb7be;color:#fff}
+#battleUtility #guestTideclaw summary{display:flex;align-items:center;gap:8px;padding:2px 10px;list-style:none}
+#guestTideclaw summary::-webkit-details-marker{display:none}
+#guestTideclaw summary img{margin:0;align-self:flex-end;flex:none;object-fit:contain}
+#guestTideclaw summary strong{color:#ffe097;font-size:1.1em}
+#guestTideclaw summary span{margin-left:auto;color:#ccf5f6}
+#guestTideclaw summary::after{content:"";border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);width:6px;height:6px;margin:0 3px 3px}
+#guestTideclaw[open] summary::after{transform:rotate(225deg);margin-top:6px}
+#guestTideclaw[aria-disabled="true"] summary{opacity:.68;cursor:default}
+#battleUtility #guestTideclaw .battle-tool-body{border-color:#59c3c4;background:#0b2235;color:#e4f4fc;text-align:left}
+#guestTideclaw #guestLine{margin:1px 2px 7px;font-size:14px;line-height:1.35}
+#guestTideclaw .guest-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#guestTideclaw .guest-actions button{min-width:0;width:100%;min-height:54px;white-space:normal;padding:9px;margin:0;border-radius:9px;letter-spacing:0;font-size:13px;line-height:1.3;text-align:left;background:#143c53;color:white;border:1px solid #4f99b8}
+#guestTideclaw .guest-actions button:hover{background:#205471}
+#guestTideclaw .guest-actions strong{display:block;font-size:15px;margin-bottom:3px;color:#ffda88}
+#guestTideclaw .guest-actions button+button strong{color:#85fcf4}
+#guestTideclaw small{display:block;font-size:12px;color:#bee2ef;text-align:center;margin:6px 0 0}
+#guestTideclaw :focus-visible{outline:3px solid #ffdf73;outline-offset:1px}
+#battleArena .battle-stage-3d canvas.lyra-action{position:absolute;pointer-events:none;z-index:44;left:0;width:100%;max-width:none;display:block;opacity:1;border:none;background:transparent}
+#battleArena .battle-stage-3d:has(canvas.lyra-action) :is(#playerBattleMonster .creature-artwork,.battle-versus){visibility:hidden}
+#guestTideclaw[data-acting] summary::after{display:none}
+#guestTideclaw[data-acting][aria-disabled="true"] summary{opacity:1}
+#battleArena .battle-stage-3d:has(canvas.lyra-action) #playerBattleMonster>p:first-of-type{font-size:0}
+#battleArena .battle-stage-3d:has(canvas.lyra-action) #playerBattleMonster>p:first-of-type::after{content:"Lyra’s Tideclaw";color:#ffe097;font-size:12px;font-weight:700}

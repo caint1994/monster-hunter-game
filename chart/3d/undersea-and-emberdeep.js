@@ -780,7 +780,7 @@ function meetDeep(o){
    if(s.done)return openPanel('deepEnd');
    if(s.won)return playPulse();
    if(s.seals.length<2)return deepGuide('marina','The two recorders are still running. Listen to the signals on both sides of the glass.');
-   return talk('marina',['Abyssalord has kept this room dry all these years. You and '+playerPartner(true)+' will have to earn its trust.',(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
+   return talk('marina',['Abyssalord has kept this room dry all these years. You and '+playerPartner(true)+' will have to earn its trust.',lyraMoment(13),...(useHostArena()?['You can call Lyra’s Tideclaw once against Abyssalord. Listen for the knocks before you decide.']:[]),(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
  }
 }
 function endDeepBattle(won){
@@ -2247,6 +2247,7 @@ function endKilnBattle(won){
 function listenKiln(){
  talk('cinder',[
   'Lavabastion lifts a claw. Underneath are three little dents. Tideclaw puts its claw in the first one. An exact fit.',
+  lyraMoment(14),
   'I remember now. A hatchling was tapping on the hull. Abyssalord answered, and the ferry turned around.',
   'There’s a signal in the metal. The city can hear it if you send it up. Send it down and we might find out who taught that hatchling to knock.'
  ],'Choose a direction',()=>openPanel('kilnCall'))

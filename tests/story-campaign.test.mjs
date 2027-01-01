@@ -281,3 +281,7 @@ test('training raises a Common starter from below the final boss to parity and b
   assert.ok(levels[2]>=88&&levels[2]<=92);
   assert.ok(levels[3]>=93&&levels[3]<=97);
 });
+
+// Keep the two story editions and the shared guest action in the campaign CI run.
+import './lyra-story.test.mjs';
+import './tideclaw-guest.test.cjs';

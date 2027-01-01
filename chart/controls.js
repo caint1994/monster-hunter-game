@@ -337,18 +337,22 @@ function dialogueLayout(line,width,height){
 function dialogue(d){
  const width=Math.min(570,W-22),x=(W-width)/2,small=H<440;
  const {rows,size,leading,h}=dialogueLayout(d.lines[d.i],width,H);
- const y=H-h-(small?9:24),portrait=images[portraitKey(d.who)];
- if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
+ const guide=d.guidePage===d.i;
+ const y=H-h-(small?9:24),portrait=guide?lyraPortrait():images[portraitKey(d.who)];
+ if(portrait)drawImageFit(portrait,x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
- const head=names[d.who]||'Seeker';
+ const head=guide?'Lyra’s Tideclaw':names[d.who]||'Seeker';
  const coastalSkin=typeof aurora!=='undefined'&&aurora.portraits[d.who]||typeof spire!=='undefined'&&spire.portraits[d.who]||typeof copper!=='undefined'&&copper.portraits[d.who]||typeof hollow!=='undefined'&&hollow.portraits[d.who]||typeof fern!=='undefined'&&fern.portraits[d.who]||typeof fall!=='undefined'&&fall.portraits[d.who]||typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
- if(badge){
+ if(guide){
+  disk(x+36,y+28,20,'#14273f',gold,1.7);
+  drawImageFit(portrait,x+21,y+12,30,32)
+ }else if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
   g.save();g.beginPath();g.arc(x+36,y+28,19,0,2*Math.PI);g.clip();
   g.translate(x+36,y+28);g.scale(2,2);drawActor(g,coastalSkin||(d.who==='finch'?'sailor':d.who),0,17,'down',0,reduced?0:now);g.restore()
  }
- text(head,x+(badge?65:19),y+28,19,gold,'left',800,width-(badge?165:118));text((d.i+1)+' / '+d.lines.length,x+width-64,y+28,13,dim,'right');
+ text(head,x+(guide||badge?65:19),y+28,19,gold,'left',800,width-(guide||badge?165:118));text((d.i+1)+' / '+d.lines.length,x+width-64,y+28,13,dim,'right');
  closeButton(x+width-30,y+27);
  rows.forEach((row,i)=>text(row,x+19,y+62+i*leading,size,'#f6f7eb','left',600,width-38));
  button(x+14,y+h-61,width-28,45,d.i+1<d.lines.length?'Next  ›':d.action,advance);

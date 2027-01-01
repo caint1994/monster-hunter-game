@@ -3876,7 +3876,7 @@ window.makeAshTrail=function({batch,makeHero,partner,hollow=false}){
  const shade=new T.MeshBasicMaterial({color:0x463638,transparent:true,opacity:.31}),disk=new T.CircleGeometry(.55,16);
  const shadows=[0,1,2].map(()=>{const obj=new T.Mesh(disk,shade);obj.rotation.x=-PI/2;moving.add(obj);return obj});
  let last,hero,buddy,companionKey;
- const guide=partner('Tideclaw',false);guide.scale.multiplyScalar(.67);moving.add(guide);
+ const guide=window.GenPartners.guide();guide.scale.multiplyScalar(.67);moving.add(guide);
  return (r,w,h,p,back,look,lead)=>{
   if(look!==last){
    if(hero)moving.remove(hero);

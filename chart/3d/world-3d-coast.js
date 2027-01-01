@@ -5768,7 +5768,7 @@ function lightning(b,c,points,w){
  for(let j=1;j<points.length;j++)spike(b,c,points[j-1],points[j],w,j===points.length-1?0:w*.8)
 }
 // Tideclaw and Voltrix have independent, responsive ears, forepaws and tails.
-function runners(name,R){
+function runners(name,R,guide=false){
  const otter=name==='Tideclaw',q=rig(name,R,otter?(R?.54:.48):.37),{b}=q;
  const fur=otter?(R?0x991432:0x11a99e):(R?0xe8e4ff:0xffcb00),pale=otter?0xffe5be:0xffefd4;
  const edge=otter?(R?0x19d9d5:0x6cefd2):(R?0xc2fe18:0xfff396),mane=otter?(R?0x006b7d:0x086271):I;
@@ -5786,6 +5786,21 @@ function runners(name,R){
   if(R)for(const s of sides){
    vane(tail,[B,C],[.03,.51,.605],[s*.119,.67,.581],[s*.314,.8,.741],.124,Y,.56);
    vane(tail,[C,W],[.03,.51,.605],[s*.157,.599,.581],[s*.348,.569,.741],.096,Y,.49)
+  }
+  // Lyra's guide has its own rig variant. Keep the familiar blue sash
+  // below the gold neck scarf, and leave owned and flashback models alone.
+  if(guide){
+   const amber=0xe78313,gold=0xffb61d,sun=0xffdd42;
+   ball(b,amber,0,.315,-.012,.266,.086,.257,.08);
+   ball(b,gold,0,.346,-.017,.274,.082,.267,-.08);
+   ball(b,sun,0,.385,-.014,.264,.052,.246,.08);
+   ball(b,gold,-.223,.352,.089,.106,.091,.1);
+   const knot=q.bone(b,-.215,.361,.119,(o,t,v,p)=>{
+    o.rotation.set(.08*sin(3*t)+v*(.31+.079*sin(p)),.07*cos(3*t),.085*sin(4*t)+v*.145*cos(p))
+   });
+   knot.name='Lyra scarf';
+   loft(knot,[amber,gold,sun],[[0,0,0,.049],[-.125,.066,.123,.084],[-.228,.036,.267,.091],[-.306,.064,.398,.07],[-.371,.126,.441,0]],Y,.37);
+   loft(knot,[gold,sun],[[0,0,0,.041],[-.115,-.037,.095,.063],[-.181,-.106,.193,.073],[-.274,-.082,.262,0]],Y,.38)
   }
   spike(b,B,[0,.019,0],[0,.125,0],.239,.214);
   if(R)ball(b,B,0,.15,.14,.254,.226,.105);
@@ -6390,6 +6405,7 @@ const types={
  Coralith:coral,Krakenor:kraken,Aquavelle:ray,Pearlora:pearl,Tidalume:kelpie,Gustrel:birds,
  Zephyris:birds,Tempestalon:birds,Stormvex:squirrel,Luminala:hoofed,Solmystra:yogi,Astralume:newt
 };
+window.makeLyraGuide3=()=>runners('Tideclaw',false,true);
 window.makeWings3=function(name,radiant=false){return Object.hasOwn(types,name)?types[name](name,!!radiant):null};
 })();
 ;
@@ -7696,7 +7712,7 @@ function open(lead,close){
  observer=new ResizeObserver(size);observer.observe(space);
  window.addEventListener('resize',size);play(false);choose();raf=requestAnimationFrame(animate)
 }
-window.GenPartners={make,open,drop,cry,refresh,supports,get choice(){return choice}};
+window.GenPartners={make,guide:window.makeLyraGuide3,open,drop,cry,refresh,supports,get choice(){return choice}};
 })(window.THREE);
 ;
 

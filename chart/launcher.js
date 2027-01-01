@@ -834,7 +834,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-sanctuary5e';
+    frame.src='chart/index.html?v=20270101-lyra1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

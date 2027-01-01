@@ -50,11 +50,20 @@ function playerPartner(battle=false){
  return typeof towns!=='undefined'&&towns.partnerLabel?towns.partnerLabel(battle):'your partner'
 }
 function talk(who,lines,action='Done',fn=closePanel){
- openPanel('dialogue',{who,lines,action,fn,i:0});sayLive(names[who]+'. '+lines[0])
+ // A guide page is narration, never spoken by the NPC. The original
+ // speaker stays in the panel so the camera and quest action stay put.
+ const guidePage=lines.findIndex(line=>line?.guide);
+ if(guidePage>=0){
+  lines=lines.slice();
+  lines[guidePage]=lines[guidePage].text;
+  if(typeof Image!=='undefined')lyraPortrait();
+ }
+ openPanel('dialogue',{who,lines,action,fn,i:0,guidePage});
+ sayLive((guidePage===0?'Lyra’s Tideclaw':names[who])+'. '+lines[0])
 }
 function advance(){
  const d=modal;
- if(d.i+1<d.lines.length){d.i++;sayLive(d.lines[d.i])}else{closePanel();d.fn()}
+ if(d.i+1<d.lines.length){d.i++;sayLive((d.i===d.guidePage?'Lyra’s Tideclaw. ':'')+d.lines[d.i])}else{closePanel();d.fn()}
 }
 function resize(){
  if(chartHost.paused)return;
@@ -401,12 +410,12 @@ function interact(o,after=null){
  }
  switch(o.kind){
   case 'lyra':
-   if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tideclaw.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'Come and look at the window. I’ve left those four little marks exactly where they were.'],'See the ending',()=>openPanel('finaleEnd'));
+   if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tideclaw.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'I offered to mend that singed fringe. Tideclaw made me leave one black thread. Now it tells the whole story whenever anyone asks.'],'See the ending',()=>openPanel('finaleEnd'));
    if(progress.stage===0){
     const info=chartHost.details();
-    talk('lyra',['Welcome, Seeker! See the gold scarf? That’s my Tideclaw. Every time it taps on this window, a relay in the bay flashes back.',
-     info?.starterClaimed?'You already have a collection. Choose a walking companion in My Scanborn.':'Scan my First Hunt barcode to meet your first partner. Any species you can scan could answer. You might even find a Radiant!',
-     'My Tideclaw will travel with you to trace the signal. Your own partner will battle beside you. Scan real barcodes to find more!'],
+    talk('lyra',['Welcome, Seeker! See the gold scarf? That’s my Tideclaw. It’ll travel with you to trace a signal. Your own partner leads in battle. Watch the window!',
+     lyraMoment(1),
+     info?.starterClaimed?'You already have a collection. Choose a walking companion in My Scanborn.':'Scan my First Hunt barcode to meet your first partner. Any species you can scan could answer. You might even find a Radiant!'],
      info?.starterClaimed?'Continue':'Scan Lyra’s barcode',acceptStarter);
    }
    else talk('lyra',[progress.stage===1?'Take '+playerPartner()+' across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
