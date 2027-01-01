@@ -254,11 +254,11 @@
 #habitatPanel .habitat-scene::before,#habitatPanel .habitat-scene::after{content:"";position:absolute;inset:0;z-index:-2;background:#12234399;clip-path:polygon(0 30%,18% 70%,35% 38%,51% 66%,78% 20%,100% 68%,100% 100%,0 100%)}
 #habitatPanel .habitat-scene::after{z-index:-1;background:linear-gradient(#14354c 67%,var(--habitat-hue) 73%,#0e2034 99%);clip-path:polygon(0 63%,42% 74%,73% 67%,100% 54%,100% 100%,0 100%)}
 #habitatPanel .habitat-scene span:first-child{position:absolute;inset:0 0 20% auto;width:32%;display:flex;align-items:end;justify-content:center;filter:drop-shadow(0 0 5px var(--habitat-hue));z-index:-1}
-#habitatPanel .habitat-scene i{width:21%;height:68%;margin:0 -1%;background:linear-gradient(105deg,#fff 45%,var(--habitat-hue) 47%,#ffffff37);clip-path:polygon(78% 0,100% 24%,63% 100%,8% 100%,20% 26%)}
-#habitatPanel .habitat-scene i:nth-child(even){height:42%;transform:scaleX(-1)}
-#habitatPanel .habitat-scene i:nth-child(3){height:90%}
+#habitatPanel .habitat-scene>span:first-child>i{width:21%;height:68%;margin:0 -1%;background:linear-gradient(105deg,#fff 45%,var(--habitat-hue) 47%,#ffffff37);clip-path:polygon(78% 0,100% 24%,63% 100%,8% 100%,20% 26%)}
+#habitatPanel .habitat-scene>span:first-child>i:nth-child(even){height:42%;transform:scaleX(-1)}
+#habitatPanel .habitat-scene>span:first-child>i:nth-child(3){height:90%}
 #habitatPanel .habitat-scene .creature-artwork{position:relative;flex:0 1 30%;height:85px;min-width:0;min-height:0;filter:drop-shadow(1px 4px 3px #010913bb)}
-#habitatPanel .habitat-scene img{height:100%!important;object-fit:contain}
+#habitatPanel .habitat-scene>span:first-child>img{height:100%!important;object-fit:contain}
 #habitatPanel .habitat-residents>div:not(.habitat-pages)>div{display:flex;align-items:center;gap:7px;border-top:1px solid #98bdde29;padding:5px 0;font-size:13px}
 #habitatPanel .habitat-residents .creature-artwork{flex:0 0 42px;min-height:0;height:42px}
 #habitatPanel .habitat-residents img{max-height:42px}

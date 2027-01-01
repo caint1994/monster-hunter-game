@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20270101-story9-5f")
+          import("./cloud-save.mjs?v=20270101-hc5")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -84,6 +84,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const guestDevice=deviceSave?.deviceStorage(window.localStorage)??window.localStorage;
   let selectedStorage=guestDevice, currentCloudBytes=null;
   let accountAutosave = null;
+  let honourSessionCurrent=()=>true;
   const gearUpgradeCosts=[3,6,12,24];
   const gearReceiptKey="scanbornGearUpgradeV1";
   const expeditionReceiptKey="scanbornExpeditionClaimV1";
@@ -137,6 +138,7 @@ document.addEventListener("DOMContentLoaded", async () => {
        keys.has("monsterHunterMissions")===training||keys.has("monsterHunterEconomy")===training)
       throw Error("Incomplete battle result");
     if(create){
+      if(storage.getItem("scanbornHonourPurchaseV1")!=null)throw Error("Honour Coin purchase pending");
       if(storage.getItem(storyReceiptKey)!==null)throw Error("Pending battle result");
       storage.setItem(storyReceiptKey,raw);
     }
@@ -284,14 +286,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave, sameSnapshotContent}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20270101-story9-5f"),
+        import("./cloud-save.mjs?v=20270101-hc5"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20270101-story9-5f"),
-        import("./cloud-autosave.mjs?v=20270101-story9-5f")
+        import("./account-storage.mjs?v=20270101-hc5"),
+        import("./cloud-autosave.mjs?v=20270101-hc5")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
       let accountEnded = false;
+      honourSessionCurrent=()=>!accountEnded;
       client.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
@@ -406,7 +409,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261228-types15"),
-          import("./wild-battle-visuals.mjs?v=20270101-story9")
+          import("./wild-battle-visuals.mjs?v=20270101-hc5")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -612,6 +615,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       }
       conflictBackup();
+      honourSessionCurrent=()=>!accountEnded&&useCloud.hidden&&useDevice.hidden;
       accountAutosave = autosave({
         storage: selectedStorage, transport, userId,
         speciesLabel:name=>{
@@ -751,7 +755,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20270101-story9-5f");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20270101-hc5");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -3421,6 +3425,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const badge=document.createElement("p");badge.className="seeker-home-rewards";badge.textContent=ready+" rank reward"+(ready===1?"":"s")+" ready";details.append(badge);
       }
       details.append(open);card.replaceChildren(avatar,details);
+      if(globalThis.window?.ScanbornHC)honourIdentity(card,details);
     }else card.replaceChildren(avatar,name,rank,levelText);
     globalThis.window?.ScanbornWorldFX?.avatar(avatar,mood);
   }
@@ -3507,6 +3512,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const scienceTitle=researchTitle();
     renderSeekerHonours(title);
     heroDetails.append(title,rankText);
+    if(globalThis.window?.ScanbornHC){
+      honourIdentity(hero,heroDetails);
+      const shop=document.createElement("button");shop.type="button";shop.textContent="Honour Coin shop";
+      shop.onclick=openHonourShop;heroDetails.append(shop);
+    }
     if(window.ScanbornGoals&&window.ScanbornHonours){
       const dress=document.createElement("button");dress.type="button";dress.textContent="Seeker style";
       dress.onclick=()=>openSeekerGoals("honours");heroDetails.append(dress);
@@ -4423,6 +4433,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     let changed = false;
     for (const {barcode} of monsters) {
       if(expansion.moves&&Object.hasOwn(expansion.moves,barcode)){delete expansion.moves[barcode];changed=true;}
+      if(expansion.hcStyle?.effects&&Object.hasOwn(expansion.hcStyle.effects,barcode)&&window.ScanbornHCLedger?.valid(expansion.hcStyle)){
+        delete expansion.hcStyle.effects[barcode];changed=true;
+      }
       if(expansion.movePresets&&Object.hasOwn(expansion.movePresets,barcode)){delete expansion.movePresets[barcode];changed=true;}
       if (Object.hasOwn(expansion.equipped, barcode) || Object.hasOwn(expansion.skins, barcode)) {
         delete expansion.equipped[barcode];
@@ -7857,6 +7870,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(storage.getItem(key)===raw)storage.removeItem(key);
   }
   function resumeUpgradeSave(storage){
+    try{
+      if(storage.getItem("scanbornHonourPurchaseV1")!=null)window.ScanbornHCPayment.recover(storage);
+    }catch{
+      pauseGuestSave("An Honour Coin purchase needs recovery. Keep your device data and reload to retry.",true);
+      return false;
+    }
     try{recoverExpeditionClaim(storage);}
     catch{
       pauseGuestSave("Your expedition reward needs recovery. Check device storage and reload to retry.",true);
@@ -7975,6 +7994,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       for(let i=0;i<level;i++)spire.append(document.createElement("i"));
       scene.append(spire);
       for(const monster of residents.slice(0,3))scene.append(createArtwork(monster));
+      if(globalThis.window?.ScanbornHC)honourDecorate(scene,"habitat");
       const button=document.createElement("button");button.type="button";
       button.disabled=level===5||residents.length<level*3||inventory.crystal<cost||!inventoryWritable||!expansionWritable;
       card.dataset.habitatState=level===5?"max":button.disabled?"locked":"ready";
@@ -9917,6 +9937,174 @@ function selectBattleMode(mode) {
   if(openGoalsButton&&window.ScanbornGoals&&window.ScanbornHonours&&window.ScanbornGoalPlanner){
     openGoalsButton.hidden=false;openGoalsButton.onclick=()=>openSeekerGoals();
   }
+  // v45 keeps ownership with other discovery records. Stat points live only
+  // on their original monster. The UI receives projections, never save objects.
+  function honourState(){
+    const ledger=window.ScanbornHCLedger,style=expansion.hcStyle;
+    if(!ledger||!ledger.valid(style))return null;
+    const copy=style?JSON.parse(JSON.stringify(style)):ledger.plain();
+    return {...copy,name:expansion.profile?.name||"Seeker",coins:hunterCoins,
+      monsters:collection.map(m=>({id:m.barcode,name:m.nickname||m.name,species:m.name,
+        level:m.level,radiant:!!m.radiant,busy:!!(m.reserved||monsterBusy(m)),
+        reserved:!!m.reserved,stats:trainingAllocation(m)}))};
+  }
+  function honourAllowed(){
+    return recoveryReady&&honourSessionCurrent()&&!restoringFullSave&&!guestPaused&&
+      !storySettlement&&gameStorage.getItem(storyReceiptKey)==null&&!tokenMarket?.inventoryLocked?.()&&
+      !scannerBusy&&!scannerStarting&&!scannerRevealActive&&!onlineNativeActive&&!secureWildPending()&&
+      expansionWritable&&economyWritable&&missionsWritable&&collectionWritable&&inventoryWritable&&
+      !missionState.seekerPendingRank&&(testMode||scanProgressCurrent());
+  }
+  function honourAction(request){
+    const ledger=window.ScanbornHCLedger,payment=window.ScanbornHCPayment;
+    const fail=message=>({ok:false,message});
+    if(!payment||!ledger||!honourAllowed()||gameStorage.getItem(payment.receipt)!=null)
+      return fail("Progress changed or a reward is pending. Check Save & Recovery.");
+    const state=honourState(),result=ledger.execute(state,request);
+    if(!result.ok)return fail(result.message);
+    const {owned,equipped,effects,coins,monsters}=result.state;
+    if(gameStorage.scanSpace?.())return fail("Save space is low. No coins were spent.");
+    if(request.kind==="equip"){
+      if(!honourAllowed()||!saveExpansion({...expansion,hcStyle:{owned,equipped,effects}},{trackResearch:false}))
+        return fail("Could not save. Your previous look is unchanged.");
+      return {ok:true,message:result.message};
+    }
+    let nextExpansion=null,nextRaw;
+    const updates=new Map();
+    if(request.kind==="train"){
+      for(const id of request.ids){
+        const m=collection.find(member=>member.barcode===id);
+        const allocation=trainingAllocation(m);
+        if(!canTrain(m,request.stat,allocation,false)||donatedMonsters.some(x=>x.barcode===id)||
+           (m.statTraining!==undefined&&(!m.statTraining||typeof m.statTraining!=="object"||
+             Array.isArray(m.statTraining)||Object.entries(m.statTraining).some(([k,v])=>v!==allocation[k]))))
+          return fail("Training changed. Check each member's progress.");
+        updates.set(m,monsters.find(member=>member.id===id).stats);
+      }
+      // Save all participants in one replace. Preserve references used by
+      // the party and all prior practice, personal bests, XP and rewards.
+      const changed=collection.map(m=>updates.has(m)?{...m,statTraining:updates.get(m)}:m);
+      nextRaw=JSON.stringify([...changed,...donatedMonsters].map(savedMonster));
+    }else{
+      nextExpansion={...expansion,hcStyle:{owned,equipped,effects}};
+      nextRaw=JSON.stringify(nextExpansion);
+    }
+    try{
+      if(!payment.commit(gameStorage,request,hunterCoins,coins,nextRaw,honourAllowed))
+        return fail("Could not save this action. Your balance is unchanged.");
+    }catch{
+      if(gameStorage.getItem(payment.receipt)!=null){
+        pauseGuestSave("An Honour Coin purchase needs recovery. Reload before playing again.",true);
+        return fail("Keep your data and reload to settle the pending purchase.");
+      }
+      return fail("Your progress changed. Check Save & Recovery before trying again.");
+    }
+    hunterCoins=coins;
+    if(nextExpansion)expansion=nextExpansion;
+    for(const [m,points] of updates)m.statTraining=points;
+    document.querySelectorAll(".hunter-balance").forEach(el=>el.textContent=hunterCoins+" HC");
+    return {ok:true,message:result.message};
+  }
+
+  function honourItem(slot,code){
+    const style=expansion.hcStyle,shop=window.ScanbornHC;
+    if(!style||!shop||!window.ScanbornHCLedger?.valid(style))return null;
+    const source=code===undefined?style.equipped:style.effects[code];
+    return shop.items.find(item=>item.slot===slot&&item.id===source?.[slot]);
+  }
+  function honourDecorate(node,slot,code){
+    try{
+      const item=honourItem(slot,code);
+      if(item)window.ScanbornHC.decorate(node,item,slot);
+    }catch{ /* A missing decoration must never interfere with a reward or a battle. */ }
+  }
+  function honourIdentity(card,details){
+    if(!expansion.hcStyle)return;
+    honourDecorate(card,"frame");
+    for(const slot of ["title","badge"]){
+      const box=document.createElement("div");
+      honourDecorate(box,slot);
+      if(box.childNodes?.length||box.textContent)details.append(box);
+    }
+  }
+  function honourBattle(host,slot,code){
+    if(!code||!host||!expansion.hcStyle?.effects?.[code]||document.hidden||reducedMotionRequested())return;
+    const box=document.createElement("div");
+    box.setAttribute("aria-hidden","true");
+    box.className="hc5-battle-effect";
+    host.append(box);
+    honourDecorate(box,slot,code);
+    setTimeout(()=>box.remove(),2500);
+  }
+  function openHonourShop(){
+    const ui=window.ScanbornHC,ledger=window.ScanbornHCLedger;
+    if(!ui||!ledger||!window.ScanbornHCPayment||document.getElementById("honourShop")?.open)return;
+    if(!honourAllowed()||!honourState()){
+      alert("Your save is busy or unavailable. Finish pending rewards and check Save & Recovery.");return;
+    }
+    if(!ledger.items.every(({slot,id,price})=>ui.items.some(row=>row.slot===slot&&row.id===id&&row.price===price))){
+      alert("Reload to refresh Honour Coin prices.");return;
+    }
+    const dialog=document.createElement("dialog"),root=document.createElement("div");
+    dialog.id="honourShop";dialog.setAttribute("aria-label","Honour Coin shop and squad training");
+    root.className="hc5";dialog.append(root);document.body.append(dialog);
+    const close=()=>dialog.close();
+    const byId=new Map(collection.map(m=>[m.barcode,m]));
+    const art=(id,small=false)=>{
+      const member=byId.get(id);
+      if(!member)return null;
+      const wrapper=createArtwork(member,!small),image=wrapper.querySelector("img");
+      if(!image)return wrapper;
+      // Use the same original, Radiant and lazy thumbnail sources as Monsters
+      // without inheriting the collection card's fixed size or idle animation.
+      image.removeAttribute("style");
+      return image;
+    };
+    let actor=null,token;
+    const clearPose=()=>{clearTimeout(token);actor?.destroy?.();actor=null;};
+    function victory(parent,member){
+      clearPose();
+      const canvas=document.createElement("canvas");canvas.className="hc5-poses";
+      canvas.setAttribute("aria-hidden","true");parent.append(canvas);
+      try{
+        actor=window.ScanbornStills?.training?.(canvas,{name:member.species,radiant:member.radiant});
+        actor?.play?.("victory");
+      }catch{clearPose();}
+      token=setTimeout(()=>{clearPose();canvas.remove();},3000);
+    }
+    // Rendering every list row need not reconstruct a large collection.
+    // Re-read authoritative state, balances and eligibility before any action.
+    let view=honourState(),changed=false;
+    function act(request){
+      if(!dialog.open)return {ok:false,message:"Reopen the shop before making a change."};
+      if(view.coins!==hunterCoins){
+        view=honourState();
+        return {ok:false,message:"Your balance changed. Review the new total."};
+      }
+      const outcome=honourAction(request);
+      view=honourState();
+      changed=changed||outcome.ok;
+      return outcome;
+    }
+    dialog.addEventListener("close",()=>{
+      clearPose();
+      try{ui.unmount?.();}finally{dialog.remove();}
+      if(!changed||guestPaused)return;
+      refreshSeekerIdentityCards();
+      if(currentSection==="marketplaceSection")renderMarketplace();
+      if(currentSection==="profileSection")renderHunterProfile();
+      if(currentSection==="trainingSection")renderTrainingCentre();
+      if(currentSection==="homeSection")renderHomeRewardCentre();
+    },{once:true});
+    dialog.showModal();
+    try{ui.mount(root,{read:()=>view,act,art,victory,close});}
+    catch{close();alert("The Honour Coin shop could not load. Reload before trying again.");}
+  }
+  if(window.ScanbornHC?.mount&&window.ScanbornHCLedger&&window.ScanbornHCPayment){
+    for(const el of document.querySelectorAll("[data-honour-shop]")){
+      el.hidden=false;el.onclick=openHonourShop;
+    }
+  }
   function openHomeExpedition(){
     window.showSection("adventureSection");
     if(currentSection==="adventureSection")renderAdventure("expeditions",true);
@@ -11554,7 +11742,7 @@ function selectBattleMode(mode) {
     startArenaBattle(true);
   }
 
-  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20270101-story9-5f")).requestGuestFirstHunt(id);
+  const guestFirstHunt = async id => (await import("./cloud-save.mjs?v=20270101-hc5")).requestGuestFirstHunt(id);
   function firstHuntMonster(draw) {
     // The server draws a species, not a family. Only the historic save alias
     // for Luminala differs from the scanner's current species names.
@@ -12302,7 +12490,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20270101-story9-5f")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20270101-hc5")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -13482,6 +13670,7 @@ function activateSquadMember(index) {
   globalThis.window?.ScanbornTransitions?.switched(currentBattle,"player",transition);
   if(globalThis.window?.ScanbornCries&&currentSection==="battleSection"&&battleArena.style.display==="block")
     window.ScanbornCries.switchIn?.(currentBattle.player,"player");
+  if(globalThis.window?.ScanbornHC)honourBattle(playerBattleMonster,"summon",currentBattle.player.barcode);
   return true;
 }
 
@@ -15194,6 +15383,7 @@ function finishBattle(won, message) {
     battleAgainButton.hidden=!!completedBattle.arenaEncounter;
     battleResult.style.display = "block";
     globalThis.window?.ScanbornTransitions?.result(completedBattle,won,chainSpeed);
+    if(won&&!chainSpeed&&globalThis.window?.ScanbornHC)honourBattle(battleResultArtwork,"victory",completedBattle.player.barcode);
     renderBattleNextSteps(won);
     if(chainSpeed&&paid&&completedBattle.rewardXP?.saved!==false&&standardCleared()===completedBattle.standardNumber&&standardCleared()<campaignLadderLimit)
       scheduleNextEasyBattle(completedBattle,chainSpeed);
@@ -17472,6 +17662,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   globalThis.window?.ScanbornCries?.entrance?.(currentBattle.player,currentBattle.enemy,{
     wildFirst:!!(currentBattle.wildEncounter||arenaEncounter?.training||/^(?:wild|escape):/.test(arenaEncounter?.id||""))
   });
+  if(globalThis.window?.ScanbornHC)honourBattle(playerBattleMonster,"summon",currentBattle.player.barcode);
   updateBattleBoost();
   updateBattleSignals();
   if(arenaEncounter?.legendaryTrial){
@@ -18872,6 +19063,7 @@ battleAgainButton.addEventListener("click", () => {
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
 function recoveryData(){
+  if(gameStorage.getItem("scanbornHonourPurchaseV1")!=null)throw Error("Honour Coin recovery pending");
   const data=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
   if(globalThis.ScanbornStorySave)return globalThis.ScanbornStorySave.packStory(data,gameStorage);
   // Never silently make a partial backup if the format module failed to load.
@@ -19164,6 +19356,7 @@ restoreInput.addEventListener("change", async () => {
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(canonicalForm(n)))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(!validIncubation(ex))throw Error("Invalid egg incubation data");
     if(ex.honours!==undefined&&!window.ScanbornHonours?.valid(ex.honours))throw Error("Invalid Seeker style");
+    if(ex.hcStyle!==undefined&&!window.ScanbornHCLedger?.valid(ex.hcStyle))throw Error("Invalid Honour Coin styles");
     if(ms!==null&&!validSeekerProgress(ms))throw Error("Invalid Seeker rank progress");
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!standardTypes.includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.rivalCleared!==undefined&&(!nat(ex.rivalCleared)||ex.rivalCleared>400))throw Error("Invalid rival arena record");
@@ -19364,6 +19557,7 @@ function renderSecureWild({deferFinish=false}={}){
   secureWildVisuals ||= secureWildVisualFactory?.({
     document,win:window,command:seekerCommand,prepareSeekerCommand,
     seekerEnding:soloSeekerEnding,
+    honourEffect:(host,slot,code)=>honourBattle(host,slot,code),
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,

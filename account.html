@@ -40,7 +40,7 @@ const invite = resumeAccountInvite(pageUrl);
 const status=document.querySelector('#accountStatus'), form=document.querySelector('#accountForm'), logout=document.querySelector('#logout'), password=document.querySelector('#password');
 try {
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20270101-story9-5f');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20270101-hc5');
  const {client,transport}=connectCloud(createClient);
  // Keep confirmation and recovery links on the approved site where the player started.
  // The public domain must be verified and allowlisted in Supabase before it is served.
@@ -544,8 +544,8 @@ try {
  location.assign(destination);
  return;
  }
- const {prepareMigration}=await import('./cloud-migration.mjs?v=20270101-story9-5f');
- const {snapshot}=await import('./cloud-save.mjs?v=20270101-story9-5f');
+ const {prepareMigration}=await import('./cloud-migration.mjs?v=20270101-hc5');
+ const {snapshot}=await import('./cloud-save.mjs?v=20270101-hc5');
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
  const {deviceStorage}=await import('./device-save.mjs?v=20270101-story9-5f');
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
@@ -575,7 +575,7 @@ try {
  backup.addEventListener('click',async()=>{if(busy||recovering)return;const actionEpoch=authEpoch;lock(true);try{
  const {data,error}=await client.auth.getUser();if(error||!data?.user)throw Error("Sign in required");
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
- const {prepareMigration}=await import('./cloud-migration.mjs?v=20270101-story9-5f');
+ const {prepareMigration}=await import('./cloud-migration.mjs?v=20270101-hc5');
  const {deviceStorage}=await import('./device-save.mjs?v=20270101-story9-5f');
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
  const guest=deviceStorage(localStorage);

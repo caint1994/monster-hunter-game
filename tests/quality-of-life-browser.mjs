@@ -10,12 +10,12 @@ let server,browser,origin;
 before(async()=>{
   server=createServer(async(req,res)=>{
     const path=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html";
-    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|assets\/animations\/[a-z]+\.js|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png|mp3))$/.test(path)||path.includes("..")){
+    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|assets\/animations\/[a-z]+\.js|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png|mp3)|honour-art\/[a-zA-Z0-9_-]+\.(?:webp|ttf))$/.test(path)||path.includes("..")){
       res.writeHead(404);res.end();return;
     }
     try{
       const file=await readFile(new URL(path,root));
-      const type=({html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",webp:"image/webp",png:"image/png",mp3:"audio/mpeg"})[path.split(".").at(-1)];
+      const type=({html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",webp:"image/webp",png:"image/png",mp3:"audio/mpeg",ttf:"font/ttf"})[path.split(".").at(-1)];
       res.writeHead(200,{"Content-Type":type});res.end(file);
     }catch{res.writeHead(404);res.end();}
   });
@@ -4054,6 +4054,88 @@ test("Phase 5F.4 guest Goals show the Trial path, specialised route and shared c
     await reload();
     assert.equal((await data()).rewards.items.crystal,2);
     assert.equal((await data()).rewards.rest.habitats.fire,2);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+for(const width of [390,1024])test("Phase 5F.5 guest shop preserves rewards and original art at "+width+"px",async()=>{
+  const {context,page,errors}=await fixture({count:4,width,height:844});
+  try{
+    page.setDefaultTimeout(8000);
+    await page.evaluate(()=>{
+      const members=JSON.parse(localStorage.monsterCollection);
+      Object.assign(members[0],{name:"Pangavolt",familyId:"pangavolt",level:21});
+      localStorage.monsterCollection=JSON.stringify(members);
+      localStorage.monsterHunterEconomy="8500";
+    });
+    const reload=async()=>{
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator("#homeHunterIdentity").waitFor();
+    };
+    await reload();
+    const original=await saved(page);
+    const open=()=>page.locator("#homeSection [data-honour-shop]").tap();
+    const click=key=>page.locator('#honourShop [data-do="'+key+'"]').first().tap();
+    const check=()=>page.evaluate(()=>{
+      const value=JSON.parse(localStorage.monsterDiscoveryExpansion);
+      return {coins:localStorage.monsterHunterEconomy,look:value.hcStyle,receipt:localStorage.scanbornHonourPurchaseV1??null};
+    });
+    await open();
+    await page.waitForFunction(()=>{
+      const image=document.querySelector("#honourShop .hc5-star img");
+      return image?.naturalWidth>0&&image.getBoundingClientRect().width>0;
+    });
+    assert.equal(await page.locator('#honourShop [data-do="page:sim"]').count(),0);
+    assert.equal(await page.locator("#honourShop").evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+    // An empty collection and an 8,500 HC wallet can preview every Eclipse
+    // piece even though none is affordable. Returning must preserve the save.
+    const unopened=await check();
+    assert.equal(unopened.look,undefined);
+    await click("page:eclipse");
+    for(const slot of ["title","badge","frame","habitat","victory","summon"]){
+      await click("eclipse:"+slot);
+      assert.equal(await page.locator("#honourShop").evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
+      assert.equal(await page.locator('#honourShop [data-do="refill"], #honourShop [data-do="credit"]').count(),0);
+      assert.equal(await page.locator('#honourShop [data-do="purchase"]:disabled').count(),1);
+    }
+    await click("page:shop");await click("slot:summon");await click("show:0");
+    assert.deepEqual(await check(),unopened);
+    await click("wallet");
+    assert.equal(await page.locator('#honourShop [data-do="refill"]').count(),0);
+    await click("dismiss");
+    await click("purchase");await click("dismiss");
+    assert.equal((await check()).coins,"8500");
+    await click("purchase");await click("confirm");
+    await click("slot:frame");await click("purchase");await click("confirm");
+    await click("close");
+    await page.locator("#homeHunterIdentity.hc5-frame1").waitFor();
+    const result=await check();
+    assert.equal(result.coins,"2500");
+    assert.deepEqual(result.look.owned,["summon1","frame1"]);
+    assert.equal(result.look.effects[JSON.parse(original.collection)[0].barcode].summon,"summon1");
+    assert.equal(result.receipt,null);
+    await reload();await open();await click("purchase");await click("purchase");
+    assert.deepEqual(await check(),result);
+    await click("page:train");await click("start");await click("confirm");await click("stop");await click("confirm");
+    assert.deepEqual(await check(),result);
+    assert.deepEqual(await saved(page),original);
+    // Exact funds, a cancelled confirmation, and no duplicate charge on re-equip.
+    await click("close");
+    await page.evaluate(()=>{localStorage.monsterHunterEconomy="15000";});
+    await reload();await open();await click("page:eclipse");await click("eclipse:title");
+    await click("purchase");await click("dismiss");
+    assert.deepEqual(await check(),{...result,coins:"15000"});
+    await click("purchase");await click("confirm");
+    const prestige=await check();
+    assert.equal(prestige.coins,"0");
+    assert.equal(prestige.receipt,null);
+    assert.deepEqual(prestige.look.owned,["summon1","frame1","title4"]);
+    assert.deepEqual(prestige.look.equipped,{...result.look.equipped,title:"title4"});
+    assert.deepEqual(prestige.look.effects,result.look.effects);
+    await reload();await open();await click("page:eclipse");await click("eclipse:title");
+    await click("purchase");await click("purchase");
+    assert.deepEqual(await check(),prestige);
+    assert.deepEqual(await saved(page),original);
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
