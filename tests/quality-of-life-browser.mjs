@@ -3300,9 +3300,19 @@ test("Reward Centre uses verified wallet and energy claims, handles full energy 
     await page.evaluate(()=>{window.testEnergy.energy=47;});
     await page.locator("#rewardRefresh").click();
     await page.waitForFunction(()=>document.querySelector("#homeRewardsSummary").textContent.includes("5 ready"));
-    for (const id of ["#rewardEnergy button","#rewardTokens .collect","#rewardShards .collect","#rewardSocial .collect","#rewardSocial .collect"]) {
+    const accountClaim=page.locator("#rewardTokens .collect");
+    await accountClaim.focus();
+    for (const id of ["#rewardEnergy button","#rewardTokens .collect","#rewardShards .collect","#rewardSocial .collect"]) {
       await page.locator(id).first().evaluate(button=>{button.click();button.click();});
+      if(id==="#rewardEnergy button"){
+        await page.waitForFunction(()=>document.querySelector("#homeRewardsSummary").textContent.includes("4 ready"));
+        assert.ok(await accountClaim.evaluate(button=>document.activeElement===button));
+      }
     }
+    await page.locator("#rewardSocial button:not(.collect)").click();
+    assert.equal(await page.locator("#stShowShards").getAttribute("aria-pressed"),"true");
+    await page.evaluate(()=>window.showSection("homeSection"));
+    await page.locator("#rewardSocial .collect").evaluate(button=>{button.click();button.click();});
     assert.deepEqual(await page.evaluate(()=>window.rewardCalls),["energy","streak","shard_daily","club","shard_community"]);
     assert.equal(await header.textContent(),"All caught up");
     assert.equal(await page.locator("#homeRewardCentre").isVisible(),true);

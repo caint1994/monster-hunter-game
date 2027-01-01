@@ -110,16 +110,20 @@
       const retry=wallet.status==="retry";
       const defaults={Tokens:"Sign-in streaks and scanner goals",Shards:"Daily goals, Championship and Tower",Social:"Club boss and successful hunts"};
       for(const [key,goals] of Object.entries(groups)) {
-        const tab=retry?wallet.tab:key==="Shards"?"shards":"earn";
+        const shardOnly=key==="Shards" || (key==="Social" && goals.length>0 && goals.every(goal=>goal.id.startsWith("shard_")));
+        const tab=retry?wallet.tab:shardOnly?"shards":"earn";
         const text=wallet.status==="checking"?"Checking goals…":retry?"Finish the previous exchange in the Market.":
           wallet.status!=="ready"?"Reconnect and refresh to check your goals.":
           goals.length?goals.length+" ready to collect":defaults[key];
         const card=row(key,signed?text:"",()=>api.market(tab),retry?"Open Market":key==="Shards"?"Earn shards":key==="Social"?"Group goals":"Earn ST",!!goals.length,retry);
-        card.querySelectorAll(".collect").forEach(b=>b.remove());
+        // Repeated balance and scanner updates must not move keyboard focus.
+        const previous=new Map(Array.from(card.querySelectorAll(".collect"),button=>[button.dataset.goal,button]));
         for (const goal of goals) {
-          const button=document.createElement("button");
+          const button=previous.get(goal.id)||document.createElement("button");
+          previous.delete(goal.id);
           button.type="button";
           button.className="collect";
+          button.dataset.goal=goal.id;
           button.textContent="Claim "+goal.title+" · "+goal.amount+(goal.id.startsWith("shard_")?" shards":" ST");
           button.onclick=async()=>{
             if (button.disabled || !button.isConnected || !home.open || !home.getClientRects().length) return;
@@ -129,8 +133,9 @@
             inform(message || "Check your latest balance in the Market before trying again.");
             api.update();
           };
-          card.append(button);
+          if (!button.parentNode) card.append(button);
         }
+        previous.forEach(button=>button.remove());
       }
       const line=weekly?.status==="ready"?Math.min(weekly.scans,weekly.target)+"/"+weekly.target+" scans · "+
         (weekly.claimed?"Claimed":full?"Use energy down to 47 to fit the reward.":"+3 Energy"):
