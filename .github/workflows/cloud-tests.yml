@@ -21,4 +21,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test cloud-security.test.mjs tests/scanner-results.test.mjs tests/save-capacity.test.mjs tests/phase5-missions.test.mjs tests/egg-incubation.test.mjs tests/goal-planner.test.mjs tests/seeker-honours.test.mjs tests/expedition-safety.test.mjs
+      - run: node --test cloud-security.test.mjs tests/scanner-results.test.mjs tests/save-capacity.test.mjs tests/phase5-missions.test.mjs tests/egg-incubation.test.mjs tests/goal-planner.test.mjs tests/seeker-honours.test.mjs tests/expedition-safety.test.mjs tests/honour-shop.test.mjs

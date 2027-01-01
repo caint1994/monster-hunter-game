@@ -16,6 +16,8 @@ export function isPublicFile(path) {
   return pages.has(path) || /^[\w-]+\.(?:m?js|css|svg|png)$/.test(path) ||
     /^sandbox\/checkout\.(?:html|css|mjs)$/.test(path) ||
     /^(?:assets|artwork)\/.+\.(?:png|webp|jpg|mp3|mp4|svg|ttf|js)$/.test(path) ||
+    /^honour-art\/[\w-]+\.(?:webp|png|ttf|woff2)$/.test(path) ||
+    /^honour-art\/[\w-]+-OFL\.txt$/.test(path) ||
     path === 'assets/seeker/end/OFL.txt' ||
     /^chart\/.+\.(?:html|css|js|png)$/.test(path) ||
     /^balance\/(?:dashboard(?:-data)?\.mjs|dashboard\.css|[\w-]+\/[\w-]+\.csv)$/.test(path);

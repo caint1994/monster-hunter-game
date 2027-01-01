@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge,resolvedEffects}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,honourEffect,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge,resolvedEffects}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -173,6 +173,8 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     // Server redraws, repeated action frames and the later slide-in animation
     // reuse these keys. Sound the arriving fighter only on its confirmed frame.
     if(!terminal){
+      if(entering||previousPlayer!==current.player.key)
+        cosmetic(()=>honourEffect?.(hosts.player,"summon",(state.squad||state.playerSquad)?.[state.activeSquadIndex??0]?.barcode));
       if(entering)cosmetic(()=>win.ScanbornCries?.entrance?.(current.player.monster,current.enemy.monster,{wildFirst:true}));
       else if(previousPlayer!==current.player.key)cosmetic(()=>win.ScanbornCries?.switchIn?.(current.player.monster,"player"));
     }
@@ -191,6 +193,10 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     cosmetic(()=>win.ScanbornCries?.stop?.("battle"));
     cosmetic(()=>win.ScanbornBattleFX?.finish());
     const winner=outcome==="won"?"player":"enemy";
+    if(winner==="player"){
+      const state=view.battle?.state;
+      cosmetic(()=>honourEffect?.(hosts.player,"victory",(state.squad||state.playerSquad)?.[state.activeSquadIndex??0]?.barcode));
+    }
     cosmetic(()=>sound?.({kind:"ko",side:other(winner),delay:reduced()?0:620}));
     if(!reduced()){
       stage.dataset.wildFinalMotion="true";

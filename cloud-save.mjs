@@ -24,7 +24,16 @@ export function validateSnapshot(payload) {
 export function snapshot(storage, {importingGuest=false}={}) {
   // Never import or sync part of a battle. Device recovery runs before sync.
   if(storage.getItem("scanbornStoryBattleV1")!=null)throw Error("Battle recovery pending");
+  // Snapshot both edges of a multi-key HC purchase. A closing guest tab,
+  // gift import or sync must never upload a balance without the corresponding
+  // item or stat changes, including when the complete purchase interleaves.
+  const balance=storage.getItem("monsterHunterEconomy");
+  const purchasePending=()=>storage.getItem("scanbornHonourPurchaseV1")!=null;
+  if(purchasePending())throw Object.assign(Error("Honour Coin purchase pending"),{code:"HONOUR_PENDING"});
   const data = Object.fromEntries(SAVE_KEYS.map(key => [key, storage.getItem(key)]));
+  if(storage.getItem("scanbornStoryBattleV1")!=null)throw Error("Battle recovery pending");
+  if(balance!==data.monsterHunterEconomy||balance!==storage.getItem("monsterHunterEconomy")||purchasePending())
+    throw Object.assign(Error("Honour Coin purchase pending"),{code:"HONOUR_PENDING"});
   // A guest transfer or another tab must never upload half a reward. The
   // game resolves the local receipt before its first account/guest save read.
   if(storage.getItem("scanbornExpeditionClaimV1")!=null||storage.getItem("monsterInventory")!==data.monsterInventory)
