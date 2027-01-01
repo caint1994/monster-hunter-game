@@ -1019,7 +1019,7 @@ function endBeaconBattle(won){
  }
  if(won===true){
   progress.dusk.won=true;remember();
-  talk('marina',['See the tiny ship between those fins? You and '+playerPartner()+' can guide the ferry home. Steer that spot of light on the lens.'],'Guide the ferry',()=>startBuoys(1))
+  talk('marina',['See the tiny ship between those fins? You and '+playerPartner()+' can guide the ferry home. Steer that spot of light on the lens.',lyraMoment(11)],'Guide the ferry',()=>startBuoys(1))
  }else toast('Check your team’s HP. Return to Riptalon to try again.');
  draw()
 }
@@ -1870,7 +1870,7 @@ function startEcho(){
 function hearLyra(){
  if(modal?.type!=='echo')return;
  if(progress.star.done)return openPanel('starEnd');
- talk('lyra',['I can see you and '+playerPartner()+' from Genesis Lab! Look at the date on my ticket. That’s today for me.','I sent a recording on the ferry. The glass sent it back a day. You saw my echo get off at Starfall.','There’s a city below the waves. Its clock started when you brought the ferry home. I can hold this link for one more message.'],'Answer Lyra',()=>openPanel('starChoice'))
+ talk('lyra',['I can see you and '+playerPartner()+' from Genesis Lab! Look at the date on my ticket. That’s today for me.',lyraMoment(12),'I sent a recording on the ferry. The glass sent it back a day. You saw my echo get off at Starfall.','There’s a city below the waves. Its clock started when you brought the ferry home. I can hold this link for one more message.'],'Answer Lyra',()=>openPanel('starChoice'))
 }
 function sendEcho(reply){
  const s=progress.star;

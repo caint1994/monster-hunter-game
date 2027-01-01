@@ -506,7 +506,7 @@ function reefMeet(o){
    enterRegion('reef',44,9,'down');toast('Moonwake Reef  ·  Moon Gate');break;
   case 'keeper':
    if(progress.crest){showCrest();break}
-   talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.','Earn its trust in battle. Once the tide starts to turn, keep a close eye on your health.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
+   talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.',lyraMoment(3),useHostArena()?'Choose Call Tideclaw once in this battle. Pick Relay Rush to attack or Beacon Guard to protect your partner. You decide when.':'Earn its trust in battle. Once the tide starts to turn, keep a close eye on your health.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
   case 'sovereign':
    if(!progress.advice)talk('marina',['Just a moment, Seeker. Come and see me before you approach the guardian.'],'Talk to Marina',()=>go('keeper'));
    else talk('marina',[progress.crest?'The guardian remembers you. You can spar again whenever you like.':'The anchor is shaking. Guard to build Signal, then strike while the water is calm.'],progress.crest?'Rematch':'Meet Abyssalord',()=>progress.crest?lineup('sovereign'):moonScenes.rise());
@@ -1763,7 +1763,7 @@ function fireMeet(o){
   case 'downLift':rideLift('reef');break;
   case 'cinder':
    if(f.crown)talk('cinder',['The mountain has settled. Terra will need your help in Verdant Hollow.']);
-   else if(!f.briefed)talk('cinder',['Keep '+playerPartner()+' clear of the edge. Someone’s draining our anchor and Infernodrake is holding back the lava alone.','Study Emberfang by the inn or Blazetail near the caves. Their tracks show where the lava cools.','Then visit the forge for gloves. You’ll need them to turn the two hot valves.'],'I’m ready',()=>{f.briefed=true;remember();toast('Tap the goal to follow the trail.')});
+   else if(!f.briefed)talk('cinder',['Keep '+playerPartner()+' clear of the edge. Someone’s draining our anchor and Infernodrake is holding back the lava alone.',lyraMoment(4),'Study Emberfang by the inn or Blazetail near the caves. Their tracks show where the lava cools.','Then visit the forge for gloves. You’ll need them to turn the two hot valves.'],'I’m ready',()=>{f.briefed=true;remember();toast('Tap the goal to follow the trail.')});
    else talk('cinder',[f.gloves?'Follow the cooling pipes. Open both valves before you try the tank.':'Show your Pyro sighting at the forge. The smith will get you ready for the climb.'],craterGoal().title,()=>go(craterGoal().target));break;
   case 'anvil':
    if(!f.briefed)talk('anvil',['The warden is waiting in the square. She’ll explain why the mountain is shaking.'],'Find Cinder',()=>go('cinder'));
@@ -3121,7 +3121,7 @@ function woodMeet(o){
  switch(o.kind){
   case 'trail':crossPass('ember');break;
   case 'terra':
-   if(!f.met)talk('terra',['See how '+playerPartner()+' went still? Put your hand on the ground. Three beats, then a pause. The whole forest is answering.','Mossback and Briarhorn can hear it. Record either signal, then climb to Highbough.','Look for Ivy in the eastern treehouse. She keeps copies of the carvings beneath these roots.'],'Follow the tracks',()=>{f.met=true;remember();toast('Tap the goal to follow the trail.')});
+   if(!f.met)talk('terra',['See how '+playerPartner()+' went still? Put your hand on the ground. Three beats, then a pause. The whole forest is answering.',lyraMoment(5),'Mossback and Briarhorn can hear it. Record either signal, then climb to Highbough.','Look for Ivy in the eastern treehouse. She keeps copies of the carvings beneath these roots.'],'Follow the tracks',()=>{f.met=true;remember();toast('Tap the goal to follow the trail.')});
    else if(hollow.emergency())hollow.warn();
    else if(f.sigil)talk('terra',['Want to see what lies beneath the forest again?'],'Read the roots',readRoots);
    else guide('terra',!hasLeaf()?'Look for Mossback to the west. Briarhorn likes the eastern trail.':!f.rubbing?'Climb the western tree to Highbough. Ivy is waiting above.':!f.open?'The three stones are linked. Take their marks to the seal at the river.':'Oaklord is waiting through the arch.');break;

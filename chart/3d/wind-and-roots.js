@@ -1665,7 +1665,7 @@ function relicScreen(d){
   const u=r*.53;
   box(cx-u,cy-r*.72,2*u,r*1.5,r*.14,'#325a80','#81eff0',2);
   box(cx-u*.81,cy-r*.60,1.62*u,r*.81,r*.08,'#122541','#75add0',1.5);
-  drawImageFit('Tideclaw',cx-u*.73,cy-r*.56,u*1.46,r*.66);
+  drawImageFit(lyraPortrait(),cx-u*.73,cy-r*.56,u*1.46,r*.66);
   const d=cy-r*.5+((1+Math.sin(t/318))/2)*r*.59;
   box(cx-u*.8,d,u*1.6,2,1,'#83ffe6');
   for(let j=0;j<3;j++)disk(cx+(j-1)*r*.23,cy+r*.49,r*.068,t===0||t%2100>230+j*358?gold:'#113350',ink,1.1)

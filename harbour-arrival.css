@@ -1,0 +1,49 @@
+/* One harbour scene for startup and the story frame. Keep status copy as live
+   text so the launcher's retry advice survives slow or unavailable artwork. */
+body:has(> #scanbornArrival) {padding:0}
+#scanbornArrival,#lostChartLoading:not([hidden]) {
+  --sea-ink:#061329;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  position:relative;isolation:isolate;overflow:auto;box-sizing:border-box;
+  width:100%;max-width:none;height:100%;margin:0;
+  padding:18px 16px max(8vh,env(safe-area-inset-bottom,0px));
+  background:radial-gradient(ellipse at 50% 40%,#103b68,transparent 68%),var(--sea-ink);
+  color:#f0fbff;text-shadow:0 2px 6px #03152c;
+  font:650 clamp(15px,2.2vh,20px)/1.4 system-ui,sans-serif;text-align:center;
+}
+#scanbornArrival {height:100vh;height:100dvh}
+#scanbornArrival::before,#lostChartLoading::before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  /* Match the gradient to the 4:5 illustration, not the screen height. */
+  --art-height:min(125vw,95vh);
+  width:min(100%,76vh);height:100%;margin:auto;box-shadow:none;transform:none;
+  background:
+    url("artwork/scanborn-wordmark.webp") center 9%/63% auto no-repeat,
+    linear-gradient(transparent 69%,var(--sea-ink) 94%),
+    linear-gradient(var(--sea-ink) 2%,transparent 24% 74%,var(--sea-ink) 98%) center/100% calc(var(--art-height) + 4px) no-repeat,
+    url("assets/lyra/harbour.webp") center/auto var(--art-height) no-repeat,
+    var(--sea-ink);
+}
+#scanbornArrival::after,#lostChartLoading::after {
+  content:"";flex:none;width:116px;height:3px;border-radius:4px;margin-top:14px;
+  background:linear-gradient(95deg,#24677e 26%,#54fcff 45%,#fee295 50%,#54fcff 55%,#24677e 74%) right/250% 100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.scanborn-reduced-motion) :is(#scanbornArrival,#lostChartLoading)::after {
+    animation:harbour-signal 1.2s ease-in-out 6 alternate;
+  }
+}
+@keyframes harbour-signal {to{background-position:left}}
+@media (min-aspect-ratio:4/5) {
+  #scanbornArrival::before,#lostChartLoading::before {
+    -webkit-mask-image:linear-gradient(90deg,transparent,black 14% 86%,transparent);
+    mask-image:linear-gradient(90deg,transparent,black 14% 86%,transparent);
+  }
+}
+@media (max-height:460px) {
+  #scanbornArrival::before,#lostChartLoading::before {--art-height:min(125vw,78vh);width:min(100%,62.4vh)}
+  #scanbornArrival,#lostChartLoading:not([hidden]) {padding-bottom:max(15px,env(safe-area-inset-bottom,0px))}
+  #scanbornArrival::after,#lostChartLoading::after {margin-top:7px}
+}
+@media (scripting:none) {#scanbornArrival{display:none}}
+#lostChartLaunch::after {background-image:url("assets/lyra/portrait.webp");background-position:right bottom}

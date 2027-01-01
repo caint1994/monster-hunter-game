@@ -1433,6 +1433,7 @@ function firstKnock(){
  talk('lyra',[
   'There’s the red thread from the letter, caught on that tiny claw. Look at the notch. It’s Tideclaw on the night of the flood.',
   'The ferry’s leaving. The hatchling is watching you and '+playerPartner()+'. It hasn’t learnt the call yet.',
+  lyraMoment(15),
   'My Tideclaw remembers. See that claw against the glass? Put your hand beside it. We can still reach the boat.'
  ],'Touch the water',play)
 }

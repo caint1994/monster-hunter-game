@@ -10,9 +10,16 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/lyra/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/lyra/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/lyra/icon-512.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/lyra/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Scanborn">
   <link rel="stylesheet" href="style.css?v=20261228-types15">
   <link rel="stylesheet" href="chart/launcher.css?v=20261228-curve1">
+  <link rel="stylesheet" href="harbour-arrival.css?v=20270101-tideclaw1">
   <link rel="stylesheet" href="battle-focus.css?v=20261228-poses3">
+  <link rel="stylesheet" href="lyra-guest.css?v=1">
   <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
   <link rel="stylesheet" href="battle-hub.css?v=20270101-arena4">
   <link rel="stylesheet" href="battle-squad.css?v=20261228-wild2">
@@ -168,6 +175,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="reward-centre.css?v=20270101-rewards5">
 </head>
 <body>
+  <div id="scanbornArrival" role="status">Loading Scanborn…</div>
+  <script>
+    // Only the initial document load belongs here. Account recovery and story
+    // loading have their own status messages, controls and failure paths.
+    document.addEventListener('DOMContentLoaded', () => document.getElementById('scanbornArrival')?.remove(), {once:true});
+  </script>
   <main class="game">
 
     <header class="game-header">
@@ -1441,6 +1454,20 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <p>Base gains · Land a hit +10 · Type advantage +5 · Take damage +8 · Guard a hit +12 extra · Knockout +15</p>
           </div>
     </details>
+    <details id="guestTideclaw" name="battle-utility" hidden>
+      <summary>
+        <img alt="" width="38" height="38" loading="lazy" src="assets/lyra/portrait.webp">
+        <strong>Call Tideclaw</strong><span>Guest · 1 turn</span>
+      </summary>
+      <div class="battle-tool-body">
+        <p id="guestLine"></p>
+        <div class="guest-actions">
+          <button type="button" data-guest-action="strike"><strong>Relay Rush</strong>Strike first for 12% of max HP before defences. +15 Signal.</button>
+          <button type="button" data-guest-action="guard"><strong>Beacon Guard</strong>Guard the next attack. +45 Signal.</button>
+        </div>
+        <small>Once per battle. This uses your turn.</small>
+      </div>
+    </details>
     <details id="fieldMenu" name="battle-utility">
       <summary>FIELD · Weather &amp; traps</summary>
       <div class="battle-tool-body">
@@ -1673,7 +1700,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20270101-sanctuary5e"></script>
+<script src="chart/launcher.js?v=20270101-lyra1"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1687,7 +1714,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="training-centre.js?v=20270101-progression5d"></script>
 <script src="hatch-reveal.js?v=20270101-sanctuary5e"></script>
 <script src="reward-centre.js?v=20270101-sanctuary5e"></script>
-<script src="script.js?v=20270101-sanctuary5e"></script>
+<script src="lyra-guest.js?v=1"></script>
+<script src="script.js?v=20270101-lyra1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>

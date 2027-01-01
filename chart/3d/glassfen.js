@@ -1687,6 +1687,7 @@ function fenMeet(o){
     ...(progress.roads.marsh?.glow==='gold'?['Your amber lantern brought a whole cloud of fireflies to my door. They’re tapping on the glass, all in time.']:
      progress.roads.marsh?.glow==='blue'?['I saw your blue signal on the marsh. When the temple pulsed back, every glass reed here lit up from the roots.']:[]),
     progress.storm.reply==='terra'?'I followed the roots from Verdant Hollow. Feel this reed. Even its little hairs have turned to glass.':'Iona was right. The reeds are turning to glass. That second heartbeat on your scanner is coming from the sunken temple.',
+    lyraMoment(10),
     'Hear that tapping beside '+playerPartner()+'? Answer it at my floating house. Then ring both mushroom bells to part the reeds.',
     'Virofang knows the west bell. Venomcoil knows the east. Match their calls or win a battle. I’ll stay here and listen.'
    ],'Follow the trail',()=>{s.met=true;remember();go(fenGoal().target)});

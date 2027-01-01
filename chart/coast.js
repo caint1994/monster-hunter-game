@@ -777,7 +777,7 @@ function fieldGuide(){
   const picked=i!==0&&name===lead,known=picked||i===0||progress.sightings.includes(name),pyro=fireSpecies.includes(name),leaf=leafKinds.includes(name),sky=sparks.includes(name),cold=frostKinds.includes(name),wind=name==='Zephyris',metal=metalKinds.includes(name),toxic=toxicKinds.includes(name);
   const xx=x+14+(rw+8)*(i%cols),yy=y+74+rh*Math.floor(i/cols),sz=Math.min(rw<196?36:62,rh-9);
   box(xx,yy,rw,rh-5,11,picked?'#235561':ink,picked?aqua:border,1.4);
-  if(known)drawImageFit(name,xx+4,yy+(rh-5-sz)*.5,sz,sz);
+  if(known)drawImageFit(i===0?lyraPortrait():name,xx+4,yy+(rh-5-sz)*.5,sz,sz);
   else text('?',xx+4+sz/2,yy+rh*.46,22,dim,'center');
   text(name,xx+11+sz,yy+(rh<33?rh*.42:rh*.29),rw<196?12:compact?14:16,known?cream:dim,'left',700,rw-sz-(picked?35:18));
   const detail=known?(picked?'Lead':i===0?'Lab guide':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';

@@ -13512,6 +13512,45 @@ function clearVaultArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// A guest call spends the active partner's turn. It never creates a squad
+// member, so ownership, HP persistence, Guardian scaling and EXP use the
+// original team even when the player's own partner is another Tideclaw.
+const tideclawGuardians=new Set(["duel:sovereign","duel:raptor","duel:archon","deep","finale"]);
+function canCallTideclaw(b){
+  return currentBattle===b&&!battleFinished&&!onlineNativeActive&&currentSection==="battleSection"&&
+    !b.tideclawCalled&&!b.autoEnabled&&!b.forcedSwitchPending&&pacedBattle!==b&&
+    b.playerHP>0&&b.enemyHP>0&&b.arenaEncounter?.boss&&
+    typeof b.arenaEncounter.finished==="function"&&tideclawGuardians.has(b.arenaEncounter.id);
+}
+function syncTideclawGuest(b){
+  const ui=globalThis.window?.ScanbornTideclawGuest;
+  if(!ui||!tideclawGuardians.has(b?.arenaEncounter?.id))return;
+  const {turn,player}=b;
+  const ready=canCallTideclaw(b);
+  const choose=kind=>{
+    if(!ready||b.turn!==turn||b.player!==player||!canCallTideclaw(b)||
+        (kind!=="strike"&&kind!=="guard"))return false;
+    // As with Guard or Quick Jab, an incapacitated caller loses the turn,
+    // but a guest that never arrived is still available next turn.
+    if(!playerConditionAllowsAction())return false;
+    b.tideclawCalled=true;
+    try{ui.play?.(kind)}catch(error){console.warn("Guest animation unavailable",error)}
+    if(kind==="guard"){
+      playerIsDefending=true;
+      gainSignal("player",45);
+      battleEffect("player",null,"guard",false,"Beacon Guard",false,false,false,false,{key:"guest"});
+      endPlayerTurn("Dr. Lyra’s Tideclaw uses Beacon Guard for "+player.name+" (+45 Signal).");
+    }else{
+      // Resolve as a priority hit, including armour, openings, the final
+      // guardian's chain thresholds and ordinary knockout settlement.
+      applyPlayerAttack(Math.ceil(b.enemyMaxHP*.12),"calls Dr. Lyra’s Tideclaw to use Relay Rush",
+        false,"",15,false,false,"guest");
+    }
+    return true;
+  };
+  ui.sync?.({id:b.arenaEncounter.id,turn,ally:player.nickname||player.name,ready,used:!!b.tideclawCalled,choose});
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -13551,6 +13590,7 @@ function updateBattleSignals() {
     " | Rival · "+matchupPreview(currentBattle.enemy,currentBattle.player,currentBattle);
   const active = !battleFinished && pacedBattle !== currentBattle &&
     currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
+  syncTideclawGuest(currentBattle);
   renderField(currentBattle,active);
   renderOverload(currentBattle,active);
   const roleControl=document.getElementById("roleMoveButton");
@@ -13641,7 +13681,8 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
-  const type=typed?attacker?.dataset.element:"neutral";
+  const guest=cue?.key==="guest";
+  const type=guest?"water":typed?attacker?.dataset.element:"neutral";
   // Damage and GUARD/HEAL labels are gameplay feedback, not creature artwork.
   // Preserve these while retiring sprite animations.
   if(!container)return;
@@ -13651,10 +13692,12 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   number.setAttribute("aria-hidden","true");
   const title=move||(kind==="guard"?"Guard":kind==="heal"?"Heal":"");
   const from=kind==="hit"?(side==="enemy"?"player":"enemy"):side;
-  const animated=title&&moveVisual(side,title,from);
+  // Guest animation and cry replace the owned partner's attack visuals.
+  // Keep normal damage numbers and timed hit reactions on the target.
+  const animated=guest||title&&moveVisual(side,title,from);
   const actor=typeof currentBattle!=="undefined"&&currentBattle?.[from];
   // Variant attacks can share a base animation while retaining their own sounds.
-  if(cue&&cue.key!=="surge"){
+  if(cue&&!guest&&cue.key!=="surge"){
     const soundType=actor&&(energy||cue.key==="special")&&typeof moveElement==="function"
       ?moveElement(actor,cue.key!=="special"):"neutral";
     if(!globalThis.window?.ScanbornBattleAudio?.play({kind,side,monster:actor?.name,radiant:!!actor?.radiant,move:title,type:soundType,delay:animated?340:0,critical,strong,resisted,...cue}))
@@ -16451,6 +16494,7 @@ function settleArenaEncounter(battle,won){
   commitStoryHealth(battle);
   const finished=encounter.finished;
   encounter.finished=null;
+  if(tideclawGuardians.has(encounter.id))globalThis.window?.ScanbornTideclawGuest?.sync?.(null);
   try{finished(won);}catch(error){console.error("Story checkpoint failed",error);}
 }
 
@@ -16907,7 +16951,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       blockedMessage+=" The Legendary ward absorbs the excess damage.";
     }
   }
-  if(passiveApplied)damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
+  if(passiveApplied&&motionStyle!=="guest")damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
   if(curve?.counterReady){
     effective+=curve.guardBonus;
     blockedMessage+=" Timed Guard counter! +"+curve.guardBonus+" damage.";
@@ -16960,7 +17004,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   battleEffect("enemy", actualDamage, "hit", motionStyle === "special",
     visualTitle||action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong,typeof bonus==="string"&&bonus.includes("Element resisted!"),
     !breaker&&(passiveTyped||secondaryMove||(!passiveElemental&&motionStyle==="special")),
-    {key:surgeEffect?"surge":soundKey,move:soundKey==="special"?specialAbilities[currentBattle.player.familyId]?.name:action.replace(/^(uses|unleashes) /i,"")});
+    {key:motionStyle==="guest"?"guest":surgeEffect?"surge":soundKey,move:soundKey==="special"?specialAbilities[currentBattle.player.familyId]?.name:action.replace(/^(uses|unleashes) /i,"")});
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();

@@ -147,7 +147,7 @@ const brine=(()=>{
    if(!progress.rang)return send('fisher','There’s a note tied to the empty mooring. “Save me a bowl of stew. Back before the last bell. — Sol”','Ask Nell','warden');
    return talk('fisher',['Three knocks led me in. Then a fourth came from underneath my boat. This pearl shell was caught in the net, still humming.'],'Take the pearl shell',()=>{
     progress.shell=true;remember(true);chime('glass');
-    talk('fisher',['The shell pulls towards Moonwake Reef. I can take you across the Coral Steps when you’re ready.'],'Sail to Moonwake Reef',()=>sail('reef'))
+    talk('fisher',[lyraMoment(2),'The shell pulls towards Moonwake Reef. I can take you across the Coral Steps when you’re ready.'],'Sail to Moonwake Reef',()=>sail('reef'))
    })
   }
   if(o.kind==='bell'){

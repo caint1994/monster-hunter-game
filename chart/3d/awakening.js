@@ -1242,6 +1242,7 @@ function meetFinale(o){
    if(s.won)return afterKrakenor();
    return talk(guide,[
     'See those chains in its arms? Krakenor has been holding the sea up for us. It can’t let go until we take the weight.',
+    ...(useHostArena()?['If you need a hand, call Lyra’s Tideclaw for one turn. That paw will be there when you ask.']:[]),
     (useHostArena()?'Three knocks, then Abyssal Undertow. Guard on the fourth to break a chain. Do it twice.':'When the chains tighten, use Crossed Guard against Abyssal Undertow. Each block breaks a chain and fills Overload.'),
     (useHostArena()?'Each broken chain fills Overload and gives you an opening. Try Signature Surge.':'Once you’ve braced, use Tidal Vice. Tideclaw only needs a moment to cut through.')
    ],'Face Krakenor',()=>{openPanel('trainingBattle',{finale:true});beginTrainingBattle()})
@@ -1265,11 +1266,12 @@ function afterKrakenor(){
  if(s.choice)return beginReturn();
  talk(sentHome()?'lyra':'riven',[
   'The last chain falls away. You reach for '+playerPartner()+'. Three knocks travel up through the floor.',
-  'Lyra’s Tideclaw puts a paw on your hand. Together you tap once. The fourth knock.',
+  lyraMoment(16),
   'Krakenor uncurls one arm. A little brass bell drops into your palm. Veyr’s sister scratched four words inside.',
   '“Room for one more.”',
   sentHome()?'Lyra holds the scanner to the window. Every light in Genesis is still burning.':'Riven holds up his scarf. “Grandad, we got the last passenger aboard.”',
   progress.origin.flower?'Tideclaw unfolds the paper lily. Your name is beside its own, in the last crease.':'Tideclaw climbs onto your shoulder. For the first time since we left, the scanner is quiet.',
+  'One last bow. The gold scarf slips over two bright eyes. This time, the whole harbour claps.',
   'The ferry is just below us. And Krakenor’s offering you a lift. How are the three of you getting home?'
  ],'Open the bell',lastKnock.reward)
 }
@@ -1750,7 +1752,7 @@ function windowView(w,h,t,answer=-1){
  const leap=answer<0?0:Math.sin(Math.min(Math.PI,answer*.0049))*16;
  const tap=answer<0&&t<2260?Math.max(0,Math.sin((t-190)*Math.PI/341)):0;
  starHalo(g,w*.54,b-h*.26,h*.43,'#ffe8a6b7');
- drawImageFit('Tideclaw',w*.07-6*tap,w*.01+h*.13-4*tap-leap,w*.86,h*.73);
+ drawImageFit(lyraPortrait(),w*.07-6*tap,w*.01+h*.13-4*tap-leap,w*.86,h*.73);
  g.fillStyle='#8befff1b';g.fillRect(l,0,a,b);
  for(let x of [0,w*.08,w*.82]){
   const v=x===0?13:29;

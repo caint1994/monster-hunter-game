@@ -4644,7 +4644,7 @@ window.makeAscentFlight=function(base,helper){
   pack(set,g);
   for(let i=0;i<22;i++)wake.push(cut(set,i%2?mint:sun,0,0,0,.026,.047,.788));
   let skin,hero,pet,chosen;
-  const guide=place(set,window.GenPartners.make('Tideclaw',false),.981,.295,-.087);
+  const guide=place(set,window.GenPartners.guide(),.981,.295,-.087);
   guide.scale.multiplyScalar(.685);guide.rotation.y=.349;
   return {set,update(t,r){
    const k=r.k,choice=lead?.()||window.GenPartners.choice||{name:'Emberfang'},identity=choice.name+!!choice.radiant;
@@ -6640,7 +6640,7 @@ window.makeCitadelHome=function({batch,partner,people3}){
   }
  }
  const saddle=mount(seat,party);saddle.position.y=-.139;
- const whale=partner('Krakenor',false),guide=partner('Tideclaw',false);
+ const whale=partner('Krakenor',false),guide=window.GenPartners.guide();
  guide.scale.multiplyScalar(.77);party.add(guide);scene.add(ship,whale,party);
  const spray=[],stars=[],smoke=[];
  for(let i=0;i<36;i++)spray.push(mesh(ship,stone,i%2?foam:chalk,0,0,0));
@@ -10457,7 +10457,7 @@ function hitScene(){
  }
  if(progress.stage&&guideTile){
   const dest=step?.guideTo||guideTile,[gx,gz]=lead?interpolate(guideTile,dest):[fx,fz];
-  if(hypot(gx-x,gz-z)>.23&&(!lead||hypot(gx-fx,gz-fz)>.24))put('guidepet',()=>partner('Tideclaw',false),gx,gz,dest.dir,moveStrength,cycle*1.12,.646)
+  if(hypot(gx-x,gz-z)>.23&&(!lead||hypot(gx-fx,gz-fz)>.24))put('guidepet',()=>window.GenPartners.guide(),gx,gz,dest.dir,moveStrength,cycle*1.12,.646)
  }
  if(scene==='coast'||scene==='ember'||scene==='wood'||scene==='spire'||scene==='pass'||scene==='reach'||scene==='iron'&&!ironShot||scene==='fen'&&!fenShot||scene==='dusk'&&!portShot)for(const p of visibleHerd()){
   if(hypot(p.x-x,p.y-z)>23)continue;
@@ -10563,7 +10563,7 @@ function hitScene(){
  }
  if(kType==='bellWake'){
   const u=kilnFilm3.age,v=u>1.08&&u<2.84?Math.sin((u-1.08)*PI/.59)**2:0;
-  const m=put('bell-knocker',()=>partner('Tideclaw',false),78.67+v*.32,29.6,1.23,v,t*7,1.34);
+  const m=put('bell-knocker',()=>window.GenPartners.guide(),78.67+v*.32,29.6,1.23,v,t*7,1.34);
   m.position.y=.02+.43*v
  }
  if((atVault||scene==='awakening'&&lightActive()&&z<22&&abs(x-36)<15)&&(!vaultShot||keeper16)&&!(atVault&&cam.position.z<11.9&&abs(cam.position.x-13)<4.2&&player.y>=13)){
@@ -10794,7 +10794,7 @@ function hitScene(){
    if(!pier.hidden())put('pierVolt',()=>partner('Voltrix',false),nx,nz,atan2(nx-x,nz-z),0,0,1.235);
    continue
   }
-  if(p.kind==='labGuide')put('guidepet',()=>partner('Tideclaw',false),nx,nz,dir,0,0,.79);
+  if(p.kind==='labGuide')put('guidepet',()=>window.GenPartners.guide(),nx,nz,dir,0,0,.79);
   else if(p.kind==='escapee')put('cub',()=>partner('Cindercub',false),nx,nz,dir,0,0,1.15);
   else put('person-'+p.kind,()=>people3.makeNPC(p.kind),nx,nz,dir,p.to?1:0,time*8,.92)
  }

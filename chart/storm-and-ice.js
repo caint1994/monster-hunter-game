@@ -1516,7 +1516,7 @@ function stormMeet(o){
  switch(o.kind){
   case 'train':skyrail('wood');break;
   case 'juno':
-   if(!s.brief)talk('juno',['You and '+playerPartner()+' caught the last train! Our rods picked up a signal under the forest. Then the whole city went dark.','Thundoraptor has been holding the storm back alone. Help me restart the old power station.','Find Voltrix to the west or Thundermaw to the east. Record one call to summon them at the rods. Bring their cells to the station.'],hasThunder()?'Let’s charge the rods':'Study a Thunder signal',()=>{s.brief=true;remember();go(skyGoal().target)});
+   if(!s.brief)talk('juno',['You and '+playerPartner()+' caught the last train! Our rods picked up a signal under the forest. Then the whole city went dark.',lyraMoment(6),'Thundoraptor has been holding the storm back alone. Help me restart the old power station.'+(useHostArena()?' You can call your guide for one turn at the High Array.':''),'Find Voltrix to the west or Thundermaw to the east. Record one call to summon them at the rods. Bring their cells to the station.'],hasThunder()?'Let’s charge the rods':'Study a Thunder signal',()=>{s.brief=true;remember();go(skyGoal().target)});
    else if(!s.medal&&sparks.every(k=>progress.sightings.includes(k)))talk('juno',['You recorded both storm runners! You’ve earned this pin. I made it from a pair of old conductor tags.'],'Take the Conductor Pin',()=>{s.medal=true;remember();toast('Conductor Pin added to your guide.')});
    else if(s.reply)talk('juno',['I can see every house on the ridge again. The skyrail will take you home whenever you like.'],'Visit the skyrail',()=>go('train'));
    else guide(!hasThunder()?'Look along the lower streets. Find either Thunder monster and choose Match signal or Battle instead.':s.rods.length<2?'Use your recording to call for help at each rod. Visit the west and east towers.':'The old station is up the central stairs. Both turbines need a cell.');break;
@@ -3020,6 +3020,7 @@ function snowMeet(o){
     const lyra=progress.storm.reply==='lyra';
     talk('eira',[
      lyra?'Dr. Lyra called. Something beneath our village is sending the signal of her lab guide, Tideclaw. Feel those three knocks?':'Terra sent me the number on your scanner. I found it on a door sealed under the glacier. Then the knocking began.',
+     lyraMoment(7),
      'Frosttitan buried the old crossing to stop the village from sinking. Now even our chimes have frozen solid.',
      progress.roads.aurora?.step===9?'Riven played me your recording. Listen closely. There’s a second voice under his.':'Riven heard his own voice on the rescue radio. The call was dated three days from now.',
      'Take '+playerPartner()+' down to Icefall Basin on the east lift. The listening post can separate the voices. I’ll stay on the line.'

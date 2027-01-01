@@ -1526,6 +1526,7 @@ function windMeet(o){
    if(!s.met)talk('sora',[
     progress.roads.cloud?.step===8?'You opened Mum’s case on Cloudwalk? Those little brass wings were for me. I waited at berth seven until the lamps went out.':'That chart from Frostlock belonged to my mum, Pilot Iona. She flew Flight 07 into the eye of the storm.',
     'The sorting office found a bag of Mum’s mail. Will you and '+playerPartner()+' help me look for the letter with my wings inside?',
+    lyraMoment(8),
     'I know that call! That Gustrel from your notes grew up here. It used to race Zephyris between the two windmills.',
     'Find Zephyris on the west island. Then call Gustrel’s flock on the east. We need both mills to lift us above the clouds.'
    ],'Find the letter',()=>{s.met=true;remember();go(windGoal().target)});
@@ -3256,6 +3257,8 @@ function ironMeet(o){
   case 'railSora':
    if(!s.met)talk('sora',[
     progress.roads.foundry?.step===8?'Hear that? The same knock we heard on Foundry Run! Mum’s still in that carriage. We can reach her from here.':'Shh. Two short knocks, then one long one. Mum used to knock like that on my cabin door. It’s coming from the old railway!',
+    lyraMoment(9),
+    ...(useHostArena()?['If we get to Steelarchon, you can call Lyra’s Tideclaw for a turn while we secure the carriage.']:[]),
     'Mum used to hide messages behind the ticket clock. Wind it to her flight number. Look for the clock tower east of the station.',
     'Ferravex can prise the west wheel loose. Gearmantis can cut the vines on the east wheel. Match their signals or win their trust in battle.'
    ],'Follow the signal',()=>{s.met=true;remember();go(ironGoal().target)});
