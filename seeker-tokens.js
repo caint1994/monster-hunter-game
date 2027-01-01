@@ -18,7 +18,7 @@
     banner_dawn: {name:"Dawn Patrol", slot:"banner", price:300},
     banner_night: {name:"Midnight Watch", slot:"banner", price:300}
   };
-  // Packs shared between shop tabs use the same price, description and exchange.
+  // These four sizes still use the original single-item exchange endpoint.
   const originalPacks = new Set(["shard10","shard30","shard60","stone"]);
   const stats = {
     hp:"HP", attack:"Attack", defence:"Defence",
@@ -28,7 +28,7 @@
     ["Fire","Power Fang"], ["Water","Guardian Armour"],
     ["Earth","Healing Amulet"], ["Electric","Disruption Orb"]
   ];
-  const defaults = {rare:"rare45", stat:"stat10", xp:"xp10000", shard:"shard75", relic:"relic20", stone:"stone3"};
+  const defaults = {rare:"rare45", stat:"stat10", xp:"xp10000", shard:"shard75", relic:"relic20", stone:"stone"};
   const number = n => n.toLocaleString("en-GB");
   function pack(family, size, price, name, detail, label = String(size)) {
     const item = family === "stone" && size === 1 ? "stone" : family + size;
@@ -110,23 +110,47 @@
     let active = false, busy = false, needsReload = false, generation = 0, reviewId = 0;
     let boostEnd = 0, boostWall = 0, boostTimer;
     const boostRemaining = () => Math.min(boostEnd - performance.now(), boostWall - Date.now());
-    const tabs = ["Items","Bundles","Shards","Styles","Earn"];
+    const tabs = ["Supplies","Training","Upgrades","Special","Styles","Coins","Earn","Shards"];
+    // Keep existing links into the Market, including Ascension, Clubs and the Journal.
+    const routes = {tokens:"Special", bundles:"Upgrades", styles:"Styles", training:"Training",
+      upgrades:"Upgrades", special:"Special", cosmetics:"Styles", earn:"Earn", shards:"Shards", coins:"Coins"};
     const styleButtons = new Map(), rewardButtons = new Map();
     const showing = () => active && !el("Panel").hidden;
     const locked = () => !account || busy || needsReload || !wallet || !!order || navigator.onLine === false;
-
+    const inventoryLocked = () => needsReload || order?.action === "bundle";
+    const products = [...el("Catalogue").querySelectorAll("[data-market-tab]")];
     function selectTab(tab) {
-      for (const name of tabs) {
-        el(name).hidden = name !== tab;
-        el("Show" + name).setAttribute("aria-pressed", String(name === tab));
+      dismiss();
+      for (const name of tabs) el("Show"+name).setAttribute("aria-pressed",String(name === tab));
+      for (const name of ["Styles","Coins","Earn","Shards"]) el(name).hidden = name !== tab;
+      for (const product of products) product.hidden = product.dataset.marketTab !== tab;
+      for (const name of ["Items","Bundles"])
+        el(name).hidden = !el(name).querySelector("[data-market-tab]:not([hidden])");
+      el("PackHelp").hidden = el("Bundles").hidden;
+      supplies.hidden = tab !== "Supplies" && tab !== "Training";
+      if (!supplies.hidden) {
+        supplies.dataset.category = tab === "Training" ? "training" : "battle";
+        supplies.onchange?.();
       }
     }
-    for (const tab of tabs) el("Show" + tab).onclick = () => selectTab(tab);
+    for (const tab of tabs) el("Show"+tab).onclick = () => selectTab(tab);
+    el("ShardShop").onclick = () => {
+      selectTab("Upgrades");
+      el("Bundles").querySelector('[data-st-family="shard"] [aria-pressed="true"]').focus();
+    };
+    el("CoinRewards").onclick = () => {
+      window.showSection("homeSection");
+      const centre = document.getElementById("homeRewardCentre");
+      if (centre?.getClientRects().length) {
+        centre.open = true;
+        centre.querySelector("summary").focus();
+        centre.scrollIntoView({block:"start"});
+      }
+    };
 
     const bundleIcons = {
       xp:el("Items").querySelector(".st-boost-offer svg"),
-      shard:el("Shards").querySelector("svg"),
-      stone:el("BuyStone").closest(".st-offer").querySelector("svg")
+      shard:el("ShowShards").querySelector("svg")
     };
     const bundleButtons = [];
     for (const card of el("Bundles").querySelectorAll("[data-st-family]")) {
@@ -243,22 +267,6 @@
       boostButtons.set(item,buy);
       el("BoostOffers").append(buy);
     }
-    const shardButtons = new Map();
-    for (const [item,{shards,price,name}] of Object.entries(offers)) {
-      if (!shards) continue;
-      const pack = node("div","","st-offer"), description = node("div");
-      description.append(node("h4",shards+" shards"));
-      if (shards > 10) description.append(node("p","Save "+tokens(shards*10-price)+" vs 10-packs"));
-      const buy = node("button",tokens(price));
-      buy.type = "button";
-      buy.dataset.stPack = item;
-      buy.setAttribute("aria-label",name+" for "+tokens(price));
-      buy.onclick = () => review(item);
-      shardButtons.set(item,buy);
-      pack.append(description,buy);
-      el("ShardOffers").append(pack);
-    }
-
     // The catalogue is fixed. Ownership and selections always come from the wallet.
     for (const [slot,title] of Object.entries(categories)) {
       const group = node("div", "", "st-style-group");
@@ -306,12 +314,12 @@
       const shards = (wallet?.shardRewards || []).filter(ready).length;
       el("ShardReady").hidden = !shards;
       el("ShardReady").textContent = String(shards);
-      el("ShowShards").setAttribute("aria-label",shards ? "Shards, " + shards + " ready to claim" : "Shards");
+      el("ShowShards").setAttribute("aria-description",shards ? shards + " ready to claim" : "Free Ascension Shard goals");
       el("Ready").hidden = !count;
       el("Ready").textContent = String(count);
-      el("ShowEarn").setAttribute("aria-label",count ? "Earn ST, " + count + " ready to claim" : "Earn ST");
+      el("ShowEarn").setAttribute("aria-description",count ? count + " ready to claim" : "Free Seeker Token goals");
       el("EarnInfo").textContent = !account
-        ? "Sign in to earn tokens from daily visits, barcode scans, Seeker Club battles and Community Hunts."
+        ? "Sign in to see your objectives."
         : rewards.length ? "Claim rewards before each goal resets. Streak rewards stay available."
         : "Refresh your wallet to check your goals.";
       el("Rewards").replaceChildren();
@@ -353,9 +361,8 @@
       el("Retry").hidden = !order || busy;
       el("Retry").disabled = navigator.onLine === false;
       for (const update of bundleButtons) update();
-      for (const [id,button] of shardButtons) button.disabled = unavailable || wallet.balance < offers[id].price;
+      supplies.inert = inventoryLocked();
       el("BuyEnergy").disabled = unavailable || wallet.balance < offers.energy.price;
-      el("BuyStone").disabled = unavailable || wallet.balance < offers.stone.price;
       const awakened = !!wallet && !!account?.hasAureign?.();
       const held = wallet?.feathers || 0;
       el("BuyFeather").disabled = unavailable || awakened || held>0 || wallet.balance < offers.sovereign_feather.price;
@@ -445,25 +452,16 @@
       el("Accept").disabled = false;
       el("Remaining").textContent = "";
     }
-    function showTokens(on) {
-      if (!on) dismiss();
-      supplies.hidden = on;
-      el("Panel").hidden = !on;
-      el("ShowTokens").setAttribute("aria-pressed", String(on));
-      el("ShowSupplies").setAttribute("aria-pressed", String(!on));
-      tickBoost();
-      if (on && account && !order) void refresh();
-    }
     function disconnect() {
       generation++;
       account = wallet = order = null;
       needsReload = false;
       busy = false;
       dismiss();
-      selectTab("Items");
-      el("History").open = el("Packs").open = false;
+      selectTab("Supplies");
+      el("History").open = false;
       display(null);
-      report("Sign in to view your account wallet.");
+      report("Sign in to earn and spend Seeker Tokens.");
     }
     function summary() {
       if (needsReload) return "Your save changed during this exchange. Reload the game before continuing.";
@@ -641,12 +639,9 @@
         }
       }
     }
-    el("ShowSupplies").onclick = () => showTokens(false);
-    el("ShowTokens").onclick = () => showTokens(true);
     el("Refresh").onclick = refresh;
     el("Reload").onclick = () => location.reload();
     el("BuyFeather").onclick = () => review("sovereign_feather");
-    el("BuyStone").onclick = () => review("stone");
     el("BuyEnergy").onclick = () => review("energy");
     el("Cancel").onclick = dismiss;
     dialog.oncancel = dismiss;
@@ -691,10 +686,12 @@
       },
       disconnect,
       refresh,
+      inventoryLocked,
       open(tab) {
         active = true;
-        selectTab(tab === "earn" ? "Earn" : tab === "bundles" ? "Bundles" : tab === "shards" ? "Shards" : "Items");
-        showTokens(["tokens","shards","bundles","earn"].includes(tab));
+        selectTab(Object.hasOwn(routes,tab) ? routes[tab] : "Supplies");
+        tickBoost();
+        if (account && !order) void refresh();
       },
       leave() { if (active) { active = false; dismiss(); clearTimeout(boostTimer); } }
     };

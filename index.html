@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="training-centre.css?v=20261229-1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261229-roster72">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20270101-market5c">
   <link rel="stylesheet" href="weather-effects.css?v=20261228-visuals1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -316,7 +316,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')" aria-label="Training Centre"><strong>Training Centre</strong><small>EXP and specialised stats</small></button>
         <button type="button" data-menu-destination="reserve" onclick="openMonsterReserve()" aria-label="Sanctuary"><strong>Sanctuary</strong><small>Manage stored Scanborn</small></button>
         <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')" aria-label="Breeding Centre"><strong>Breeding Centre</strong><small>Parents and incubation</small></button>
-        <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')" aria-label="Market"><strong>Market</strong><small>Supplies and Seeker Tokens</small></button>
+        <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')" aria-label="Market"><strong>Market</strong><small>Supplies, upgrades and cosmetics</small></button>
       </div>
     </section>
     <section class="secondary-menu-group" aria-labelledby="menuCommunity">
@@ -898,7 +898,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
   <details class="inventory-help">
     <summary>How to find items</summary>
-    <p>Scan product barcodes to discover battle supplies, Training Essence Crystals and materials. A barcode’s loot reward can only be claimed once.</p>
+    <p>Scan barcodes for supplies, Essence and materials. In the Market, open Supplies for battle items, Training for Essence and stat crystals, or Upgrades for materials. Each barcode’s loot can only be collected once.</p>
   </details>
 </section>
 
@@ -948,20 +948,23 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </section>
 </section>
 <section id="marketplaceSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="marketHeading">
-  <header class="secondary-page-heading"><h2 id="marketHeading">Market</h2><strong class="hunter-balance">0 HC</strong></header>
-  <div id="stSwitch" role="group" aria-label="Market sections" hidden>
-    <button type="button" id="stShowSupplies" aria-controls="marketSupplies" aria-pressed="true">Supplies</button>
-    <button type="button" id="stShowTokens" aria-controls="stPanel" aria-pressed="false">Seeker Tokens</button>
-  </div>
-  <div id="marketSupplies">
-  <p id="marketplaceStatus" aria-live="polite"></p>
-  <label for="marketCategoryFilter">Supplies</label>
-  <select id="marketCategoryFilter"><option value="all">All supplies</option><option value="battle">Battle supplies</option><option value="training">Training supplies</option></select>
-  <p id="marketCategoryCount" role="status"></p><div id="marketplaceList" class="inventory-grid"></div>
-  <p>Earn Honour Coins by discovering Scanborn, claiming loot and winning battles. No real-money purchases.</p>
-  </div>
-  <div id="stPanel" hidden>
-    <div class="st-wallet">
+  <div id="stPanel">
+    <header class="secondary-page-heading">
+      <h2 id="marketHeading">Market</h2>
+      <button type="button" id="stRefresh" hidden>Refresh</button>
+      <a id="stSignIn" href="account.html" hidden>Sign in</a>
+    </header>
+    <div class="st-wallet" role="group" aria-label="Balances and ways to earn">
+      <button type="button" id="stShowCoins" aria-controls="stCoins" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="29" fill="#bb6c20" stroke="#ffdc86" stroke-width="3"/>
+          <circle cx="32" cy="31" r="23" fill="#713e14" stroke="#ffca64" stroke-width="3"/>
+          <path d="m31 10 6 14 14 7-14 5-6 15-5-15-14-5 14-7Z" fill="#ffda73"/>
+          <path d="m31 10 6 14-6 7-5-7Z" fill="#fff6cf"/>
+        </svg>
+        <strong class="hunter-balance">0 HC</strong><span>Earn HC</span>
+      </button>
+      <button type="button" id="stShowEarn" aria-controls="stEarn" aria-pressed="false">
       <svg viewBox="0 0 100 100" aria-hidden="true" class="st-coin">
         <defs>
           <linearGradient id="stRim" x1="0" y1="0" x2=".65" y2="1">
@@ -978,12 +981,20 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <path fill="url(#stRim)" d="M28 42 40 26H74L66 37H42L39 41 70 49 58 66H25L33 55H56L59 51Z"/>
         <path fill="#fff" d="m77 4 2 9 10 3-10 2-2 10-3-10-9-2 9-3zM13 57l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
       </svg>
-      <div><span class="st-label">Seeker Tokens</span><strong id="stBalance" aria-live="polite">— ST</strong></div>
-      <button type="button" id="stRefresh" hidden>Refresh</button>
+        <strong id="stBalance" aria-live="polite">— ST</strong><span>Earn ST <b id="stReady" hidden></b></span>
+      </button>
+      <button type="button" id="stShowShards" aria-controls="stShards" aria-pressed="false">
+        <svg viewBox="0 0 60 72" aria-hidden="true">
+          <path d="M31 2 52 22 43 53 23 70 7 39 12 21Z" fill="#704ed4" stroke="#e2dfff" stroke-width="2"/>
+          <path d="M31 3 12 22 22 28 40 18Z" fill="#f3edff"/><path d="M31 3 40 18 52 22 43 53Z" fill="#9d86ff"/>
+          <path d="M12 22 22 28 23 69 7 39Z" fill="#54b7ff"/><path d="M40 18 22 28 23 69Z" fill="#c7feff"/>
+          <path d="M40 18 43 53 23 69Z" fill="#9076ff"/><path d="M51 38 53 46 60 48 53 50 51 58 49 50 42 48 49 46Z" fill="#fff5b1"/>
+        </svg>
+        <strong id="stShardBalance" aria-live="polite">— owned</strong><span>Earn shards <b id="stShardReady" hidden></b></span>
+      </button>
     </div>
     <div class="st-status">
       <p id="stMessage" role="status" aria-live="polite"></p>
-      <a id="stSignIn" href="account.html" hidden>Sign in</a>
       <button type="button" id="stRetry" hidden>Retry same exchange</button>
       <button type="button" id="stReload" hidden>Reload game</button>
     </div>
@@ -991,16 +1002,40 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <span>2× monster EXP</span>
       <strong id="stBoostLeft" role="timer" aria-label="EXP Booster time left"></strong>
     </div>
-    <div id="stTabs" role="group" aria-label="Seeker Token shop">
-      <button type="button" id="stShowItems" aria-controls="stItems" aria-pressed="true">Items</button>
-      <button type="button" id="stShowBundles" aria-controls="stBundles" aria-pressed="false">Bundles</button>
-      <button type="button" id="stShowShards" aria-controls="stShards" aria-pressed="false">Shards <span id="stShardReady" hidden></span></button>
-      <button type="button" id="stShowStyles" aria-controls="stStyles" aria-pressed="false">Styles</button>
-      <button type="button" id="stShowEarn" aria-controls="stEarn" aria-pressed="false">Earn ST <span id="stReady" hidden></span></button>
+    <div id="stSwitch" role="group" aria-label="Market categories">
+      <button type="button" id="stShowSupplies" aria-controls="stCatalogue" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M9 14h6m-3-3v6"/></svg>Supplies</button>
+      <button type="button" id="stShowTraining" aria-controls="stCatalogue" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 8 4-4m10 16 4-4M6 11l5-5m2 12 5-5M4 5l4 4m8 6 4 4M9 9l6 6m-12-5 7-7m4 18 7-7"/></svg>Training</button>
+      <button type="button" id="stShowUpgrades" aria-controls="stCatalogue" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 10 8-7 8 7m-16 6 8-7 8 7M4 22l8-7 8 7"/></svg>Upgrades</button>
+      <button type="button" id="stShowSpecial" aria-controls="stCatalogue" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 3 2.6 6.4L19 12l-6.4 2.6L10 21l-2.6-6.4L1 12l6.4-2.6L10 3Zm9-1v6m-3-3h6m-3 11v5m-2.5-2.5h5"/></svg>Special</button>
+      <button type="button" id="stShowStyles" aria-controls="stCatalogue" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18 2 2 0 0 0 1.6-3.2A2.4 2.4 0 0 1 16 14h2a3.5 3.5 0 0 0 3.5-3.5A9.4 9.4 0 0 0 12 3Z"/><path stroke-width="3.1" d="M7.2 13h.1m1.2-4.4h.1m4.1-1.4h.1m4 2.2h.1"/></svg>Cosmetics</button>
+    </div>
+    <div id="stCatalogue">
+    <div id="stStyles" hidden></div>
+    <div id="stCoins" class="st-learn" hidden>
+      <h3>Honour Coins</h3>
+      <p>Win battles, discover Scanborn and complete missions. Spend HC on battle supplies, Training Essence and stat training.</p>
+      <button type="button" id="stCoinRewards">Open Reward Centre</button>
+    </div>
+    <div id="stEarn" class="st-learn" hidden>
+      <h3>Seeker Tokens</h3>
+      <p>Earn ST from daily visits, scanning, Club battles and Community Hunts. Use them for refills, boosters, upgrades and cosmetics.</p>
+      <p id="stEarnInfo"></p>
+      <div id="stRewards"></div>
+    </div>
+    <div id="stShards" class="st-learn" hidden>
+      <h3>Ascension Shards</h3>
+      <p>Earn shards from daily goals, the Championship and Battle Tower. Spend them on rarity upgrades in Monsters → Ascension.</p>
+      <button type="button" id="stShardShop">View packs in Upgrades</button>
+      <p id="stShardHint">Sign in to see your objectives.</p>
+      <div id="stShardGoals"></div>
+    </div>
+    <div id="marketSupplies" data-category="battle">
+      <p id="marketplaceStatus" role="status"></p>
+      <div id="marketplaceList" class="inventory-grid"></div>
     </div>
     <div id="stItems">
       <div class="st-offers">
-        <div class="st-offer st-boost-offer">
+        <div class="st-offer st-boost-offer" data-market-tab="Training">
           <svg aria-hidden="true" viewBox="0 0 48 48">
             <path fill="#503844" stroke="#ffc46c" d="M34 7H14L4 24l10 17h20l10-17z"/>
             <path fill="#ffc56a" d="M11 24 24 10l13 14-13-7zM11 35 24 21l13 14-13-7z"/>
@@ -1010,107 +1045,73 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
           <div id="stBoostOffers" role="group" aria-label="Choose a booster duration"></div>
           <p class="st-boost-note">The timer starts when you confirm and runs offline. Only one booster can be active.</p>
         </div>
-        <div class="st-offer">
+        <div class="st-offer" data-market-tab="Supplies">
           <svg aria-hidden="true" viewBox="0 0 48 48">
             <path fill="#073e48" stroke="#45fac7" d="M34 7H14L4 24l10 17h20l10-17z"/>
             <path fill="#7fffdc" d="M28 4 10 26h11l-3 17 19-23H25Z"/>
             <path fill="#fffbcd" d="M28 4 10 26l13-4Z"/>
           </svg>
           <div><h4>Scanner refill</h4><p>1 ST per missing charge, up to 50 ST. Get one free charge every 20 minutes.</p></div>
-          <button type="button" id="stBuyEnergy" aria-label="Check scanner refill price" disabled>Check cost</button>
+          <button type="button" id="stBuyEnergy" aria-label="Check scanner refill price" disabled>Check ST cost</button>
         </div>
-        <div class="st-offer">
+        <div class="st-offer" data-market-tab="Special">
+          <img class="sovereign-feather" src="artwork/sovereign-feather.webp" alt="" loading="lazy" width="48" height="48">
+          <div><h4>Sovereign Feather</h4><p>Summon Aureign, the Mythical Dawn Kirin. Also a free bonus on 1 in 1,000 eligible scans.</p><small id="stFeatherState"></small></div>
+          <button type="button" id="stBuyFeather" aria-label="Get one Sovereign Feather for 2,500 ST" disabled>2,500 ST</button>
+        </div>
+      </div>
+    </div>
+    <div id="stBundles" hidden>
+      <div class="st-bundle-grid">
+        <article data-st-family="rare" data-market-tab="Upgrades">
+          <div class="st-bundle-title">
+            <svg aria-hidden="true" viewBox="0 0 68 72"><path d="M14 44 8 11l19 11 6 34zm27-9 17-14-1 29-21 12" fill="#796cf3" stroke="#b9a3ff" stroke-width="2"/><path d="m8 11 17 28-11 5m44-23-8 25-9-11" fill="#ddd1ff"/><path d="M19 30 37 3l12 24-7 30-15 10-9-20Z" fill="#cc85ff" stroke="#ffc3ff" stroke-width="2"/><path d="m19 30 18-27-4 31z" fill="#f8d9ff"/><path d="m33 34 16-7-7 30-15 10" fill="#7453db"/><path d="m19 30 14 4-6 33" fill="#9a72ff"/><path d="m10 53 3 6 6 2-6 2-3 6-2-6-6-2 6-2zm44-47 2 5 6 3-6 2-2 5-2-5-6-2 6-3z" fill="#fff"/></svg>
+            <div><h4>Rare Crystals</h4><p>Upgrade equipment and habitats</p></div>
+          </div>
+        </article>
+        <article data-st-family="stat" data-market-tab="Training">
+          <div class="st-bundle-title">
+            <svg aria-hidden="true" viewBox="0 0 64 68"><path d="M32 2 60 19v31L32 66 4 50V19Z" stroke="#a0ffed" stroke-width="2" fill="#134753"/><path d="M32 3v32L5 19" fill="#d3fff6"/><path d="m32 3 27 16-27 16" fill="#4bd6f1"/><path d="m5 19 27 16L5 49" fill="#6cfdd9"/><path d="m59 19-27 16 27 14" fill="#1498cd"/><path d="m5 49 27-14v30" fill="#269daa"/><path d="M32 35v30l27-16" fill="#496bc7"/><path d="m32 15 15 9v17L32 51 17 41V24Z" fill="#123a50" stroke="white"/><path d="M32 23v20m-10-10h20" stroke="#88ffdb" stroke-width="5"/></svg>
+            <div><h4>Stat Crystals</h4><p>Choose any mix of six stats</p></div>
+          </div>
+        </article>
+        <article data-st-family="xp" data-market-tab="Training">
+          <div class="st-bundle-title">
+            <div><h4>EXP Essences</h4><p>Share EXP across your squad</p></div>
+          </div>
+        </article>
+        <article data-st-family="shard" data-market-tab="Upgrades">
+          <div class="st-bundle-title">
+            <div><h4>Ascension Shards</h4><p>Raise rarity in Monsters → Ascension. Earn free shards from your wallet above.</p></div>
+          </div>
+        </article>
+        <article data-st-family="relic" data-market-tab="Upgrades">
+          <div class="st-bundle-title">
+            <svg aria-hidden="true" viewBox="0 0 64 70"><path d="M46 30 17 63l-11-1-1-12 9 1 1-9 7 1 17-19" fill="#feb648" stroke="#ffe592" stroke-width="3"/><path d="M40 4 59 10l-1 19-15 10-18-7-3-17Z" fill="#c47433" stroke="#ffdc78" stroke-width="3"/><path d="M40 10 53 16l-3 13-11 3-10-10Z" fill="#f78649"/><path d="m40 10-1 22-10-10" fill="#ffe09a"/><path d="m54 42 3 7 6 2-6 3-3 6-2-6-7-3 7-2z" fill="#fff7c4"/></svg>
+            <div><h4>Ancient Relics</h4><p>Craft Legendary equipment</p></div>
+          </div>
+        </article>
+        <article data-st-family="stone" data-market-tab="Special">
+          <div class="st-bundle-title">
           <svg aria-hidden="true" viewBox="0 0 48 48">
             <path fill="#c884fb" stroke="#efe0ff" d="m15 5 18 1 11 14-20 23L4 20Z"/>
             <path fill="#8eb2ff" d="M15 5 4 20l13-2 7-10 8 10 12 2L33 6Z"/>
             <path fill="#7951d1" d="M4 20l13-2 7 25 8-25 12 2-20 23Z"/>
             <path fill="#fff7d1" d="m24 6 3 10 9 3-9 2-3 12-3-12-10-2 10-3Z"/>
           </svg>
-          <div><h4>Radiant Stone</h4><p>Turn one owned monster Radiant. Keep its progress.</p></div>
-          <button type="button" id="stBuyStone" aria-label="Get one Radiant Stone for 1,000 ST" disabled>1,000 ST</button>
-        </div>
-        <div class="st-offer">
-          <img class="sovereign-feather" src="artwork/sovereign-feather.webp" alt="" loading="lazy" width="48" height="48">
-          <div><h4>Sovereign Feather</h4><p>Summon Aureign, the Mythical Dawn Kirin. Also a free bonus on 1 in 1,000 eligible scans.</p><small id="stFeatherState"></small></div>
-          <button type="button" id="stBuyFeather" aria-label="Get one Sovereign Feather for 2,500 ST" disabled>2,500 ST</button>
-        </div>
-      </div>
-      <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
-    </div>
-    <div id="stBundles" hidden>
-      <div class="st-bundle-heading">
-        <img src="artwork/roster-thumbs/Thundermaw.webp" loading="lazy" alt="">
-        <h3>Upgrade Bundles</h3>
-        <p>Choose a pack size and review the cost. Buy as often as you like with Seeker Tokens.</p>
-      </div>
-      <div class="st-bundle-grid">
-        <article data-st-family="rare">
-          <div class="st-bundle-title">
-            <svg aria-hidden="true" viewBox="0 0 68 72"><path d="M14 44 8 11l19 11 6 34zm27-9 17-14-1 29-21 12" fill="#796cf3" stroke="#b9a3ff" stroke-width="2"/><path d="m8 11 17 28-11 5m44-23-8 25-9-11" fill="#ddd1ff"/><path d="M19 30 37 3l12 24-7 30-15 10-9-20Z" fill="#cc85ff" stroke="#ffc3ff" stroke-width="2"/><path d="m19 30 18-27-4 31z" fill="#f8d9ff"/><path d="m33 34 16-7-7 30-15 10" fill="#7453db"/><path d="m19 30 14 4-6 33" fill="#9a72ff"/><path d="m10 53 3 6 6 2-6 2-3 6-2-6-6-2 6-2zm44-47 2 5 6 3-6 2-2 5-2-5-6-2 6-3z" fill="#fff"/></svg>
-            <div><h4>Rare Crystals</h4><p>Equipment &amp; habitats</p></div>
-          </div>
-        </article>
-        <article data-st-family="stat">
-          <div class="st-bundle-title">
-            <svg aria-hidden="true" viewBox="0 0 64 68"><path d="M32 2 60 19v31L32 66 4 50V19Z" stroke="#a0ffed" stroke-width="2" fill="#134753"/><path d="M32 3v32L5 19" fill="#d3fff6"/><path d="m32 3 27 16-27 16" fill="#4bd6f1"/><path d="m5 19 27 16L5 49" fill="#6cfdd9"/><path d="m59 19-27 16 27 14" fill="#1498cd"/><path d="m5 49 27-14v30" fill="#269daa"/><path d="M32 35v30l27-16" fill="#496bc7"/><path d="m32 15 15 9v17L32 51 17 41V24Z" fill="#123a50" stroke="white"/><path d="M32 23v20m-10-10h20" stroke="#88ffdb" stroke-width="5"/></svg>
-            <div><h4>Stat Crystals</h4><p>Build your own training pack</p></div>
-          </div>
-        </article>
-        <article data-st-family="xp">
-          <div class="st-bundle-title">
-            <div><h4>EXP Essences</h4><p>Monster levels</p></div>
-          </div>
-        </article>
-        <article data-st-family="shard">
-          <div class="st-bundle-title">
-            <div><h4>Ascension Shards</h4><p>Monster rarity</p></div>
-          </div>
-        </article>
-        <article data-st-family="relic">
-          <div class="st-bundle-title">
-            <svg aria-hidden="true" viewBox="0 0 64 70"><path d="M46 30 17 63l-11-1-1-12 9 1 1-9 7 1 17-19" fill="#feb648" stroke="#ffe592" stroke-width="3"/><path d="M40 4 59 10l-1 19-15 10-18-7-3-17Z" fill="#c47433" stroke="#ffdc78" stroke-width="3"/><path d="M40 10 53 16l-3 13-11 3-10-10Z" fill="#f78649"/><path d="m40 10-1 22-10-10" fill="#ffe09a"/><path d="m54 42 3 7 6 2-6 3-3 6-2-6-7-3 7-2z" fill="#fff7c4"/></svg>
-            <div><h4>Ancient Relics</h4><p>Craft Legendary equipment</p></div>
-          </div>
-        </article>
-        <article data-st-family="stone">
-          <div class="st-bundle-title">
-            <div><h4>Radiant Stones</h4><p>Radiant forms</p></div>
+            <div><h4>Radiant Stones</h4><p>Earn one per account by beating Krakenor in the Sky Vault.</p></div>
           </div>
         </article>
       </div>
     </div>
-    <div id="stShards" hidden>
-      <div class="st-shard-heading">
-        <svg viewBox="0 0 60 72" aria-hidden="true">
-          <path d="M31 2 52 22 43 53 23 70 7 39 12 21Z" fill="#704ed4" stroke="#e2dfff" stroke-width="2"/>
-          <path d="M31 3 12 22 22 28 40 18Z" fill="#f3edff"/><path d="M31 3 40 18 52 22 43 53Z" fill="#9d86ff"/>
-          <path d="M12 22 22 28 23 69 7 39Z" fill="#54b7ff"/><path d="M40 18 22 28 23 69Z" fill="#c7feff"/>
-          <path d="M40 18 43 53 23 69Z" fill="#9076ff"/><path d="M51 38 53 46 60 48 53 50 51 58 49 50 42 48 49 46Z" fill="#fff5b1"/>
-        </svg>
-        <div><h3>Ascension Shards</h3><strong id="stShardBalance" aria-live="polite">— owned</strong></div>
-      </div>
-      <p>Raise a monster’s rarity in Monsters → Ascension. Earn shards below or exchange tokens for any number of packs.</p>
-      <div id="stShardOffers"></div>
-      <h3>Earn free shards</h3>
-      <p id="stShardHint">Sign in to see your objectives.</p>
-      <div id="stShardGoals"></div>
     </div>
-    <div id="stStyles" hidden></div>
-    <div id="stEarn" hidden>
-      <h3>Earn free tokens</h3>
-      <p id="stEarnInfo"></p>
-      <div id="stRewards"></div>
-    </div>
-    <details id="stPacks">
-      <summary>Token packs <span>Sales off</span></summary>
-      <p>Preview prices only. Real-money purchases are disabled.</p>
-      <ul><li>100 ST <b>£0.99</b></li><li>550 ST <b>£4.99</b></li><li>1,200 ST <b>£9.99</b></li><li>2,600 ST <b>£19.99</b></li><li>7,000 ST <b>£49.99</b></li></ul>
-    </details>
+    <p id="stPackHelp" hidden>Buy as often as you like with Seeker Tokens. Choose a size to review the total before spending.</p>
     <details id="stHistory" hidden>
-      <summary>Recent activity</summary>
+      <summary>Recent token activity</summary>
       <p id="stEmpty">No token activity yet.</p>
       <ul id="stRows"></ul>
     </details>
+    <p class="st-sales-note">Real-money purchases are disabled.</p>
     <dialog id="stConfirm" aria-labelledby="stPrompt" aria-describedby="stExplanation stRemaining">
       <span class="st-label">Seeker Tokens</span>
       <h3 id="stPrompt"></h3>
@@ -1661,7 +1662,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20270101-rewards5"></script>
+<script src="chart/launcher.js?v=20270101-market5c"></script>
 <script type="module">
   import * as storySave from "./story-save.mjs?v=20261229-save1";
   window.ScanbornStorySave = storySave;
@@ -1669,12 +1670,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="radiant-stones.js?v=20270101-rewards5"></script>
 <script src="ascension-session.js?v=20261229-save1"></script>
 <script src="ascension.js?v=20270101-rewards5"></script>
-<script src="seeker-tokens.js?v=20270101-rewards5"></script>
+<script src="seeker-tokens.js?v=20270101-market5c"></script>
 <script src="scanner-encounter.js?v=20261228-cries1"></script>
 <script src="training-drills.js?v=20261229-1"></script>
 <script src="training-centre.js?v=20261229-records2"></script>
 <script src="reward-centre.js?v=20270101-rewards5"></script>
-<script src="script.js?v=20270101-rewards5"></script>
+<script src="script.js?v=20270101-market5c"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
