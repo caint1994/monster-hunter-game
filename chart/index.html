@@ -24,14 +24,21 @@ body{display:flex;align-items:center;justify-content:center}
 <link rel="stylesheet" href="outposts.css?v=20261225-quay1">
 </head>
 <body>
-<main id="frame"><canvas id="genCity" aria-hidden="true"></canvas><canvas id="world" tabindex="0" aria-label="Scanborn world map. Drag to look in 3D. Tap to walk or use arrow keys. E to interact, Q to follow the current quest, M for map, J for Journal, R to scan, Escape for menu."></canvas></main>
+<main id="frame"><canvas id="genCity" aria-hidden="true"></canvas><canvas id="world" tabindex="0" aria-label="Scanborn world map. Drag to look in 3D. Tap to walk or use arrow keys. E to interact, Q to follow the current quest, M for map, J for Journal, R to scan, Escape for menu."></canvas>
+<div id="trailActions" hidden>
+ <button type="button" class="hudPanel" id="sprint" aria-label="Toggle sprint" aria-pressed="false" title="Toggle sprint or hold Shift"><svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="m5 10 4-3 5 1 3 4h4M13 8l-4 7 5 2 1 5M10 13l-4 6H2"/></svg></button>
+ <button type="button" class="hudPanel" id="audio7" aria-label="Mute sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8M19 4q8 8 0 16"/><path class="slash" d="M16 9l6 6m-6 0 6-6"/></svg></button>
+</div>
+<div id="reward7" role="status" hidden><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="30"/><path d="M36 5L57 34L36 67L15 34Z"/><path d="M17 34H55L36 47Z"/><path d="M36 6V46L16 34Z"/></svg><div><small></small><strong></strong><span></span></div></div>
+<button id="wild7" hidden><b></b><span></span></button>
+</main>
 <div id="seekerMenu" hidden role="dialog" aria-modal="true" aria-label="Seeker menu"></div>
 <dialog id="townPanel" aria-label="Team and town"></dialog>
 <dialog id="harbourPanel" aria-label="Harbour puzzles">
  <div id="harbourLoading"><span>Opening puzzle…</span><button type="button">Return to story</button></div>
 </dialog>
 <div id="live" aria-live="polite"></div>
-<script src="field-hud.js?v=20261231-field3"></script>
-<script src="host.js?v=20270101-lyra1"></script>
+<script src="field-hud.js?v=20270101-story8"></script>
+<script src="host.js?v=20270101-story8"></script>
 </body>
 </html>

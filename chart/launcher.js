@@ -1,6 +1,6 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,appearance,saveLook,battle,party,plan,coveSound,moonReward,pearlReward,stoneStatus}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,appearance,saveLook,battle,rushBattle,party,plan,rollTraining,coveSound,moonReward,pearlReward,stoneStatus}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -64,6 +64,14 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
   }
   const warning=byId('guardianPrompt');
   let prepare,decision=null;
+  let introduction=null,battleOwner=null,afterArena=null;
+  function clearIntroduction(){
+    const current=introduction;
+    if(!current)return;
+    introduction=null;
+    clearTimeout(current.timer);
+    try{current.stop?.()}catch(error){console.warn('Could not close the introduction',error)}
+  }
   function choose(action){
     if(!decision)return;
     const resolve=decision;
@@ -121,30 +129,44 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     if(dialog.open)dialog.close();
     document.documentElement.classList.remove('chart-playing');
   }
+  function quietWorld(frame){
+    try{frame.contentWindow?.Sfx7?.sleep?.()}catch{}
+    try{window.ScanbornCries?.stop?.('dex')}catch{}
+  }
   // Never detach the frame while a feature is open. Removing it would discard the tile,
   // current quest, party position, and any preview that is separate from the real save.
   function suspend(){
     if(!active||parked)return;
+    if(introduction){
+      // Interrupted scenes never restart or start a battle from the background.
+      afterArena=introduction.interrupted;
+      clearIntroduction();
+      if(!afterArena)prepare?.('back');
+    }
     // Ask the live world once, before parking it. This is display-only context.
     let label;
     try{if(ready)label=storyLocation?.()}catch{}
     const context=typeof label==='string'&&label.length<=80&&
       /^(?:Chapter \d{2}|Route \d{2}|Preview) · [^\r\n]+$/.test(label)?' · '+label:'';
     parked=true;playingTrack=null;
+    quietWorld(active);
     document.documentElement.classList.add('story-away');
     hide();
     back.hidden=false;
     back.textContent='‹  Return to story'+context;
   }
   function showWorld(){
+    battleOwner=null;
     parked=false;back.hidden=true;
     document.documentElement.classList.remove('story-away');
     dialog.showModal();
     document.documentElement.classList.add('chart-playing');
     if(ready){
-      resumeWorld?.();
+      const resume=afterArena;
+      afterArena=null;
       syncMusic();
       active.focus({preventScroll:true});
+      if(resume)resume();else resumeWorld?.();
     }
   }
   function refresh(){
@@ -169,9 +191,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     if(!active)return;
     const child=active;
     active=null;
+    battleOwner=afterArena=null;
+    clearIntroduction();
     prepare=null;decision=null;
     if(warning?.open)warning.close();
     clearTimeout(timer);
+    quietWorld(child);
     child.remove();
     parked=false;ready=false;resumeWorld=null;storyLocation=null;
     if(playingTrack)window.ScanbornMusic?.scene?.('home',true);
@@ -209,8 +234,99 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       loading.hidden=false;
       loading.textContent='The adventure could not load. Return to Scanborn and try again.';
     }
-    function launchEncounter(id,finished,preview,confirmed=false){
-      if(decision)return false;
+    function currentSlot(){
+      try{return !sessionOnly&&read()===slot}catch{return false}
+    }
+    function displayLead(fullHealth){
+      const squad=party?.('view');
+      const lead=squad?.order.map(code=>squad.roster.find(m=>m.code===code&&(fullHealth||m.hp>0))).find(Boolean);
+      return lead&&Object.freeze({name:lead.name,radiant:lead.radiant===true});
+    }
+    // One owner, watchdog and teardown for both sides of a battle. A skip
+    // may complete synchronously, even from inside a renderer's teardown.
+    function present(play,complete,interrupted){
+      const request={interrupted};
+      introduction=request;
+      let starting=true,early;
+      function done(proceed=true){
+        if(introduction!==request)return;
+        if(starting){early??=proceed!==false;return}
+        clearIntroduction();
+        if(active===frame&&!parked)complete(proceed!==false);
+      }
+      let handle;
+      try{handle=play(done)}
+      catch(error){console.warn('Could not play the encounter scene',error)}
+      starting=false;
+      if(typeof handle==='function')request.stop=handle;
+      if(introduction!==request){request.stop?.();return true}
+      if(early!==undefined)done(early);
+      else if(!handle){clearIntroduction();return false}
+      else request.timer=setTimeout(done,12000);
+      return true;
+    }
+    // Keep the world mounted but pause its ordinary controls while the renderer
+    // plays the approach. The renderer receives display data, never a result
+    // callback, checkpoint, party identifiers or the authority to grant rewards.
+    function introduce(id,foe,roadWins,handoff,proceed,cancel){
+      let city,spec;
+      try{
+        city=frame.contentWindow?.City3;
+        if(typeof city?.encounterIntro!=='function'||reducedMotion?.())return false;
+        foe=foe||plan?.(id,roadWins);
+        if(!foe)return false;
+        const lead=displayLead(handoff.rush);
+        if(!lead)return false;
+        // Training is drawn once by the parent. Even if animation setup fails
+        // the arena receives this same draw, never an opponent from the frame.
+        if(foe.training&&id.startsWith('train:')){
+          if(!rollTraining)return false;
+          foe=handoff.training=rollTraining(foe);
+        }
+        if(!foe?.names?.[0])return false;
+        const route=foe.title?.match(/^Route\s+\d+\s*·\s*(.+)$/);
+        const kind=foe.boss?'guardian':id==='riven'?'riven':
+          foe.trainer||route||id.startsWith('route:')||id.startsWith('duel:')?'trainer':'wild';
+        spec=Object.freeze({id,kind,foe:foe.names[0],trainer:foe.trainer||route?.[1]||(kind==='riven'?'Riven':''),
+          title:foe.title,level:foe.level,district:foe.district,partner:lead.name,radiant:lead.radiant===true});
+      }catch{return false}
+      const checkpoint=slot;
+      return present(done=>city.encounterIntro(spec,done),ok=>{
+        // Re-run all checks after the asynchronous scene, without replaying
+        // a confirmed warning or drawing a different training opponent.
+        if(ok&&slot===checkpoint&&proceed())return;
+        if(active===frame&&!parked)cancel();
+      },handoff.rush?()=>{resumeWorld?.('rush');cancel()}:null);
+    }
+    function launchRush(id,finished,introduced=null){
+      if(beta||!world3D||!rushBattle||active!==frame||!ready||parked||decision||introduction||
+         typeof id!=='string'||typeof finished!=='function'||!currentSlot()||!canPlay())return false;
+      let foe;
+      try{
+        foe=plan?.(id);
+        if(!foe?.boss||!displayLead(true))return false;
+      }catch{return false}
+      const handoff=introduced||{rush:true};
+      if(!introduced&&introduce(id,foe,null,handoff,()=>launchRush(id,finished,handoff),()=>finished(false)))return true;
+      return enterArena(id,finished,true,null,handoff);
+    }
+    // The story has already settled while parked. This callback only
+    // releases the world clock and, for practice, the local round UI.
+    function resumeAfterArena(id,lead,won,rushResult){
+      function release(){
+        // A real team can be exhausted outside practice. Leave its automatic
+        // healing prompt closed until the round summary has been dismissed.
+        if(rushResult)resumeWorld?.('rush');else resumeWorld?.();
+        if(active===frame&&!parked)rushResult?.(won&&currentSlot());
+      }
+      if(won&&lead&&currentSlot()&&present(done=>{
+        const view=frame.contentWindow;
+        return !reducedMotion?.()&&view?.playEnding7?.(id,done,{lead});
+      },release,release))return;
+      release();
+    }
+    function launchEncounter(id,finished,preview,confirmed=false,introduced=null){
+      if(decision||introduction)return false;
       let roadWins=null;
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
@@ -665,8 +781,9 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(!p.roads.won?.includes(i)&&Number(slotIndex)>(p.roads.beaten?.[i]||0))return false;
         }
       }catch{return false}
-      if(!preview&&!confirmed&&prepare){
-        const foe=plan?.(id,roadWins);
+      let foe;
+      if(!preview&&!confirmed&&!introduced&&prepare){
+        foe=plan?.(id,roadWins);
         if(foe?.boss)return warn(foe,action=>{
           if(active!==frame||parked)return;
           // Recheck the slot, party and quest requirements after the dialog.
@@ -674,23 +791,54 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           prepare?.(action==='fight'?'back':action);
         });
       }
-      suspend();
-      let pending=true;
+      const handoff=introduced||{};
+      if(world3D&&!preview&&!introduced&&introduce(id,foe,roadWins,handoff,
+          ()=>launchEncounter(id,finished,false,confirmed,handoff),()=>prepare?.('back')))return true;
+      return enterArena(id,finished,preview,roadWins,handoff);
+    }
+    function enterArena(id,finished,preview,roadWins,handoff){
+      const rush=handoff.rush===true;
+      let lead;
       try{
-        if(battle(id,won=>{
-          if(!pending||active!==frame||!parked)return;
-          pending=false;
-          finished(won===true);
-        },preview,roadWins))return true;
+        if(world3D&&(rush||(!preview&&plan?.(id,roadWins)?.boss)))lead=displayLead(rush);
+      }catch{} // An optional portrait must never prevent a real fight.
+      suspend();
+      const owner={};
+      battleOwner=owner;
+      function settle(won){
+        if(battleOwner!==owner||active!==frame||!parked)return;
+        battleOwner=null;
+        const victory=won===true;
+        // Real outcomes must reach the existing checkpoint handler before
+        // Continue. The renderer never receives that handler or any rewards.
+        if(!rush){
+          if(!preview&&!currentSlot()){
+            // The waiting dialogue cannot be released until the frame resumes.
+            afterArena=()=>{prepare?.('back');resumeWorld?.()};
+            return;
+          }
+          finished(victory);
+        }
+        if(active===frame&&parked&&(rush||(victory&&lead))){
+          const result=rush?finished:null;
+          afterArena=()=>resumeAfterArena(id,lead,victory,result);
+        }
+      }
+      try{
+        if(rush?rushBattle(id,settle):battle(id,settle,preview,roadWins,handoff.training??null))return true;
       }catch(error){console.error('Could not start the story battle',error)}
-      pending=false;
-      if(active===frame)showWorld();
+      if(battleOwner!==owner)return true;
+      battleOwner=null;
+      if(active===frame){
+        if(rush)afterArena=()=>resumeWorld?.('rush');
+        showWorld();
+      }
       return false;
     }
     const bridge=Object.freeze({
       beta,storyFirst:true,world3D,
       switchView(){
-        if(beta||active!==frame||!ready||parked||decision||sessionOnly||!canPlay())return false;
+        if(beta||active!==frame||!ready||parked||decision||introduction||sessionOnly||!canPlay())return false;
         try{if(read()!==slot)return false}catch{return false}
         prefer3D=!world3D;
         try{window.localStorage.setItem(viewKey,prefer3D?'3d':'classic')}catch{}
@@ -710,11 +858,18 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       },
       coveSound(kind){if(active===frame&&ready&&!parked)coveSound?.(kind)},
       get reduceMotion(){return reducedMotion()},
-      get paused(){return active!==frame||parked||!!decision},
+      get paused(){return active!==frame||parked||!!decision||!!introduction},
       get sessionOnly(){return sessionOnly},
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(rewards=false){return active===frame?details?.(rewards===true):null},
       appearance(){return active===frame?appearance?.():null},
+      wildCry(name){
+        if(!world3D||active!==frame||!ready||parked||decision||introduction||typeof name!=='string')return false;
+        try{
+          if(plan?.('wild:'+name)?.names?.[0]!==name||!window.ScanbornCries?.dex)return false;
+          return window.ScanbornCries.dex({name,radiant:false})!==false;
+        }catch{return false}
+      },
       cry(name,radiant=false){
         if(active!==frame||!ready||parked||decision||typeof name!=='string'||typeof radiant!=='boolean')return;
         const species=n=>n==='Luminox'?'Luminala':n;
@@ -724,7 +879,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       // Only the active world can submit a Seeker name and a complete V4 look.
       // The parent owns profile metadata, inventory and the current account.
       saveLook(profile){
-        if(active!==frame||!ready||parked||decision||sessionOnly||!saveLook)return false;
+        if(active!==frame||!ready||parked||decision||introduction||sessionOnly||!saveLook)return false;
         try{
           if(read()!==slot||!canPlay())return false;
           const avatar=profile?.avatarV4,raw=avatar?.choices,api=window.ScanbornSeekerAvatar;
@@ -753,7 +908,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       },
       onPrepare(callback){if(active===frame&&typeof callback==='function')prepare=callback},
       pearlReward(count,choice){
-        if(active!==frame||!ready||parked||beta||sessionOnly||!pearlReward||!canPlay()||
+        if(active!==frame||!ready||parked||introduction||beta||sessionOnly||!pearlReward||!canPlay()||
            ![8,16,24,32].includes(count)||!['kit','crystal','xp_refined'].includes(choice))return false;
         try{
           if(!slot||read()!==slot)return false;
@@ -770,7 +925,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       },
       // Only the parent grants a fixed reward for a completed, saved request.
       reefReward(id){
-        if(active!==frame||!ready||parked||sessionOnly||!moonReward||!canPlay())return false;
+        if(active!==frame||!ready||parked||introduction||sessionOnly||!moonReward||!canPlay())return false;
         try{
           if(!slot||read()!==slot)return false;
           const p=JSON.parse(slot),m=p.moon;
@@ -789,7 +944,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       party(action='view',input){
         if(active!==frame||!party)return null;
         if(action!=='view'){
-          if(!ready||parked||sessionOnly||!canPlay())return null;
+          if(!ready||parked||introduction||sessionOnly||!canPlay())return null;
           try{if(read()!==slot)return null}catch{return null}
         }
         return party(action,input);
@@ -798,8 +953,9 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       onLocation(callback){if(active===frame&&typeof callback==='function')storyLocation=callback},
       battle:(id,finished)=>launchEncounter(id,finished,false),
       practice:(id,finished)=>launchEncounter(id,finished,true),
+      rush:(id,finished)=>launchRush(id,finished),
       visit(key){
-        if(active!==frame||!ready||parked||!visit)return false;
+        if(active!==frame||!ready||parked||introduction||!visit)return false;
         suspend();
         try{if(visit(key))return true}
         catch(error){console.error('Could not open the selected screen',error)}
@@ -834,7 +990,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-lyra1';
+    frame.src='chart/index.html?v=20270101-story8';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

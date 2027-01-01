@@ -162,17 +162,20 @@ const fieldUI=(()=>{
  function put(key,value){if(nodes[key].textContent!==value)nodes[key].textContent=value}
  function init(){
   root=document.createElement('aside');root.id='explore';root.setAttribute('aria-label','Exploration');
+  const bearing='<svg class="pathArrow" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1 22 22 12 17 2 22Z"/></svg>';
   root.innerHTML=`
    <div class="trailTop">
     <div class="where hudPanel">
      <button data-do="north" aria-label="Face north" title="Face north (C)">${fieldArt('compass')}</button>
      <button data-do="quest" title="Follow your current quest (Q)"><strong id="placeName"></strong><span><i></i><span id="goalName"></span></span></button>
+     <button data-do="quest" id="pathAction" hidden><b id="pathVerb">Go</b><span id="pathDistance"></span></button>
     </div>
     <div class="actions">
      <button data-do="map" class="hudPanel" title="Map (M)">${fieldArt('map')}<span>Map</span></button>
      <button data-do="menu" class="hudPanel" title="Seeker menu (Esc)"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" aria-hidden="true"><path d="M5 8h22M5 16h22M5 24h22"/></svg><span>Menu</span></button>
     </div>
    </div>
+   <button id="pathEdge" data-do="quest" aria-label="Follow quest" hidden>${bearing}</button>
    <div class="fieldRow"><button data-do="buddy" class="hudPanel" title="Choose companion (B)">
     <svg id="pawIcon" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><ellipse cx="5" cy="11" rx="3" ry="4" transform="rotate(-24 5 11)"/><ellipse cx="11" cy="6.5" rx="3" ry="4.2"/><ellipse cx="18.3" cy="6.5" rx="3" ry="4.2"/><ellipse cx="24" cy="11" rx="3" ry="4" transform="rotate(24 24 11)"/><path d="M14 12C8 12 1 24 8 25c2 .5 4-1 6-1s5 1.5 7 1C28 24 20 12 14 12Z"/></svg>
     <span id="palName"></span></button>
@@ -184,6 +187,7 @@ const fieldUI=(()=>{
    <div id="travelNote" role="status"></div>`;
   document.getElementById('frame').append(root);
   for(const node of root.querySelectorAll('[id]'))nodes[node.id]=node;
+  nodes.indicator=nodes.pathEdge.querySelector('svg');
   nodes.exit=root.querySelector('[data-do=exit]');
   nodes.compass=root.querySelector('[data-do=north] svg');
   root.addEventListener('click',e=>{
@@ -208,6 +212,23 @@ const fieldUI=(()=>{
   if(root.hidden)root.hidden=false;
   if(base!==v.desktop){base=v.desktop;root.classList.toggle('keyboard',base)}
   put('placeName',v.heading);put('goalName',v.q.title);
+  const nav=v.guidance;
+  if(nodes.pathAction.hidden!==!nav)nodes.pathAction.hidden=!nav;
+  if(nodes.pathEdge.hidden!==!nav?.offscreen)nodes.pathEdge.hidden=!nav?.offscreen;
+  if(nav){
+   const state=nav.mode;
+   if(root.dataset.route!==state)root.dataset.route=state;
+   put('pathDistance',nav.distance);put('pathVerb',nav.action);
+   const label=nav.action+' · '+v.q.title+(nav.distance?' · '+nav.distance:'');
+   if(nodes.pathAction.title!==label){
+    nodes.pathAction.title=label;nodes.pathAction.setAttribute('aria-label',label);
+    nodes.pathEdge.setAttribute('aria-label',label)
+   }
+   if(nav.offscreen){
+    nodes.pathEdge.style.left=Math.round(nav.edgeX)+'px';nodes.pathEdge.style.top=Math.round(nav.edgeY)+'px';
+    nodes.indicator.style.transform='rotate('+nav.turn+'rad)'
+   }
+  }else if(root.dataset.route)delete root.dataset.route;
   put('palName',v.pal?.name||'Partner');
   put('detailName',v.detailLabel||'');
   if(nodes.fieldDetail.hidden!==!v.detailAction)nodes.fieldDetail.hidden=!v.detailAction;

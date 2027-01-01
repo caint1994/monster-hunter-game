@@ -39,12 +39,12 @@ let W=0,H=0,dpr=1,Z=1,cameraX=0,cameraY=0,surface=tileCanvas(1,1),mainLayer;
 let reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches,buttons=[],hasMoved=false;
 const sayLive=text=>{document.getElementById('live').textContent=text};
 function toast(message,duration=2050){notice=message;until=now+duration;sayLive(message)}
-let walkTarget=null;
-function clearRoute(){lightWalk=null;springWalk=null;walkTarget=null;route=[];routeTarget=null;arrive=null}
+let walkTarget=null,questWalk=null,questMemo=null;
+function clearRoute(){questWalk=null;lightWalk=null;springWalk=null;walkTarget=null;route=[];routeTarget=null;arrive=null}
 function release(){pressed=[];holding=null;padDir=''}
 function pause(){release();clearRoute()}
 function openPanel(type,info={}){if(type==='map'&&atLodge())return towns.lodge();if(type==='map'&&atWick())return towns.lantern('directory');if(type==='map'&&onBeachCafe())return cafeDirectory();if(type==='title'&&previewMode)leavePreview();if(routeInterception(type,info))return;pause();modal={type,...info};until=0}
-function closePanel(){modal=null;pause()}
+function closePanel(){window.Cinema7?.endTalk();modal=null;pause()}
 // Resolve names when a conversation starts, after any scan or team change.
 function playerPartner(battle=false){
  return typeof towns!=='undefined'&&towns.partnerLabel?towns.partnerLabel(battle):'your partner'
@@ -182,7 +182,7 @@ function objectFor(dest){
  if(!outsideMap())return findObj(scene===dest?'person':'exit');
  return typeof dest==='number'?findObj('beacon',dest):objects().find(o=>o.kind===dest)
 }
-function walkable(x,y){
+function walkable(x,y,occupied=null){
  if(lightTile(x,y))return lightWalkable(x,y);
  if(onSpringDeck(x,y))return deckClear(x,y);
  if(onRoad()&&x>=nextGate())return false;
@@ -193,7 +193,9 @@ function walkable(x,y){
  if(lampBend(x,y))return !lampLock();
  if(y>=56&&y<=58&&x>=0&&x<=2&&onRoad()&&progress.roads.active===13&&!world.departing)return true;
  if(onRoad()&&progress.roads.active===5&&x===90&&y===62&&!aurora.open())return false;
- return x>=0&&x<world.W&&y>=0&&y<world.H&&!world.blocked.has(x+','+y)&&!beings().some(b=>b.x===x&&b.y===y)&&!localPeople().some(b=>b.x===x&&b.y===y)&&!visibleHerd().some(b=>b.x===x&&b.y===y)
+ if(!(x>=0&&x<world.W&&y>=0&&y<world.H)||world.blocked.has(x+','+y))return false;
+ if(occupied)return !occupied.has(x+','+y);
+ return !beings().some(b=>b.x===x&&b.y===y)&&!localPeople().some(b=>b.x===x&&b.y===y)&&!visibleHerd().some(b=>b.x===x&&b.y===y)
 }
 function nearObject(){
  let v=dirs[player.dir],front=loc(player.x+v[0],player.y+v[1]);
@@ -207,6 +209,9 @@ function facing(a,b){
 }
 // Shortest paths search only passable tiles. Interaction targets are approached from a clear side.
 function pathTo(start,positions){
+ // A search is synchronous. Snapshot moving occupants once instead of rebuilding
+ // NPC and herd lists for every candidate tile. Actual steps still recheck live tiles.
+ const occupied=new Set([...beings(),...localPeople(),...visibleHerd()].map(keyFor));
  const goals=new Set(positions.map(keyFor)),seen=new Map([[keyFor(start),null]]),queue=[start];
  for(let i=0;i<queue.length;i++){
   let a=queue[i];
@@ -214,11 +219,80 @@ function pathTo(start,positions){
    let path=[];while(seen.get(keyFor(a))){path.push(a);a=seen.get(keyFor(a))}return path.reverse()
   }
   for(const [dx,dy] of Object.values(dirs)){
-   const b=loc(a.x+dx,a.y+dy);if(seen.has(keyFor(b))||!walkable(b.x,b.y))continue;
+   const b=loc(a.x+dx,a.y+dy);if(seen.has(keyFor(b))||!walkable(b.x,b.y,occupied))continue;
    seen.set(keyFor(b),a);queue.push(b)
   }
  }
  return null
+}
+// The guide and the walk command must finish on precisely the same tiles.
+function approachTiles(spot,object){
+ let ends=object&&!['exit','building','gate','bell','site'].includes(object.type)?Object.values(dirs).map(([x,y])=>loc(spot.x+x,spot.y+y)):[spot];
+ // Leave room for the escaped Scanborn's larger field sprite.
+ const beside=(scene==='spire'||scene==='wood')&&object?.kind==='escapee'||object?.kind==='cutBeast'||object?.kind==='fernBeast'||object?.kind==='copperBeast';
+ const large=beside||object?.kind==='pierVolt'||object?.kind==='stepsBeast'||(scene==='coast'||scene==='reef'||scene==='ember')&&object?.kind==='escapee';
+ if(large)ends.push(...Object.values(dirs).map(([x,y])=>loc(spot.x+2*x,spot.y+2*y)));
+ if(beside)ends=[loc(spot.x-3,spot.y)];
+ // Stand below the masked Seeker, clear of the overhead marker.
+ if(object?.kind==='lightKeeper')ends=[loc(31,10)];
+ if(object?.kind==='postBox')ends=[loc(36,11),loc(35,10),loc(37,10)];
+ if(object?.kind==='lodgeBoard'||object?.kind==='lampBoard'||object?.kind==='cafeBoard')ends=[loc(spot.x,spot.y+1)];
+ if(object?.kind==='ghostMask')ends=[loc(spot.x,spot.y+1)];
+ return {ends,range:beside?3:large?2:1}
+}
+// These passages walk through the sign to a scene boundary, including tiles
+// outside the ordinary map. Keep the sign as the interaction target.
+function questEnds(o){
+ if(lightGate(o.kind))return [scene==='awakening'?loc(36,4):loc(2,16)];
+ if(springPassageHere(o.kind))return [scene==='wellspring'?loc(34,9):loc(13,32)];
+ const link=shorePath(o.kind);
+ if(link)return shoreLock(link)?[]:[loc(link.edge,link.y)];
+ return approachTiles(o,o).ends
+}
+function questRoute(q=objective()){
+ if(modal||!q||q.target==null)return null;
+ const active=!!questWalk&&questWalk.path===route&&!!(route.length||step||arrive);
+ const key=active?questWalk.goal:q.target;
+ const target=objectFor(key);
+ if(!target)return null;
+ // On a scene seam, the engine finishes a short landing walk on the new
+ // map. Keep Stop available and join that walk to the next objective.
+ const landing=active&&questWalk.landing&&routeTarget;
+ const start=landing||(step?step.to:player);
+ let tiles;
+ if(active&&!landing)tiles=route;
+ else{
+  const memo=questMemo;
+  // A tile change, moving objective, changed gate or new map invalidates the
+  // route. Reuse the suffix when manually following the same trail.
+  const ends=questEnds(target),stamp=ends.map(keyFor).join(';');
+  const samePlan=memo&&memo.world===world&&memo.scene===scene&&memo.goal===key&&memo.stamp===stamp;
+  if(samePlan&&memo.path&&same(memo.start,start))tiles=memo.path;
+  else if(samePlan&&memo.path?.length&&same(memo.path[0],start))tiles=memo.path.slice(1);
+  else if(samePlan&&memo.path===null&&same(memo.start,start)&&now<memo.retry)tiles=null;
+  if(tiles&&(!same(memo.start,start)||now>=memo.check)){
+   if(tiles.slice(0,4).some(t=>!walkable(t.x,t.y)))tiles=undefined;
+   else memo.check=now+360
+  }
+  if(tiles===undefined)tiles=ends.length?pathTo(start,ends):null;
+  if(!samePlan||tiles!==memo.path||!same(memo.start,start)||tiles===null&&now>=memo.retry){
+   questMemo={world,scene,goal:key,stamp,start:loc(start.x,start.y),path:tiles,check:now+360,retry:now+750}
+  }
+ }
+ if(landing)tiles=route.concat(tiles||[]);
+ const path=!tiles?[]:step?[step.to,...tiles]:tiles;
+ // Once the player reaches a continuous passage, keep the pin in front.
+ // The sign's real coordinates remain untouched for interaction and picking.
+ const to=path.at(-1),seam=shorePath(target.kind)||springPassageHere(target.kind)||lightGate(target.kind);
+ const marker=to&&seam&&distance(start,to)<=distance(target,to)?to:target;
+ return {target,marker,path,active,near:!!tiles&&!path.length,blocked:!tiles,distance:tiles?path.length:null}
+}
+// The HUD and Q share the existing command, including scene handoffs, lock
+// messages, dialogue, puzzle triggers and encounter validation.
+function followQuest(q=objective()){
+ if(modal||!q||q.target==null)return;
+ if(questWalk?.path===route&&(route.length||step||arrive)){pause();return}
+ go(q.target,true)
 }
 function walkTo(spot,object=null,after=null){
  if(modal)return;
@@ -249,17 +323,7 @@ function walkTo(spot,object=null,after=null){
  if(object?.kind==='sanctum'&&!progress.fire.bridge){toast('Cool the crossing first.');return}
  if(scene==='reef'&&['vault','moonCave'].includes(object?.kind)&&!progress.low)return moon.submerged();
  const start=step?step.to:player;
- let ends=object&&!['exit','building','gate','bell','site'].includes(object.type)?Object.values(dirs).map(([x,y])=>loc(spot.x+x,spot.y+y)):[spot];
- // Leave room for the escaped Scanborn's larger field sprite.
- const beside=(scene==='spire'||scene==='wood')&&object?.kind==='escapee'||object?.kind==='cutBeast'||object?.kind==='fernBeast'||object?.kind==='copperBeast';
- const large=beside||object?.kind==='pierVolt'||object?.kind==='stepsBeast'||(scene==='coast'||scene==='reef'||scene==='ember')&&object?.kind==='escapee';
- if(large)ends.push(...Object.values(dirs).map(([x,y])=>loc(spot.x+2*x,spot.y+2*y)));
- if(beside)ends=[loc(spot.x-3,spot.y)];
- // Stand below the masked Seeker, clear of the overhead marker.
- if(object?.kind==='lightKeeper')ends=[loc(31,10)];
- if(object?.kind==='postBox')ends=[loc(36,11),loc(35,10),loc(37,10)];
- if(object?.kind==='lodgeBoard'||object?.kind==='lampBoard'||object?.kind==='cafeBoard')ends=[loc(spot.x,spot.y+1)];
- if(object?.kind==='ghostMask')ends=[loc(spot.x,spot.y+1)];
+ const {ends,range}=approachTiles(spot,object);
  let path=pathTo(start,ends);
  if(!path&&!object){for(let i=1;i<=2&&!path;i++){
   let group=[];for(let a=-i;a<=i;a++)for(let b=-i;b<=i;b++)if(Math.abs(a)+Math.abs(b)===i)group.push(loc(spot.x+a,spot.y+b));
@@ -267,12 +331,14 @@ function walkTo(spot,object=null,after=null){
  }}
  if(!path){toast('Try a clear path nearby.');return}
  walkTarget=object?.walker?object.kind:null;route=path;routeTarget=path.at(-1)||null;
- arrive=object?()=>{if(distance(player,object)<=(beside?3:large?2:1))interact(object,after)}:null;
+ arrive=object?()=>{if(distance(player,object)<=range)interact(object,after)}:null;
 }
-function go(dest){
+function go(dest,guided=false){
  if(modal)closePanel();
  const o=objectFor(dest);if(!o)return;
- walkTo(o,o,reefRooms.includes(scene)?(o.type==='exit'&&dest!==o.kind?()=>go(dest):null):!outsideMap()&&scene!==dest?()=>go(dest):null)
+ const leaving=reefRooms.includes(scene)?o.type==='exit'&&dest!==o.kind:!outsideMap()&&scene!==dest;
+ walkTo(o,o,leaving?()=>go(dest,guided):null);
+ if(guided&&(route.length||arrive))questWalk={path:route,goal:dest}
 }
 function changeRoom(id,after){
  const door=doors().find(b=>b.kind===scene);
@@ -282,14 +348,17 @@ function changeRoom(id,after){
 function moveFrame(dt){
  if(modal)return;
  if(step){
-  step.f+=dt/142;
+  step.f+=dt/(window.FieldCues?.sprint?92:142);
   if(step.f<1)return;
+  if(!reduced)window.Sfx7?.play('step');
   if(guideTile)guideTile=step.guideTo;
   follower={x:player.x,y:player.y,dir:facing(follower,player)};player={...step.to,dir:player.dir};step=null;
+  const crossing=questWalk?.path===route?scene:null;
   if(lightActive()&&lightTile(player.x,player.y)&&(scene==='awakening'?player.y===4:player.x===2))transferLight();
   if((scene==='wellspring'&&player.y===9||scene==='sourcehall'&&player.y===32)&&onSpringDeck(player.x,player.y)&&postActive())springTransfer();
   const deck=shoreDeck(player.x,player.y);
   if(deck&&player.x===deck.edge&&shoreOpen(deck))shoreTransfer(deck,!!routeTarget);
+  if(crossing&&crossing!==scene&&!modal&&route.length)questWalk={path:route,goal:objective().target,landing:true};
   if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'&&
      (progress.roads.active!==0||!pier.outage()&&Math.abs(player.y-27)<=1&&!arrive)&&
      (progress.roads.active!==10||!mirrorShoals.tracing()&&Math.abs(player.y-roadY(10,player.x))<=1&&!arrive)&&
@@ -351,6 +420,7 @@ function useAction(){
  const o=nearObject();if(o)interact(o);else if(!outsideMap()&&player.y===10&&player.dir==='up')go(scene);else go(objective().target)
 }
 function interact(o,after=null){
+ window.FieldCues?.interact(o);
  if(shoreWalk(o.kind)||onBeachCafe()&&meetCafe(o))return;
  if(lightActive()&&o.kind==='lightKeeper')return towns.lastLight();
  if(postActive()&&(postCrew.includes(o)||[...postCrew,postBox,...postDrops].some(v=>v.kind===o.kind)))return towns.post(o.kind);
@@ -477,7 +547,7 @@ function resumeLyraStarter(){
 }
 function scanPanel(index){if(Number.isInteger(index)&&towers[index])openPanel('scan',{index,started:null})}
 function scanNow(){
- if(modal.started==null)modal.started=now;
+ if(modal.started==null){modal.started=now;window.FieldCues?.action('scan',towers[modal.index])}
 }
 function settleScan(i){
  closePanel();
@@ -490,6 +560,7 @@ function settleScan(i){
 function restoreRelay(i){
  if(progress.stage!==2||progress.lit.includes(i))return;
  progress.lit.push(i);
+ window.FieldCues?.pulse(towers[i].x,towers[i].y);
  if(progress.lit.length===3)progress.stage=3;
  remember();
  if(progress.stage===3&&quay.burning())return talk('marina',['The last relay picked up a distress call! Cindercub is loose on Sunwake Quay. The ropes are on fire and the museum is cut off.'],'Cross to the quay',()=>{closePanel();walkTo(loc(56,21))});
@@ -509,7 +580,8 @@ function storyEncounter(id,finish){
   // Save the story outcome now, even if the user closes the victory screen.
   // The parent can keep the frame parked while showing its reward breakdown.
   if(chartHost.paused)arenaReturnAt=now;
-  finish(won===true)
+  finish(won===true);
+  if(!preview&&progress===journey&&typeof won==='boolean')window.FieldCues?.respond(won?'win':'loss')
  };
  try{if((preview?chartHost.practice(id,settle):chartHost.battle(id,settle))||done)return}
  catch(error){console.warn('Could not open the story battle',error)}

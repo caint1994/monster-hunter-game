@@ -24,3 +24,6 @@ jobs:
           node-version: '22'
       - run: node --test tests/story-campaign.test.mjs tests/beta-content-limits.test.mjs tests/lost-chart.test.mjs
       - run: node --test tests/story-balance.test.cjs
+      - run: node --test tests/quest-route.test.cjs tests/chart-encounters.test.cjs tests/story-intro-bridge.test.cjs tests/field-guidance.test.cjs
+      - run: node --test tests/field-journey.test.cjs tests/field-victories.test.cjs tests/field-performance.test.cjs tests/story-audio.test.cjs
+      - run: node --test tests/story-ending-bridge.test.cjs tests/guardian-rush-ui.test.cjs

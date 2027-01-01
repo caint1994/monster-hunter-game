@@ -8664,9 +8664,40 @@ function createTrench(){
  updateTrench=(t,film)=>{for(const update of updates)update(t,progress,cam,film)};
  root.add(batch(base),dynamic);stage.add(root);layerMap.set('pearlTrench',root)
 }
+// The 3D back buffer can scale independently of the HUD and world clock.
+// Measure only sustained, contiguous play. Cinematics, tab switches and
+// one-off scene loads must not drive a long-term resolution change.
+function makePixelBudget(){
+ let tier=0,stamp=null,elapsed=0,count=0,slow=0,fast=0;
+ function reset(){stamp=null;elapsed=count=slow=fast=0}
+ function sample(ms,playing){
+  if(!playing){reset();return false}
+  const gap=stamp===null?0:ms-stamp;stamp=ms;
+  if(!gap)return false;
+  if(gap>180||gap<0){reset();return false}
+  elapsed+=gap;count++;
+  if(elapsed<950||count<8)return false;
+  const avg=elapsed/count;count=elapsed=0;
+  slow=avg>35?slow+1:0;
+  fast=avg<22?fast+1:0;
+  if(slow>=2&&tier<2){tier++;reset();return true}
+  if(fast>=5&&tier>0){tier--;reset();return true}
+  return false
+ }
+ function ratio(w,h,dpr){
+  const phone=Math.min(w,h)<=540;
+  const cap=phone?840000:1550000;
+  return Math.min(dpr||1,phone?1.5:1.65,Math.sqrt(cap/Math.max(1,w*h)))*[1,.84,.7][tier]
+ }
+ return {sample,ratio,reset}
+}
+const pixelBudget=makePixelBudget();
 function sizeCanvas(){
+   pixelBudget.reset();
    prevW=W;prevH=H;
-   r.setPixelRatio(min(devicePixelRatio||1,1.65,Math.sqrt(1550000/(W*H))));r.setSize(W,H,false);
+   const scale=r.isCPU?Math.min(devicePixelRatio||1,1.5):pixelBudget.ratio(W,H,devicePixelRatio);
+   if(r.setDrawingBufferSize)r.setDrawingBufferSize(W,H,scale);
+   else{r.setPixelRatio(scale);r.setSize(W,H,false)}
    display.style.width=W+'px';display.style.height=H+'px';display.style.left=screenEl.offsetLeft+'px';display.style.top=screenEl.offsetTop+'px';
 }
 function trenchDive(k,down,bell){
@@ -9569,6 +9600,33 @@ function init(){
 }
 const pals=window.GenPartners;
 let currentBuddy='',buddyHit=null,callTime=-10;
+let guidance,guidePath=null,guideInfo=null;
+function followObjective(){
+ if(modal||wardrobe||chartHost.paused)return;
+ const q=objective();
+ if(!questRoute(q)?.active)questCamera(q);
+ followQuest(q)
+}
+function encounterIntro(spec,done){
+ if(!supports()||!r||wardrobe||reduced||!W||!H||!window.makeEncounterDirector||!window.playChartEntrance)return false;
+ let introWidth=prevW,introHeight=prevH;
+ return window.playChartEntrance({
+  spec,done,renderer:r,canvas:display,look:localLook,lead:activeLead(),
+  director:window.makeEncounterDirector({T,people3,pals}),
+  clear(){stopGesture();release();fieldUI.hide();window.FieldCues?.hide();window.Cinema7?.endTalk();g.clearRect(0,0,W,H);settle=true},
+  resize(){
+   const rect=screenEl.getBoundingClientRect();
+   const width=Math.round(rect.width),height=Math.round(rect.height);
+   if(width&&height&&(introWidth!==width||introHeight!==height)){
+    const oldW=W,oldH=H;
+    try{
+     W=width;H=height;sizeCanvas();introWidth=width;introHeight=height
+    }finally{W=oldW;H=oldH;prevW=prevH=0}
+   }
+   return {width,height}
+  }
+ })
+}
 function activeLead(){
  if(!progress.stage)return null;
  const name=towns.lead();
@@ -9595,7 +9653,7 @@ function companions(){
 function callBuddy(){
  const chosen=pals.choice||activeLead();
  if(!chosen||time-callTime<.65)return;
- callTime=time;
+ callTime=time;window.FieldMotion.play("call");
  pals.cry(chosen.name,chosen.radiant);
  toast((chosen.radiant?'Radiant ':'')+chosen.name+' · '+(pals.choice?'Walking companion':'Team lead'),1250)
 }
@@ -10798,10 +10856,16 @@ function hitScene(){
   else if(p.kind==='escapee')put('cub',()=>partner('Cindercub',false),nx,nz,dir,0,0,1.15);
   else put('person-'+p.kind,()=>people3.makeNPC(p.kind),nx,nz,dir,p.to?1:0,time*8,.92)
  }
- const next=objectFor(objective().target);
- let target=routeTarget||next;
- if(!routeTarget&&next?.kind==='sourceGate'&&postActive()&&player.y<19)target={x:34,y:8};
+ window.phaseTown({T,stage,cam,actors,trees,townRoot,layerMap,batch,activeScene,scene,modal,x,z,t,reduced,outside,world});
+ window.FieldMotion.update({actors,buddy,lead,rad,scene,t:time,reduced,running:FieldCues.sprint,moving:!!step,dialogue:modal?.type==='dialogue',dive:onTrench()});
+ FieldCues.visual(T,stage,t,x,z);
+ if(!guidance)guidance=window.makeQuestTrail(T,stage);
+ guidePath=modal?null:questRoute();
+ guidance.sync(guidePath,x,z,t);
+ guideInfo=guidance.direction(guidePath,cam,x,z,cameraYaw,W,H,desktop());
+ const target=guidePath?.marker||guidePath?.target||routeTarget;
  halo.visible=!!target&&!modal;
+ halo.material.color.setHex(guidePath?.near?0x72f5d6:0xffce54);
  if(target){halo.position.set(target.x,.124,target.y);halo.scale.setScalar(reduced?1:.96+.085*sin(time*4))}
  r.render(stage,cam);
 }
@@ -10816,6 +10880,7 @@ function render3(){
    homeward(r,cam,reduced?8:max(0,(now-modal.started)/1000),W,H,progress.finale.choice==='sea',localLook,activeLead());
    settle=true;return true
   }
+  if(!r.isCPU&&pixelBudget.sample(now,!modal&&!document.hidden&&!chartHost.paused&&prevW===W&&prevH===H))sizeCanvas();
   hitScene();return true
  }catch(err){
   console.error('Genesis City',err);live=false;display.style.visibility='hidden';stopGesture();toast('Switched to city map');return false
@@ -10898,7 +10963,7 @@ function select(x,y){
  if(modal||!supports())return;
  if(buddyHit&&hypot(x-buddyHit.x,y-buddyHit.y)<buddyHit.r)return callBuddy();
  const hitObj=frontTap.find(a=>abs(x-a.x)<a.w&&y<a.y+12&&y>a.y-a.h);
- if(hitObj)return walkTo(hitObj.o,hitObj.o);
+ if(hitObj)return hitObj.main?followObjective():walkTo(hitObj.o,hitObj.o);
  ray.setFromCamera({x:2*x/W-1,y:1-2*y/H},cam);
  if(!ray.ray.intersectPlane(plane,focus))return;
  let a=Math.round(focus.x),b=Math.round(focus.z);
@@ -10938,7 +11003,7 @@ function edit(){
 
 const navy='#10233df0',line='#88c5daaa',sunny='#ffda76',teal='#8af5db';
 function markers(q){
- const next=objectFor(q.target);
+ const next=guidePath?.marker||guidePath?.target||objectFor(q.target);
  const items=objects().map(o=>({o,d:hypot(o.x-player.x,o.y-player.y),main:next&&next.x===o.x&&next.y===o.y&&next.type===o.type}));
  items.sort((a,b)=>Number(!!b.main)-Number(!!a.main)||a.d-b.d);
  const labels=[];frontTap=[];
@@ -10996,7 +11061,7 @@ function markers(q){
   if(head.z>1||head.z<0||abs(head.x)>1.04)continue;
   const x=(1+head.x)*W*.5,y=(1-head.y)*H*.5,p=(1-foot.y)*H*.5;
   if(p<60||y>H)continue;
-  frontTap.push({x,y:p,w:clamp((p-y)*.29,18,42),h:p-y+6,o});
+  frontTap.push({x,y:p,w:clamp((p-y)*.29,18,42),h:p-y+6,o,main});
   if(onRoute()&&!main&&o.kind==='westRoad'&&d>1.25&&sin(angle)>.3)continue;
   if(labels.length>=(W<540?4:7)||(!main&&d>8&&person))continue;
   const w=clamp(name.length*7.25+(main?36:20),58,158),left=clamp(x-w/2,8,W-w-8);
@@ -11006,12 +11071,12 @@ function markers(q){
   if(top<124&&left<168||top>H-136||top<121&&left+w>W-(outdoors()?61:94)||!main&&labels.some(b=>abs(top-b.y)<34&&left+w>b.x-4&&left<b.x+b.w+4))continue;
   labels.push({x:left,y:top,w});
   const desk=o.type==='counter';
-  const fill=main?sunny:desk?'#125366f5':o.wildPier||o.type==='wild'?'#064f58f0':'#11233edb';
+  const fill=main?(guidePath?.near?'#75f3de':sunny):desk?'#125366f5':o.wildPier||o.type==='wild'?'#064f58f0':'#11233edb';
   box(left,top,w,25,9,fill,main?'#fff2bf':desk||o.wildPier?teal:line,desk?1.6:1);
   shape([[x-4,top+24],[x+4,top+24],[x,top+30]],fill);
   if(main)shape([[left+10,top+12],[left+14,top+6],[left+18,top+12],[left+14,top+18]],'#ab5719');
   text(name,left+w*.5+(main?6:0),top+13,13,main?'#13263b':'#ffffff','center',820,w-(main?26:12));
-  hit(left,top-7,w,40,name,()=>walkTo(o,o))
+  hit(left,top-7,w,40,name,main?followObjective:()=>walkTo(o,o))
  }
 }
 function hud(){
@@ -11255,7 +11320,7 @@ function hud(){
    now<until?notice:!hasMoved&&!inside&&now<13500?(desktop()?'Click a path to walk':'Drag to look  ·  Tap to walk'):route.length>1?'Following route…':'');
  fieldUI.update({
   desktop:desktop(),heading,angle,inside,detailLabel,detailTitle,detailAction,earned,pal:pals.choice||activeLead(),near:near?.action||(inside&&player.y===10&&player.dir==='up'?'Talk':''),q,
-  message:msg,north:centre,buddy:companions,quest:()=>{questCamera(q);go(q.target)},
+  message:msg,north:centre,buddy:companions,quest:followObjective,guidance:guideInfo,
   exit:()=>{const exit=scene==='shrine'?objectFor('reefExit'):findObj('exit');if(exit)walkTo(exit,exit)}
  });
  return true
@@ -11283,5 +11348,12 @@ function trenchFrameDelay(){
  if(modal?.type==='trenchCard'&&now-(modal.moved||modal.started)<2300)return 22;
  return 65
 }
-return {init,refreshLook,faceLight,shiftLight,facePassage,guideLamp,shiftCoast,citadelLanding,ascentLanding,springLanding,petalLanding,kilnLanding,riftLanding,deepLanding,trenchFrameDelay,trenchDive,trenchLanding,isleLanding,shoalsRide,starLanding,portLanding,straitRide,lifeLanding,reedBoat,glassBloom,lilyLanding,marshRide,skiffLanding,mineRide,draw:render3,hud,active:supports,click,select,motion,up,key,direction,tick,projectPier,edit,companions,voyage,lift,ashWalk,railRide,cableRide,foundryLift,cartLanding,cloudFlight,skyLift,skyFlight,gliderLanding,questCamera}
+function cityStage(stage,camera){
+ const box=screenEl.getBoundingClientRect();
+ const w=Math.round(box.width),h=Math.round(box.height);
+ if(w>0&&h>0&&(prevW!==w||prevH!==h)){W=w;H=h;sizeCanvas()}
+ if(stage)r.render(stage,camera);
+ return W/H
+}
+return {init,cityStage,activeLead,encounterIntro,followObjective,refreshLook,faceLight,shiftLight,facePassage,guideLamp,shiftCoast,citadelLanding,ascentLanding,springLanding,petalLanding,kilnLanding,riftLanding,deepLanding,trenchFrameDelay,trenchDive,trenchLanding,isleLanding,shoalsRide,starLanding,portLanding,straitRide,lifeLanding,reedBoat,glassBloom,lilyLanding,marshRide,skiffLanding,mineRide,draw:render3,hud,active:supports,click,select,motion,up,key,direction,tick,projectPier,edit,companions,voyage,lift,ashWalk,railRide,cableRide,foundryLift,cartLanding,cloudFlight,skyLift,skyFlight,gliderLanding,questCamera}
 })();

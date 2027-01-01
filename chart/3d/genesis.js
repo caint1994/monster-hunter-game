@@ -2321,6 +2321,7 @@ function loadSlot(which='story',reset=false){
  }else if(room)place(base,entry.x,entry.y,entry.dir)
 }
 function place(id,x,y,dir){
+ const leaving=scene;
  if(!chartAllowsArea(id))return;
  if(flameMap(id))fall.init();
  if(onMountain(id))spire.init();
@@ -2331,6 +2332,7 @@ function place(id,x,y,dir){
  }
  scene=id;world=chart(id);step=null;pause();until=0;
  player={x,y,dir};resetFollowers();stageFade=now;resize();
+ window.FieldCues?.transition(leaving,id);
  chartHost.musicLocation?.(atLodge()?'wellspring':atWick()?'emberdeep':onBeachCafe()?'cove':region(id),progress.roads.active)
 }
 function enterRegion(id,x,y,dir){
@@ -2409,6 +2411,7 @@ function moveWildlife(){
  if(!wanderers().length||modal||reduced)return;
  const loop=[[0,0],[1,0],[2,0],[2,1],[1,1],[0,1],[-1,1],[-2,1],[-2,0],[-1,0],[-1,-1],[0,-1]];
  for(const o of wanderers()){
+  if(window.FieldCues?.react(o))continue;
   if(o.next>now||distance(o,player)<3||arrive&&routeTarget&&distance(routeTarget,o)<2)continue;
   o.next=now+930+o.i*110;
   const [dx,dy]=loop[(o.phase+1)%loop.length],v=loc(o.home.x+dx,o.home.y+dy);
