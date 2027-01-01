@@ -670,8 +670,8 @@ test("compact inventory navigation keeps all categories accessible and never cha
    assert.match(await filters.textContent(),/Filters \(2\)/);
    assert.match(await page.locator("#inventoryFilterStatus").textContent(),/2 of 7 supply types/);
    await more.click();
-   assert.equal(await page.locator("#inventoryMoreTabs button").count(),5);
-   for(const category of ["essence","egg","relic","secret","skin"]){
+   assert.equal(await page.locator("#inventoryMoreTabs button").count(),4);
+   for(const category of ["essence","relic","secret","skin"]){
     if(await more.getAttribute("aria-expanded")==="false")await more.click();
     await page.locator('[data-inventory-category="'+category+'"]').click();
     assert.equal(await more.getAttribute("aria-expanded"),"false");
@@ -762,13 +762,13 @@ test("Adventure quick destinations and remembered return link keep the original 
   await nav.getByRole("button",{name:"Regions",exact:true}).click();
   assert.equal(await page.locator("#adventureRegions").isVisible(),true);
   assert.equal(await page.locator("#adventureRegionCards .region-locked button").first().isDisabled(),true);
-  await nav.getByRole("button",{name:"Habitats",exact:true}).click();
+  assert.equal(await nav.getByRole("button",{name:"Habitats",exact:true}).count(),0);
   await page.evaluate(()=>window.showSection("homeSection"));
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
   await page.evaluate(()=>window.showSection("adventureSection"));
   assert.equal(await page.locator("#adventureMenu").isVisible(),true);
-  await page.getByRole("button",{name:"Return to Elemental Habitats"}).click();
-  assert.equal(await page.locator("#adventureHabitats").isVisible(),true);
+  await page.getByRole("button",{name:"Return to Elemental Regions"}).click();
+  assert.equal(await page.locator("#adventureRegions").isVisible(),true);
   await nav.getByRole("button",{name:"Trials",exact:true}).click();
   assert.equal(await page.locator("#adventureStory").isVisible(),true);
   assert.deepEqual(await saved(page),before);
@@ -2475,16 +2475,16 @@ test("Adventure dashboard mobile regression shows real progress first without ch
   const before=await progress();
   await page.evaluate(()=>window.showSection("adventureSection"));
   const menu=page.locator("#adventureMenu");
-  assert.equal(await menu.locator("button").count(),4);
+  assert.equal(await menu.locator("button").count(),3);
   assert.equal(await menu.locator("button").first().getAttribute("id"),"adventureStoryButton");
   assert.match(await page.locator("#adventureRegionsNote").textContent(),/1\/4 regions cleared/);
   assert.equal(await page.locator("#adventureRegionsMenuProgress").evaluate(el=>el.value),1);
-  assert.equal(await menu.locator("progress:visible").count(),4);
+  assert.equal(await menu.locator("progress:visible").count(),3);
   const checkMobile=async()=>{
     for(const width of [320,390,430]){
       await page.setViewportSize({width,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal overflow at "+width);
-      const heights=await page.locator("#adventureSection button:visible,#adventureSection select:visible").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+      const heights=await page.locator("#adventureSection button:visible,#adventureSection select:visible,#habitatPanel button:visible").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
       assert.ok(heights.length>0&&heights.every(h=>h>=44),"Touch targets at "+width);
     }
   };
@@ -2506,13 +2506,15 @@ test("Adventure dashboard mobile regression shows real progress first without ch
   assert.match(await page.locator("#expeditionPanel").textContent(),/not elapsed time/);
   assert.equal(await page.locator("#expeditionPanel details summary").filter({hasText:"Locked routes"}).count(),1);
   await checkMobile();
-  await nav.getByRole("button",{name:"Habitats",exact:true}).click();
+  await page.locator("#adventureBack").click();
+  assert.equal(await page.getByRole("button",{name:"Return to Expeditions"}).isVisible(),true);
+  await page.evaluate(()=>window.openMonsterReserve());
+  await page.locator("#sanctuaryHabitats").click();
   assert.equal(await page.locator("#habitatPanel article").count(),15);
   assert.equal(await page.locator("#habitatPanel article progress").count(),15);
   assert.equal(await page.locator("#habitatPanel [data-habitat-state=ready]").count(),0);
   await checkMobile();
-  await page.locator("#adventureBack").click();
-  assert.equal(await page.getByRole("button",{name:"Return to Elemental Habitats"}).isVisible(),true);
+  assert.equal(await page.locator("#collectionRoster").isVisible(),false);
   assert.deepEqual(await progress(),before);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -2545,7 +2547,7 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   const before=await saved(page),economy=await page.evaluate(()=>localStorage.getItem("monsterHunterEconomy")),expansion=await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion"));
   await openMenu();
   const destinations=await menu.locator("button[data-section]").evaluateAll(nodes=>nodes.map(node=>node.dataset.section));
-  assert.equal(destinations.length,13);assert.equal(new Set(destinations).size,destinations.length);
+  assert.equal(destinations.length,12);assert.ok(!destinations.includes("breedingSection"));assert.equal(new Set(destinations).size,destinations.length);
   assert.equal(await menu.locator("[data-menu-destination=reserve]").count(),1);
   await fit("moreSection");
   await open("trainingSection");
@@ -2554,13 +2556,14 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   assert.equal(await page.locator(".training-allowance").evaluate(el=>el.max),8);
   assert.equal(await page.locator(".stat-training-card").count(),6);
   await fit("trainingSection");
-  await open("breedingSection");
+  await openMenu();await menu.locator("[data-menu-destination=reserve]").click();
+  await page.locator("#sanctuaryHatchery").click();
   assert.match(await page.locator(".breeding-availability").textContent(),/2 eligible Scanborn/);
   const first=page.getByRole("combobox",{name:"First parent"}),second=page.getByRole("combobox",{name:"Second parent"});
   await first.selectOption({index:1});await second.selectOption({index:1});
   assert.match(await page.locator(".breeding-gene-preview").textContent(),/Compatible/);
   assert.equal(await page.getByRole("button",{name:"CREATE BREEDING EGG"}).isEnabled(),true);
-  await fit("breedingSection");
+  await fit("breedingList");
   await open("marketplaceSection");
   assert.equal(await page.locator("#marketplaceList article").count(),6);
   assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
@@ -2608,7 +2611,7 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   assert.equal(await page.locator("#gameHelpTopics details:visible").count(),1);
   assert.match(await page.locator("#gameHelpTopics details:visible").textContent(),/Scanning & energy/);
   await page.locator("#gameHelpClear").click();
-  assert.equal(await page.locator("#gameHelpTopics details:visible").count(),7);
+  assert.equal(await page.locator("#gameHelpTopics details:visible").count(),8);
   await fit("helpSection");
   assert.deepEqual(await saved(page),before);
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterEconomy")),economy);
@@ -3465,6 +3468,220 @@ test("Phase 5D interrupted equipment upgrade resumes on guest reload after inven
   await reload();await check(5,0,false);
   await upgrade();await check(2,1,false);
   await reload();await check(2,1,false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Phase 5E habitats keep existing investments, recover interrupted crystal spending and count stored residents",async()=>{
+ const {context,page,errors}=await fixture({width:320,count:12});
+ try{
+  await page.evaluate(()=>{
+    const expansion=JSON.parse(localStorage.monsterDiscoveryExpansion);
+    expansion.habitats={fire:4,water:5};expansion.research=["1:0"];
+    localStorage.monsterDiscoveryExpansion=JSON.stringify(expansion);
+    localStorage.monsterInventory=JSON.stringify({crystal:45,potion:4});
+    const owned=JSON.parse(localStorage.monsterCollection);
+    owned.forEach((m,i)=>{m.familyId="fire";if(i===11)m.reserved=true;});
+    localStorage.monsterCollection=JSON.stringify(owned);
+  });
+  const reload=async()=>{
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor();
+    await page.evaluate(()=>window.openMonsterReserve('habitats'));
+    await page.locator("#habitatPanel").waitFor();
+  };
+  const check=async(crystal,level,receipt)=>assert.deepEqual(await page.evaluate(()=>{
+    const data=JSON.parse(localStorage.monsterDiscoveryExpansion),items=JSON.parse(localStorage.monsterInventory);
+    return [items.crystal,items.potion,data.habitats.fire,data.habitats.water,data.research.includes("1:0"),!!localStorage.scanbornHabitatUpgradeV1];
+  }),[crystal,4,level,5,true,receipt]);
+  const card=page.locator("#habitatPanel .habitat-card.type-fire");
+  const upgrade=async()=>{
+    page.once("dialog",dialog=>dialog.accept());
+    await card.getByRole("button",{name:"UPGRADE HABITAT"}).tap();
+  };
+  await reload();await check(45,4,false);
+  assert.equal(await page.locator("#habitatPanel article").count(),15);
+  assert.equal(await card.locator(".habitat-scene img").count(),3);
+  await card.locator("summary").tap();
+  await card.getByRole("button",{name:"Next"}).tap();
+  assert.match(await card.innerText(),/Stored/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==="monsterDiscoveryExpansion"||(key==="monsterInventory"&&JSON.parse(value).crystal===45))throw Error("Storage full");
+      return write.call(this,key,value);
+    };
+  });
+  await upgrade();await page.locator("#guestSaveGuard").waitFor();await check(5,4,true);
+  await reload();await check(45,4,false);
+  await upgrade();await check(5,5,false);
+  await reload();await check(5,5,false);
+  assert.equal(await card.getAttribute("data-habitat-state"),"max");
+  assert.match(await page.locator("#habitatPanel").innerText(),/2\/15 mastered/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Phase 5E Genesis Lab counts secondary types once and shows Scanner Intelligence on the actual reveal",async()=>{
+  const research=["0:0","0:1","0:2","1:0","1:1","1:2","2:0","2:2","3:0","3:1","3:2"];
+  const {context,page,errors}=await fixture({count:1,width:320,height:568,ladderProgress:{research}});
+  try{
+    const lab=page.locator("#researchSection");
+    await page.evaluate(()=>showSection("researchSection"));
+    assert.match(await lab.locator(".research-next").innerText(),/100 RP to go.*Rift Scanner Intelligence/s);
+    assert.equal(await lab.locator("#researchList article").count(),6);
+    assert.equal(await lab.locator("#researchList progress").count(),18);
+    assert.equal(await lab.locator(".research-nearest button").count(),2);
+    await lab.locator(".research-nearest button").first().click();
+    assert.equal(await page.locator("#researchList article:focus").count(),1);
+    const scan=async (code,seed)=>{
+      await page.evaluate(seed=>{window.__qolRewardSeeds=[seed];showSection("scannerSection");},seed);
+      await page.locator("#startButton").click();
+      await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+      await page.evaluate(code=>window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}}),code);
+      await page.locator("#scannerRevealDialog").waitFor({state:"visible"});
+    };
+    const intel=page.locator("#scannerRevealDialog #scannerIntelligence");
+    await scan("5901234123457",37);
+    assert.equal(await intel.isVisible(),false);
+    await acknowledgeDiscovery(page);
+    // Two primary elements, two distinct secondary elements, one duplicate.
+    await page.evaluate(()=>{
+      const [m]=JSON.parse(localStorage.getItem("monsterCollection"));
+      localStorage.setItem("monsterCollection",JSON.stringify([
+        {...m,name:"Blazetail",familyId:"fire"},
+        {...m,barcode:"5901234123464",name:"Riptalon",familyId:"water",reserved:true},
+        {...m,barcode:"5901234123471",name:"Riptalon",familyId:"water"}
+      ]));
+    });
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+    await page.evaluate(()=>showSection("researchSection"));
+    assert.match(await lab.locator("#researchStatus").innerText(),/1200 RP/);
+    assert.match(await lab.locator("#researchBranch2").innerText(),/4 battle types.*4\/4/);
+    assert.match(await lab.locator(".research-next").innerText(),/600 RP to go.*Master Researcher/s);
+    const earned=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).research);
+    assert.deepEqual((await earned()).sort(),[...research,"2:1"].sort());
+    assert.ok(await lab.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await scan("9900000000141",1002);
+    assert.match(await intel.innerText(),/Scanner Intelligence.*Mystery egg.*Hatchery/);
+    assert.ok(await intel.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector("#scannerRevealNext").getBoundingClientRect().top));
+    await acknowledgeDiscovery(page);
+    assert.deepEqual((await earned()).sort(),[...research,"2:1"].sort());
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+
+test("Phase 5E unique discovery makes both eggs ready, alerts once and preserves both hatches across reload",async()=>{
+ const code="0299770000512",id="BREED-1788050600123-71";
+ const claims={[code]:{kind:"egg",baseline:1,rewardVersion:2}};
+ const breeding={id,baseline:1,family:"fire",rarity:"Epic",attack:19,defence:18,geneticTrait:"Gifted"};
+ const {context,page,errors}=await fixture({count:24,width:320,height:568,ladderProgress:{claims,breeding}});
+ try{
+  await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+  const panel=page.locator("#breedingList");
+  assert.equal(await panel.locator(".egg-entry").count(),2);
+  assert.equal(await panel.locator(".egg-entry button").count(),0);
+  assert.equal(await panel.getByText("24/25 discoveries",{exact:false}).count(),2);
+  await page.evaluate(()=>{window.__qolRewardSeeds=[37,43];});
+  await panel.getByRole("button",{name:"Open scanner"}).click();
+  async function scan(code){
+    await page.locator("#startButton").click();
+    await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+    await page.evaluate(code=>window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}}),code);
+    await page.locator("#scannerRevealDialog").waitFor();
+  }
+  await scan("5901234123457");
+  assert.match(await page.locator("#eggReadyAlert").innerText(),/2 eggs are ready/);
+  await acknowledgeDiscovery(page);
+  await scan("9900000000141");
+  assert.equal(await page.locator("#eggReadyAlert").isVisible(),false);
+  await acknowledgeDiscovery(page);
+  await page.evaluate(()=>window.showSection("homeSection"));
+  const centre=page.locator("#homeRewardCentre");
+  await centre.evaluate(el=>{el.open=true});
+  await page.locator("#rewardReady").click();
+  assert.match(await page.locator("#rewardEggs").innerText(),/2 eggs are ready/);
+  await page.locator("#rewardEggs button").click();
+  assert.equal(await panel.locator(".egg-entry button").count(),2);
+  await page.evaluate(()=>{window.hatchCries=[];window.ScanbornCries={discovery:m=>window.hatchCries.push(m.name)};});
+  // Reduced motion immediately reveals the inherited trait.
+  await panel.locator(".egg-breeding button").evaluate(b=>{b.click();b.click()});
+  const dialog=page.locator("#hatchReveal[open]");
+  assert.equal(await dialog.getAttribute("data-revealed"),"true");
+  assert.match(await dialog.innerText(),/Gifted/);
+  assert.match(await dialog.innerText(),/Epic/);
+  await dialog.getByRole("button",{name:"Continue"}).click();
+  await page.locator("#hatchReveal").waitFor({state:"detached"});
+  assert.equal(await panel.locator(".egg-entry").count(),1);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await panel.locator(".egg-mystery button").click();
+  assert.equal(await dialog.locator("h2").textContent(),"Hatching…");
+  assert.equal(await dialog.getByRole("button",{name:"Skip"}).isVisible(),true);
+  await page.locator("#hatchReveal[data-revealed=true]").waitFor();
+  assert.equal(await dialog.locator("h2").textContent(),"Psionyx");
+  assert.match(await dialog.locator(".hatch-facts").innerText(),/Personality.*Genetic trait.*Potential/s);
+  assert.equal(await dialog.evaluate(el=>el.scrollWidth<=innerWidth+1),true);
+  assert.equal(await page.evaluate(()=>window.hatchCries.length),2);
+  await dialog.getByRole("button",{name:"Continue"}).click();
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor();
+  assert.equal(await page.locator("#rewardEggs").evaluate(el=>el.hidden),true);
+  await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+  assert.equal(await panel.locator(".egg-entry").count(),0);
+  await panel.getByText("Hatch history · 2").click();
+  assert.equal(await panel.locator(".hatch-fold:last-child .hatch-identity").count(),2);
+  const owned=JSON.parse((await saved(page)).collection);
+  assert.equal(owned.filter(m=>m.barcode==="EGG-"+code).length,1);
+  assert.deepEqual(owned.filter(m=>m.barcode===id).map(m=>m.geneticTrait),["Gifted"]);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Phase 5E a failed hatch remains claimable and a stale Mystery Egg cannot replace newer progress",async()=>{
+ const claims={"0299770000512":{kind:"egg",baseline:1}};
+ const {context,page,errors}=await fixture({count:25,ladderProgress:{claims}});
+ try{
+  await page.evaluate(()=>window.openMonsterReserve("hatchery"));
+  const hatch=page.locator(".egg-entry button"),notice=page.locator(".egg-entry p");
+  const before=await saved(page);
+  await page.evaluate(()=>{
+    const real=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(key==="monsterCollection"){Storage.prototype.setItem=real;throw Error("Synthetic hatch failure");}
+      return real.call(this,key,value);
+    };
+  });
+  await hatch.click();
+  assert.match(await notice.innerText(),/still here/);
+  assert.deepEqual(await saved(page),before);
+  assert.equal(await page.locator("#hatchReveal").count(),0);
+  await page.evaluate(()=>{
+    const list=JSON.parse(localStorage.monsterCollection);
+    list[0].nickname="Other device";
+    localStorage.monsterCollection=JSON.stringify(list);
+  });
+  const newer=await saved(page);
+  await hatch.click();
+  assert.match(await notice.innerText(),/Progress changed/);
+  assert.deepEqual(await saved(page),newer);
+  assert.equal(await page.locator("#hatchReveal").count(),0);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Phase 5E storing the last available Scanborn needs confirmation and can be cancelled",async()=>{
+ const {context,page,errors}=await fixture({count:1});
+ try{
+  await openCollection(page);
+  const card=page.locator("#collectionList .monster-card").first();
+  await card.locator(".collection-card-extras > summary").click();
+  const before=await saved(page);
+  let prompt="";
+  page.once("dialog",d=>{prompt=d.message();return d.dismiss();});
+  await card.getByRole("button",{name:"Move to Sanctuary"}).click();
+  assert.match(prompt,/last available/);
+  assert.deepEqual(await saved(page),before);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

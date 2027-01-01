@@ -305,7 +305,7 @@ const towns=(()=>{
  const deskLabels={
   lab:'Research projects',mythicals:'Mythical essence',dex:'BornDex',healing:'Heal my team',
   training:'Training Centre',battles:'Arena',challenges:'Challenges',endgame:'Endgame',online:'Online & clubs',
-  breeding:'Breeding Centre',reserve:'Sanctuary',habitats:'Habitats',market:'Supplies and upgrades · HC and ST',
+  breeding:'Hatchery',reserve:'Sanctuary',habitats:'Habitats',market:'Supplies and upgrades · HC and ST',
   outfit:'Try on outfits',seeker:'Seeker profile',rewards:'Reward Centre',
   clubs:'Seeker Clubs',hunt:'Community Hunt',expeditions:'Expeditions',missions:'Missions',
   picnic:'Travel supplies',requests:'Local requests',partner:'Walking companion',squad:'My team'
@@ -313,15 +313,15 @@ const towns=(()=>{
  const stations={
   lab:[['Research',4,7,'lab','dex'],['Mythicals',10,7,'mythicals']],
   arena:[['Training Centre',2,7,'training'],['Stadium',12,7,'battles','challenges','endgame','online']],
-  clinic:[['Breeding Centre',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
+  clinic:[['Hatchery',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
   shop:[['Market',4,7,'market'],['Clothing shop',10,7,'outfit']],
   postoffice:[['Expeditions',4,8,'expeditions'],['Club HQ',10,8,'clubs','hunt']],
   home:[['At home',4,7,'partner','squad'],['Seeker desk',10,6,'seeker','rewards']],
   cafe:[['Café counter',4,8,'picnic'],['Noticeboard',10,8,'requests','missions']],
   tideLab:[['Research',4,6,'lab','dex'],['Mythicals',10,6,'mythicals']],
   sailLoft:[['Clothing shop',10,6,'outfit']],
-  surfClinic:[['Breeding Centre',4,6,'breeding'],['Sanctuary',10,6,'reserve','habitats']],
-  brineMedic:[['Breeding Centre',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
+  surfClinic:[['Hatchery',4,6,'breeding'],['Sanctuary',10,6,'reserve','habitats']],
+  brineMedic:[['Hatchery',4,7,'breeding'],['Sanctuary',10,7,'reserve','habitats']],
   inn:[['Supplies',4,8,'picnic'],['Rest stop',10,8,'healing','squad']],
   lodge:[['Rest stop',4,7,'healing','squad'],['Supplies',10,7,'picnic']]
  };

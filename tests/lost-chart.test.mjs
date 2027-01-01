@@ -377,12 +377,12 @@ test('all feature destinations are explicit and the narrative is never a source 
     currentSection:'',returnTrail:[],firstHuntAvailable:()=>first,inventoryCategory:'supplies',
     renderAdventure:view=>{ctx.activity=view},
     document:{getElementById:()=>({})},
-    tokenMarket:{},window:{ScanbornLostChart:o=>o,showSection:(k,tab)=>{section=k;initialTab=tab;ctx.currentSection=k},openMonsterReserve:()=>{section='reserve'}}};
+    tokenMarket:{},window:{ScanbornLostChart:o=>o,showSection:(k,tab)=>{section=k;initialTab=tab;ctx.currentSection=k},openMonsterReserve:view=>{section='reserve';initialTab=view}}};
   vm.runInNewContext(sourceText.slice(start,end),ctx);
   const visit=ctx.lostChart.visit;
   for(const [key,page] of Object.entries({dex:'bestiary',monsters:'collection',bag:'inventory',scanner:'firstHunt',
     battles:'battle',seeker:'profile',missions:'missions',lab:'research',training:'training',market:'marketplace',
-    breeding:'breeding',clubs:'hunterClubs',hunt:'communityHunt',adventure:'adventure',options:'settings',
+    clubs:'hunterClubs',hunt:'communityHunt',adventure:'adventure',options:'settings',
     help:'help',dashboard:'home',more:'more'})){
     assert.ok(visit(key));
     assert.equal(section,page+'Section');
@@ -396,11 +396,13 @@ test('all feature destinations are explicit and the narrative is never a source 
   assert.equal(visit('starter'),true);assert.equal(section,'firstHuntSection');
   first=false;assert.equal(visit('starter'),false);
   visit('scanner');assert.equal(section,'scannerSection');
-  assert.ok(visit('reserve'));assert.equal(section,'reserve');
+  for(const [key,view] of Object.entries({reserve:'stored',habitats:'habitats',breeding:'hatchery'})){
+    assert.ok(visit(key));assert.equal(section,'reserve');assert.equal(initialTab,view);
+  }
   assert.ok(visit('monsters'));assert.equal(section,'collectionSection');assert.equal(initialTab,'active');
   assert.ok(visit('mythicals'));assert.equal(section,'inventorySection');assert.equal(ctx.inventoryCategory,'essence');
   assert.ok(visit('rewards'));assert.equal(section,'homeSection');
-  for(const [activity,view] of Object.entries({trials:'story',expeditions:'expeditions',regions:'regions',habitats:'habitats'})){
+  for(const [activity,view] of Object.entries({trials:'story',expeditions:'expeditions',regions:'regions'})){
     assert.ok(visit(activity));assert.equal(section,'adventureSection');assert.equal(ctx.activity,view);
   }
   assert.equal(visit('constructor'),false);

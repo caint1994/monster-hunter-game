@@ -1251,16 +1251,15 @@ test("saved mystery eggs keep their species and hatch once after 25 more discove
   for(const [version,name] of [[{},"Riptalon"],[{rewardVersion:2},"Psionyx"]]){
     const expansion={claims:{[code]:{kind:"egg",baseline:2,...version}},equipped:{},eggs:{},skins:{}};
     const app=createGame(undefined,"",null,null,null,JSON.stringify(receipts),null,null,null,{expansion});
-    app.browserWindow.showSection("inventorySection");
-    const egg=app.el("inventoryMoreTabs").children.find(b=>b.dataset.inventoryCategory==="egg");
-    await egg.click();
-    const hatch=findText(app.el("expansionInventory"),"HATCH EGG");
-    assert.equal(hatch.disabled,false);
+    app.browserWindow.openMonsterReserve("hatchery");
+    const hatch=findText(app.el("breedingList"),"Hatch egg");
+    assert.ok(hatch&&!hatch.disabled);
     await hatch.click();await hatch.click();
     const hatched=savedMonsters(app).filter(m=>m.barcode==="EGG-"+code);
     assert.equal(hatched.length,1);
     assert.equal(hatched[0].name,name);assert.equal(hatched[0].rarity,"Epic");
-    assert.equal(findText(app.el("expansionInventory"),"HATCHED").disabled,true);
+    assert.equal(findText(app.el("breedingList"),"Hatch egg"),undefined);
+    assert.ok(findText(app.el("breedingList"),"Hatch history · 1"));
   }
 });
 
@@ -3078,7 +3077,10 @@ test("V96 navigation switches exclusively between primary and secondary screens"
 });
 test("V96 navigation markup retains all destinations and scanner reader",()=>{
  const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
- const ids=["homeSection","moreSection","scannerSection","collectionSection","battleSection","inventorySection","bestiarySection","adventureSection","marketplaceSection","missionsSection","profileSection","researchSection","breedingSection"];
+ const ids=["homeSection","moreSection","scannerSection","collectionSection","battleSection","inventorySection","bestiarySection","adventureSection","marketplaceSection","missionsSection","profileSection","researchSection"];
+ assert.equal((html.match(/id="sanctuaryHatchery"/g)||[]).length,1);
+ assert.equal((html.match(/id="sanctuaryHabitats"/g)||[]).length,1);
+ assert.doesNotMatch(html,/data-section="breedingSection"/);
  for(const id of ids){assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1);assert.ok(html.includes('data-section="'+id+'"'));}
  assert.match(html,/id="scannerViewport" class="scanner-viewport">\s*<div id="reader"><\/div>/);
  assert.doesNotMatch(html,/<input[^>]*id="barcodePhoto"[^>]*\bcapture\b/);
@@ -3594,8 +3596,8 @@ test("dual-type residents qualify for either habitat, including Shadow, and spen
   {...monster,barcode:"5901234123471",name:"Glacierfang",familyId:"ice"}
  ];
  const app=createGame(JSON.stringify(members),"",null,null,JSON.stringify({crystal:5}));
- app.browserWindow.showSection("adventureSection");
- await app.el("adventureHabitatsButton").click();
+ app.browserWindow.openMonsterReserve();
+ await app.el("sanctuaryHabitats").click();
  const card=name=>app.el("habitatPanel").children[1].children.find(n=>n.children[0].textContent.startsWith(name+" Habitat"));
  assert.match(card("Pyro").children[2].textContent,/^1 matching/);
  assert.match(card("Shadow").children[2].textContent,/^3 matching/);

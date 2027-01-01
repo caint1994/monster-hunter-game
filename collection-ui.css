@@ -175,3 +175,141 @@
  .scanborn-large-text .game #collectionProfile .collection-detail-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .scanborn-high-contrast .game #collectionProfile :is(.growth-card,.growth-side>.prestige-stars){background:#081321;color:white;border-color:#bbcede}
+
+/* One collection, with a common Sanctuary navigation bar. */
+#collectionSection :is(#collectionRoster,#habitatPanel,#breedingList,#storedGuide)[hidden],
+#eggReadyAlert[hidden]{display:none!important}
+#sanctuaryOverview{scroll-margin-block-start:75px}
+#sanctuaryOverview #sanctuaryHeading{display:inline-block;margin:0 9px 0 0}
+#sanctuaryOverview #sanctuaryCounts{display:inline-block;font-size:.86rem;font-weight:550}
+#sanctuaryTabs{display:grid;grid-template-columns:.85fr 1.1fr 1.1fr;gap:4px;margin-top:8px;padding:4px;background:#0b1e2c;border-radius:13px}
+#sanctuaryTabs button{font-size:.86rem;line-height:1.2;min-height:46px;margin:0;padding:7px 2px;min-width:0;overflow-wrap:anywhere;color:#c5e1ee;background:transparent;border:1px solid transparent;border-radius:9px;box-shadow:none}
+#sanctuaryTabs button[aria-pressed=true]{background:#1b525e;border-color:#67e8db;color:white}
+#sanctuaryTabs .reward-notification-badge{position:absolute;right:-3px;top:-8px}
+#eggReadyAlert{position:relative;z-index:2;color:#fff2bb;background:#453922;border:1px solid #b89850;border-radius:10px;margin:0 0 6px;padding:7px 10px;line-height:1.3;font-size:.86rem;text-align:center}
+#breedingList{color:#d9e9f3;text-align:left;display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+#breedingList :is(h3,h4,p){margin:0;line-height:1.45}
+#breedingList h3{color:#fcf6e4;font-size:1.3rem}
+#breedingList h4{font-size:.98rem;color:#a2ebe3}
+#breedingList p,#breedingList small{color:#bed6e2;font-size:.9rem}
+#breedingList button,#breedingList select{min-height:44px;margin:0;min-width:0;max-width:100%;width:auto;font-size:.91rem;padding:10px 14px;white-space:normal}
+#breedingList select{width:100%;font-size:1rem;color:#fff;background:#0a2033;border:1px solid #52768a;border-radius:10px}
+#breedingList .hatchery-header{background:radial-gradient(circle at 90% 10%,#3f6595a1,transparent 36%),linear-gradient(120deg,#173c53,#21243e);padding:14px 16px;border-radius:15px;border:1px solid #456280}
+.egg-group,.breeding-workspace,.breeding-gene-preview{display:grid;gap:9px;min-width:0}
+.egg-entry,.hatch-fold,.hatchery-scans{background:#102638;border:1px solid #33546c;border-radius:13px;min-width:0;padding:12px}
+.egg-entry,.hatchery-scans,.hatch-identity{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.egg-entry[data-ready=true]{background:linear-gradient(105deg,#473a26,#182d3e 72%);border-color:#bd9955}
+.egg-entry>div,.hatchery-scans>p{flex:1 1 140px}
+.egg-entry .egg-shell{display:block;width:37px;height:47px;flex:none;border-radius:50% 50% 48% 48% / 64% 64% 37% 37%;background:radial-gradient(ellipse at 48% 57%,#fffcec 0 9%,#fbc875 10% 15%,#514b51 16% 21%,transparent 22%),linear-gradient(165deg,transparent 44%,#f4d999 45% 47%,#123855 48% 61%,#dcb571 62% 65%,transparent 66%),radial-gradient(ellipse at 36% 18%,#f0ffff,#71d7df 44%,#394c88 85%);box-shadow:inset 0 0 0 1px #adf5ff85,0 5px 10px #0005}
+.egg-breeding .egg-shell{filter:hue-rotate(56deg)}
+.egg-entry progress{width:100%;display:block;accent-color:#58dfd5;height:10px;margin:6px 0}
+.egg-entry[data-ready=true] progress{accent-color:#ffd877}
+#breedingList .egg-entry button{color:#272010;background:#ffda83;border:1px solid #ffeba1;font-weight:750}
+#breedingList .egg-entry p{width:100%;color:#ffcdab}
+.egg-entry p:empty,.breeding-workspace>p:empty{display:none}
+.hatch-fold{padding:0 13px}
+.hatch-fold[open]{padding-bottom:12px}
+.hatch-fold>summary{cursor:pointer;min-height:48px;line-height:1.45;padding:13px 0;color:#d0f3f5;font-weight:700}
+.hatch-fold>summary::marker{color:#76d8cf}
+.breeding-workspace{margin-top:10px}
+.breeding-parents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:12px}
+.breeding-parents label{display:grid;min-width:0;gap:6px;align-content:start}
+.hatch-identity{border-top:1px solid #365062;min-height:72px;padding:6px 0}
+.hatch-identity>:last-child{flex:1;min-width:0}
+.hatch-identity small{display:block;margin-top:3px}
+#breedingList .hatch-identity .creature-artwork{margin:0;width:58px;height:58px;max-width:58px;min-height:0;flex:none}
+#breedingList .hatch-identity img{max-height:58px}
+.breeding-gene-preview{border-left:3px solid #47bcb4;border-radius:6px 12px 12px 6px;padding:12px;background:#173348}
+#breedingList .breeding-workspace>button:not(:disabled){color:#052d30;background:#84e9db;font-weight:750}
+@media(max-width:430px){
+ #sanctuaryTabs button{font-size:.8rem}
+ #sanctuaryOverview{padding:9px}
+ #breedingList :is(.egg-entry,.hatchery-scans) button{width:100%}
+ #breedingList{grid-template-columns:minmax(0,1fr)}
+}
+.scanborn-high-contrast #breedingList :is(p,small){color:white}
+
+/* Sanctuary habitats. Each additional crystal in the landscape is one level. */
+#habitatPanel{min-width:0;text-align:left;overflow-wrap:anywhere}
+#habitatPanel .habitat-overview{margin:0 0 12px;color:#cbe2ef}
+#habitatPanel .habitat-overview strong{color:#acece5}
+#habitatPanel p{margin:4px 0;font-size:13px;line-height:1.45}
+#habitatPanel details{margin:0;padding:0 9px;border:1px solid #a6d1ea40;border-radius:9px;background:#09192866}
+#habitatPanel summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 0;font-size:14px;line-height:1.4;color:#dcf5ff}
+#habitatPanel .habitat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:12px;align-items:start}
+#habitatPanel .habitat-card{display:flex;flex-direction:column;min-width:0;border-radius:14px;border:1px solid #527082;padding:11px;gap:7px;background:linear-gradient(145deg,#1b344b,#0c1c2e);color:#dbf3fd}
+#habitatPanel [data-habitat-state=ready]{border-color:#77e4c7}
+#habitatPanel [data-habitat-state=max]{border-color:#ffd789}
+#habitatPanel .habitat-card h3{margin:0;font-size:15px;color:#f5fcff;line-height:1.4;text-align:left}
+#habitatPanel h3::before{content:attr(data-symbol);margin-right:6px}
+#habitatPanel progress{height:7px;background:#071420;width:100%;margin:0;overflow:hidden;border-radius:6px;accent-color:var(--habitat-hue)}
+#habitatPanel progress::-webkit-progress-bar{background:#071420}
+#habitatPanel progress::-webkit-progress-value{background:var(--habitat-hue)}
+#habitatPanel .habitat-card p{margin:0}
+#habitatPanel small{display:block;color:#bad2e1;line-height:1.5;font-size:12px}
+#habitatPanel .habitat-scene{
+ order:-1;position:relative;isolation:isolate;height:96px;display:flex;justify-content:center;align-items:end;overflow:hidden;
+ border-radius:10px;background:radial-gradient(circle at 24% 33%,#fffbea 0 8px,#ffffff59 9px,transparent 34px),linear-gradient(#0f2340,var(--habitat-hue) 80%,#133251)
+}
+#habitatPanel .habitat-scene::before,#habitatPanel .habitat-scene::after{content:"";position:absolute;inset:0;z-index:-2;background:#12234399;clip-path:polygon(0 30%,18% 70%,35% 38%,51% 66%,78% 20%,100% 68%,100% 100%,0 100%)}
+#habitatPanel .habitat-scene::after{z-index:-1;background:linear-gradient(#14354c 67%,var(--habitat-hue) 73%,#0e2034 99%);clip-path:polygon(0 63%,42% 74%,73% 67%,100% 54%,100% 100%,0 100%)}
+#habitatPanel .habitat-scene span:first-child{position:absolute;inset:0 0 20% auto;width:32%;display:flex;align-items:end;justify-content:center;filter:drop-shadow(0 0 5px var(--habitat-hue));z-index:-1}
+#habitatPanel .habitat-scene i{width:21%;height:68%;margin:0 -1%;background:linear-gradient(105deg,#fff 45%,var(--habitat-hue) 47%,#ffffff37);clip-path:polygon(78% 0,100% 24%,63% 100%,8% 100%,20% 26%)}
+#habitatPanel .habitat-scene i:nth-child(even){height:42%;transform:scaleX(-1)}
+#habitatPanel .habitat-scene i:nth-child(3){height:90%}
+#habitatPanel .habitat-scene .creature-artwork{position:relative;flex:0 1 30%;height:85px;min-width:0;min-height:0;filter:drop-shadow(1px 4px 3px #010913bb)}
+#habitatPanel .habitat-scene img{height:100%!important;object-fit:contain}
+#habitatPanel .habitat-residents>div:not(.habitat-pages)>div{display:flex;align-items:center;gap:7px;border-top:1px solid #98bdde29;padding:5px 0;font-size:13px}
+#habitatPanel .habitat-residents .creature-artwork{flex:0 0 42px;min-height:0;height:42px}
+#habitatPanel .habitat-residents img{max-height:42px}
+#habitatPanel .habitat-pages{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:5px 0}
+.game #habitatPanel button{width:100%;min-width:0;min-height:44px;border-radius:9px;font-size:13px;padding:8px;margin:0;letter-spacing:0;line-height:1.35;white-space:normal;box-shadow:none;background:#8de3d0;color:#0c2a32;border:1px solid #b6f9ed}
+.game #habitatPanel button:disabled{opacity:1;color:#c2d9e7;background:#21364c;border-color:#516e84}
+.game #habitatPanel [data-habitat-state=max]>button{background:#322a25;color:#ffdf99;border-color:#a78551;text-transform:none}
+.scanborn-high-contrast #habitatPanel .habitat-card{background:#071423;border-color:#ecf8ff}
+
+/* Genesis Lab */
+#researchSection #researchStatus{margin:0 0 9px}
+#researchSection #researchRewards{margin-bottom:18px}
+#researchSection #researchRewards h3{margin:16px 0 8px}
+#researchSection .research-next,
+#researchSection .research-nearest button,
+#researchSection #researchRewards details,
+#researchSection #researchList article{
+  text-align:left;border:1px solid #35516b;border-radius:13px;background:#10263b;color:#ecf6ff
+}
+#researchSection .research-next{
+  display:grid;gap:4px;padding:14px;background:linear-gradient(110deg,#183653,#142d49);border-color:#507aa5
+}
+#researchSection .research-next strong{font-size:1.12rem}
+#researchSection .research-next span:first-child,
+#researchSection .research-nearest button span{
+  font-weight:700;color:#8eede5;font-size:.84rem;letter-spacing:.02em
+}
+#researchSection .research-next span:last-child,
+#researchSection #researchRewards details p{color:#c2d8e9;font-size:.9rem}
+#researchSection .research-nearest{
+  display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))
+}
+#researchSection .research-nearest button{
+  display:grid;gap:5px;align-content:center;position:relative;min-width:0;
+  padding:12px 32px 12px 13px;margin:0;font-size:.97rem;line-height:1.3
+}
+#researchSection .research-nearest button::after{
+  content:"";position:absolute;right:15px;top:calc(50% - 4px);width:7px;height:7px;
+  border:solid #9acde9;border-width:2px 2px 0 0;transform:rotate(45deg)
+}
+#researchSection #researchRewards details{margin-top:10px;padding:0 13px}
+#researchSection #researchRewards summary{cursor:pointer;line-height:1.3;padding:13px 0;font-weight:700}
+#researchSection #researchRewards details p{margin:0 0 12px;line-height:1.4}
+#researchSection #researchRewards details strong{display:block;color:#f2f7ff}
+#researchSection #researchList article:focus,
+#researchSection .research-nearest button:focus-visible{outline:2px solid #8eede5;outline-offset:2px}
+#researchSection #researchList article h3{margin:0 0 4px}
+#researchSection #researchList progress{height:8px;margin:0;accent-color:#6fe3d9}
+#scannerRevealDialog .scanner-reveal-footer{flex-direction:column;align-items:center}
+#scannerRevealDialog #scannerIntelligence{
+  color:#b3f7ee;font-size:clamp(12px,3.4vw,15px);font-weight:600;line-height:1.35;
+  max-width:400px;text-align:center;margin:0 0 8px;overflow-wrap:anywhere
+}
+#scannerRevealDialog[data-scan-phase="lock"] #scannerIntelligence{visibility:hidden}

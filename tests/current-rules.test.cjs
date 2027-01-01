@@ -319,10 +319,15 @@ test("mythical awakening requires 50 essence and cannot duplicate or celebrate f
  assert.equal(c.collection.length,1);assert.equal(c.collection[0].rarity,"Mythical");assert.equal(c.evolutionQueue.length,1);
 });
 test("egg requires 25 additional discoveries and hatches once after successful save",()=>{
- const c=hatchContext(),hatch=handler("hatch",c);
+ const c=hatchContext(),status={};
+ Object.assign(c,{window:{},testMode:false,scanProgressCurrent:()=>true,collectionWritable:true,
+   expansionWritable:true,expansion:{claims:{[c.code]:c.r}},renderHatchery(){},updateRewardCentre(){}});
+ vm.runInContext(fn("hatchEgg","function hatchNode"),c);
+ const hatch=()=>c.hatchEgg({kind:"mystery",id:c.id,egg:c.r,code:c.code,valid:true},status);
  hatch();assert.equal(c.collection.length,0);
  c.uniqueDiscoveryCount=()=>26;c.gameStorage.setItem=()=>{throw Error("quota");};
  hatch();assert.equal(c.collection.length,0);assert.equal(c.evolutionQueue.length,0);
+ assert.match(status.textContent,/Could not save hatch/);
  c.gameStorage.setItem=()=>{};hatch();hatch();
  assert.equal(c.collection.length,1);assert.equal(c.collection[0].barcode,c.id);
  assert.ok(["Rare","Epic","Legendary"].includes(c.collection[0].rarity));assert.equal(c.evolutionQueue.length,1);

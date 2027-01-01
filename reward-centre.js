@@ -12,7 +12,7 @@
     }
     const energy = weekly?.status === "ready" && !weekly.claimed && weekly.scans >= weekly.target && weekly.energy <= 47;
     const full = weekly?.status === "ready" && !weekly.claimed && weekly.scans >= weekly.target && weekly.energy > 47;
-    const ready = local.missions+local.standard+local.rival+local.rank+local.quests+local.expeditions+seen.size+Number(energy);
+    const ready = local.missions+local.standard+local.rival+local.rank+local.quests+local.expeditions+(local.eggs||0)+seen.size+Number(energy);
     const notes = [];
     if (ready) notes.push(ready+" ready");
     if (local.gifts) notes.push("Gift waiting");
@@ -145,6 +145,7 @@
         inform(await api.energy(weekly));
       }:api.scanner,energy?"Claim +3 Energy":"Open scanner",energy,full);
       scannerRow.querySelector("button").disabled=weekly?.status==="checking";
+      row("Eggs",local.eggs?local.eggMessage:"",api.hatchery,"Open Hatchery",!!local.eggs);
       row("Story",story,api.story,"Return to story",false,!!story);
       row("Krakenor",stone,api.stones,signed?"Radiant Stones":"Sign in",false,!!stone);
       const showAttention=local.gifts||story||stone||full||retry||local.pending;
