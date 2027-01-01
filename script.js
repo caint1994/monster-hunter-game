@@ -8739,13 +8739,12 @@ function selectBattleMode(mode) {
   // Pair matches of the same difficulty. The next suggestion follows the
   // less advanced record. Either match can always be chosen independently.
   function nextArenaMatch(){
-    const standard=ladderDisplayCount(standardCleared()),rival=ladderDisplayCount(rivalCleared());
+    const standard=standardCleared(),rival=rivalCleared();
     if(Math.min(standard,rival)>=campaignLadderLimit)return null;
     const trainer=rival<standard;
     const number=(trainer?rival:standard)+1;
     return {button:trainer?"rivalModeButton":"arenaModeButton",
-      label:(trainer?"Rival Trainer ":"Standard battle ")+number,
-      level:trainer?rivalStage(number).level:standardStage(number).level};
+      label:(trainer?"Rival Trainer ":"Standard battle ")+number,trainer,number};
   }
   function continueArena(){
     if(currentSection!=="battleSection"||pendingWildEncounter||secureWildPending()||onlineNativeActive)return;
@@ -8753,11 +8752,6 @@ function selectBattleMode(mode) {
     if(match)document.getElementById(match.button).click();
     else window.ScanbornBattleHub?.showCategory("solo");
   }
-  document.getElementById("arenaNextButton").addEventListener("click",continueArena);
-  document.getElementById("homeContinueArena").addEventListener("click",()=>{
-    window.showSection("battleSection");
-    continueArena();
-  });
   function renderArenaRecord(){
     const standard=ladderDisplayCount(standardCleared()),rival=ladderDisplayCount(rivalCleared());
     const next=nextArenaMatch();
@@ -8768,7 +8762,8 @@ function selectBattleMode(mode) {
     document.getElementById("arenaNextButton").hidden=!next||!expansionWritable;
     document.getElementById("arenaNextButton").disabled=!next||!expansionWritable||!!pendingWildEncounter;
     document.getElementById("arenaNextTitle").textContent=standard+rival?"Continue Arena":"Start Arena";
-    document.getElementById("arenaNextMatch").textContent=next?next.label+" · Lv. "+next.level:"";
+    const stage=next&&(next.trainer?rivalStage(next.number):standardStage(next.number));
+    document.getElementById("arenaNextMatch").textContent=next?next.label+" · Lv. "+stage.level:"";
     document.getElementById("arenaChoice").textContent=!expansionWritable?"Check Save & Recovery for Arena progress.":
       next?"Each format has its own rewards. Play either at any time.":"Arena complete. Replay either format at your chosen level.";
     const trials=storyProgress();
@@ -11592,6 +11587,11 @@ function selectBattleMode(mode) {
   };
   document.getElementById("battleFirstHunt").onclick = startFirstBattle;
 
+  document.getElementById("arenaNextButton").addEventListener("click",continueArena);
+  document.getElementById("homeContinueArena").addEventListener("click",()=>{
+    window.showSection("battleSection");
+    continueArena();
+  });
   document.getElementById("battleChampionshipButton").addEventListener("click", () => selectBattleMode("championship"));
   document.getElementById("battleTowerButton").addEventListener("click", () => selectBattleMode("tower"));
   document.getElementById("arenaModeButton").addEventListener("click", () => selectBattleMode("arena"));
