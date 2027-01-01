@@ -1683,7 +1683,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="normal-move-effects.js?v=20261228-types15"></script>
 <script src="battle-moves.js?v=20261228-types15"></script>
 <script src="battle-audio.js?v=20261229-roster72"></script>
-<script src="monster-cries.js?v=20261229-roster72"></script>
+<script src="monster-cries.js?v=20270101-story9"></script>
 <script src="signatures.js?v=20261228-sfx2"></script>
 <script src="reactions.js?v=20261221-poses2"></script>
 <script src="radiant-stills.js?v=20261227-radiant1"></script>
@@ -1704,9 +1704,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-types15"></script>
 <script src="game-music.js?v=20261228-score1"></script>
-<script src="chart/launcher.js?v=20270101-wildtide1"></script>
+<script src="chart/launcher.js?v=20270101-story9tide"></script>
 <script type="module" id="deviceSaveModule">
-  import * as deviceSave from "./device-save.mjs?v=20270101-save5f";
+  import * as deviceSave from "./device-save.mjs?v=20270101-story9-5f";
   window.ScanbornDeviceSave = deviceSave;
 </script>
 <script type="module">
@@ -1726,7 +1726,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="goal-planner.js?v=20270101-goals5f4"></script>
 <script src="seeker-honours.js?v=20270101-goals5f4"></script>
 <script src="seeker-goals.js?v=20270101-goals5f4"></script>
-<script src="script.js?v=20270101-wildtide2"></script>
+<script src="script.js?v=20270101-story9tide-5f"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20270101-arena4"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2259,7 +2259,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20270101-goals5f4');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20270101-story9-5f');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

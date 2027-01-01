@@ -8670,13 +8670,18 @@ function createTrench(){
 // Measure only sustained, contiguous play. Cinematics, tab switches and
 // one-off scene loads must not drive a long-term resolution change.
 function makePixelBudget(){
- let tier=0,stamp=null,elapsed=0,count=0,slow=0,fast=0;
- function reset(){stamp=null;elapsed=count=slow=fast=0}
+ let tier=0,stamp=null,elapsed=0,count=0,slow=0,fast=0,severe=0;
+ function reset(){stamp=null;elapsed=count=slow=fast=severe=0}
  function sample(ms,playing){
   if(!playing){reset();return false}
   const gap=stamp===null?0:ms-stamp;stamp=ms;
   if(!gap)return false;
-  if(gap>180||gap<0){reset();return false}
+  if(gap<0){reset();return false}
+  // One long load is not a slow device. A run of very slow visible frames
+  // needs help even if no individual frame fits in the ordinary sample window.
+  severe=gap>=120?severe+1:0;
+  if(severe>=6&&tier<2){tier++;reset();return true}
+  if(gap>180){elapsed=count=slow=fast=0;return false}
   elapsed+=gap;count++;
   if(elapsed<950||count<8)return false;
   const avg=elapsed/count;count=elapsed=0;
@@ -9598,7 +9603,13 @@ function init(){
   display.addEventListener('webglcontextrestored',()=>{live=true;prevW=0;settle=true;display.style.visibility='visible'});
  }catch(e){console.error('City view',e);live=false;display.style.visibility='hidden';toast('3D unavailable. Using the city map.')}
  window.addEventListener('blur',stopGesture);
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&!chartHost.paused&&!step&&!modal)remember(true)});
+ document.addEventListener('visibilitychange',()=>{
+  pixelBudget.reset();
+  if(document.hidden){
+   stopGesture();
+   if(!chartHost.paused&&!step&&!modal)remember(true)
+  }
+ });
 }
 const pals=window.GenPartners;
 let currentBuddy='',buddyHit=null,callTime=-10;
@@ -9635,6 +9646,21 @@ function activeLead(){
  // A new species can arrive before its 3D model is released.
  return name&&pals.supports(name)?{name,radiant:towns.leadRadiant()}:null
 }
+// The companion and wardrobe dialogs read the device preference once,
+// synchronously when opening. Include the game setting just for that read.
+function openFieldPreview(open){
+ if(!chartHost.reduceMotion)return open();
+ const media=window.matchMedia;
+ const query='(prefers-reduced-motion: reduce)';
+ if(media?.call(window,query).matches)return open();
+ const own=Object.hasOwn(window,'matchMedia');
+ try{
+  window.matchMedia=q=>q===query?{media:q,matches:true}:media.call(window,q);
+  return open()
+ }finally{
+  if(own)window.matchMedia=media;else delete window.matchMedia
+ }
+}
 function companions(){
  if(wardrobe)return;
  if(modal)closePanel();
@@ -9648,7 +9674,7 @@ function companions(){
   }
   screenEl.focus({preventScroll:true});draw()
  }
- try{pals.open(activeLead(),done)}catch(e){
+ try{openFieldPreview(()=>pals.open(activeLead(),done))}catch(e){
   console.error(e);document.querySelector('dialog.compass')?.remove();done();toast('Companion view unavailable')
  }
 }
@@ -10916,13 +10942,16 @@ function joystick(x,y){
 }
 function click(x,y,id){
  if(wardrobe)return;
- const action=buttons.slice().reverse().find(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h);
- if(action){action.fn(x,y);draw();return}
  const pad=padInfo();
  if(!desktop()&&!stick&&hypot(x-pad.x,y-pad.y)<pad.r+12){
   stick={id};clearRoute();joystick(x,y);if(!step&&padDir)moveFrame(1);return
  }
- if(!orbit)orbit={id,x,y,a:aim,b:tilt,drag:false}
+ // Only the in-world labels use this canvas path. Hold their original action
+ // until release so a camera drag can start over a person or doorway.
+ if(!orbit){
+  const action=buttons.slice().reverse().find(q=>x>=q.x&&x<=q.x+q.w&&y>=q.y&&y<=q.y+q.h);
+  orbit={id,x,y,a:aim,b:tilt,drag:false,action,scene}
+ }
 }
 function motion(p,id){
  if(stick?.id===id){joystick(p.x,p.y);return true}
@@ -10938,8 +10967,12 @@ function motion(p,id){
 function up(e){
  if(stick?.id===e.pointerId){stick=null;padDir=''}
  if(orbit?.id===e.pointerId){
+  const valid=e.type==='pointerup'&&orbit.scene===scene&&!modal&&!wardrobe&&!chartHost.paused&&!document.hidden&&!cinematic()&&supports();
+  // A fast swipe can deliver its final position only on pointerup.
+  if(valid&&!orbit.drag)motion(point(e),e.pointerId);
   const q=orbit;orbit=null;
-  if(e.type==='pointerup'&&!modal&&!q.drag&&!wardrobe&&!chartHost.paused)select(q.x,q.y)
+  if(!valid||q.drag)return;
+  if(q.action){q.action.fn(q.x,q.y);draw()}else select(q.x,q.y)
  }
 }
 function key(e){
@@ -10993,13 +11026,13 @@ function edit(){
  pause();stopGesture();wardrobe=true;
  function done(){wardrobe=false;screenEl.focus({preventScroll:true});draw()}
  try{
-  people3.edit(localLook||appearance(),look=>{
+  openFieldPreview(()=>people3.edit(localLook||appearance(),look=>{
    try{
     if(chartHost.saveLook?.(people3.toProfile(look))){
      refreshLook();drawActor.refreshHero?.();toast(localLook.name+' · Seeker saved')
     }else toast('Outfit could not be saved. Check your profile and try again.')
    }finally{done()}
-  },done)
+  },done))
  }catch(e){console.error(e);toast('Wardrobe unavailable');done()}
 }
 
@@ -11357,5 +11390,5 @@ function cityStage(stage,camera){
  if(stage)r.render(stage,camera);
  return W/H
 }
-return {init,cityStage,activeLead,encounterIntro,followObjective,refreshLook,faceLight,shiftLight,facePassage,guideLamp,shiftCoast,citadelLanding,ascentLanding,springLanding,petalLanding,kilnLanding,riftLanding,deepLanding,trenchFrameDelay,trenchDive,trenchLanding,isleLanding,shoalsRide,starLanding,portLanding,straitRide,lifeLanding,reedBoat,glassBloom,lilyLanding,marshRide,skiffLanding,mineRide,draw:render3,hud,active:supports,click,select,motion,up,key,direction,tick,projectPier,edit,companions,voyage,lift,ashWalk,railRide,cableRide,foundryLift,cartLanding,cloudFlight,skyLift,skyFlight,gliderLanding,questCamera}
+return {init,resetTiming:pixelBudget.reset,cityStage,activeLead,encounterIntro,followObjective,refreshLook,faceLight,shiftLight,facePassage,guideLamp,shiftCoast,citadelLanding,ascentLanding,springLanding,petalLanding,kilnLanding,riftLanding,deepLanding,trenchFrameDelay,trenchDive,trenchLanding,isleLanding,shoalsRide,starLanding,portLanding,straitRide,lifeLanding,reedBoat,glassBloom,lilyLanding,marshRide,skiffLanding,mineRide,draw:render3,hud,active:supports,click,select,motion,up,key,direction,tick,projectPier,edit,companions,voyage,lift,ashWalk,railRide,cableRide,foundryLift,cartLanding,cloudFlight,skyLift,skyFlight,gliderLanding,questCamera}
 })();

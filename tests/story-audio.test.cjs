@@ -31,7 +31,7 @@ function fixture({enabled=true}={}){
     createBiquadFilter:()=>({...node(),Q:param(),frequency:param()}),
     suspend(){state.sharedStops++},close(){state.sharedStops++},
     decodeAudioData(bytes,ok,fail){state.decodes.push({bytes,ok,fail})}};
-  const mixer={status:()=>({enabled:state.enabled}),context:()=>state.enabled?clock:null,
+  const mixer={status:()=>({enabled:state.enabled,volume:state.volume??100}),context:()=>state.enabled?clock:null,
     output:c=>c===clock?bus:null,unlock:()=>state.unlocks++};
   const window={...target(),parent:{ScanbornSound:mixer}};
   const box={...target(),setAttribute(k,v){this[k]=v},classList:{toggle(){}}};
@@ -63,6 +63,44 @@ test('the game sound switch takes priority and a disabled field cannot wake, fet
   state.enabled=false;sfx.tick();
   assert.equal(state.sources.filter(s=>s.disconnected).length,9);
   assert.equal(state.sharedStops,0);
+});
+
+test('field sound follows settings after a suspended visit and mutes both manual and automatic calls',()=>{
+  const {window,state,chartHost,box,sfx}=fixture();
+  const THREE=require('../chart/3d/three.js');
+  window.THREE=THREE;
+  new Function('window','THREE','chartHost',source('world-3d-coast.js'))(window,THREE,chartHost);
+  const stops=[];
+  const bridge=source('../launcher.js');
+  const method=bridge.slice(bridge.indexOf("      cry(name,radiant=false){"),bridge.indexOf("      // Only the active world can submit"));
+  const frame={contentWindow:window};
+  const context={frame,active:frame,world3D:true,ready:true,parked:false,decision:null,
+    party:()=>({roster:[{name:'Tideclaw'},{name:'Knockturn',radiant:true}]}),
+    window:{ScanbornCries:{dex:({name,radiant})=>state.cries.push([name,radiant])}}};
+  chartHost.cry=vm.runInNewContext('({'+method+'}).cry',context);
+  window.parent.ScanbornCries={stop:key=>stops.push(key)};
+  function check(on){
+    sfx.tick();
+    assert.equal(sfx.enabled,on);
+    assert.equal(box['aria-pressed'],String(on));
+    assert.equal(box['aria-label'],on?'Mute field sound':'Turn on field sound');
+  }
+  check(true);
+  for(const [key,off,on] of [['enabled',false,true],['volume',0,70]]){
+    chartHost.paused=true;sfx.sleep();state[key]=off;chartHost.paused=false;
+    check(false);
+    box.emit('click');window.GenPartners.cry('Tideclaw',false);
+    state[key]=on;check(true);
+  }
+  window.GenPartners.cry('Knockturn',true);
+  box.emit('click');check(false);
+  assert.deepEqual(stops,['dex']);
+  window.GenPartners.cry('Tideclaw',false);sfx.play('cry','Gustrel');
+  assert.deepEqual(state.cries,[['Knockturn',true]]);
+  sfx.sleep();state.enabled=false;check(false);state.enabled=true;check(false);
+  box.emit('click');check(true);
+  window.GenPartners.cry('Tideclaw',false);
+  assert.deepEqual(state.cries.at(-1),['Tideclaw',false]);
 });
 
 test('chapter ambience updates in place, footsteps respond to the ground and sightings debounce',()=>{

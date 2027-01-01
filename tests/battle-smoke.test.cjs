@@ -4007,7 +4007,7 @@ test("unchanged recovery checkpoint skips validation, changed or corrupt data st
   const data=new Map([["monsterCollection",JSON.stringify([monster])]]);
   let parses=0,validations=0;
   const json={stringify:JSON.stringify,parse:value=>{parses++;return JSON.parse(value)}};
-  const ctx=vm.createContext({JSON:json,testMode:false,saveNotice:()=>{},gameStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},readableCollection:raw=>{validations++;return JSON.parse(raw)}});
+  const ctx=vm.createContext({JSON:json,testMode:false,guestPaused:false,storySettlement:null,saveNotice:()=>{},gameStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},readableCollection:raw=>{validations++;return JSON.parse(raw)}});
   for(const key of ["bestiaryKey","inventoryKey","rewardLedgerKey","regionProgressKey","bossMedalsKey","championshipKey","economyKey","missionKey","expansionKey"])ctx[key]=key;
   for(const key of ["collectionWritable","bestiaryWritable","inventoryWritable","regionWritable","bossMedalsWritable","championshipWritable","economyWritable","missionsWritable","expansionWritable"])ctx[key]=true;
   vm.runInContext(script.slice(start,end),ctx);

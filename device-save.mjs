@@ -7,7 +7,7 @@ const marker="~SB1~", threshold=65536, maximum=16*1024*1024;
 const largeKeys=new Set(["monsterCollection","monsterDiscoveryExpansion","monsterRewardBarcodes",
   "monsterHunterMissions","monsterHunterRecovery","monsterHunterRecoveryPrevious",
   "monsterFullSavePrevious","monsterCollectionPrevious","cloudBase",
-  "cloudConflictBackup","scanborn-guest-recovery-v1"]);
+  "cloudConflictBackup","scanborn-guest-recovery-v1","scanbornStoryBattleV1"]);
 
 const crcTable=Uint32Array.from({length:256},(_,i)=>{
   for(let b=0;b<8;b++)i=i&1?(i>>>1)^0xedb88320:i>>>1;

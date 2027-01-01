@@ -119,7 +119,7 @@ function assertCopy(storage,expected){
 
 // Run the real local checkpoint and rotation code with no browser or timers.
 function checkpoints(gameStorage){
-  const context={gameStorage,ScanbornStorySave:story,saveNotice:()=>{},testMode:false,
+  const context={gameStorage,ScanbornStorySave:story,saveNotice:()=>{},testMode:false,guestPaused:false,storySettlement:null,
     fullSaveKeys:SAVE_KEYS,expansionKey:'monsterDiscoveryExpansion'};
   for(const key of ['collection','bestiary','inventory','region','bossMedals','championship','economy','missions','expansion'])
     context[key+'Writable']=true;
@@ -155,6 +155,46 @@ test('one year at 50 scans/day fits alongside cloud base, pending scan and both 
   assertCopy(reopened,latest);
   assert.ok(disk.used<=5*MiB);
   t.diagnostic('Device bytes including both restore safety copies '+disk.used);
+});
+
+test('an interrupted story victory fits beside both checkpoints and recovers exactly once on a large account',()=>{
+  const disk=device(),storage=seedAccount(disk,userId,payload,7);
+  storage.setItem(journal,pending);
+  const {checkpointSave}=checkpoints(storage);
+  assert.ok(checkpointSave());
+  storage.setItem('monsterHunterEconomy','98780');
+  assert.ok(checkpointSave());
+  const receipt='scanbornStoryBattleV1';
+  const {applyStoryReceipt,resumeStoryBattleSave}=vm.runInNewContext(
+    part('  function readableCollection(raw)','\n  try {')+
+    part('  const storyReceiptKey=','  // An upgrade touches two save keys')+
+    '({applyStoryReceipt,resumeStoryBattleSave})');
+  const changes=[story.chartKey,story.partyKey,'monsterCollection','monsterDiscoveryExpansion',
+    'monsterHunterMissions','monsterHunterEconomy'].map(key=>{
+    const before=storage.getItem(key);
+    const value=JSON.parse(before);
+    if(key==='monsterCollection')value[0].xp+=10;
+    if(key==='monsterHunterMissions')Object.assign(value,{wins:5,lifetimeWins:501,seekerXP:10});
+    if(key===story.chartKey)value.stage=4;
+    if(key===story.partyKey)value.hp[0][1]=3;
+    return [key,before,JSON.stringify(key==='monsterHunterEconomy'?98800:value)];
+  });
+  const raw=JSON.stringify({version:1,training:false,changes});
+  assert.ok(raw.length*2>5*MiB);
+  disk.fail=key=>key.endsWith(':monsterHunterEconomy');
+  assert.throws(()=>applyStoryReceipt(storage,raw,true),{name:'QuotaExceededError'});
+  const cold=accountStorage(disk,userId);
+  assert.ok(cold.getItem(receipt)===raw);
+  assert.throws(()=>snapshot(cold),/recovery pending/);
+  disk.fail=null;
+  assert.ok(resumeStoryBattleSave(cold));
+  assert.ok(resumeStoryBattleSave(accountStorage(disk,userId)));
+  assert.equal(cold.getItem(receipt),null);
+  for(const [key,,after] of changes)assert.ok(cold.getItem(key)===after,key);
+  assert.equal(cold.getItem(journal),pending);
+  assert.ok(cold.getItem('monsterHunterRecoveryPrevious'));
+  assert.ok(cold.getItem('monsterHunterRecovery'));
+  assert.equal(snapshot(cold).data.monsterHunterEconomy,'98800');
 });
 
 test('restore the entire large save over a simulated cloud connection and preserve pending encounter history',async()=>{

@@ -7,10 +7,15 @@ const box=document.getElementById('audio7');
 const sound=()=>{try{return W.parent?.ScanbornSound}catch{return null}};
 let ctx,master,beds,noise,enabled=true,last=-10,serial=0,voice=null,lastStep=-10,nextBird=0,nextCog=0,nextWater=0,locationKey='',territory='',lastCall='';
 const cache=new Map(),sources=new Set();
-function permitted(){return enabled&&sound()?.status?.().enabled===true}
-function updateLabel(){
- if(!box)return;
- const active=permitted(),msg=active?'Mute field sound':'Turn on field sound';
+function permitted(){
+ const settings=sound()?.status?.();
+ return enabled&&settings?.enabled===true&&settings.volume!==0
+}
+let displayed;
+function updateLabel(active=permitted()){
+ if(!box||active===displayed)return;
+ displayed=active;
+ const msg=active?'Mute field sound':'Turn on field sound';
  box.setAttribute('aria-pressed',String(active));box.setAttribute('aria-label',msg);box.title=msg;box.classList.toggle('silent7',!active)
 }
 function sleep(){
@@ -43,11 +48,16 @@ function unlock(e){
   }
  }catch{sleep();enabled=false;updateLabel()}
 }
-function toggle(){
- if(!sound()?.status?.().enabled){updateLabel();toast('Turn on sound in Game settings first.');return}
+function toggle(event){
+ const settings=sound()?.status?.();
+ if(!settings?.enabled){updateLabel();toast('Turn on sound in Game settings first.');return}
+ if(settings.volume===0){updateLabel();toast('Raise sound volume in Game settings first.');return}
  enabled=!enabled;updateLabel();
- if(!enabled)sleep();
- else{unlock();play('on')}
+ if(!enabled){
+  sleep();
+  // Companion and sighting calls use the parent's preview channel.
+  try{W.parent?.ScanbornCries?.stop?.('dex')}catch{}
+ }else{unlock(event);play('on')}
 }
 function shape(freq,end,amp,d,type='sine',wait=0,q=.82){
  const t=ctx.currentTime+wait,src=type==='air'?ctx.createBufferSource():ctx.createOscillator(),g=ctx.createGain();
@@ -118,10 +128,14 @@ function play(cue,name,rad){
 let lastEnv=-1;
 function tick(){
  if(chartHost.paused||document.hidden)return;
- if(!permitted()||ctx&&ctx!==sound()?.context()){
-  if(ctx){sleep();updateLabel()}return
+ // Opening Settings releases the field context. Refresh the button even
+ // when returning with global sound disabled or the volume at zero.
+ const active=permitted();
+ updateLabel(active);
+ if(!active||ctx&&ctx!==sound()?.context()){
+  if(ctx)sleep();return
  }
- if(!ctx){unlock();if(!ctx)return;updateLabel()}
+ if(!ctx){unlock();if(!ctx)return}
 
  const t=ctx.currentTime;if(t-lastEnv<.19)return;lastEnv=t;
  const hush=modal?.type==='dialogue'?.56:1;

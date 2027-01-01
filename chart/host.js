@@ -22,7 +22,7 @@ if(!chartHost){
   // 3D uses the live battle and save bridge. Load the renderer before the
   // region scripts, and keep the existing module order in both views.
   const world3D=chartHost.world3D===true&&!chartBeta;
-  const build='20270101-wildtide1';
+  const build='20270101-story9tide';
   const variants=new Set([
     'genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier',
     'steps','cut-land','cut','fern-land','fernway','copper-land','copper',

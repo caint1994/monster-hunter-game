@@ -818,9 +818,11 @@ function draw(){
  if(stageFade&&!reduced&&now-stageFade<245){g.fillStyle='rgba(15,32,58,'+(.84*(1-(now-stageFade)/245))+')';g.fillRect(0,0,W,H)}
 }
 function frame(ms){
- const elapsed=lastTime?ms-lastTime:16;
- let dt=Math.min(elapsed,56);lastTime=ms;now=ms;
+ if(!lastTime||modal)City3.resetTiming?.();
+ const elapsed=lastTime?Math.max(0,ms-lastTime):16;
+ const dt=Math.min(elapsed,56);lastTime=ms;now=ms;
  if(!document.hidden&&!chartHost.paused&&!cinematic()&&!inRivalBattle()&&modal?.type!=='fieldMenu'&&modal?.type!=='tideCompanion'&&modal?.type!=='harbour'){
+  const wasModal=!!modal;
   if(modal?.type==='battle')battleTick(modal);
   if(modal?.type==='flightCard'&&modal.page==='board')cloudwalk.tick(modal);
   if(modal?.type==='scan'&&modal.started!==null&&now-modal.started>(reduced?180:850))settleScan(modal.index);
@@ -871,22 +873,25 @@ function frame(ms){
   if(scene==='reef')quay.tick(dt,moon.walkers);
   if(scene==='coast')quay.tick(dt,tidal.walkers);
   City3.tick(dt);
-  // Keep late-game routes and towns walking at their normal pace on slow frames. Resolve each
-  // tile separately so arrival callbacks, collisions and gate fights still fire.
-  if(elapsed>56&&elapsed<1200&&!modal&&(shoreEdges[shoreKey()]||inFinale()||inOrigin()||inKiln()||onRoad()&&[12,13,14].includes(progress.roads.active))){
-   const auto=(route.length||arrive)&&!padDir&&!pressed.length;
-   if(!auto)moveFrame(Math.min(elapsed,142));
-   else{
-    let timeLeft=Math.min(elapsed,284);
-    for(let k=0;k<4&&timeLeft>0&&!modal&&(step||route.length||arrive);k++){
-     const part=step?Math.min(timeLeft,(window.FieldCues?.sprint?92:142)*(1-step.f)+.0001):0;
-     moveFrame(part);timeLeft-=part;
-     if(!step||!shoreEdges[shoreKey()]&&!inFinale()&&!inOrigin()&&!inKiln()&&(!onRoad()||![12,13,14].includes(progress.roads.active)))break
-    }
+  // Resolve every tile in order, carrying leftover time into the next step.
+  // Discard suspension gaps and never replay a pause as movement.
+  if(!modal&&!wasModal){
+   const approachingReef=scene==='trail'&&!progress.visited;
+   let remaining=elapsed>=1200?16:Math.min(elapsed,284);
+   if(!step)moveFrame(0);
+   for(let i=0;i<4&&remaining>0&&step&&!modal&&!chartHost.paused;i++){
+    const left=(window.FieldCues?.sprint?92:142)*(1-step.f);
+    if(remaining<left-1e-6){moveFrame(remaining);break}
+    // Round the tile completion up without charging the next tile for it.
+    moveFrame(left+1e-6);
+    remaining-=left
    }
-  }else moveFrame(dt);
+   // A continuous walk from Coral Steps skips the usual location screen.
+   // Only cue the first saved arrival. The director waits for travel to stop.
+   if(approachingReef&&scene==='reef'&&progress.visited)window.FieldCues?.transition('trail','reef')
+  }
   window.FieldCues?.tick();draw()
- }
+ }else lastTime=0;
  window.Sfx7?.tick();
  const delay=City3.trenchFrameDelay?.();
  if(delay)setTimeout(()=>requestAnimationFrame(frame),delay);

@@ -22,6 +22,8 @@ export function validateSnapshot(payload) {
 }
 
 export function snapshot(storage, {importingGuest=false}={}) {
+  // Never import or sync part of a battle. Device recovery runs before sync.
+  if(storage.getItem("scanbornStoryBattleV1")!=null)throw Error("Battle recovery pending");
   const data = Object.fromEntries(SAVE_KEYS.map(key => [key, storage.getItem(key)]));
   // A guest transfer or another tab must never upload half a reward. The
   // game resolves the local receipt before its first account/guest save read.

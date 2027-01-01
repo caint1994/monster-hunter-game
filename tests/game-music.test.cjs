@@ -13,7 +13,7 @@ function fixture(initial={},manual=false){
  class Audio{
   constructor(){this.state="suspended";this.currentTime=0;this.destination={};calls.push("context");contexts.push(this);}
   createGain(){const node={gain:param(),connect(){},disconnect(){}};gains.push(node);return node;}
-  createBufferSource(){const source={loop:false,started:false,stopped:false,connect(){},disconnect(){},start(at,offset){this.started=true;this.startAt=at;this.offset=offset;},stop(at){this.stopped=true;this.stopAt=at;if(at===undefined)this.onended?.();}};sources.push(source);return source;}
+  createBufferSource(){const source={loop:false,started:false,stopped:false,connect(){},disconnect(){},start(at,offset,length){this.started=true;this.startAt=at;this.offset=offset;this.length=length;},stop(at){this.stopped=true;this.stopAt=at;if(at===undefined)this.onended?.();}};sources.push(source);return source;}
   async decodeAudioData(data){return {data,duration:60};}
   async resume(){this.state="running";this.onstatechange?.();}
   async suspend(){this.state="suspended";}
@@ -310,7 +310,7 @@ test("cries share both downloads, play the selected form, stagger entrances and 
  assert.equal(sources[1].offset,cries.clips.Tideclaw[0][0]);
  assert.equal(sources[2].buffer.data,cries.files[1]);
  assert.equal(sources[2].offset,cries.clips.Hypnook[1][0]);
- assert.ok(sources[2].startAt>sources[1].startAt+.4);
+ assert.ok(sources[2].startAt>=sources[1].startAt+sources[1].length);
  assert.equal(await player.switchIn("Blazetail","player"),true);
  assert.ok(sources[1].stopped&&!sources[2].stopped);
  player.stop("battle");
@@ -321,6 +321,54 @@ test("cries share both downloads, play the selected form, stagger entrances and 
  assert.ok(!sources.at(-1).stopped);
  player.stop("dex");
  assert.ok(sources.at(-1).stopped);
+});
+test("every form finishes its call before the other side, including wild-first entrances",async()=>{
+ const {ctx,player,sources}=cryRig();
+ await ctx.resume();
+ for(const [name,forms] of Object.entries(cries.clips))for(const [i,[offset,duration]] of forms.entries()){
+  const lead={name,radiant:i===1};
+  for(const wildFirst of [false,true]){
+   const [left,right]=wildFirst?['Gustrel',lead]:[lead,'Gustrel'];
+   assert.deepEqual(await player.entrance(left,right,{wildFirst}),[true,true]);
+   const [first,second]=sources.slice(-2);
+   assert.deepEqual([first.offset,first.length],[offset,duration]);
+   assert.equal(first.startAt,ctx.currentTime);
+   assert.equal(second.offset,cries.clips.Gustrel[0][0]);
+   assert.ok(second.startAt>=first.startAt+first.length,name);
+   assert.ok(second.startAt-first.startAt-first.length<.1);
+   player.stop('battle');
+   assert.ok(first.stopped&&second.stopped);
+  }
+ }
+});
+test("a cold wild bank plays before a cached partner and late loads cannot revive cancelled calls",async()=>{
+ for(const mode of ['slow','cancelled','failed','hidden','replacement']){
+  const {win,ctx,player,sources,doc}=cryRig();
+  await ctx.resume();await player.prepare('Tideclaw');
+  let finish;
+  win.fetch=file=>new Promise(resolve=>{finish=()=>resolve({ok:mode!=='failed',arrayBuffer:async()=>file})});
+  const start=player.entrance('Tideclaw',{name:'Pangavolt',radiant:true},{wildFirst:true});
+  await tick();assert.equal(sources.length,0);
+  ctx.currentTime=.9;
+  if(mode==='cancelled')player.stop('battle');
+  if(mode==='hidden')doc.hidden=true;
+  if(mode==='replacement')await player.entrance('Emberfang','Abyssalord');
+  finish();
+  if(mode==='slow'){
+   assert.deepEqual(await start,[true,true]);
+   assert.equal(sources[0].startAt,.9);
+   assert.equal(sources[0].offset,cries.clips.Pangavolt[1][0]);
+   assert.ok(sources[1].startAt>=.9+cries.clips.Pangavolt[1][1]);
+   await player.switchIn('Emberfang','player');
+   assert.ok(!sources[0].stopped&&sources[1].stopped);
+  }else if(mode==='failed'){
+   assert.deepEqual(await start,[true,false]);
+   assert.equal(sources.length,1);assert.equal(sources[0].startAt,.9);
+  }else{
+   assert.deepEqual(await start,[false,false]);
+   assert.equal(sources.length,mode==='replacement'?2:0);
+  }
+ }
 });
 test("missing, hidden, muted and dismissed monster calls cannot leak into a later screen",async()=>{
  const {ctx,win,doc,sources,requests,player}=cryRig();

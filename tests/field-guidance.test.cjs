@@ -62,19 +62,39 @@ function entrance(fail=false){
  const target=()=>({addEventListener:(type,fn)=>listeners[type]=fn,removeEventListener:type=>delete listeners[type]});
  const elements={},root={remove(){removed++},querySelector:k=>elements[k]??={...target(),style:{},focus(){}}};
  const window=target();
+ const document={...target(),hidden:false,createElement:()=>root,getElementById:()=>({append(){}})};
  vm.runInNewContext(source('entrance-player'),{
-  window,document:{createElement:()=>root,getElementById:()=>({append(){}})},
+  window,document,
   requestAnimationFrame(fn){scheduled=fn;return 1},cancelAnimationFrame(){scheduled=null},console:{warn(){}}
  });
  const cancel=window.playChartEntrance({
   spec:{kind:'guardian'},done(){done++},canvas:target(),resize:()=>({width:390,height:840}),clear(){},
   director:{begin:()=>1,dispose(){disposed++},render(r,t){if(fail)throw Error('Renderer unavailable');return {title:'Krakenor',caption:'Incoming',progress:t}}}
  });
- return {cancel,listeners,tick:ms=>scheduled?.(ms),elements,check(expected=1){
+ return {cancel,listeners,tick:ms=>scheduled?.(ms),elements,
+  setHidden(value){document.hidden=value;listeners.visibilitychange()},
+  get scheduled(){return scheduled!==null},
+  check(expected=1){
   assert.equal(done,expected);assert.equal(disposed,1);assert.equal(removed,1);assert.equal(scheduled,null);
-  assert.equal(listeners.keydown,undefined);assert.equal(listeners.webglcontextlost,undefined)
+  for(const type of ['keydown','webglcontextlost','visibilitychange','pagehide','pageshow'])assert.equal(listeners[type],undefined)
  }}
 }
+test('a hidden entrance stops drawing and resumes at the same point after tab switches and page restores',()=>{
+ const h=entrance();
+ h.tick(10);h.tick(310);
+ assert.equal(h.elements.i.style.transform,'scaleX(0.3)');
+ h.setHidden(true);
+ assert.equal(h.scheduled,false);
+ h.tick(90000);h.setHidden(false);h.tick(90050);
+ assert.equal(h.elements.i.style.transform,'scaleX(0.3)');
+ h.tick(90150);
+ assert.equal(h.elements.i.style.transform,'scaleX(0.4)');
+ h.listeners.pagehide();h.setHidden(true);h.setHidden(false);
+ assert.equal(h.scheduled,false);
+ h.listeners.pageshow();h.tick(120100);
+ assert.equal(h.elements.i.style.transform,'scaleX(0.4)');
+ h.tick(120700);h.check();
+});
 test('Finish, keyboard, button and context loss each hand off only once and release the temporary scene',()=>{
  for(const mode of ['finish','keyboard','click','webglcontextlost','renderer','cancel']){
   const h=entrance(mode==='renderer'),skip=h.listeners.click;
