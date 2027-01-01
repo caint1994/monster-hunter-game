@@ -60,11 +60,15 @@ test('new scans have deterministic species names independent of their level',()=
  assert.ok(counts.size>=2,'New scans should offer different standalone species');
 });
 test('level progression no longer queues evolution or awards an evolution mission',()=>{
- let bestiaryCalls=0,renderCalls=0;
- const testCtx=vm.createContext({rememberBestiaryProgress:()=>bestiaryCalls++,renderCollection:()=>renderCalls++});
+ const effects=[];
+ const testCtx=vm.createContext({
+   rememberBestiaryProgress:()=>effects.push('bestiary'),
+   flushResearchCredit:()=>effects.push('research'),
+   renderCollection:()=>effects.push('collection')
+ });
  vm.runInContext(portion('function finishMonsterXP(before, monster, extra={})','  function addXP('),testCtx);
  testCtx.finishMonsterXP({name:'Emberfang',level:9},{name:'Emberfang',level:100});
- assert.equal(bestiaryCalls,1);assert.equal(renderCalls,1);
+ assert.deepEqual(effects,['bestiary','research','collection']);
 });
 test('collection has no evolution stage selector',()=>{
  const html=readFileSync(fileURLToPath(new URL('../index.html',import.meta.url)),'utf8');

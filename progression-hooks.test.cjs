@@ -24,7 +24,9 @@ test('XP, training, mastery and prestige notifications follow successful saves',
   const stats = {hp: ['HP', '#68e3a5', 'heart']};
   const stars = [['Max level'], ['Max training'], ['Legendary rarity'], ['Battle mastery'], ['Maximum bond'], ['Perfection']];
   let saved = false;
+  let researchFlushes = 0;
   const c = vm.createContext({
+    flushResearchCredit() { researchFlushes++; },
     window: {ScanbornProgressionFX: {stats, stars, notify: e => calls.push(e)}},
     console, collection: [m], collectionWritable: true, monsterBusy: () => false,
     statCrystalKeys: Object.keys(m.statTraining),
@@ -44,10 +46,12 @@ test('XP, training, mastery and prestige notifications follow successful saves',
     slice('  function awardMastery(', '  function upgradeOldMonster('), c);
 
   assert.equal(c.addXP(m, 20), false);
+  assert.equal(researchFlushes, 0);
   assert.equal(m.level, 49);
   assert.equal(calls.length, 0);
   saved = true;
   assert.equal(c.addXP(m, 20), true);
+  assert.equal(researchFlushes, 1);
   assert.equal(m.level, 50);
   assert.equal(calls[0].ability, true);
   assert.match(calls[0].detail, /49 → 50/);
