@@ -1,0 +1,69 @@
+/* Isolated from the town and Seeker dialogs. The original art is a 2x2 sheet. */
+#tideCompanion {
+ --sea:#85f4e0;--gold:#ffcf75;--ink:#071b31;
+ box-sizing:border-box;overscroll-behavior:contain;overflow:auto;scrollbar-width:thin;
+ margin:auto;color:#f6faff;font:500 16px/1.45 system-ui,sans-serif;
+ max-height:95vh;max-height:95dvh;max-width:96vw;width:min(430px,95vw);
+ border:1px solid #8cddff4f;border-radius:24px;
+ background:radial-gradient(ellipse at 0 0,#175367,transparent 56%),#091e33;
+ padding:clamp(14px,4.6vw,24px);box-shadow:0 18px 65px #010e1dcc;
+}
+#tideCompanion::backdrop{background:#03101ec7}
+#tideCompanion button{color:inherit;font:700 14px/1.2 system-ui,sans-serif;border:1px solid #70d1e347;background:#113450;padding:11px 12px;border-radius:14px;cursor:pointer;min-height:46px;touch-action:manipulation}
+#tideCompanion button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tideCompanion button.primary{background:var(--sea);color:var(--ink);border-color:transparent}
+#tideCompanion button.quiet{background:transparent;color:#bdd6e9;border-color:transparent}
+#tideCompanion button:active{filter:brightness(1.2)}
+#tideCompanion small{color:var(--sea);letter-spacing:.14em;text-transform:uppercase;display:block;font-size:11px;font-weight:800}
+#tideCompanion h2{font-size:clamp(29px,5.9vw,40px);line-height:1.05;letter-spacing:-.04em;margin:5px 0 6px;color:inherit}
+#tideCompanion header{display:flex;gap:12px;align-items:center}
+#tideCompanion header div{flex:1}
+#tideCompanion header span{color:#c4e1f2;font-size:13px}
+#tideCompanion header img{width:26%;border-radius:50%;background:#0b213c;border:2px solid var(--gold)}
+#tideCompanion .tideClose{align-self:flex-start;line-height:1;font-size:26px;min-width:44px;background:none;border:0;padding:4px}
+#tideCompanion .tideReply{min-height:3.1em;margin:16px 0;font-size:15px;color:#e5f3fc}
+#tideCompanion .tideNav{display:flex;gap:8px}
+#tideCompanion .tideNav button{flex:1}
+#tideCompanion h3{font-size:16px;margin:20px 0 11px}
+#tideCompanion .tidePalette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#tideCompanion .tidePalette button{font-size:13px;padding:10px 2px;display:grid;justify-items:center;align-content:start;gap:5px}
+#tideCompanion .tidePalette button[aria-pressed=true]{color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold);background:#091a2a}
+#tideCompanion .tidePalette button[aria-disabled=true]{background:#10253b;color:#aec5d8;cursor:help}
+#tideCompanion .tidePalette i{display:block;width:27px;height:15px;border-radius:1px 9px 1px 9px;background:#ffbf36;box-shadow:inset 0 -4px #071b3133}
+#tideCompanion .tidePalette .coral i{background:#ff705e}
+#tideCompanion .tidePalette .lagoon i{background:#27dafa}
+#tideCompanion .tidePalette .violet i{background:#ad89ff}
+#tideCompanion .tidePalette .locked{font-weight:500;font-size:11px}
+#tideCompanion .tideHint{white-space:pre-line;font-size:12px;line-height:1.6;color:#bad4e6;margin:12px 0 18px}
+#tideCompanion .replay{width:100%;color:var(--gold)}
+#tideCompanion.tideFilm{padding:0;border-radius:0;max-width:100%;max-height:100%;width:100%;height:100%;border:none;background:radial-gradient(ellipse at 10% 0,#123657,transparent 66%),#061222}
+#tideCompanion .tideScene{min-height:100%;padding:max(env(safe-area-inset-top),14px) max(env(safe-area-inset-right),16px) max(env(safe-area-inset-bottom),16px) max(env(safe-area-inset-left),16px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,3.1vh,30px);margin:auto}
+#tideCompanion .tidePicture{width:min(100%,max(145px,100dvh - 355px),600px);aspect-ratio:1;flex-shrink:0;background-size:200% 200%;background-repeat:no-repeat;border-radius:18px;box-shadow:0 10px 34px #0005}
+#tideCompanion .tideWords{width:min(100%,540px);text-align:left}
+#tideCompanion .tideText p{margin:12px 0 22px;color:#d5e4f1;font-size:clamp(16px,2vw,19px);line-height:1.5}
+#tideCompanion .tideText small{color:var(--gold);margin-bottom:12px}
+#tideCompanion .tideWords .tideNav .quiet{flex:0 0 auto;padding:8px 14px}
+#tideCompanion .tideWords .primary{font-size:16px;min-height:50px}
+#tideCompanion.tideDark{background:#010307}
+#tideCompanion.tideDark .tideWords{text-align:center}
+#tideCompanion.tideDark h2{color:var(--gold);font-size:clamp(44px,8vw,74px)}
+#tideCompanion .tideWords .tideNav{margin-top:18px}
+@media (orientation:landscape) and (min-width:520px){
+ #tideCompanion .tideScene{flex-direction:row;max-width:1160px;gap:clamp(14px,4.6vw,54px)}
+ #tideCompanion .tidePicture{width:min(45vw,85dvh,590px)}
+ #tideCompanion .tideWords{max-width:465px}
+ #tideCompanion .tideText p{font-size:clamp(15px,1.82vw,20px)}
+}
+@media (max-height:422px){
+ #tideCompanion .tideWords h2{font-size:clamp(23px,3.4vw,30px)}
+ #tideCompanion .tideText p{margin:10px 0 12px;line-height:1.36}
+ #tideCompanion .tideWords .tideNav{margin-top:10px}
+ #tideCompanion .tideWords .tideNav button{font-size:14px;padding:7px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #tideCompanion:not(.tideStill) .tidePicture{animation:tideReveal .4s ease-out both}
+ #tideCompanion.tideDark:not(.tideStill) h2 span{animation:tideReveal .25s .28s both}
+ #tideCompanion.tideDark:not(.tideStill) h2 span+span{animation-delay:.56s}
+ #tideCompanion.tideDark:not(.tideStill) p,#tideCompanion.tideDark:not(.tideStill) .tideNav{animation:tideReveal .42s .85s both}
+}
+@keyframes tideReveal{from{opacity:0}to{opacity:1}}

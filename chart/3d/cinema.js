@@ -26,7 +26,7 @@ const sceneList=[
 const scenes=sceneList.map(([id,title,subtitle,kind,sky,sea,light,trim],index)=>Object.freeze({id,title,subtitle,kind,sky,sea,light,trim,index}));
 const lookup=Object.fromEntries(scenes.map(d=>[d.id,d]));
 const navy=0x173351,slate=0x315476,cream=0xfff5d8,white=0xf4ffff,gold=0xffc04d,cedar=0x8d4f37,leaf=0x34935a;
-const letters=['See the gold scarf? That’s my Tideclaw.','Every time it taps on this window, a relay in the bay flashes back.','My Tideclaw will travel with you to trace the signal. Your own partner will battle beside you.'];
+const letters=['See the gold scarf? That’s Tide, a wild Tideclaw.','When he taps this window, a relay across the bay flashes back.','He usually bolts when someone gets this close. I think he likes you.'];
 function kit(d){
  const stage=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.04,125),geo={},pal=new Map(),updates=[],owned=new Set(),animations=[];
  stage.fog=new T.FogExp2(d.sky,.027);stage.background=new T.Color(d.sky);
@@ -380,7 +380,7 @@ function cast(k,who){
    updates.push(t=>orb.rotation.y=t+j)
   }
  }
- if(special){
+ if(special&&(typeof tideResting!=='function'||!tideResting()||scene==='lab')){
   const otter=V.GenPartners.guide();
   stage.add(otter);otter.rotation.y=PI-.65;
   const otterDims=new T.Box3().setFromObject(otter),scale=.73/(otterDims.max.y-otterDims.min.y);

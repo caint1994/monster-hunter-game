@@ -834,7 +834,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       suspend();
       const owner={};
       battleOwner=owner;
-      function settle(won,winner){
+      function settle(won,winner,tideCalled=false){
         if(battleOwner!==owner||active!==frame||!parked)return false;
         battleOwner=null;
         const victory=won===true;
@@ -846,7 +846,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
             afterArena=()=>{prepare?.('back');resumeWorld?.()};
             return false;
           }
-          finished(victory);
+          if(!preview&&victory&&tideCalled===true)finished(true,true);
+          else finished(victory);
           if(!preview&&sessionOnly)return false;
         }
         if(active===frame&&parked&&(rush||(victory&&guardian))){
@@ -1030,7 +1031,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-story9';
+    frame.src='chart/index.html?v=20270101-story9tide';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

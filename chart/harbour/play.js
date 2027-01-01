@@ -64,7 +64,7 @@ function openGame(i,initial=false){
  stopSignal();hide();page=i;current=data[i];const p=harbour[i];
  document.body.dataset.zone=i<2?'day':i<4?'pier':'dusk';
  document.body.dataset.game=String(i);
- $('guide').src=(i===1?'../../artwork/roster-v2/':'../../assets/story/')+p.art+'.webp';$('guide').alt=p.who;
+ $('guide').src=p.art==='Tideclaw'?'../../assets/lyra/portrait.webp':'../../assets/story/'+p.art+'.webp';$('guide').alt=p.who;
  $('clue').textContent=p.say;$('who').textContent=p.who;
  $('title').textContent=p.title;$('task').textContent=p.goal;
  $('place').innerHTML=icon('pin')+p.spot;
@@ -128,8 +128,8 @@ function crates(s){
 function dock(s){
  return '<div class="grid dock">'+Array.from({length:25},(_,i)=>{
   const blank=s.gaps.includes(i),me=i===s.pos,box=i===s.box,plate=i===s.goal;
-  const ui=(plate?'<span class="plate"></span>':'')+(me?'<img class="pawn" alt="Tideclaw" src="../../artwork/roster-v2/Tideclaw.webp">':box?crateArt:'');
-  return blank?'<span class="water"></span>':btn(i,ui,'plank '+(me?'me':''),(box?'Push crate':me?'Tideclaw':plate?'Gold plate':'Walk')+', row '+(1+Math.floor(i/5))+', column '+(1+i%5));
+  const ui=(plate?'<span class="plate"></span>':'')+(me?'<img class="pawn" alt="Tide" src="../../assets/lyra/portrait.webp">':box?crateArt:'');
+  return blank?'<span class="water"></span>':btn(i,ui,'plank '+(me?'me':''),(box?'Push crate':me?'Tide':plate?'Gold plate':'Walk')+', row '+(1+Math.floor(i/5))+', column '+(1+i%5));
  }).join('')+'</div>';
 }
 function rings(s){

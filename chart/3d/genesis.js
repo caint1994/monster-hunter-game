@@ -320,7 +320,7 @@ var drawActor = (() => {
     [..."HhlLAabB"].forEach((key,j)=>colors[key]="#"+ramp[j]);
   }
 
-  // Only Lyra’s guide wears the scarf. Owned Tideclaw keep their own form.
+  // Only Tide wears the scarf. Owned Tideclaw keep their own form.
   palettes.labGuide={...palettes.tideclaw,Y:"#fff19c",G:"#ffbf36",O:"#ba5425"};
 
   // Match the creator's swatch order. Use separate inks for each garment so
@@ -909,7 +909,8 @@ var drawActor = (() => {
         }
       }
     }
-    const colors=kind==="hero"&&heroLook?heroColors:palettes[kind];
+    const baseColor=kind==="hero"&&heroLook?heroColors:palettes[kind];
+    const colors=kind==="labGuide"?{...baseColor,...tideScarf()}:baseColor;
     const runs=[];
     let prev=null;
     for(const key of Array.from(dots.keys()).sort((a,b)=>a-b)){
@@ -929,7 +930,7 @@ var drawActor = (() => {
     // The scanner and belt pouch are worn on opposite sides.
     const cache=kind==="hero"?heroCache:castCache;
     const facing=dir==="right"&&kind!=="hero"?"left":dir;
-    const key=kind+"-"+facing+"-"+pose+Number(wing)+Number(blink);
+    const key=kind+"-"+facing+"-"+pose+Number(wing)+Number(blink)+(kind==="labGuide"?tideScarf()?.G||"":"");
     if(!cache.has(key))cache.set(key,compose(kind,dir,pose,blink,wing));
     const left=Math.round(x),ground=Math.round(y),flip=dir==="right";
     const old=ctx.fillStyle;
@@ -1731,7 +1732,7 @@ const book={
  Briarhorn:{element:'Leaf',special:'Thorn Rush',hint:'Look near the eastern stream in Verdant Hollow.'},
  Emberfang:{element:'Pyro',special:'Fang Strike',hint:'It flits over the trail south of the inn.'},
  Blazetail:{element:'Pyro',special:'Flame Rush',hint:'Look east of the forge in Emberfall.'},
- Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Dr. Lyra’s guide from Genesis Lab.'},
+ Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Tide is a wild Tideclaw from the harbour.'},
  Gustrel:{element:'Wind',special:'Gale Dive',hint:'It circles the palms north of the market.'},
  Coralith:{element:'Aqua',special:'Reef Break',hint:'It shelters in the pools west of Rescue Station.'},
  Razorfinn:{element:'Aqua',special:'Fin Slash',hint:'It patrols the beach south of Storm Tower.'}
@@ -1933,7 +1934,7 @@ function lampSignal(){
  if(!onRoad()||progress.roads.active!==13||now>=lampSignalUntil||now<until)return '';
  const home=progress.kiln.call==='home',left=lampSignalUntil-now;
  if(left>8600)return 'The First Bell falls silent.';
- if(left>4600)return home?'Lyra  ·  Seeker, is Tideclaw still with you?':'Riven  ·  There’s that name in the stone again.';
+ if(left>4600)return home?'Lyra  ·  Seeker, is Tide still with you?':'Riven  ·  There’s that name in the stone again.';
  return home?'Lyra  ·  Then whose paw is on my glass?':'Riven  ·  Why is the writing still wet?'
 }
 function shoreTransfer(p,auto){
@@ -2100,7 +2101,7 @@ function dualPuzzleRecords(h,cleared=[]){
  return {won,boards,targets,standard:results(standard,h?.standard),expert:results(expert,h?.expert)}
 }
 function fresh(){
- return {skyLodge:lodgeRecord(),wickHouse:lampRecord(),beachCafe:cafeRecord(),moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),forge:dualPuzzleRecords(),lotus:dualPuzzleRecords(),beacon:dualPuzzleRecords(),starlight:dualPuzzleRecords(),pearl:dualPuzzleRecords(),chime:dualPuzzleRecords(),petal:dualPuzzleRecords(),dawn:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {tide:{calls:[],resting:false,scarf:'gold'},skyLodge:lodgeRecord(),wickHouse:lampRecord(),beachCafe:cafeRecord(),moon:moonRecords(),reef:puzzleRecords(),ember:puzzleRecords(),forest:dualPuzzleRecords(),voltage:dualPuzzleRecords(),ghost:dualPuzzleRecords(),wings:dualPuzzleRecords(),forge:dualPuzzleRecords(),lotus:dualPuzzleRecords(),beacon:dualPuzzleRecords(),starlight:dualPuzzleRecords(),pearl:dualPuzzleRecords(),chime:dualPuzzleRecords(),petal:dualPuzzleRecords(),dawn:dualPuzzleRecords(),field:fieldRecords(),harbour:harbourRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -2263,6 +2264,7 @@ function readProgress(){
    finale.echoes>=2,finale.echoes>=3,finale.echoes>=4,finale.echoes>=5
   ]);
   return {skyLodge:lodgeRecord(data.skyLodge),wickHouse:lampRecord(data.wickHouse),beachCafe:cafeRecord(data.beachCafe),moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,chime,petal,dawn,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+   tide:globalThis.window?.TideCompanion?.restore(data.tide,finale,roads),
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
@@ -2277,10 +2279,26 @@ function remember(manual=false){
  try{chartHost.write(JSON.stringify(progress))}catch{canSave=false}
 }
 // Rebuild the trail on entry, including old saves and room bookmarks.
-// Neither companion is a solid object or a member of the saved map state.
-let guideTile=null;
+// Walking companions never block the player. Resting Tide is a lab visitor.
+let guideTile=null,tideMat=9;
+const tideScarfDyes={
+ coral:{O:'#ae2643',G:'#ff705e',Y:'#ffd3a7'},
+ lagoon:{O:'#075bbe',G:'#27dafa',Y:'#c6ffff'},
+ violet:{O:'#6630b3',G:'#ad89ff',Y:'#f6daff'}
+};
+function tideScarf(){
+ const colour=typeof progress!=='undefined'&&progress.finale?.done&&progress.tide?.scarf;
+ return Object.hasOwn(tideScarfDyes,colour)?tideScarfDyes[colour]:null
+}
+function tideResting(){
+ return progress.finale?.done===true&&progress.tide?.resting===true
+}
 function resetFollowers(){
  follower={...player};guideTile=null;
+ if(scene==='lab'&&tideResting()){
+  const occupied=[player,step?.to,progress.bookmark?.scene==='lab'&&progress.bookmark];
+  tideMat=[9,5,8,6].find(x=>!occupied.some(tile=>tile?.x===x&&tile.y===6))
+ }
  if((!progress.stage&&!globalThis.GenPartners?.choice)||previewMode)return;
  function behind(front){
   for(const dir of [front.dir,...Object.keys(dirs)]){
@@ -2290,7 +2308,7 @@ function resetFollowers(){
   return {...front}
  }
  follower=behind(player);
- if(progress.stage)guideTile=behind(follower)
+ if(progress.stage&&!tideResting())guideTile=behind(follower)
 }
 function loadSlot(which='story',reset=false){
  if(which!==slot)return;
@@ -2428,7 +2446,7 @@ function meet(o){
  if(o.type==='gate')return shoreWalk(o.kind);
  if(o.type==='wild'){openPanel('wild',{kind:o.kind});return true}
  if(o.kind==='marina'&&progress.stage===4){
-  talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Lyra’s Tideclaw can help us track it.'],'Set out for Sunwake Pier',()=>takeRoad(0));return true
+  talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Tide knows where to look.'],'Set out for Sunwake Pier',()=>takeRoad(0));return true
  }
  if(o.kind==='captain'){
   talk('captain',['The westbound ferry calls at Sunwake Pier. Cross the pier to reach Genesis City. You can come back whenever you like.'],'Sail to Sunwake Pier',()=>openPanel('ferry',{to:'trail',started:now}));return true

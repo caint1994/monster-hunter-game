@@ -620,7 +620,7 @@ function duelScreen(d){
   }
   if(!disabled)hit(bx,by,tw,th,titles[i],()=>duelMove(i))
  }
- if(!wide&&actions.length===3)text('The gold move is Tideclaw’s suggestion.',cx,b-(compact?26:34),13,dim,'center',600,S)
+ if(!wide&&actions.length===3)text('Tide suggests the gold move.',cx,b-(compact?26:34),13,dim,'center',600,S)
 }
 ;
 
@@ -779,12 +779,12 @@ function fieldGuide(){
   box(xx,yy,rw,rh-5,11,picked?'#235561':ink,picked?aqua:border,1.4);
   if(known)drawImageFit(i===0?lyraPortrait():name,xx+4,yy+(rh-5-sz)*.5,sz,sz);
   else text('?',xx+4+sz/2,yy+rh*.46,22,dim,'center');
-  text(name,xx+11+sz,yy+(rh<33?rh*.42:rh*.29),rw<196?12:compact?14:16,known?cream:dim,'left',700,rw-sz-(picked?35:18));
-  const detail=known?(picked?'Lead':i===0?'Lab guide':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';
+  text(i===0?'Tide':name,xx+11+sz,yy+(rh<33?rh*.42:rh*.29),rw<196?12:compact?14:16,known?cream:dim,'left',700,rw-sz-(picked?35:18));
+  const detail=known?(picked?'Lead':i===0?'Wild friend':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';
   if(rh>=33)text(detail,xx+11+sz,yy+rh*.64,compact?12:14,dim,'left',600,rw-sz-24);
   if(picked)text('✓',xx+rw-19,yy+rh*.43,19,aqua,'center');
-  hit(xx,yy,rw,rh-5,name,()=>{
-   if(i===0)talk('lyra',[!previewMode&&lead==='Tideclaw'?'I see you’ve brought '+playerPartner()+' along! Mine helps me track signals. Yours leads your team.':'Tideclaw is my guide at the lab. We follow the signals while you explore with '+playerPartner()+'.'],'Back to guide',()=>openPanel('guide'));
+  hit(xx,yy,rw,rh-5,i===0?'Tide':name,()=>{
+   if(i===0)talk('lyra',[!previewMode&&lead==='Tideclaw'?'That’s '+playerPartner()+' beside you. The one in the scarf is Tide. He’s wild, so he gets to pick his own travelling companions.':'Tide is a wild Tideclaw from the harbour. He could have followed any boat out of Genesis. He chose you and '+playerPartner()+'.'],'Back to guide',()=>openPanel('guide'));
    else if(picked)talk('lyra',['Your first team member follows you. Scan real barcodes to add more Scanborn.'],'Back to guide',()=>openPanel('guide'));
    else if(known)openPanel('bond',{kind:name,added:false});
    else if(region()===(toxic?'fen':metal?'iron':wind?'reach':cold?'pass':sky?'spire':leaf?'wood':pyro?'ember':'coast'))go(name);

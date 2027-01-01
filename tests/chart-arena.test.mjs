@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['guide-story','genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','dawn-ascent','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['guide-story','tide-companion','genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','dawn-ascent','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','spring-letters','wellspring','last-knock','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -85,7 +85,7 @@ function world(){
   return {run,chartHost,settle,requests,writes,solve,back};
 }
 
-test('chapters 2–8 address the current travelling partner and keep Lyra’s Tideclaw in the signal story',()=>{
+test('chapters 2–8 address the current travelling partner and keep wild Tide in the signal story',()=>{
   const {run,requests,writes}=world();
   run(`let companion='Radiant Pangavolt';
     const towns={partnerLabel:()=>companion};
@@ -101,7 +101,7 @@ test('chapters 2–8 address the current travelling partner and keep Lyra’s Ti
     assert.equal(d.who,who);
     assert.equal(d.action,action);
     assert.match(d.lines.join(' '),/Radiant Pangavolt/,area);
-    if(who==='eira')assert.match(d.lines[0],/lab guide.*Tideclaw/);
+    if(who==='eira')assert.match(d.lines[0],/Tide.s call/);
     else assert.doesNotMatch(d.lines.join(' '),/Tideclaw/,area)
   }
   run(`closePanel();companion='Emberfang';scene='trail';progress.roads.active=4;
@@ -3662,7 +3662,7 @@ test('Ember Line restores earlier milestones, requires both signals for the pass
  assert.deepEqual(load({stage:0}).ember,{won:[],perfect:[],boards:{},targets:true})
 });
 
-test('Ironveil through Sky Vault name the current lead and keep Lyra’s Tideclaw as the guide',()=>{
+test('Ironveil through Sky Vault name the current lead and keep wild Tide as the guide',()=>{
  const {run}=world();
  run("let leadLabel='Radiant Emberfang';const towns={partnerLabel:battle=>battle?'Mossback':leadLabel}");
  function dialogue(trigger,action,partner=run('leadLabel')){
@@ -3680,13 +3680,69 @@ test('Ironveil through Sky Vault name the current lead and keep Lyra’s Tidecla
  dialogue("scene='archive';progress.deep.seals=['west','east'];meetDeep({kind:'abyss'})",'Face Abyssalord','Mossback');
  run(`scene='emberdeep';Object.assign(progress.kiln,{met:true,supply:['east','west'],cooled:['east','west'],tuning:['east','west']});
       meetKiln({kind:'firstBell'})`);
- assert.match(run('modal.lines.join(" ")'),/Lyra’s Tideclaw/);
+ assert.match(run('modal.lines.join(" ")'),/Give Tide a little room/);
  dialogue('modal.fn();wakeKiln()','Enter the Crucible');
  run("scene='sourcehall';progress.origin.won=true;leadLabel='your Radiant Tideclaw'");
- assert.match(dialogue('firstKnock()','Touch the water'),/My Tideclaw/);
+ assert.match(dialogue('firstKnock()','Touch the water'),/Tide remembers/);
  for(const call of ['home','below']){
   run(`scene='skyvault';progress.finale.won=true;progress.kiln.call='${call}';progress.origin.flower=${call==='home'}`);
-  assert.match(dialogue('afterKrakenor()','Open the bell'),/Lyra’s Tideclaw/);
+  assert.match(dialogue('afterKrakenor()','Open the bell'),/Tide.*fourth knock/);
   assert.equal(run('modal.who'),call==='home'?'lyra':'riven')
  }
+});
+
+test('Tide remembers only assisted story wins, before the chapter checkpoint, once per guardian',()=>{
+ const {run,requests,writes,chartHost}=world();
+ run('progress=fresh();progress.stage=1;progress.lead="Tideclaw"');
+ function battle(id,{won=true,guest=true,practice=false,stale=false}={}){
+  run(`previewMode=${practice};openPanel('trainingBattle');storyEncounter('${id}',won=>{if(won)remember()})`);
+  const req=requests.shift();
+  assert.equal(req.practice,practice);
+  if(stale)run('closePanel()');
+  req.finish(won,guest);req.finish(true,true);
+  chartHost.paused=false;
+  run('resumeArenaScene()');
+  return Array.from(run('progress.tide.calls'))
+ }
+ assert.deepEqual(battle('duel:sovereign',{practice:true}),[]);
+ assert.deepEqual(battle('duel:raptor',{won:false}),[]);
+ assert.deepEqual(battle('duel:archon',{stale:true}),[]);
+ assert.deepEqual(battle('deep',{guest:false}),[]);
+ assert.deepEqual(battle('riven'),[]);
+ const five=['duel:sovereign','duel:raptor','duel:archon','deep','finale'];
+ for(const [n,id] of five.entries()){
+  assert.deepEqual(battle(id),five.slice(0,n+1));
+  assert.deepEqual(writes.at(-1).tide.calls,five.slice(0,n+1));
+  assert.deepEqual(battle(id),five.slice(0,n+1))
+ }
+ assert.equal(writes.at(-1).lead,'Tideclaw');
+});
+
+test('Tide settings restore old completed journeys without replaying the finale or granting rewards',()=>{
+ const {run,chartHost,writes}=citadelWalk();
+ run(`Object.assign(progress.finale,{met:true,seals:[...anchorIds],echoes:5,open:true,won:true,choice:'sky',done:true,found:false});
+      delete progress.tide;progress.field=fieldRecords();progress.field.seed=104;remember()`);
+ const old=writes.at(-1);
+ const load=state=>{
+  chartHost.read=()=>JSON.stringify(state);
+  return JSON.parse(run("JSON.stringify(readProgress())"))
+ };
+ const fresh=load(old);
+ assert.ok(fresh.finale.done);
+ assert.deepEqual(fresh.tide,{resting:false,scarf:'gold',calls:[]});
+ const count=writes.length;
+ const travel={...old,tide:{calls:['riven','finale','finale',null],resting:true,scarf:'coral'}};
+ const denied=load(travel);
+ assert.deepEqual(denied.tide,{resting:true,scarf:'gold',calls:['finale']});
+ assert.deepEqual({...denied,tide:fresh.tide},fresh);
+ assert.equal(load({...travel,finale:{...old.finale,found:true}}).tide.scarf,'coral');
+ assert.equal(load({...travel,finale:{...old.finale,done:false}}).tide.resting,false);
+ for(const [scarf,target] of [['lagoon',5],['violet',15]]){
+  for(const n of [target-1,target]){
+   const saved=load({...old,roads:{...old.roads,notes:Array.from({length:n},(_,i)=>i)},tide:{scarf}});
+   assert.equal(saved.tide.scarf,n===target?scarf:'gold');
+  }
+ }
+ assert.deepEqual(load({...old,tide:{scarf:'__proto__',resting:'yes',calls:'deep'}}).tide,fresh.tide);
+ assert.equal(writes.length,count);
 });

@@ -29,7 +29,7 @@ const puzzlePack={
    '“I can hear a child on the line. Every time a lamp goes dark, I lose a word. Can you get them all lit?”':
    '“Someone’s calling from above the storm. Watch the lamps. I’ll keep the wire clear of the rail.”',
    'The last lamp glows. Beneath the thunder you hear the click of a little brass key.','bolt'],
-  ['Falls Tower','Tideclaw','Tideclaw','Tideclaw puts an ear to the pipe. Someone is counting behind the waterfall, too quietly to hear over the rush.',
+  ['Falls Tower','Tideclaw','Tide','Tide puts an ear to the pipe. Someone is counting behind the waterfall, too quietly to hear over the rush.',
    'The water settles at the second mark. The voice starts counting again. This time you can hear every word.','cascade'],
   ['Sun Tower','Prismwing','Prismwing','Prismwing holds one wing against the shutters. In the gold light, numbers appear under the dust.',
    'Daylight reaches the Sky Key. A small sound travels through the palm of your hand.','sunrise'],
@@ -39,7 +39,7 @@ const puzzlePack={
    '“The first mark is over the reef. Follow the stars the same way we lit the anchors. See where the lines cross?”':
    '“Start at the Hollow. Grandad drew these stars on the back of every ticket. I thought they were just for me.”',
    'All three marks shine through the paper. There’s a thin blue line on the other side.','starMap'],
-  ['Tide Lens','Tideclaw','Tideclaw','Tideclaw stands on tiptoe to see through the lens. Two images of the ferry drift apart every time a wave rolls in.',
+  ['Tide Lens','Tideclaw','Tide','Tide stands on tiptoe to see through the lens. Two images of the ferry drift apart every time a wave rolls in.',
    'The rail comes into focus. Beneath it, something as wide as the ferry slowly blinks.','tideEye'],
   ['Broken Chain','Krakenor','Krakenor','Three knocks run up the chain. Krakenor holds the ferry steady. One broken link is all that’s left between you.',
    'You brace against the pull. For a heartbeat, you and Krakenor are holding the same weight.','chainLink']

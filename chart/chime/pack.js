@@ -34,8 +34,8 @@ const puzzlePack={
    'The last pane clicks into place. Damp prints glisten in two rows, one on either side of the rail.','span'],
   ['Switchyard','Gearmantis','Gearmantis','Gearmantis tugs at a signal arm. The gold engine whistles twice, but the line to the cooling mill is blocked.',
    'The engine rolls east. A brass plate rattles loose under the points. Two times are stamped on it, one minute apart.','yard'],
-  ['Rescue Cradle','Tideclaw','Tideclaw','A glint of red below the platform. Tideclaw plants both paws on the brake. The sling is still swinging.',
-   'The sling comes up light. Tideclaw noses a knot in the thread, and something small rings against the hook.','winch'],
+  ['Rescue Cradle','Tideclaw','Tide','A glint of red below the platform. Tide plants both paws on the brake. The sling is still swinging.',
+   'The sling comes up light. Tide noses a knot in the thread, and something small rings against the hook.','winch'],
   ['Glass Bench','cinder','Cinder',chimeMap?
    '“You brought the light all this way. Help me piece the lens back together and we can start the west pump.”':
    '“We salvaged these panes from the old lighthouse. When they fit, the sun should reach the west tower.”',
@@ -44,8 +44,8 @@ const puzzlePack={
    '“I found a spare line running to the shelter. We can feed the east tower from here if we join every coil.”':
    '“That’s our shelter line. I recognise the knot. Let’s get power through to the pump on the east side.”',
    'The pump shudders to life. Riven peels a strip of red thread from the last coil and holds it up to the light.','coil'],
-  ['Hull Print','Tideclaw','Tideclaw','Tideclaw scratches at a plank from the last ferry. Under the rust you can just make out the start of a groove.',
-   'Chalk dust settles along the grain. Tideclaw lays a paw on the paper. The smallest mark fits under one claw.','timber'],
+  ['Hull Print','Tideclaw','Tide','Tide scratches at a plank from the last ferry. Under the rust you can just make out the start of a groove.',
+   'Chalk dust settles along the grain. Tide lays a paw on the paper. The smallest mark fits under one claw.','timber'],
   ['Echo Forge','Lavabastion','Lavabastion','Lavabastion lowers its head to the casting. Three taps travel through the bronze. The hammer hasn’t moved.',
    'The bronze answers. A fourth vibration climbs through the soles of your boots, and the ash lifts off the forge.','foundryBell']
  ]

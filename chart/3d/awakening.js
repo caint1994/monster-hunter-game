@@ -1153,7 +1153,7 @@ function finaleGoal(){
 function finaleLog(){
  const s=progress.finale;
  return [[s.met,'Follow the fourth knock  ·  '+s.echoes+'/5'],...anchorIds.map(k=>[s.seals.includes(k),anchorData[k].name+' anchor']),
-  [s.open,'Unlock the Sky Vault'],[s.won,'Break the two chains'],[s.done,'Answer Tideclaw'],[s.found,'Extra  ·  Veyr’s last recording']]
+  [s.open,'Unlock the Sky Vault'],[s.won,'Break the two chains'],[s.done,'Answer Tide'],[s.found,'Extra  ·  Veyr’s last recording']]
 }
 function finaleRewards(){
  const s=progress.finale;
@@ -1217,7 +1217,7 @@ function meetFinale(o){
      home?'That signal you sent home switched on an old recorder in my lab. Listen. You can hear the sea, then Director Veyr.':'I followed your signal through the door under the tree. This was still turning in the lock. Listen to Veyr.',
      '“The water rose when I chained Krakenor. I thought it was pulling the tide in. All this time it was holding it back.”',
      'The three towers you lit on Dawn Ascent are ringing down here. The first echo came from the Ferry Bell.',
-     'There’s a handprint on the bell and a smaller mark beside it. Tideclaw, will you help?',
+     'There’s a handprint on the bell and a smaller mark beside it. Tide, will you help?',
      'Light all nine stars on each anchor. Touch a star and the ones beside it change too. Diagonals stay put.'
     ])
    }
@@ -1237,12 +1237,12 @@ function meetFinale(o){
    return openPanel('openingFilm',{started:now});
   case 'vaultExit':return crossLight();
   case 'skyKeeper':
-   if(s.echoes<5)return finaleGuide(guide,'Tideclaw is listening. There’s a reply coming from the other side of the vault.');
+   if(s.echoes<5)return finaleGuide(guide,'Tide is listening. There’s a reply coming from the other side of the vault.');
    if(s.done)return openPanel('finaleEnd');
    if(s.won)return afterKrakenor();
    return talk(guide,[
     'See those chains in its arms? Krakenor has been holding the sea up for us. It can’t let go until we take the weight.',
-    ...(useHostArena()?['If you need a hand, call Lyra’s Tideclaw for one turn. That paw will be there when you ask.']:[]),
+    ...(useHostArena()?['If you need a hand, call Tide for one turn. He’ll wait for your signal.']:[]),
     (useHostArena()?'Three knocks, then Abyssal Undertow. Guard on the fourth to break a chain. Do it twice.':'When the chains tighten, use Crossed Guard against Abyssal Undertow. Each block breaks a chain and fills Overload.'),
     (useHostArena()?'Each broken chain fills Overload and gives you an opening. Try Signature Surge.':'Once you’ve braced, use Tidal Vice. Tideclaw only needs a moment to cut through.')
    ],'Face Krakenor',()=>{openPanel('trainingBattle',{finale:true});beginTrainingBattle()})
@@ -1270,8 +1270,8 @@ function afterKrakenor(){
   'Krakenor uncurls one arm. A little brass bell drops into your palm. Veyr’s sister scratched four words inside.',
   '“Room for one more.”',
   sentHome()?'Lyra holds the scanner to the window. Every light in Genesis is still burning.':'Riven holds up his scarf. “Grandad, we got the last passenger aboard.”',
-  progress.origin.flower?'Tideclaw unfolds the paper lily. Your name is beside its own, in the last crease.':'Tideclaw climbs onto your shoulder. For the first time since we left, the scanner is quiet.',
-  'One last bow. The gold scarf slips over two bright eyes. This time, the whole harbour claps.',
+  progress.origin.flower?'Tide unfolds the paper lily. Your name is beside his, in the last crease.':'Tide climbs onto your shoulder. For the first time since we left, the scanner is quiet.',
+  'Tide untucks the black thread and points towards a bright window in Genesis. Someone promised to mend it.',
   'The ferry is just below us. And Krakenor’s offering you a lift. How are the three of you getting home?'
  ],'Open the bell',lastKnock.reward)
 }
@@ -1292,7 +1292,9 @@ function knockBack(){
  const s=progress.finale;
  if(modal?.type!=='lastWindow'||!s.choice||!s.won)return;
  if(!s.done){s.done=true;remember()}
- openPanel('finalCredits',{started:now});sayLive('You answered Tideclaw. The Lost Chart is complete.')
+ const credits=()=>{openPanel('finalCredits',{started:performance.now()});sayLive('You answered Tide. The Lost Chart is complete.')};
+ // The ending and its rewards are already committed. Playback is optional.
+ if(!globalThis.window?.TideCompanion?.epilogue(credits))credits()
 }
 function finishCredits(){
  if(modal?.type==='finalCredits'&&progress.finale.done)openPanel('finaleEnd')
@@ -1514,7 +1516,7 @@ function finalePanel(d){
   button(l,last,a*.34-4,bh,'Explore',closePanel,'subtle');button(l+a*.34+4,last,a*.66-4,bh,finaleGoal().title,()=>go(finaleGoal().target))
  }else if(choice){
   text('Two ways back to Genesis.',c,yy+7,16,gold,'center',800,a);
-  text('Lyra’s Tideclaw is coming too.',c,yy+29,14,cream,'center',600,a);
+  text('Tide wants the window seat.',c,yy+29,14,cream,'center',600,a);
   text(previewMode?'Try either ending in this preview.':'Your journey keeps this choice.',c,yy+53,13,aqua,'center',600,a);
   button(l,top,a,bh,'Fly with Krakenor',()=>chooseHomeward('sky'));
   button(l,last,a,bh,'Take the midnight ferry',()=>chooseHomeward('sea'),'sea')
@@ -1563,8 +1565,8 @@ function finaleFilm(d){
   ascentFilm:t<2100?'The last road leaves the earth.':'The Awakening',
   openingFilm:t<2370?'Three anchors take the strain.':'The Sky Vault opens.',
   dawnFilm:sea?(t<3180?'The captain waves you aboard.':'This time, the ferry is on time.'):(t<3180?'Krakenor catches the rising tide.':'Every window in Genesis lights up.'),
-  lastWindow:t<2100?'Three taps on the glass.':'Tideclaw waits for your answer.',
-  finalCredits:t<2200?'A fourth knock.':t<5150?'The whole harbour answers.':'Thank you for playing Scanborn.'
+  lastWindow:t<2100?'Three taps on the glass.':'Tide waits for your answer.',
+  finalCredits:t<2200?'A gold scarf in the morning light.':t<5150?'Discover the unseen.':'Thank you for playing Scanborn.'
  }[d.type];
  g.fillStyle='#07142d';g.fillRect(0,0,W,H);text(heading,W/2,y/2,14,aqua,'center',800,w-7);
  g.save();g.beginPath();g.roundRect(x,y,w,h,12);g.clip();g.translate(x,y);
@@ -1640,7 +1642,7 @@ function citadelScene(w,h,t,still){
  }
  starDisc(g,0,15,55,13,'#362457',gold,4);starDisc(g,0,12,44,9,'#34789f',cream,2);
  g.scale(1.8,1.8);towns.drawLead(g,-20,7,'right',t);
- drawActor(g,'hero',0,6,'up',0,t);drawActor(g,'labGuide',18,7,'left',0,t);
+ drawActor(g,'hero',0,6,'up',0,t);if(!tideResting())drawActor(g,'labGuide',18,7,'left',0,t);
  g.restore()
 }
 function vaultScene(w,h,t){

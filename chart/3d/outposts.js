@@ -556,7 +556,7 @@ const towns=(()=>{
    team(saved?'':'Choose up to three available Scanborn, including at most one Mythical.')
   }
   if(cut.here()&&!healthy())msg=roadWins(2)>0?'Rest at the hot springs for free or use a kit on the Cut map.':'Use a kit on the Cut map or return to the reef for healing.';
-  node('p',msg||'Your lead follows you alongside Lyra’s guide. Your first healthy Scanborn opens each battle.',msg?'warning':'note',body);
+  node('p',msg||'Your first healthy Scanborn opens each battle. Tide travels independently of your team.',msg?'warning':'note',body);
   for(const [j,m] of memberList().entries()){
    const row=member(m,j,body),tools=node('div',null,'tools',row);
    const others=order.filter(code=>code!==m.code);
