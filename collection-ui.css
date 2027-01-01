@@ -123,3 +123,55 @@
 #collectionProfile .collection-stat-label{font-size:11px;font-weight:700;letter-spacing:.04em;color:#b7d1e2}
 #collectionProfile .collection-stat-value{font-size:20px;line-height:1.1;color:#f3faff}
 #collectionProfile .collection-stat-potential{font-size:11px;color:#b5d3dc}
+
+/* Monster progression. Keep the four targets on one line at phone widths. */
+#collectionProfile .collection-detail-tabs{grid-template-columns:.76fr .82fr 1.2fr 1.28fr}
+#collectionProfile .collection-stat-next{font-size:11px;color:#9ce3d6}
+#collectionProfile #collectionDetailPanel-training{display:grid;gap:10px;text-align:left}
+#collectionProfile :is(.growth-main,.growth-side){min-width:0;display:grid;align-content:start;gap:10px}
+#collectionProfile :is(.growth-card,.growth-side>.prestige-stars,.growth-journey,.growth-quests){
+  min-width:0;margin:0;text-align:left;padding:12px;border:1px solid #415c72;border-radius:12px;background:#14283b;overflow-wrap:anywhere
+}
+#collectionProfile .growth-card{
+  background:linear-gradient(140deg,#1c4051,#12263b 70%);border-color:#508c94;box-shadow:inset 0 1px #b7fffa20
+}
+#collectionProfile .growth-caption{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.12em;color:#90e5d7}
+#collectionProfile .growth-card h3{font-size:1.18rem;letter-spacing:-.015em;color:#fff;margin:5px 0}
+#collectionProfile .growth-card .growth-hint{margin:0;color:#d3e5f3;line-height:1.4}
+#collectionProfile .growth-goals{display:grid;margin:10px 0 0}
+#collectionProfile .growth-goals>div{display:flex;justify-content:space-between;gap:6px;align-items:baseline;padding:7px 0;border-top:1px solid #a9dbee29;font-size:13px}
+#collectionProfile .growth-goals dt{color:#d4eafa}
+#collectionProfile .growth-goals dd{color:#ffe1a0;font-weight:700;text-align:right;margin:0;font-variant-numeric:tabular-nums}
+#collectionProfile .growth-goals .achieved dd{color:#96eed0}
+#collectionProfile :is(.growth-card,.growth-journey)>small{display:block;color:#bfd6e6;line-height:1.45;margin-top:7px;font-size:12px}
+#collectionProfile .growth-review,.game #collectionProfile .growth-actions>button,.game :is(#trainingSection,#collectionProfile) .exp-upgrade button{
+  width:100%;min-width:0;min-height:44px;padding:9px;margin:0;text-transform:none;letter-spacing:0;white-space:normal;border-radius:9px;font-size:14px
+}
+#collectionProfile .growth-review{background:#8de3d0;color:#0c2a32;border:1px solid #b6f9ed;margin-top:6px;font-weight:750}
+#collectionProfile .growth-actions{display:grid;gap:8px;margin:0;border:0;background:none;padding:0}
+#collectionProfile .growth-actions:empty,#collectionProfile .growth-actions nav:empty{display:none}
+#collectionProfile .growth-actions nav{gap:8px}
+#collectionProfile .growth-actions details{padding:3px 12px;margin:0}
+.game :is(#trainingSection,#collectionProfile) .exp-upgrade{font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+.game :is(#trainingSection,#collectionProfile) .exp-upgrade button{background:#244861;border:1px solid #5d899d;color:#eaf9ff;box-shadow:none}
+.game :is(#trainingSection,#collectionProfile) .exp-upgrade>div button{margin:5px 0 0;font-size:13px}
+.game :is(#trainingSection,#collectionProfile) .exp-upgrade small{display:block;color:#a9f2de;margin-top:3px}
+#collectionProfile .growth-side .growth-journey p{color:#d4eafa;margin:4px 0}
+#collectionProfile .growth-side .mastery-display{margin:0}
+#collectionProfile .growth-side .mastery-display progress{width:100%;accent-color:#8de3d0}
+#collectionProfile .growth-side .prestige-stars{padding:4px 12px}
+#collectionProfile .growth-side .prestige-stars .prestige-legend{margin:0}
+#collectionProfile .growth-side .prestige-stars summary{min-height:44px;display:list-item;line-height:1.45;padding:12px 0;color:#ffe1a0;font-size:14px}
+#collectionProfile .growth-side .growth-quests{padding:4px 12px}
+#collectionProfile .growth-side .growth-quests summary{padding:12px 0;font-size:14px}
+#collectionProfile .growth-quest{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #a9dbee29;padding:8px 0}
+#collectionProfile .growth-quest p{font-size:12px;line-height:1.45;margin:0}
+.game #collectionProfile .growth-quest button{width:35%;flex-shrink:0;min-width:0;margin:0;padding:5px 3px;font-size:11px;white-space:normal;overflow-wrap:anywhere;letter-spacing:0}
+.game #collectionProfile .growth-quest button:disabled{background:transparent;color:#bdcddd;box-shadow:none;opacity:1;border:none;font-size:10px}
+@media(min-width:740px){
+ #collectionProfile #collectionDetailPanel-training{grid-template-columns:1fr 1fr}
+}
+@media(max-width:410px){
+ .scanborn-large-text .game #collectionProfile .collection-detail-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.scanborn-high-contrast .game #collectionProfile :is(.growth-card,.growth-side>.prestige-stars){background:#081321;color:white;border-color:#bbcede}

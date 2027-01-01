@@ -12,6 +12,10 @@
   const label = monster => monster.nickname || monster.name;
   const lineage = monster => monster.originalRarity || monster.rarity;
   const legendary = monster => lineage(monster) === "Legendary" ? "Natural Legendary" : "Ascended Legendary";
+  function nextStep(monster) {
+    const index = tiers.indexOf(monster.rarity);
+    return steps[index] ? {...steps[index],to:tiers[index+1]} : null;
+  }
   const displayDate = value => value && Number.isFinite(Date.parse(value)) ?
     new Date(value).toLocaleDateString("en-GB", {dateStyle:"medium"}) : "";
   function node(tag, text, className) {
@@ -111,7 +115,9 @@
     record.append(node("p","Original rarity · " + lineage(monster)));
     if (discovery) record.append(node("p","Discovered " + discovery));
     if (ascended) record.append(node("p","Last ascended " + ascended));
-    body.append(record,node("h3","Path to Legendary"));
+    body.append(record);
+    if (!nextStep(monster)) return body;
+    body.append(node("h3","Path to Legendary"));
     const list = node("ol",null,"ladder");
     steps.forEach(({level,wins,shards},i)=>{
       const item = node("li");
@@ -164,21 +170,29 @@
     if (monster.donated) return;
     const openButton = button("Open",null,()=>open(monster,api));
     openButton.setAttribute("aria-haspopup","dialog");
-    const index = tiers.indexOf(monster.rarity);
-    const next = index < 0 ? null : tiers[index+1];
-    openButton.append(gem(),node("strong","Ascension"));
-    openButton.append(node("span",monster.rarity === "Legendary" ? legendary(monster) : next ? "→ " + next : "Guardian"));
+    const next = nextStep(monster);
+    openButton.append(gem(),node("strong",next ? "Ascension" : "Max rarity"));
+    openButton.append(node("span",next ? "→ " + next.to : monster.rarity === "Legendary" ? legendary(monster) : monster.rarity));
     host.append(openButton);
   }
   function open(monster,api={}) {
     const from = monster.rarity;
-    const index = tiers.indexOf(from);
-    const step = steps[index];
-    const to = step && tiers[index + 1];
+    const step = nextStep(monster);
+    const to = step?.to;
     const trial = to === "Legendary";
     const portrait = hero(monster,api,to);
-    const {dialog,header,body,status,actions,exit,heading} = shell("Ascension");
+    const {dialog,header,body,status,actions,exit,heading} = shell(step ? "Ascension" : "Max rarity");
     dialog.dataset.tier = to || from;
+    if (!step) {
+      const origin = from === "Legendary" ? "Natural and ascended Legendaries share the same rarity benefits." :
+        monster.familyId === "mythaureign" ? "Aureign awakens from a Sovereign Feather." :
+        "This Mythical awakens through Guardian Essence.";
+      body.append(portrait,history(monster),node("p",origin + " No further Ascension is needed."));
+      if (!monster.radiant) body.append(node("p","A Radiant Stone can still change this Scanborn’s form without resetting progress."));
+      exit.setAttribute("aria-label","Close rarity details");
+      dialog.showModal();
+      return;
+    }
     let wallet = null, view = "Progress", busy = false;
     const balance = node("span","—");
     balance.id = "ascensionBalance";
@@ -208,25 +222,19 @@
     }
     function progress() {
       body.append(portrait);
-      if (!step) {
-        body.append(node("h3",from === "Legendary" ? legendary(monster) : "Mythical Scanborn"),
-          node("p",from === "Legendary" ? "This Scanborn has reached the top. Ascended and natural Legendaries share the same rarity benefits." :
-            "The four Guardians and Aureign already hold the highest rarity."));
-        return;
-      }
       const group = node("div",null,"requirements");
       group.append(
-        task("Level",monster.level,step.level,"Earn EXP in battle or Training. Ascending keeps your original rarity’s EXP requirements."),
+        task("Level",monster.level,step.level,"Earn EXP in battle or use Essence. Ascending keeps your original rarity’s EXP requirements."),
         task(trial ? "Master rank" : "Battle wins",monster.masteryWins || 0,step.wins,
           "Win battles with this Scanborn participating. Wins carry over after each upgrade."),
         task("Ascension Shards",wallet?.shards,step.shards,
-          "Claim completed goals in Earn shards or exchange Seeker Tokens in the shop. Shop shards can cover the full cost.")
+          "Claim completed goals in Earn shards or exchange Seeker Tokens in Market → Upgrades.")
       );
       if (trial) {
         group.append(
-          task("Stat training",api.training || 0,30,"Apply all 30 stat upgrades to this Scanborn in Training."),
+          task("Stat training",api.training || 0,30,"Apply all 30 stat upgrades to this Scanborn in the Training Centre."),
           task("Bond",api.bond === "Inseparable" ? 1 : 0,1,
-            "Reach Inseparable by levelling up and winning battles together.",api.bond || "—"),
+            "Levels and participating victories build Bond. Master rank guarantees Inseparable.",api.bond || "—"),
           task("Legendary Trial",0,1,"Defeat a Legendary " + monster.name + " alone. Victory forges the Crest from 150 shards. Retries are free.",eligible() ? "Ready" : "Locked")
         );
       }
@@ -248,7 +256,7 @@
       }
       body.append(heading);
       if (!wallet) {
-        body.append(node("p","Complete missions, challenge elite trainers, climb the Battle Tower and take part in club battles and Community Hunts."));
+        body.append(node("p","Check your account goals for scans, verified victories and group activities. Offline Mastery wins do not count towards verified victory goals."));
         return;
       }
       for (const reward of wallet.shardRewards) {
@@ -301,7 +309,7 @@
           if (api.signIn) actions.append(button("SignIn","Sign in",signIn,"primary"));
           report("Sign in to earn shards and ascend your Scanborn.");
         } else if (view !== "Journey" && api.shop) {
-          const link = button("Shop","Seeker shop",shop);
+          const link = button("Shop","Market → Upgrades",shop);
           link.disabled = busy;
           actions.append(link);
         }
@@ -330,6 +338,7 @@
         if (!alive()) return;
         if (!Number.isSafeInteger(result?.shards) || result.shards < 0 || !Array.isArray(result.shardRewards)) throw Error();
         wallet = result;
+        api.onShards?.(wallet.shards);
         report(reward ? "+" + reward.amount + " shards collected." : "");
       } catch {
         wallet = null;
@@ -398,5 +407,5 @@
     dialog.showModal();
   }
 
-  window.ScanbornAscension = Object.freeze({mount,open,close,celebrate});
+  window.ScanbornAscension = Object.freeze({mount,open,close,celebrate,nextStep});
 })();

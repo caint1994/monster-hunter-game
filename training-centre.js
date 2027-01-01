@@ -49,7 +49,14 @@
     return {score, passed, credits, newBest, award:medal(score, tier)};
   }
 
-  // Earn medals again on previously unlocked tiers without farming credits.
+  // Spending the final point opens every difficulty for records, even for a
+  // stat left at zero. Earlier personal bests also survive recalibration.
+  function recordUnlocked(monster, key, tier, allocation) {
+    return Number.isInteger(tier) && tier >= 0 && tier < tiers.length &&
+      (tier <= tierFor(allocation[key]) || !!record(monster, key, tier) ||
+       Object.values(allocation).reduce((sum, points) => sum + points, 0) === 30);
+  }
+
   function records(monster, allocation, disabled, onReplay, pointsExhausted = false) {
     const group = document.createElement('details');
     group.className = 'training-records';
@@ -63,17 +70,18 @@
       for (let tier = 0; tier < tiers.length; tier++) {
         const best = record(monster, key, tier);
         if (best && medal(best.score, tier)) count++;
-        if (tier > tierFor(allocation[key]) && !best) continue;
+        if (!recordUnlocked(monster, key, tier, allocation)) continue;
         const row = document.createElement('div');
         const label = document.createElement('span');
         label.textContent = tierName(tier) + ' · ' + recordLabel(monster, key, tier);
         row.append(label);
         // The last available point can unlock a new tier with no record yet.
-        if (pointsExhausted || tier < tierFor(allocation[key]) || allocation[key] === 10 || best) {
+        if (pointsExhausted || tier !== tierFor(allocation[key]) || allocation[key] === 10 || best) {
           const replay = document.createElement('button');
           replay.type = 'button';
           replay.disabled = disabled;
           replay.textContent = 'Replay';
+          replay.dataset.replay = key + '-' + tier;
           replay.setAttribute('aria-label','Replay ' + nameFor(key) + ' · ' + tierName(tier) + ' for records only');
           replay.onclick = () => onReplay(key, tier);
           row.append(replay);
@@ -83,7 +91,7 @@
     }
     summary.textContent = 'Personal bests & medals · ' + count + '/24';
     const help = document.createElement('p');
-    help.textContent = 'Earn bronze at 3/5 on Standard and Advanced. Expert and Master require 4/5 to pass. All tiers award silver at 4/5 and gold at 5/5. Perfect sets track your fastest time. Replays only improve records.';
+    help.textContent = 'At 30/30 points, all 24 challenges open for records only. Replays never use points or earn credits. Score 3/5 for bronze on Standard or Advanced, 4/5 for silver on any tier and 5/5 for gold. Perfect sets track your fastest time.';
     summary.after(help);
     return group;
   }
@@ -271,5 +279,5 @@
     pad.firstChild.focus({preventScroll:true});
   }
 
-  window.ScanbornTraining = Object.freeze({tierFor, tierName, nameFor, evaluate, records, recordLabel, open, close});
+  window.ScanbornTraining = Object.freeze({tierFor, tierName, nameFor, evaluate, records, recordLabel, recordUnlocked, open, close});
 })();

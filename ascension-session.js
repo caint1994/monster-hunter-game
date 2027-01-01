@@ -78,7 +78,8 @@
         return true;
       } finally { busy = false; }
     }
-    return {read,claim,request,isCurrent};
+    // Progression needs just a balance. Never trigger a save sync from a tab switch.
+    return {read,claim,request,isCurrent,shardBalance:async()=> (await wallet()).shards};
   }
   window.ScanbornAscensionSession = Object.freeze({connect});
 })();
