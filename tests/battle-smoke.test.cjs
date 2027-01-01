@@ -1083,7 +1083,8 @@ test("First Hunt uses the server draw even for empty saves that previously skipp
 test("First Hunt retains a previously collected non-Tideclaw starter without granting a replacement or extra XP", async () => {
   const prior = {...monster, barcode:"FIRST-HUNT", name:"Emberfang", level:23, xp:19};
   const app = createGame(JSON.stringify([prior]), "", null, null, null, null, null, null, null, {
-    expansion:{firstHuntFamily:"fire"},missions:{seekerXP:25}
+    expansion:{firstHuntFamily:"fire"},
+    missions:{day:"2026-12-30",scans:0,wins:0,evolutions:0,lifetimeWins:0,claimed:[],achievements:[],seekerXP:25,seekerClaimedRank:1}
   });
   const before = savedMonsters(app);
   assert.equal(app.el("firstHuntSection").style.display, "none");
@@ -1093,6 +1094,18 @@ test("First Hunt retains a previously collected non-Tideclaw starter without gra
   assert.match(app.el("status").textContent, /reserved for your first Scanborn/);
   assert.deepEqual(savedMonsters(app), before);
   assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP, 25);
+});
+
+test("a partial mission record stops scanning before any award and preserves the original starter", async () => {
+  const prior={...monster,barcode:"FIRST-HUNT",name:"Emberfang",level:23,xp:19};
+  const app=createGame(JSON.stringify([prior]),"",null,null,null,null,null,null,null,{
+    expansion:{firstHuntFamily:"fire"},missions:{seekerXP:25}
+  });
+  const before=savedMonsters(app);
+  await scanFixture(app,"0200000000035");
+  assert.match(app.el("status").textContent,/Mission save paused.*No energy used/);
+  assert.deepEqual(savedMonsters(app),before);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterHunterMissions")),{seekerXP:25});
 });
 
 test("First Hunt gives a smaller, weaker rival while regular battles keep their opening balance", async () => {
