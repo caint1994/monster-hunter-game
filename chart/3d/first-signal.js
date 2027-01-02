@@ -107,7 +107,7 @@
  // knocks own their input between spans. A Journal replay includes both sides.
  const sequence=[];
  const road=n=>p=>p.roads.active===n&&!p.roads.back||p.roads.won.includes(n);
- const clear=i=>p=>p.field.cleared.includes(i);
+ const clear=i=>Object.assign(p=>p.field.cleared.includes(i),{escape:i});
  const visit=i=>p=>districtVisited(i,p);
  const done=i=>p=>districtDone(i,p);
  const stepAt=(key,n)=>p=>p.roads[key]?.step>=n;
@@ -297,6 +297,8 @@
  cue(77,0,tail,done(15),'Finish The Lost Chart');
  const spareKeys=['amara','kit','mirelle','arun','flower','rematch'];
  const voss=sequence.findIndex(c=>c.duel==='voss');
+ const afterEscape=[];
+ sequence.forEach(({when},i)=>{if(when.escape!=null)afterEscape[when.escape]??=i});
  const pad=n=>String(n).padStart(2,'0');
  const lastPart=issues.map((_,i)=>sequence.reduce((end,c,k)=>c.id===i?k:end,-1));
  let bound=null,book=null,dirty=false,through=0,playingDuel=false,held=false;
@@ -307,6 +309,9 @@
   for(let k=sequence.length-1;k>=0;k--){
    const part=sequence[k],d=part.chapter-1;
    if(districtDone(d,p))return k+1;
+   // Town errands can be done out of order. Meeting Cinder, for example,
+   // must not play the Bouldrake aftermath or Arun's challenge early.
+   if(k>=afterEscape[d]&&!p.field.cleared.includes(d))continue;
    if((d===1||districtVisited(d,p)||road(d-1)(p))&&part.when(p))return k+1
   }
   return 0

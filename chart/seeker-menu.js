@@ -208,7 +208,7 @@ const fieldMenu=(()=>{
     if(previous.startsWith('issue'))choose(previous);
     scroll.querySelector?.('[data-field="'+key+'"]')?.focus()
    };
-   if(!globalThis.window?.FirstSignal.replay(Number(key.slice(-1)),journal))open('journal');
+   if(!globalThis.window?.FirstSignal.replay(Number(key.slice(5)),journal))open('journal');
    return
   }
   if(key==='tide')return window.TideCompanion?.open();
