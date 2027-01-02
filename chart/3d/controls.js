@@ -758,7 +758,7 @@ function overlay(d){
 
 // The animated rival arena owns its own canvas and controls during these fights.
 function inRivalBattle(){return modal?.type==='roadBattle'||modal?.type==='trainingBattle'}
-function cinematic(){return !!window.Cinema7?.active||modal?.type==='guardianRush'}
+function cinematic(){return !!window.FirstSignal?.active||!!window.Cinema7?.active||modal?.type==='guardianRush'}
 function draw(){
  if(modal?.type!=='dialogue')window.Cinema7?.endTalk();
  if(modal||chartHost.paused||cinematic()||!City3.active())window.FieldCues?.hide();
@@ -892,7 +892,7 @@ function frame(ms){
   }
   window.FieldCues?.tick();draw()
  }else lastTime=0;
- window.Sfx7?.tick();
+ if(!window.FirstSignal?.active)window.Sfx7?.tick();
  const delay=City3.trenchFrameDelay?.();
  if(delay)setTimeout(()=>requestAnimationFrame(frame),delay);
  else requestAnimationFrame(frame)
@@ -1116,4 +1116,6 @@ window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();lastTime=0});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(screenEl);
 if(chartHost.storyFirst)loadSlot();else openPanel('title');
-resize();City3.init();draw();requestAnimationFrame(frame);
+resize();City3.init();draw();
+if(City3.active())window.FirstSignal?.begin();
+requestAnimationFrame(frame);

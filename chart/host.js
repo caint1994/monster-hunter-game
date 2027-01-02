@@ -22,7 +22,7 @@ if(!chartHost){
   // 3D uses the live battle and save bridge. Load the renderer before the
   // region scripts, and keep the existing module order in both views.
   const world3D=chartHost.world3D===true&&!chartBeta;
-  const build='20270101-story9tide';
+  const build='20270102-signal10e';
   const variants=new Set([
     'genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier',
     'steps','cut-land','cut','fern-land','fernway','copper-land','copper',
@@ -45,6 +45,10 @@ if(!chartHost){
       tag.src='3d/'+name+'?v='+build;
       tag.onerror=fail;document.head.append(tag);
     }
+    // Keep the established dialogue available if the optional reader is offline.
+    const chapter=document.createElement('script');
+    chapter.async=false;chapter.src='3d/first-signal.js?v='+build;
+    document.head.append(chapter);
   }
   const guideFiles=new Set([
     'guide-story','tide-companion','harbour','cinderfall-rift','first-bell','moonpetal-way','spring-letters','brine','genesis','seeker-menu','world','controls','coast','outposts',

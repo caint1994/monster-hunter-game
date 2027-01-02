@@ -43,6 +43,7 @@ const fieldMenu=(()=>{
     ['reserve','Sanctuary',info.eggsReady?info.eggsReady+' ready to hatch · Open Hatchery':'Stored Scanborn, Habitats and Hatchery.'],
     ['training','Training Centre','Six stat training games'],
   ]];
+  if(id==='comics')return ['The First Signal',globalThis.window?.FirstSignal.rows()];
   if(id==='journal')return ['Journal',[
     ['follow','The Lost Chart',q.title,'mainQuest'],
     ['log',onRoad()?'Route progress':'Chapter progress',p.area+' · '+(onRoad()?'Rivals and chart scraps':'Story milestones')],
@@ -50,6 +51,7 @@ const fieldMenu=(()=>{
     ['missions','Missions & achievements','Track goals and milestones.'],
     ['rewards','Reward Centre',info.rewardSummary||'Check rewards from your adventures.'],
     ['puzzles','Puzzle replay','15 sets · 105 puzzles'],
+    ...(chartHost.world3D&&!previewMode&&globalThis.window?.FirstSignal?[['comics','Chapter 1 comics','Replay unlocked scenes from The First Signal.']]:[]),
     ['expeditions','Expeditions','Send your Scanborn on a mission.']
   ]];
   if(id==='requests'){
@@ -185,7 +187,7 @@ const fieldMenu=(()=>{
    if(!history.length)return close();
    const [id,f]=history.pop();return switchTo(id,f)
   }
-  if(['journal','requests','map','team','battles','settings','puzzles'].includes(key)){
+  if(['comics','journal','requests','map','team','battles','settings','puzzles'].includes(key)){
    history.push([view,key]);return switchTo(key)
   }
   if(key==='save')return checkpoint();
@@ -198,6 +200,11 @@ const fieldMenu=(()=>{
   }
   close();
   if(key==='close')return;
+  if(/^scene[0-4]$/.test(key)&&globalThis.window?.FirstSignal){
+   const journal=()=>{open('journal');choose('comics')};
+   if(!globalThis.window?.FirstSignal.replay(Number(key.slice(-1)),journal))open('journal');
+   return
+  }
   if(key==='tide')return window.TideCompanion?.open();
   if(key==='rush')return window.GuardianRush?.open();
   if(key==='follow'){if(globalThis.City3?.active()&&City3.followObjective)return City3.followObjective();go(objective().target);return}
@@ -259,7 +266,7 @@ const fieldMenu=(()=>{
     // round summary open without a second, unrelated healing dialogue.
     if(reason!=='rush')towns.refreshAfterBattle();
     resize();draw();
-    if(modal?.type!=='town'&&modal?.type!=='harbour')screenEl.focus({preventScroll:true});
+    if(!globalThis.window?.FirstSignal?.active&&modal?.type!=='town'&&modal?.type!=='harbour')screenEl.focus({preventScroll:true});
   });
  return {open,keys,active,scan}
 })();

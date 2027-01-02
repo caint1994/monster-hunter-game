@@ -1031,7 +1031,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20270101-story9tide';
+    frame.src='chart/index.html?v=20270102-signal10e';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
