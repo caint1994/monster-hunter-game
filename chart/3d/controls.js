@@ -818,6 +818,7 @@ function draw(){
  if(stageFade&&!reduced&&now-stageFade<245){g.fillStyle='rgba(15,32,58,'+(.84*(1-(now-stageFade)/245))+')';g.fillRect(0,0,W,H)}
 }
 function frame(ms){
+ if(!document.hidden&&!chartHost.paused)window.FirstSignal?.tick();
  if(!lastTime||modal)City3.resetTiming?.();
  const elapsed=lastTime?Math.max(0,ms-lastTime):16;
  const dt=Math.min(elapsed,56);lastTime=ms;now=ms;

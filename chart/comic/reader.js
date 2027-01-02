@@ -1,10 +1,10 @@
-// The First Signal · chapter-one cutscenes.
+// The Lost Chart · story cutscenes and Journal replays.
 // Each call owns ONLY its inclusive span of the raw screenplay. Gameplay and
 // reward callbacks are deliberately outside this module.
-import {story,chapters,partners,createScene,poster,printPage,panelDraw,paint,notesFor,getArtKeys,sounds,balloons} from './ink.js';
+import {story,chapters,partners,createScene,pageSizes,poster,printPage,panelDraw,paint,notesFor,getArtKeys,sounds,balloons} from './ink.js?v=20270102-chart16';
 
-import {artURL,portrait,fonts as fontURLs,mediaBytes} from './media.js';
-export {lyraURL,coverURL} from './media.js';
+import {artURL,portrait,fonts as fontURLs,mediaBytes} from './media.js?v=20270102-chart16';
+export {lyraURL,coverURL} from './media.js?v=20270102-chart16';
 
 const makeCanvas=(w,h)=>{const c=document.createElement('canvas'); c.width=w;c.height=h;return c};
 const two=n=>('0'+n).slice(-2);
@@ -38,12 +38,18 @@ function fonts(){
 
 // A page boundary and a story trigger are independent. Regroup later strips
 // around the exact hand-off to the scan, either battle, or the 3D map.
-export function segment({scene=0,from=0,to=Infinity,first='Emberfang',form=0,partner,partnerForm}={}){
+export function segment({scene=0,from=0,to=Infinity,state:saved={},first=saved.first,form=saved.form,partner=saved.partner,partnerForm=saved.partnerForm}={}){
  scene=Number(scene);
- if(!story.scenes[scene])throw RangeError('Chapter scene must be between 0 and 4');
+ if(!story.scenes[scene])throw RangeError('Unknown comic scene '+scene);
  const known=v=>Object.keys(partners).find(k=>k.toLowerCase()===String(v).toLowerCase());
+ // The Journal and live readers use a private branch snapshot. In particular,
+ // a change during replay cannot mutate the game's choices or current party.
  first=known(first)||'Emberfang';
- const state={first,partner:known(partner)||first,form:Number(form)===1?1:0,partnerForm:Number(partnerForm??form)===1?1:0};
+ const state={first,partner:known(partner)||first,form:+(Number(form)===1),partnerForm:+(Number(partnerForm??saved.form??form)===1)};
+ for(const k of ['history','help','chart','tag',...Object.keys(story.choices)]){
+  const initial=k==='help'||k==='chart'||k==='tag'?1:0;
+  state[k]=+(Number(saved[k]??initial)===1)
+ }
  const list=createScene(scene,state).filter(b=>b.refs.some(([i,j])=>i===scene&&j>=from&&j<=to));
  const pages=[];
  if(scene<2){
@@ -51,10 +57,18 @@ export function segment({scene=0,from=0,to=Infinity,first='Emberfang',form=0,par
    if(!pages.length||Math.floor(pages.at(-1)[0].o/5)!==Math.floor(b.o/5))pages.push([]);
    pages.at(-1).push(b)
   }
- }else{
-  const count=Math.max(1,Math.round(list.length/4.15),Math.ceil(list.length/5));
-  for(let n=0;n<count&&list.length;n++){
-   const pg=list.slice(Math.floor(n*list.length/count),Math.floor((n+1)*list.length/count));
+ }else if(list.length){
+  // Use the approved spreads for intact scenes. Short sections on either
+  // side of an exploration or battle handoff may need a one-panel spread.
+  const sizes=scene>=5?pageSizes(list):[];
+  if(!sizes.length){
+   const count=Math.max(1,Math.round(list.length/4.15),Math.ceil(list.length/5));
+   for(let n=0;n<count;n++)sizes.push(Math.floor((n+1)*list.length/count)-Math.floor(n*list.length/count))
+  }
+  let offset=0;
+  for(const length of sizes){
+   const pg=list.slice(offset,offset+length);
+   offset+=length;
    if(!pg[0].cues.some(q=>q[1]==='paper'))pg[0].cues=[[0,'paper',.27],...pg[0].cues];
    pages.push(pg)
   }
@@ -77,6 +91,8 @@ function sample(ac,name){
  if(!samples.has(name))samples.set(name,
   mediaBytes('sound/'+sounds[name]).then(a=>ac.decodeAudioData(a)).catch(()=>{samples.delete(name);return null})
  );
+ // Long sessions should not keep decoded audio for every chapter alive.
+ if(samples.size>18)samples.delete(samples.keys().next().value);
  return samples.get(name)
 }
 function soundBank(){
@@ -117,7 +133,8 @@ function soundBank(){
    src.start(time+Math.max(0,-lateness),!loop&&lateness>.3?Math.min(lateness,buf.duration*.95):0)
   };
   if(ambience?.name!==b.bed[0])play(...b.bed,0,true);
-  for(const [at,k,v] of b.cues)play(k,v,at,false)
+  // A knock belongs to the player. Never play it as a timed sound cue.
+  for(const [at,k,v] of b.cues)if(k!==b.knock)play(k,v,at,false)
  }
  return {cue,clear}
 }
@@ -151,6 +168,10 @@ h2{margin:9px 0 0;font:clamp(40px,5vw,74px)/.98 SignalComic,sans-serif;text-tran
 #position{color:var(--sea);font:12px SignalBold,sans-serif;letter-spacing:1.2px;text-transform:uppercase}
 #caption{font:clamp(18px,1.65vw,24px)/1.38 SignalBody,sans-serif;min-height:8em;overflow-wrap:anywhere}
 #who{display:block;font:23px/1.2 SignalComic,sans-serif;color:var(--sea);text-transform:uppercase;margin-bottom:7px}
+#actions{display:flex;align-items:stretch;gap:8px;margin-top:10px}
+#actions button{flex:1;border:1px solid var(--sea);background:#103347;font-size:clamp(14px,1.4vw,17px);padding:8px;min-height:48px;line-height:1.18}
+#actions button:hover,#actions button:focus-visible{background:#195163}
+#actions button:active,#actions button:disabled{color:#081d2d;background:var(--sea);opacity:1}
 #steps{justify-content:space-between}
 #bar{flex:1;gap:3px}
 #bar i{height:5px;flex:1;background:#355165;position:relative;border-radius:1px}
@@ -212,7 +233,7 @@ const markup=`<style>${css}</style><section id="issue" role="dialog" aria-modal=
    <button id="skip">Skip ${icon('M5 5v14l11-7L5 5ZM19 5v14')}</button>
   </div>
   <div id="title"><div id="scene"></div><h2 id="heading"></h2></div>
-  <div id="caption" aria-live="polite" aria-atomic="true"><span id="who"></span><span id="words"></span></div>
+  <div id="caption"><div aria-live="polite" aria-atomic="true"><span id="who"></span><span id="words"></span></div><div id="actions" role="group" hidden></div></div>
   <div id="steps"><div id="bar" aria-hidden="true"></div><span id="position"></span></div>
   <div id="walk"><button id="prev" aria-label="Previous panel">${backIcon}</button><button id="auto">Auto-play</button><button id="next"><span>Next</span>${nextIcon}</button></div>
  </aside>
@@ -221,8 +242,8 @@ const markup=`<style>${css}</style><section id="issue" role="dialog" aria-modal=
 let active;
 export function playScene(options={}){
  active?.();
- const {state,list,pages,info,scene}=segment(options);
- const {onDone,onMenu,onSettings,action='Continue'}=options;
+ let {state,list,pages,info,scene}=segment(options);
+ const {onDone,onMenu,onSettings,onChoice,replay=false,action='Continue'}=options;
  const canSound=options.canSound!==false;
  let sound=canSound&&options.sound!==false,auto=!!options.auto;
  if(!list.length){queueMicrotask(()=>onDone?.());return ()=>{}}
@@ -234,6 +255,7 @@ export function playScene(options={}){
  const reduced=!!options.reduced||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const bank=soundBank(),pictures={issues:[],plates:[]},pending=new Map();
  let ix=0,opened=0,suspended=null,disposed=false,rendered,plate,loading=true,artError=false,raf=0,serial=0,last=0,waiting;
+ let knocks=0,knockTimer;
  const elapsed=()=>suspended??Math.max(0,(now()-opened)/1000);
  const b=()=>list[ix];
  const hotKeys=['ArrowLeft','ArrowRight','Escape',' ','Enter','Tab'];
@@ -242,10 +264,13 @@ export function playScene(options={}){
  $('menu').hidden=!menus;
  $('audio').hidden=!canSound;
  $('heading').textContent=info.t;
- $('scene').textContent='01 / The First Signal  ·  '+two(scene+1)+' of 05';
+ $('scene').textContent=two(info.c)+' / '+story.chapters[info.c-1]+'  ·  '+two(info.k)+' of '+two(story.counts[info.c]);
  $('skip').title='Skip to '+action;
  $('skip').setAttribute('aria-label','Skip this part · '+action);
- for(let i=0;i<list.length;i++)$('bar').append(document.createElement('i'));
+ function progressBar(){
+  $('bar').replaceChildren(...list.map(()=>document.createElement('i')))
+ }
+ progressBar();
  $('issue').focus({preventScroll:true});
  function freePage(){
   if(rendered){
@@ -259,10 +284,10 @@ export function playScene(options={}){
  }
  function dispose(){
   if(disposed)return;
-  disposed=true;clearTimeout(waiting);cancelAnimationFrame(raf);
+  disposed=true;clearTimeout(waiting);clearTimeout(knockTimer);cancelAnimationFrame(raf);
   document.removeEventListener('visibilitychange',visibility);
-  window.removeEventListener('keydown',key,true);
-  window.removeEventListener('keyup',keyUp,true);
+  window.removeEventListener('keydown',key,{capture:true});
+  window.removeEventListener('keyup',keyUp,{capture:true});
   window.removeEventListener('pagehide',silence);
   bank.clear();freePage();host.remove();
   art.width=art.height=1;
@@ -282,9 +307,10 @@ export function playScene(options={}){
   $('auto').textContent=auto?'Pause':suspended!==null?'Resume':'Auto-play';
   $('auto').setAttribute('aria-label',auto?'Pause auto-play':'Start auto-play');
   $('prev').disabled=ix===0;
-  $('next').firstElementChild.textContent=ix===list.length-1?action:'Next';
-  $('position').textContent=two(scene+1)+' / '+two(ix+1)+' of '+two(list.length);
-  $('position').setAttribute('aria-label','Scene '+(scene+1)+', panel '+(ix+1)+' of '+list.length);
+  $('next').disabled=!!(b().options||b().knock);
+  $('next').firstElementChild.textContent=b().options?'Choose':b().knock?'Knock':ix===list.length-1?action:'Next';
+  $('position').textContent=two(info.c)+'.'+two(info.k)+' / '+two(ix+1)+' of '+two(list.length);
+  $('position').setAttribute('aria-label','Chapter '+info.c+', scene '+info.k+', panel '+(ix+1)+' of '+list.length);
   Array.from($('bar').children).forEach((p,n)=>p.className=n<ix?'past':n===ix?'here':'');
   host.dataset.panel=b().id;
   art.setAttribute('aria-label','Read on. '+info.t+'. '+b().text);
@@ -292,6 +318,49 @@ export function playScene(options={}){
  function captions(t){
   const [speaker,words]=notesFor(b(),t,state);
   puts('who',speaker);puts('words',words)
+ }
+ function actions(){
+  const box=$('actions'),beat=b();
+  box.replaceChildren();
+  box.hidden=!(beat.options||beat.knock);
+  if(box.hidden)return;
+  box.setAttribute('aria-label',beat.text);
+  if(beat.options){
+   const [key,...labels]=beat.options;
+   labels.forEach((label,value)=>{
+    const btn=document.createElement('button');
+    btn.textContent=label;
+    btn.dataset.choice=key;btn.dataset.value=String(value);
+    btn.onclick=()=>{
+     if(disposed||b()!==beat)return;
+     // This may switch to a branch with more or fewer panels. Keep the
+     // original script anchor and recalculate only this scene's spreads.
+     const branch=segment({...options,state:{...state,[key]:value}});
+     const nextIndex=branch.list.findIndex(item=>item.id===beat.id)+1;
+     state=branch.state;list=branch.list;pages=branch.pages;
+     progressBar();
+     if(!replay)onChoice?.(key,value);
+     show(nextIndex)
+    };
+    box.append(btn)
+   })
+  }else{
+   const btn=document.createElement('button'),three=beat.knock==='three';
+   btn.dataset.knock=beat.knock;
+   btn.textContent=three?'Knock  ·  0 / 3':'Give the fourth knock';
+   btn.onclick=()=>{
+    if(disposed||b()!==beat||btn.disabled)return;
+    const total=three?3:1;
+    knocks++;
+    if(sound)bank.cue({bed:beat.bed,cues:[[0,three?'tap':beat.knock,.76]]},()=>0);
+    btn.textContent=knocks===total?'✓  '+knocks+' / '+total:'Knock  ·  '+knocks+' / '+total;
+    if(knocks===total){
+     btn.disabled=true;
+     knockTimer=setTimeout(()=>{if(!disposed&&b()===beat)show(ix+1)},three?460:820)
+    }
+   };
+   box.append(btn)
+  }
  }
  function draw(t){
   if(artError||loading||disposed)return;
@@ -328,10 +397,10 @@ export function playScene(options={}){
   if(n>=list.length){finish(onDone);return}
   const ticket=++serial;
   ix=Math.max(0,n);
-  suspended=null;loading=true;artError=false;
+  suspended=null;loading=true;artError=false;knocks=0;clearTimeout(knockTimer);
   bank.clear(false);clearTimeout(waiting);
   const beat=b(),page=pages[beat.page],assets=wanted(page);
-  status();captions(0);$('bar').style.setProperty('--ratio','0');
+  status();captions(0);actions();$('bar').style.setProperty('--ratio','0');
   waiting=setTimeout(()=>{
    if(disposed||ticket!==serial)return;
    const box=$('loading');box.className='';box.textContent='Loading the comic…';
@@ -369,6 +438,8 @@ export function playScene(options={}){
  function next(){
   if(disposed)return;
   if(sound)soundContext();
+  if(b().options)return $('actions').firstElementChild.focus({preventScroll:true});
+  if(b().knock)return $('actions').firstElementChild.click();
   show(ix+1)
  }
  function prev(){if(ix>0)show(ix-1)}
@@ -396,7 +467,7 @@ export function playScene(options={}){
   raf=requestAnimationFrame(tick);
   if(document.hidden||loading||suspended!==null)return;
   const time=elapsed(),beat=b();
-  if(auto&&time>=beat.dur){show(ix+1);return}
+  if(auto&&!beat.options&&!beat.knock&&time>=beat.dur){show(ix+1);return}
   if(t-last<1000/25||time>Math.max(beat.dur,9)+.2)return;
   last=t;
   if(!reduced)draw(time);
@@ -443,6 +514,7 @@ export function playScene(options={}){
  },{passive:true});
  art.onclick=()=>{
   if(now()<ignore)return;
+  if(b().knock||b().options){next();return}
   if(auto){toggle();return}
   const beat=b();
   if(beat.o!=null&&!loading&&!reduced&&elapsed()<Math.max(0,...balloons[beat.o].map(a=>a[4]+.3))){
@@ -452,7 +524,7 @@ export function playScene(options={}){
   next()
  };
  for(const event of ['pointerdown','pointerup','touchstart','touchend','wheel','click'])host.addEventListener(event,e=>e.stopPropagation(),{passive:true});
- window.addEventListener('keydown',key,true);window.addEventListener('keyup',keyUp,true);
+ window.addEventListener('keydown',key,{capture:true});window.addEventListener('keyup',keyUp,{capture:true});
  document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',silence);
  if(sound)soundContext();
  active=dispose;show(0);raf=requestAnimationFrame(tick);

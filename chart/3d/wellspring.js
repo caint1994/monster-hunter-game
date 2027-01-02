@@ -1565,6 +1565,7 @@ function takeSkyKey(){
  const s=progress.origin;
  if(modal?.type!=='awakenGate'||!s.answer)return;
  if(s.done)return openPanel('originEnd');
+ if(globalThis.window?.FirstSignal?.retryVoss())return;
  talk(sentHome()?'lyra':'riven',sentHome()?[
   'The harbour relays are pointing up. The same door is opening in the sky above Genesis.',
   'I’ll warn the city. Take the sky key. This time all three of you can go through together.'

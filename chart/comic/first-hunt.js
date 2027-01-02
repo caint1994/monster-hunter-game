@@ -39,7 +39,7 @@ if(section&&card&&scan){
   if(!section.getClientRects().length)return;
   observer.disconnect();
   if(matchMedia('(max-height:650px)').matches)return;
-  import('./media.js').then(m=>m.lyraURL()).then(url=>{
+  import('./media.js?v=20270102-chart16').then(m=>m.lyraURL()).then(url=>{
    const art=new Image();art.alt='Dr Lyra holds up your First Hunt card.';art.id='lyraCard';
    art.onload=()=>section.prepend(art);
    art.src=url

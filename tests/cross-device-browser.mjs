@@ -5054,3 +5054,68 @@ test(engineName+' / 3D final relay, Cindercub rescue and read-only chapter repla
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
+
+test(engineName+' / 3D Sunwake handoff and final issue replay keep saves and rewards separate',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const pier={stage:4,area:'city',lead:'Tideclaw',field:{cleared:[0]},roads:{active:0},comics:{next:0,choices:{}}};
+ // This completed save predates the comics. Keep its original journey home.
+ const home=emberdeepCheckpoint('map');
+ home.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call:'home'};
+ home.roads.won.push(13,14);home.roads.petal={step:10};home.roads.dawn={step:10};
+ home.origin={arrived:true,met:true,letters:5,letterVersion:1,lit:['west','east','north'],
+  bridge:true,won:true,knocks:3,answer:true,done:true};
+ home.field.cleared.push(14,15);home.area='city';delete home.bookmark;
+ home.finale={arrived:true,met:true,seals:['reef','crater','hollow'],knockVersion:1,echoes:5,
+  open:true,won:true,choice:'sea',done:true};
+ for(const checkpoint of [pier,home]){
+  const context=await browser.newContext({...options,reducedMotion:'reduce'});
+  try{
+   await isolate(context,'3d');
+   await context.addInitScript(save=>{
+    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+    const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+    localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+    localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+    localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+   },checkpoint);
+   const page=await context.newPage(),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
+   assert.equal(await frame.evaluate(()=>chartHost.world3D),true);
+   const resources=()=>page.evaluate(()=>['monsterCollection','scanbornStoryPartyV1','monsterInventory',
+    'scanbornKrakenorRedeemedV1'].map(key=>localStorage.getItem(key)));
+   const before=await resources();
+   if(checkpoint===pier){
+    await readComic(frame,5,'5.0');
+    await frame.waitForFunction(()=>!window.FirstSignal.active&&progress.comics.next>0);
+    assert.deepEqual(await frame.evaluate(()=>[scene,progress.stage,progress.roads.active,progress.roads.won,progress.sailed]),
+     ['trail',4,0,[],false]);
+    assert.ok(await frame.evaluate(()=>JSON.parse(chartHost.read()).comics.next>0));
+   }else{
+    const ending=()=>frame.evaluate(()=>[scene,progress.finale.done,progress.finale.choice]);
+    assert.deepEqual(await ending(),['city',true,'sea']);
+    const journal=key=>frame.locator('#fieldList [data-field="'+key+'"]');
+    await frame.locator('#world').press('Escape');
+    await journal('journal').click();
+    await journal('comics').click();
+    await journal('issue16').click();
+    const saved=await frame.evaluate(()=>chartHost.read());
+    await journal('scene77').click();
+    await readComic(frame,77,'77.0');
+    await journal('scene74').click();
+    await readComic(frame,74,'74.0',async host=>{
+     for(let i=0;i<11;i++)await host.locator('#next').click();
+     await host.locator('#actions [data-choice="ride"][data-value="1"]').click();
+     await frame.locator('#scanborn-comic[data-panel="74.14"]').waitFor({state:'visible'});
+    });
+    await journal('scene77').waitFor({state:'visible'});
+    assert.deepEqual(await ending(),['city',true,'sea']);
+    assert.equal(await frame.evaluate(()=>chartHost.read()),saved);
+   }
+   assert.deepEqual(await resources(),before);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+ }
+});

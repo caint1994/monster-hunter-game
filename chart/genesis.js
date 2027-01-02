@@ -2024,6 +2024,10 @@ function readProgress(){
    finale.echoes>=2,finale.echoes>=3,finale.echoes>=4,finale.echoes>=5
   ]);
   return {moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,chime,petal,dawn,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+   ...(Number.isSafeInteger(data.comics?.next)&&data.comics.next>=0?{comics:{
+    next:data.comics.next,choices:Object.fromEntries(['amara','kit','mirelle','arun','flower','rematch']
+     .filter(k=>[0,1].includes(data.comics.choices?.[k])).map(k=>[k,data.comics.choices[k]]))
+   }}:{}),
    tide:globalThis.window?.TideCompanion?.restore(data.tide,finale,roads),
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
@@ -2035,6 +2039,9 @@ function remember(manual=false){
  if(previewMode)return;
  if(manual===true)progress.bookmark={scene,x:player.x,y:player.y,dir:player.dir,road:progress.roads.active};
  else delete progress.bookmark;
+ // Classic play uses its own dialogue. Returning to 3D picks up at the
+ // current objective instead of playing the intervening scenes on arrival.
+ if(progress.comics)progress.comics.next=Number.MAX_SAFE_INTEGER;
  sessionSlots[slot]=progress;
  try{chartHost.write(JSON.stringify(progress))}catch{canSave=false}
 }
