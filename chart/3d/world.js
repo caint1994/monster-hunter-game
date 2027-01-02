@@ -500,6 +500,7 @@ function interact(o,after=null){
    if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tide.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'I gave Tide a biscuit when he showed me how he put out that spark. Now he acts out the whole eruption every breakfast.'],'See the ending',()=>openPanel('finaleEnd'));
    if(progress.stage===0){
     const info=chartHost.details();
+    if(window.FirstSignal?.play(info?.starterClaimed?'claimed':'lab',acceptStarter))return;
     talk('lyra',['So that’s where my lunch went! Meet Tide, a wild Tideclaw. I cut him free from a fishing net and gave him that gold scarf.',
      lyraMoment(1),
      info?.starterClaimed?'He’s taken a shine to you! He comes and goes as he pleases. You can pick your own walking companion in My Scanborn.':'He’s taken a shine to you! Scan my First Hunt barcode to meet your own partner. Any scannable species could answer, even a Radiant!'],
@@ -509,6 +510,7 @@ function interact(o,after=null){
    break;
   case 'riven':
    if(progress.stage===0)talk('riven',['You need a partner first. Dr. Lyra is waiting in the glass-domed lab across the square.'],'Go to the lab',()=>go('lab'));
+   else if(progress.stage===1&&window.FirstSignal?.play('duel',practiceWithRiven))return;
    else talk('riven',[
     progress.stage===1?'Is that Tide hiding behind you? Let’s see what you and '+playerPartner(true)+' can do. Beat me and I’ll tune your scanner to the city relays.':'Another practice round? I’m ready.',
     useHostArena()&&!previewMode?'Guard softens a hit and builds Signal. Check the cost on each move. Win to earn EXP for your partner.':'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
@@ -538,8 +540,11 @@ function completeLyraStarter(){
  progress.stage=1;progress.lead='Tideclaw';remember();
  resetFollowers();
  const name=info.starterName||'',radiant=info.starterRadiant===true;
- openPanel('found',{owned:!!name,name,radiant});
- sayLive(name?(name==='Tideclaw'?'Tide waves to your own Tideclaw. ':'Tide sneaks out after you. ')+'Your first partner is '+(radiant?'Radiant ':'')+name+'. Press 1 to scan another barcode or Enter to continue to Riven.':'Tide sneaks out after you. Your team is ready. Your existing collection is unchanged.');
+ function found(){
+  openPanel('found',{owned:!!name,name,radiant});
+  sayLive(name?(name==='Tideclaw'?'Tide waves to your own Tideclaw. ':'Tide sneaks out after you. ')+'Your first partner is '+(radiant?'Radiant ':'')+name+'. Press 1 to scan another barcode or Enter to continue to Riven.':'Tide sneaks out after you. Your team is ready. Your existing collection is unchanged.');
+ }
+ if(!name||!globalThis.window?.FirstSignal?.play('answer',found))found();
  return true
 }
 function scanAfterStarter(){
@@ -580,6 +585,7 @@ function restoreRelay(i){
  window.FieldCues?.pulse(towers[i].x,towers[i].y);
  if(progress.lit.length===3)progress.stage=3;
  remember();
+ if(progress.stage===3&&quay.burning()&&globalThis.window?.FirstSignal?.play('call',()=>go('escapee',true)))return;
  if(progress.stage===3&&quay.burning())return talk('marina',['The last relay picked up a distress call! Cindercub is loose on Sunwake Quay. The ropes are on fire and the museum is cut off.'],'Cross to the quay',()=>{closePanel();walkTo(loc(56,21))});
  toast(progress.stage===3?(progress.field?.cleared.includes(0)?'All three signals found! Visit Keeper Marina.':'Stop the escape before the ferry leaves.'):'Relay restored · '+progress.lit.length+' of 3')
 }
@@ -611,6 +617,7 @@ function storyEncounter(id,finish){
  toast(preview?'Close any open battle and retry.':chartHost.sessionOnly?'Check Save & Recovery before battling.':chartHost.details?.()?.firstHunt?'Collect your First Hunt starter first.':'Check your squad and finish any pending encounter.',4200)
 }
 function resumeArenaScene(){
+ globalThis.window?.FirstSignal?.resume();
  if(arenaReturnAt===null)return;
  // Do not spend a cutscene's running time while reading the result.
  now=performance.now();
@@ -642,6 +649,7 @@ function endTrainingBattle(won){
  closePanel();stageFade=now;
  if(won===true){
   if(progress.stage===2){
+   if(first&&globalThis.window?.FirstSignal?.play('tuned',()=>go(objective().target,true)))return;
    const line=first?'You did it! Your scanner is tuned. Restore the three orange relays around Genesis City.':'Nice work! Follow the gold marker to the next relay.';
    talk('riven',first?[line,'Your team keeps the damage it takes. Visit the Healing Centre in town or open My Scanborn → My team to use a potion.']: [line],'Find the next relay',()=>go(objective().target))
   }else talk('riven',['Good round! I’ll be here whenever you want to train.'],'Finish practice')

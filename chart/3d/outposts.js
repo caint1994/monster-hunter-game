@@ -455,7 +455,14 @@ const towns=(()=>{
   node('p','Win to clear the area. Only real barcode scans add new Scanborn to your collection.','note',body);
   action('Battle '+name,()=>{
    if(progress.field.cleared.includes(i)||districts[i].areas[0]!==scene)return close();
-   close();openPanel('incident',{i});
+   close();
+   if(i===0&&window.FirstSignal?.play('fire',battle))return;
+   battle()
+  },'primary',body);
+  action('Check team',()=>team(),'',body);
+  function battle(){
+   if(progress.field.cleared.includes(i)||districts[i].areas[0]!==scene)return;
+   openPanel('incident',{i});
    storyEncounter('escape:'+i,won=>{
     closePanel();
     if(!won)return toast(name+' is still loose. Return when you’re ready.');
@@ -465,11 +472,13 @@ const towns=(()=>{
     if(i===3)fall.rescued();
     else if(i===2)moonScenes.repair();
     else if(i===1)openPanel('tideClear',{started:now});
-    else if(i===0)quay.putOut(reports[0][1]);
+    else if(i===0){
+     const clear=()=>quay.putOut(reports[0][1]);
+     if(!window.FirstSignal?.play('rescue',clear))clear()
+    }
     else talk('lyra',[reports[i][1]],'Continue')
    })
-  },'primary',body);
-  action('Check team',()=>team(),'',body)
+  }
  }
  function meter(hp,max,parent){
   const bar=node('div',null,'meter',parent),fill=node('div',null,'',bar);

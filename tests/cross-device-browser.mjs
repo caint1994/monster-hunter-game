@@ -29,7 +29,7 @@ function test(name, options, run) {
  if (worker === index - 1) return registerTest(name, options, run);
 }
 const root = new URL('../', import.meta.url);
-const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.mp4':'video/mp4' };
+const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.mp4':'video/mp4', '.ttf':'font/ttf' };
 let server, browser, origin;
 before(async () => {
  server = createServer(async (req, res) => {
@@ -78,6 +78,22 @@ async function isolate(context,view='classic') {
  });
 }
 const collection=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('monsterCollection')||'[]'));
+// Wait for actual artwork, not just a mounted reader or caption fallback.
+// Consecutive parts can share a scene number and replace the host immediately.
+async function readComic(frame,scene,panel,check){
+ const host=frame.locator('#scanborn-comic[data-scene="'+scene+'"]');
+ await host.waitFor({state:'visible'});
+ const reader=await host.elementHandle();
+ await frame.waitForFunction(node=>{
+  const root=node.shadowRoot;
+  return root?.getElementById('loading')?.hidden&&root.getElementById('art')?.style.visibility==='visible';
+ },reader);
+ if(panel)assert.equal(await host.getAttribute('data-panel'),panel);
+ if(check)await check(host);
+ await host.locator('#skip').click();
+ await frame.waitForFunction(node=>!node.isConnected,reader);
+ await reader.dispose();
+}
 async function noOverflow(page,label) {
  const actual=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
  assert.ok(actual.width<=actual.viewport+1,label+' horizontal overflow: '+JSON.stringify(actual));
@@ -187,14 +203,27 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   assert.equal(await frame.evaluate(()=>chartHost.world3D),view==='3d');
   const world=frame.locator('#world');
   const original=await world.elementHandle();
+  if(view==='3d')await readComic(frame,0,'opening0');
   // Start inside the lab. Follow the real route to Riven from Lyra's card.
   // Neither progress nor collection records nor battle outcomes are injected.
   phase='walking to Lyra';
   await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
-  await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
-  assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/wild Tideclaw.*gold scarf.*Tap\. Tap\..*scanner/i);
-  assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
-  for(let i=0;i<3;i++)await world.press('e');
+  async function meetLyra(){
+   if(view==='3d'){
+    await readComic(frame,0,'opening5');
+    await readComic(frame,1,'opening6');
+    await readComic(frame,2,'2.0',async()=>{
+     assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
+     assert.equal(await frame.evaluate(()=>progress.stage),0);
+    });
+   }else{
+    await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
+    assert.match(await frame.evaluate(()=>modal.lines.join(' ')),/wild Tideclaw.*gold scarf.*Tap\. Tap\..*scanner/i);
+    assert.deepEqual(await frame.evaluate(()=>[guideTile,beings().filter(a=>a.kind==='labGuide').length]),[null,1]);
+    for(let i=0;i<3;i++)await world.press('e');
+   }
+  }
+  await meetLyra();
   await dialog.waitFor({state:'hidden'});
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
   assert.deepEqual(await collection(page),[]);
@@ -204,8 +233,7 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   await dialog.waitFor({state:'visible'});
   assert.equal(await frame.evaluate(()=>progress.stage),0);
   await frame.evaluate(()=>go('lab'));
-  await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
-  for(let i=0;i<3;i++)await world.press('e');
+  await meetLyra();
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
   phase='collecting a Radiant starter';
   await page.route('**/rest/v1/rpc/scanborn_first_hunt_v2',route=>route.fulfill({json:{
@@ -220,6 +248,10 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   phase='returning to Lyra';
   await page.locator('#scannerRevealNext').click();
   await dialog.waitFor({state:'visible'});
+  if(view==='3d')await readComic(frame,2,'2.7',async host=>{
+   await host.locator('#next').click();
+   await host.locator('#words').filter({hasText:/Pangavolt/}).waitFor({state:'attached'});
+  });
   await frame.waitForFunction(()=>progress.stage===1&&modal?.type==='found'&&modal.owned===true);
   assert.equal(await frame.evaluate(()=>modal.name),'Pangavolt');
   assert.equal(await frame.evaluate(()=>modal.radiant),true);
@@ -266,9 +298,12 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   await frame.locator('#townPanel .cross').click();
   phase='walking to Riven';
   await frame.evaluate(()=>{closePanel();place('arena',7,10,'up');go('arena')});
-  await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
-  assert.match(await frame.evaluate(()=>modal.lines[0]),/you and Radiant Pangavolt/);
-  for(let i=0;i<2;i++)await world.press('e');
+  if(view==='3d')await readComic(frame,3,'3.0');
+  else{
+   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
+   assert.match(await frame.evaluate(()=>modal.lines[0]),/you and Radiant Pangavolt/);
+   for(let i=0;i<2;i++)await world.press('e');
+  }
   phase='Riven battle';
   const battle=page.locator('#battleArena');
   await dialog.waitFor({state:'hidden'});
@@ -310,7 +345,11 @@ for(const view of ['classic','3d'])test(engineName+' / '+view+' / Lyra First Hun
   await press(result.getByRole('button',{name:'Continue story',exact:true}));
   await battle.waitFor({state:'hidden'});
   await dialog.waitFor({state:'visible'});
-  await frame.waitForFunction(()=>progress.stage===2&&modal?.type==='dialogue'&&modal.who==='riven');
+  if(view==='3d'){
+   await readComic(frame,3,'3.9');
+   await frame.waitForFunction(()=>progress.stage===2&&modal?.type==='scan'&&Number.isInteger(modal.index),null,{timeout:45000});
+   assert.deepEqual(await frame.evaluate(()=>progress.lit),[]);
+  }else await frame.waitForFunction(()=>progress.stage===2&&modal?.type==='dialogue'&&modal.who==='riven');
   assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
   assert.equal(await frame.locator('#frame').evaluate(el=>el.inert),false);
   assert.deepEqual(await collection(page),trained);
@@ -4803,6 +4842,7 @@ for(const [label,options] of profiles)test(engineName+' / '+label+': 3D, Classic
    if(options.hasTouch)await entry.tap();else await entry.click();
   };
   const first=await ready(true);
+  await readComic(first,0,'opening0');
   const start=await pos(first);
   assert.equal(start[0],'city');
   assert.equal(start[3],0);
@@ -4834,6 +4874,7 @@ test(engineName+' / 3D Building guide walks to training and returns to the same 
   const dialog=page.locator('#lostChartDialog.story-ready');
   await dialog.waitFor({state:'visible'});
   const f=page.frames().find(frame=>frame.url().includes('/chart/index.html'));
+  await readComic(f,0,'opening0');
   const press=async target=>options.hasTouch?target.tap():target.click();
   await press(f.locator('#explore [data-do=menu]'));
   await press(f.locator('#fieldList [data-field=map]'));
@@ -4884,6 +4925,7 @@ test(engineName+' / 3D Battles opens Arena and Endgame, keeps the checkpoint and
   const dialog=page.locator('#lostChartDialog.story-ready');
   await dialog.waitFor({state:'visible'});
   const world=page.frames().find(frame=>frame.url().includes('/chart/index.html'));
+  await readComic(world,0,'opening0');
   const press=target=>options.hasTouch?target.tap():target.click();
   const menu=()=>press(world.locator('#explore [data-do=menu]'));
   const field=key=>press(world.locator('#fieldList [data-field="'+key+'"]'));
@@ -4938,6 +4980,76 @@ test(engineName+' / 3D Battles opens Arena and Endgame, keeps the checkpoint and
   assert.ok(await page.locator('#signalTrialsButton').isVisible());
   await returnToWorld();
   assert.deepEqual(await collection(page),[]);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});
+
+test(engineName+' / 3D final relay, Cindercub rescue and read-only chapter replays',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context,'3d');
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19}]));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:2,area:'city',lead:'Tideclaw',lit:[0,1],harbour:{won:[0],boards:{}}}));
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+  const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
+  assert.equal(await frame.evaluate(()=>chartHost.world3D),true);
+  const team=await collection(page);
+  await frame.evaluate(installHarbourSolver);
+  await frame.evaluate(async()=>{
+   go(2);
+   for(let i=0;i<400&&(step||route.length||arrive);i++)moveFrame(160);
+   if(modal?.type!=='scan'||modal.index!==2)throw Error('Missing final relay');
+   settleScan(2);
+   await solveHarbour(1)
+  });
+  await readComic(frame,4,'4.0');
+  const fight=frame.getByRole('button',{name:'Battle Cindercub',exact:true});
+  await fight.waitFor({state:'visible',timeout:45000});
+  assert.ok(await frame.evaluate(()=>distance(player,objectFor('escapee'))<=2));
+  assert.deepEqual(await frame.evaluate(()=>[progress.stage,progress.harbour.won,quay.burning()]),[3,[0,1],true]);
+  // Like the Classic harbour case, exercise both outcomes with an isolated
+  // encounter callback. Intro and result panels must never start a second fight.
+  await frame.evaluate(()=>{
+   window.quayFights=[];
+   storyEncounter=(id,done)=>{window.quayFights.push(id);done(window.quayFights.length===2)}
+  });
+  for(const win of [false,true]){
+   if(win)await frame.evaluate(()=>go('escapee'));
+   await fight.click();
+   await readComic(frame,4,'4.2',async()=>{
+    assert.equal(await frame.evaluate(()=>window.quayFights.length),win?1:0);
+   });
+   if(win)await readComic(frame,4,'4.9');
+   await frame.waitForFunction(n=>window.quayFights.length===n,win?2:1);
+   assert.deepEqual(await frame.evaluate(()=>[quay.burning(),!!objectFor('escapee')]),[!win,!win]);
+  }
+  await frame.waitForFunction(()=>modal?.action==='Visit the museum');
+  await frame.evaluate(()=>advance());
+  await frame.waitForFunction(()=>scene==='museum');
+  assert.deepEqual(await frame.evaluate(()=>window.quayFights),['escape:0','escape:0']);
+  assert.deepEqual(await collection(page),team);
+  const checkpoint=()=>page.evaluate(()=>localStorage.getItem('scanbornLostChartV1'));
+  const journal=key=>frame.locator('#fieldList [data-field="'+key+'"]');
+  await frame.locator('#world').press('Escape');
+  await journal('journal').click();
+  await journal('comics').click();
+  const saved=await checkpoint();
+  assert.deepEqual(JSON.parse(saved).field.cleared,[0]);
+  for(let i=0;i<5;i++){
+   await journal('scene'+i).click();
+   await readComic(frame,i);
+   await journal('scene'+i).waitFor({state:'visible'});
+  }
+  assert.equal(await checkpoint(),saved);
+  assert.deepEqual(await collection(page),team);
+  assert.deepEqual(await frame.evaluate(()=>[scene,window.quayFights.length]),['museum',2]);
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
