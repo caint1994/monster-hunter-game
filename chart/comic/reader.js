@@ -11,14 +11,12 @@ const two=n=>('0'+n).slice(-2);
 async function image(key){
  const local=portrait(key,partners);
  const url=local||await artURL(key);
- try{
-  return await new Promise((resolve,reject)=>{
-   const el=new Image();
-   el.onload=()=>resolve(el);
-   el.onerror=()=>reject(new Error('Could not open '+key));
-   el.src=url
-  })
- }finally{if(!local)URL.revokeObjectURL(url)}
+ return new Promise((resolve,reject)=>{
+  const el=new Image();
+  el.onload=()=>resolve(el);
+  el.onerror=()=>reject(new Error('Could not open '+key));
+  el.src=url
+ })
 }
 // All controls remain available while the network is slow. A timeout also
 // lets autoplay continue in caption-only mode if part of the art is offline.
@@ -310,6 +308,7 @@ export function playScene(options={}){
   const beat=b(),notes=beat.o!=null?chapters[beat.o][1]:[[beat.label,beat.text]];
   const box=$('loading');
   box.className='read';box.hidden=false;
+  box.dataset.reason=String(err?.message||'Artwork unavailable').slice(0,200);
   box.textContent=notes.map(([speaker,text])=>speaker+' · '+text).join('\n\n');
   console.warn('Cutscene using captions.',err?.message)
  }

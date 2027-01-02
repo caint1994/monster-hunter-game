@@ -85,9 +85,10 @@ async function readComic(frame,scene,panel,check){
  await host.waitFor({state:'visible'});
  const reader=await host.elementHandle();
  await frame.waitForFunction(node=>{
-  const root=node.shadowRoot;
-  return root?.getElementById('loading')?.hidden&&root.getElementById('art')?.style.visibility==='visible';
- },reader);
+  const root=node.shadowRoot,box=root?.getElementById('loading');
+  if(box?.classList.contains('read'))throw Error('Comic '+node.dataset.panel+': '+box.dataset.reason);
+  return box?.hidden&&root.getElementById('art')?.style.visibility==='visible';
+ },reader,{polling:80});
  if(panel)assert.equal(await host.getAttribute('data-panel'),panel);
  if(check)await check(host);
  await host.locator('#skip').click();

@@ -103,8 +103,14 @@ export async function mediaBytes(key){
  return out.buffer
 }
 export async function artURL(key){
- return URL.createObjectURL(new Blob([await mediaBytes(key)],{type:'image/webp'}))
+ // Keep decoded art self-contained in the story iframe. WebKit can route
+ // blob URLs back through the network layer before a canvas draws them.
+ const bytes=new Uint8Array(await mediaBytes(key)),prefix='data:image/webp;base64,';
+ if(bytes.toBase64)return prefix+bytes.toBase64();
+ // Chunks are multiples of three so only the final one needs padding.
+ const parts=[];
+ for(let i=0;i<bytes.length;i+=6144)parts.push(btoa(String.fromCharCode(...bytes.subarray(i,i+6144))));
+ return prefix+parts.join('')
 }
-// Caller owns the object URL until its image loads or the view closes.
 export const lyraURL=()=>artURL('frame2');
 export const coverURL=()=>artURL('cover');

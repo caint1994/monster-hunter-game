@@ -41,8 +41,8 @@ if(section&&card&&scan){
   if(matchMedia('(max-height:650px)').matches)return;
   import('./media.js').then(m=>m.lyraURL()).then(url=>{
    const art=new Image();art.alt='Dr Lyra holds up your First Hunt card.';art.id='lyraCard';
-   art.onload=()=>{URL.revokeObjectURL(url);section.prepend(art)};
-   art.onerror=()=>URL.revokeObjectURL(url);art.src=url
+   art.onload=()=>section.prepend(art);
+   art.src=url
   }).catch(()=>{}) // The original, scannable card is always available.
  }
  reveal()
