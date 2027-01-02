@@ -181,3 +181,6 @@ for (const [index, monster] of roster.entries()) {
     }
   });
 }
+
+// Exercise the full attack sequence alongside the existing roster checks.
+require('./thundermaw-attacks.test.cjs');
