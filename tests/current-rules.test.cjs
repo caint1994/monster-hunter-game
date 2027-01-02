@@ -624,7 +624,7 @@ test("all 72 species specialties have stable unlocks, bounded tradeoffs and comp
  const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
  const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
  const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
- vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.specialties=speciesMoveSpecializations;",c);
+ vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.specialties=speciesMoveSpecializations;this.studio=studioMoveVariants;",c);
  assert.equal(roster.length,72);
  assert.deepEqual(Object.keys(c.specialties).sort(),roster.sort());
  assert.equal(new Set(Object.values(c.specialties).map(x=>x.name)).size,72);
@@ -643,7 +643,8 @@ test("all 72 species specialties have stable unlocks, bounded tradeoffs and comp
   c.expansion.moves[name]=keys;
   assert.deepEqual(Array.from(c.equippedMoves(m)),keys);
   assert.deepEqual(Array.from(c.equippedMoves({...m,level:1})),["physical","slam","energy","breaker"]);
-  for(const other of Object.keys(c.base))if(!c.speciesSpecialties(m).some(specialty=>specialty.key===other))assert.equal(c.moveDefinition(m,other),c.base[other]);
+  const variants=[...c.speciesSpecialties(m),...c.studio[name]];
+  for(const other of Object.keys(c.base))if(!variants.some(specialty=>specialty.key===other))assert.equal(c.moveDefinition(m,other),c.base[other]);
  }
 });
 test("species specialties use actual Signal cost, power, gain and stable animation names during combat",()=>{
@@ -1459,3 +1460,7 @@ test("under sustained quota pressure, manual restore frees incoming slots before
  f.storage.delete("monsterFullSavePrevious");
  assert.deepEqual(f.storage,before);
 });
+
+// Keep the approval catalogue, animation aliases and isolated practice engine in the existing rules gate.
+require("./move-studio-rules.test.cjs");
+require("./move-studio-practice.test.cjs");

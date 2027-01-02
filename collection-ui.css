@@ -313,3 +313,14 @@
   max-width:400px;text-align:center;margin:0 0 8px;overflow-wrap:anywhere
 }
 #scannerRevealDialog[data-scan-phase="lock"] #scannerIntelligence{visibility:hidden}
+
+/* Move Studio also opens from the squad editor, outside the collection profile. */
+.battle-kit button.move-studio-launch,#collectionProfile .battle-kit button.move-studio-launch{
+  display:block;width:100%;min-height:48px;margin:10px auto 8px;padding:12px 10px;
+  border:1px solid #79f7e2;border-radius:12px;background:linear-gradient(110deg,#7ff9d8,#43d8d4);
+  color:#071f31;font-weight:800;font-size:16px;box-shadow:0 3px 12px #07264030;cursor:pointer
+}
+.battle-kit .move-studio-launch:disabled{opacity:.5;cursor:default}
+dialog.sbStudio{padding:0;margin:auto;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border:0;border-radius:0;background:#06111f;overflow:auto;overscroll-behavior:contain;box-sizing:border-box}
+dialog.sbStudio::backdrop{background:#051225ed}
+html:has(dialog.sbStudio[open]){overflow:hidden}

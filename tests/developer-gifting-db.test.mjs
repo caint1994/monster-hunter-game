@@ -1,3 +1,4 @@
+import {installMoveStudio,checkMoveStudio} from './move-studio-db.mjs';
 import {checkFirstHunt} from './first-hunt-db.mjs';
 import {checkSpecies072} from './species-072-db.mjs';
 import {checkSovereignFeather} from './sovereign-feather-db.mjs';
@@ -27,6 +28,7 @@ const {default: EmbeddedPostgres} = await import(pathToFileURL(require.resolve('
 const {Client} = require('pg');
 const root = new URL('../', import.meta.url);
 const fixture = new URL('./gifting/auth-fixture.sql', import.meta.url);
+const studioMigration = '20270102001500_move_studio.sql';
 const capacityMigration = '20270101173000_player_save_capacity.sql';
 const protection = await readFile(new URL('supabase/save-protection.sql', root), 'utf8');
 const knockturnMigration = '20261228181000_knockturn.sql';
@@ -36,7 +38,7 @@ const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigrat
   || name.endsWith('_four_scanborn.sql') || name.endsWith('_insect_warrior.sql')
   || name.endsWith('_five_scanborn.sql') || name.endsWith('_species_063_067.sql')
   || name.endsWith('_species_068_072.sql') || name.endsWith('_sovereign_feather.sql')
-  || name === capacityMigration;
+  || name === capacityMigration || name === studioMigration;
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -186,7 +188,9 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
         create table if not exists private.wild_battle_sessions(
           encounter_id uuid primary key references private.wild_encounters(id),rules_version text,state jsonb,turn_number integer,status text,updated_at timestamptz);`);
     }
-    await client.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+    const sql = await readFile(new URL('supabase/migrations/' + filename, root), 'utf8');
+    if (filename === studioMigration) await installMoveStudio(client,sql);
+    else await client.query(sql);
   }
   try {
     await postgres.initialise();
@@ -625,6 +629,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await checkSeekerShop({check,owner,ids,asUser,rpc,snapshot});
     await checkUpgradeBundles({check,owner,ids,rpc,snapshot,row});
     await checkSpecies072({check,owner});
+    await checkMoveStudio({check,owner});
     await checkSovereignFeather({check,owner,ids,asUser,rpc,snapshot,row,newClient});
 
     await t.test('migration upgrades the existing gifting schema without replacing saves, developers, or history', async () => {

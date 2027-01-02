@@ -4139,3 +4139,84 @@ for(const width of [390,1024])test("Phase 5F.5 guest shop preserves rewards and 
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
+
+test("Move Studio tries a swap before saving, preserves gear and other monsters, and keeps undo and presets",async()=>{
+ const {context,page,errors}=await fixture({count:2,width:390,height:844});
+ try{
+  const [a,b]=await page.evaluate(()=>{
+    const roster=JSON.parse(localStorage.monsterCollection);
+    for(const mon of roster){mon.level=80;mon.familyId="water";mon.formIndex=0;mon.name="Tideclaw"}
+    localStorage.monsterCollection=JSON.stringify(roster);
+    const [a,b]=roster.map(m=>m.barcode);
+    const e=JSON.parse(localStorage.monsterDiscoveryExpansion);
+    const item="4006381333931";
+    e.claims[item]={kind:"equipment",gear:"lens",tier:0};e.equipped[a]=item;
+    const original=["physical","slam","energy","breaker"];
+    e.moves={[a]:original,[b]:["spark","wave","rush","burst"]};
+    e.movePresets={[a]:[null,null,original],[b]:[original,null,null]};
+    localStorage.monsterDiscoveryExpansion=JSON.stringify(e);
+    localStorage.scanbornMoveInboxV1=JSON.stringify([[a,3]]);
+    return [a,b];
+  });
+  const launch=async()=>{
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#homeHunterIdentity").waitFor();
+    await openCollection(page);
+    await page.locator('[data-collection-code="'+a+'"] .collection-view-details-button').click();
+    await page.getByRole("tab",{name:"Moves",exact:true}).click();
+    await page.locator(".move-studio-launch").click();
+    await page.locator("dialog.sbStudio").waitFor();
+  };
+  const studio=page.locator("dialog.sbStudio"),click=sel=>studio.locator(sel).first().click();
+  const expansion=()=>page.evaluate(()=>JSON.parse(localStorage.monsterDiscoveryExpansion));
+  await launch();
+  const before=await expansion(),savedBefore=await saved(page);
+  assert.ok(before.movePresets[a][2]);assert.ok(before.equipped[a]);
+  assert.equal(await studio.locator("#badge").innerText(),"2");
+  assert.equal(await studio.locator("h1").innerText(),"Foam Knuckle");
+  await click('[data-slot="1"]');
+  await click("[data-drill]");
+  await click('[data-fight="spark"]');
+  await studio.locator('[data-trial="0"]:enabled').waitFor();
+  await click('[data-trial="0"]');
+  assert.equal(await studio.locator('[data-fight="spark"]').count(),0);
+  await click("[data-drill-back]");
+  assert.deepEqual(await expansion(),before);
+  await click("[data-apply]");
+  const equipped=await expansion();
+  assert.deepEqual(equipped.moves[a],["physical","spark","energy","breaker"]);
+  assert.deepEqual(equipped.moves[b],before.moves[b]);
+  assert.deepEqual(equipped.equipped,before.equipped);
+  assert.deepEqual(equipped.movePresets,before.movePresets);
+  await click("[data-undo]");
+  assert.deepEqual(await expansion(),before);
+  await click('[data-pick="spark"]');
+  await click('[data-slot="1"]');
+  await click("[data-apply]");
+  await click('[data-go="presets"]');
+  await click('[data-save="0"]');
+  assert.deepEqual((await expansion()).movePresets[a],[equipped.moves[a],null,before.moves[a]]);
+  await click('[data-go="styles"]');
+  for(let i=0;i<4;i++){
+    await click('[data-style="'+i+'"]');
+    assert.equal(await studio.locator(".grid button").count(),4);
+  }
+  const savedSet=await expansion();
+  await click("#form");
+  await click("#level");await click("#start");await click("#yes");
+  assert.equal(await studio.locator("#level").innerText(),"Lv 1");
+  await click("#copy");
+  await click("[data-later]");
+  await click("#exit");
+  assert.deepEqual(await expansion(),savedSet);
+  assert.deepEqual(await saved(page),savedBefore);
+  await launch();
+  assert.equal(await studio.locator("#badge").innerText(),"1");
+  await click("[data-keep]");
+  await click('[data-go="presets"]');await click('[data-preview="2"]');await click('[data-use]');
+  assert.deepEqual((await expansion()).moves,before.moves);
+  assert.deepEqual((await expansion()).equipped,before.equipped);
+  assert.deepEqual(await saved(page),savedBefore);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});

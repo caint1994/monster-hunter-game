@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,honourEffect,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge,resolvedEffects}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,honourEffect,artwork,identity,moveLabel,moveAnimationTitle,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge,resolvedEffects}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -234,7 +234,8 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     cosmetic(()=>win.ScanbornTransitions?.message(actor.name+" · "+move));
     const log=doc.getElementById("battleLog");if(log)log.textContent=actor.name+" · "+move+(event.damage?" · "+event.damage+" damage":event.healed?" · "+event.healed+" HP restored":"");
     const signature=event.signature&&!reduced()&&cosmetic(()=>surge?.(actor.name,move,source,target,()=>{},Math.min(25,safeNumber(before.enemySignal),100-safeNumber(before.playerSignal))));
-    const active=!signature&&!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
+    const animation=moveAnimationTitle?.(actor,event.key,move)??move;
+    const active=!signature&&!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,animation,source.dataset.element));
     const delay=signature?2700:active?340:0;
     // The server returns display titles for field actions and tactics. Recover
     // their stable keys only for the confirmed player action, never its counter.
@@ -265,7 +266,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
       (doc.getElementById(targetSide+"BattleFeedback")||target).append(number);win.setTimeout(()=>number.remove(),delay+980);
       if(event.damage>0){
         cosmetic(()=>win.scanbornReactions?.hit(target,health[targetSide],targetSide,delay,event.critical,false,number));
-        cosmetic(()=>win.ScanbornPolishFX?.impact(target,{type:source.dataset.element,move,critical:event.critical,strong:false,delay}));
+        cosmetic(()=>win.ScanbornPolishFX?.impact(target,{type:source.dataset.element,move:animation,critical:event.critical,strong:false,delay}));
       }else if(event.miss)cosmetic(()=>win.ScanbornBattleFX?.event(targetSide,"miss"));
     }
     const special={heal:"reconstruct",reboot:"reboot",disrupt:"disrupt-pulse",firewall:"firewall-block"}[key];
