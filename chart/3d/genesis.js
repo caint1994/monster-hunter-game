@@ -2264,6 +2264,10 @@ function readProgress(){
    finale.echoes>=2,finale.echoes>=3,finale.echoes>=4,finale.echoes>=5
   ]);
   return {skyLodge:lodgeRecord(data.skyLodge),wickHouse:lampRecord(data.wickHouse),beachCafe:cafeRecord(data.beachCafe),moon,reef,ember,forest,voltage,ghost,wings,forge,lotus,beacon,starlight,pearl,chime,petal,dawn,field,harbour:harbourRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+   ...(Number.isSafeInteger(data.comics?.next)&&data.comics.next>=0?{comics:{
+    next:data.comics.next,choices:Object.fromEntries(['amara','kit','mirelle','arun','flower','rematch']
+     .filter(k=>[0,1].includes(data.comics.choices?.[k])).map(k=>[k,data.comics.choices[k]]))
+   }}:{}),
    tide:globalThis.window?.TideCompanion?.restore(data.tide,finale,roads),
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
@@ -2275,6 +2279,7 @@ function remember(manual=false){
  if(previewMode)return;
  if(manual===true||atLodge()||atWick()||onBeachCafe()||inFinale()&&progress.area===scene&&progress.finale.arrived||inOrigin()&&progress.area===scene&&progress.origin.arrived||inKiln()&&progress.area===scene&&progress.kiln.arrived||inDeep()&&progress.area===scene&&progress.deep.arrived||inStar()&&progress.area===scene&&progress.star.arrived||inDusk()&&progress.area===scene&&progress.dusk.arrived||inFen()&&progress.area===scene&&progress.fen.arrived||inIron()&&progress.area===scene&&progress.iron.arrived)progress.bookmark={scene,x:player.x,y:player.y,dir:player.dir,road:progress.roads.active};
  else delete progress.bookmark;
+ globalThis.window?.FirstSignal?.checkpoint(progress);
  sessionSlots[slot]=progress;
  try{chartHost.write(JSON.stringify(progress))}catch{canSave=false}
 }

@@ -3656,3 +3656,19 @@ test("Real feature shortcuts pause the same world and preserve the starter, HP a
     assert.deepEqual(app.read("scanbornStoryPartyV1"),hp,key);
   }
 });
+
+// Comic challenges use practice settlement and must never mint an item,
+// heal the stored squad or accept a request through a rewarded entry point.
+for(const key of ["amara","kit","mirelle","arun","rematch","voss"])test("Story comic duel returns once with the same save · "+key,async()=>{
+  const app=world([{...starter,level:100}],{storyParty:{order:[starter.barcode],hp:[[starter.barcode,0]]}});
+  const before=Array.from(app.storage),events=[];
+  for(const method of ["battle","rush"])assert.equal(app.bridge[method]("comic:"+key,()=>assert.fail()),false);
+  assert.equal(app.bridge.practice("comic:"+key,result=>events.push(result)),true);
+  assert(app.bridge.paused);
+  assert.equal(app.bridge.practice("comic:"+key,()=>assert.fail()),false);
+  await fight(app);
+  assert.deepEqual(events,[true]);
+  await returnToWorld(app);
+  assert.deepEqual(Array.from(app.storage),before);
+  assert.deepEqual(events,[true]);
+});

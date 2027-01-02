@@ -43,7 +43,8 @@ const fieldMenu=(()=>{
     ['reserve','Sanctuary',info.eggsReady?info.eggsReady+' ready to hatch · Open Hatchery':'Stored Scanborn, Habitats and Hatchery.'],
     ['training','Training Centre','Six stat training games'],
   ]];
-  if(id==='comics')return ['The First Signal',globalThis.window?.FirstSignal.rows()];
+  if(id==='comics')return window.FirstSignal.page();
+  if(/^issue([1-9]|1[0-6])$/.test(id))return window.FirstSignal.page(Number(id.slice(5)));
   if(id==='journal')return ['Journal',[
     ['follow','The Lost Chart',q.title,'mainQuest'],
     ['log',onRoad()?'Route progress':'Chapter progress',p.area+' · '+(onRoad()?'Rivals and chart scraps':'Story milestones')],
@@ -51,7 +52,7 @@ const fieldMenu=(()=>{
     ['missions','Missions & achievements','Track goals and milestones.'],
     ['rewards','Reward Centre',info.rewardSummary||'Check rewards from your adventures.'],
     ['puzzles','Puzzle replay','15 sets · 105 puzzles'],
-    ...(chartHost.world3D&&!previewMode&&globalThis.window?.FirstSignal?[['comics','Chapter 1 comics','Replay unlocked scenes from The First Signal.']]:[]),
+    ...(chartHost.world3D&&!previewMode&&globalThis.window?.FirstSignal?[['comics','Story comics','Replay unlocked scenes from The Lost Chart.']]:[]),
     ['expeditions','Expeditions','Send your Scanborn on a mission.']
   ]];
   if(id==='requests'){
@@ -187,7 +188,7 @@ const fieldMenu=(()=>{
    if(!history.length)return close();
    const [id,f]=history.pop();return switchTo(id,f)
   }
-  if(['comics','journal','requests','map','team','battles','settings','puzzles'].includes(key)){
+  if(/^issue([1-9]|1[0-6])$/.test(key)||['comics','journal','requests','map','team','battles','settings','puzzles'].includes(key)){
    history.push([view,key]);return switchTo(key)
   }
   if(key==='save')return checkpoint();
@@ -198,10 +199,15 @@ const fieldMenu=(()=>{
    if(checkpoint()&&!chartHost.switchView())stamp.textContent='Could not switch views. Check Save & Recovery.';
    return
   }
+  const previous=view;
   close();
   if(key==='close')return;
-  if(/^scene[0-4]$/.test(key)&&globalThis.window?.FirstSignal){
-   const journal=()=>{open('journal');choose('comics')};
+  if(/^scene(?:[0-9]|[1-6][0-9]|7[0-7])$/.test(key)&&globalThis.window?.FirstSignal){
+   const journal=()=>{
+    open('journal');choose('comics');
+    if(previous.startsWith('issue'))choose(previous);
+    scroll.querySelector?.('[data-field="'+key+'"]')?.focus()
+   };
    if(!globalThis.window?.FirstSignal.replay(Number(key.slice(-1)),journal))open('journal');
    return
   }

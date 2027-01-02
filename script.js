@@ -15016,6 +15016,11 @@ function renderBattleNextSteps(won){
     addAction("Continue Guardian Rush",()=>lostChart.start());
     return;
   }
+  if(battle.arenaEncounter?.comic){
+    hint.textContent="Story duel · Your party’s HP, items and rewards are unchanged.";
+    addAction("Return to story",()=>lostChart.start());
+    return;
+  }
   if(battle.arenaEncounter){
     hint.textContent=won?"Return to The Lost Chart to continue.":"Return to your encounter to try again.";
     addAction(won?"Continue story":"Return to story",()=>lostChart.start());
@@ -16631,6 +16636,22 @@ function storyOpponentPlan(id,roadWins=null){
   if(typeof id!=="string")return null;
   const curve=[1,5,10,15,20,25,30,36,43,50,56,62,69,76,83,90];
   const [group,key,slot]=id.split(":");
+  if(group==="comic"){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    // These story interludes borrow the district curve and trainer scaling.
+    // Riven brings his existing Dawn Ascent squad, even on a later visit.
+    if(id==="comic:rematch")return {...storyOpponentPlan("dawn:riven"),id,comic:true};
+    const duel={
+      "comic:amara":[2,"Amara","Brontide Reefrazor Wreckhelm"],
+      "comic:kit":[5,"Commander Kit Tan","Rimebell Pangavolt Phantarc"],
+      "comic:mirelle":[11,"Mirelle","Wickid Spirlock Knockturn"],
+      "comic:arun":[13,"Arun Sen","Solotl Volcanox Orcaldera"],
+      "comic:voss":[14,"Director Voss","Spartant Astralume Hypnook"]
+    }[id];
+    if(!duel)return null;
+    const [district,trainer,names]=duel;
+    return {id,district,level:curve[district],trainer,names:names.split(" "),title:"Story duel · "+trainer,comic:true};
+  }
   const routeGroups="pier steps cut fern copper aurora cloud foundry marsh strait shoals trench rift petal dawn".split(" ");
   const townGroups="moon fall hollow spire frost sky rail fen port isles quiet bell spring vault".split(" ");
   const guardians="duel:sovereign duel:tyrant duel:oak duel:raptor duel:titan duel:tempest duel:archon duel:scorpionyx dusk star deep kiln origin finale".split(" ");
@@ -17226,6 +17247,7 @@ function rollStoryTraining(plan){
 }
 function startStoryBattle(id,finished,preview=false,roadWins=null,draw=null,rush=false){
   const plan=storyOpponentPlan(id,roadWins);
+  if(plan?.comic&&(preview!==true||rush))return false;
   if(!plan||typeof finished!=="function"||(!preview&&!collectionWritable)||onlineNativeActive||
      scannerRevealActive||scannerStarting||scannerBusy||secureWildPending()||
      pendingWildEncounter||expansion.pendingWildBarcode||
@@ -17242,13 +17264,13 @@ function startStoryBattle(id,finished,preview=false,roadWins=null,draw=null,rush
   }
   // Only healthy members enter story combat. Practice can borrow the entire party.
   let team,party;
-  if(rush){
-    // A Rush round borrows the real lineup and stats at full health. Keep
+  if(rush||plan.comic){
+    // Practice borrows the real lineup and stats at full health. Keep
     // the snapshot detached and never attach the writable party to the plan.
-    if(!preview||PUBLIC_BETA_CONTENT_LIMITS||!plan.boss)return false;
+    if(!preview||PUBLIC_BETA_CONTENT_LIMITS||(rush&&!plan.boss))return false;
     try{team=JSON.parse(JSON.stringify(storyState().team))}catch{return false}
     if(!team.length)return false;
-    plan.rush=true;
+    if(rush)plan.rush=true;
   }else if(preview){
     // A chapter preview can be played before First Hunt. No collection
     // member, item, XP or chapter checkpoint may be consumed or earned.
@@ -17338,7 +17360,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   const relief=soloTraining?(plan.rare?.10:.20):id==="riven" ? (opening>1 ? .50 : .18) : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
   // The optional summit rematch asks a little more of a full squad.
   // A lone starter still gets the normal solo trainer adjustment.
-  const hpScale=(id==="dawn:riven"?[0,.30,.60,.95]:[0,.30,.55,.82])[team.length];
+  const hpScale=(id==="dawn:riven"||id==="comic:rematch"?[0,.30,.60,.95]:[0,.30,.55,.82])[team.length];
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
     if(!family)return null;
