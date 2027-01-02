@@ -409,7 +409,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261228-types15"),
-          import("./wild-battle-visuals.mjs?v=20270101-hc5")
+          import("./wild-battle-visuals.mjs?v=20270102-movestudio1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -5199,7 +5199,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const movePresets={...expansion.movePresets};
     if(presets.some(Boolean))Object.defineProperty(movePresets,m.barcode,{value:presets,enumerable:true,configurable:true,writable:true});
     else delete movePresets[m.barcode];
-    return saveExpansion({...expansion,movePresets});
+    return saveExpansion({...expansion,movePresets},{trackResearch:false});
   }
   // Phase 10C.2: deterministic, offline-only recommendations. Scores are relative
   // neutral-target heuristics, not predictions of win rate or actual battle damage.
@@ -5328,7 +5328,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     refresh();
     const editable=expansionWritable&&collection.includes(m)&&!monsterBusy(m);
-    const intro=add("p",editable?"Choose four moves for offline battles. Online Arena has its own move rules. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
+    const intro=add("p",editable?"Choose four moves. Level-capped battles may use a different set. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
+    const studio=globalThis.window?.ScanbornMoveStudio;
+    const launch=studio&&document.createElement("button");
+    let updateStudio;
+    if(launch)box.insertBefore(launch,intro);
     const gear=add("select","");
     gear.setAttribute("aria-label","Held item");
     gear.disabled=!editable;
@@ -5476,7 +5480,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     presetApply.onclick=()=>{
       const slot=Number(presetSelect.value);
       if(!changeMovePreset(m,slot,"apply")){presetFeedback.textContent="Could not use preset. Check save access and finish any active battle or expedition.";return;}
-      draft=equippedMoves(m).slice();draw();refreshPresets();
+      draft=equippedMoves(m).slice();draw();refreshPresets();updateStudio?.(draft);
       presetFeedback.textContent="Preset "+(slot+1)+" equipped. Held item unchanged.";
     };
     presetDelete.onclick=()=>{
@@ -5502,13 +5506,36 @@ document.addEventListener("DOMContentLoaded", async () => {
           (move.priority===1?" · First":move.priority===-1?" · Last":"")+effect+(move.tactical?" · "+tacticalMoveDescription(move.tactical):"");
       });
     }
+    if(launch){
+      const available=()=>expansionWritable&&collection.includes(m)&&!m.donated&&!monsterBusy(m);
+      const unchanged=expected=>available()&&equippedMoves(m).join()===expected.join();
+      launch.disabled=!editable;
+      updateStudio=studio.mount(launch,{
+        storage:gameStorage,monster:m,available,reduce:reducedMotionRequested,
+        read:()=>({kit:equippedMoves(m).slice(),presets:readMovePresets(m)}),
+        // Move Studio commits only the chosen monster's keys. Keep item assignments and other saves intact.
+        equip(expected,keys){
+          if(!unchanged(expected)||!validMoves(m,keys))return false;
+          if(!saveExpansion({...expansion,moves:{...expansion.moves,[m.barcode]:keys.slice()}},{trackResearch:false}))return false;
+          draft=keys.slice();draw();refreshPresets();
+          return true;
+        },
+        preset(expected,slot,keys){
+          if(!available()||JSON.stringify(readMovePresets(m)[slot])!==JSON.stringify(expected))return false;
+          if(!changeMovePreset(m,slot,keys?"save":"delete",keys))return false;
+          refreshPresets();return true;
+        },
+        hasDraft:()=>draft.join()!==equippedMoves(m).join(),
+        definition:moveDefinition,original:legacyMoveDefinition,title:moveTitle
+      });
+    }
     gear.onchange=draw;
     reset.onclick=()=>{draft=startingMoves.slice();draw();};
     save.onclick=()=>{
       const owner=collection.find(x=>x!==m&&gear.value&&expansion.equipped[x.barcode]===gear.value);
       if(owner&&!confirm("Move "+gearText(gear.value)+" from "+owner.name+" to "+m.name+"?"))return;
       if(!saveBattleKit(m,draft,gear.value)){feedback.textContent="Could not save. Reopen the profile and check your equipment.";return;}
-      refresh();draw();
+      refresh();draw();updateStudio?.(draft);
       feedback.textContent="Saved for "+m.name+".";
     };
     draw();
@@ -11194,6 +11221,11 @@ function selectBattleMode(mode) {
       viewButton.onclick = () => showMonsterDetails(monster);
       viewButton.className="collection-view-details-button";viewButton.setAttribute("aria-label","View details");
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(viewButton,true,readyQuests);
+      if(globalThis.window?.ScanbornMoveStudio?.pending(gameStorage,monster).length){
+        viewButton.textContent="New moves";
+        viewButton.setAttribute("aria-label","Review new moves for "+(monster.nickname||monster.name));
+        viewButton.onclick=()=>showMonsterDetails(monster,{returnTab:"moves"});
+      }
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
       reserveButton.className = "secondary";
@@ -11326,6 +11358,10 @@ function selectBattleMode(mode) {
       const title=max?"MAXIMUM LEVEL":ability?"ABILITY UNLOCKED":extra.stat?"STAT UPGRADED":level?"LEVEL UP":extra.crystal?"ESSENCE ABSORBED":"PRESTIGE STAR EARNED";
       const labels=[];
       if(level)labels.push("Level "+before.level+" → "+monster.level);
+      if(level&&globalThis.window?.ScanbornMoveStudio){
+        const learned=Object.keys(coreMoves).filter(k=>coreMoves[k].level>before.level&&coreMoves[k].level<=monster.level);
+        if(learned.length)labels.push(learned.length>1?learned.length+" new moves · Move Studio":"Learned "+moveTitle(monster,learned[0])+" · Move Studio");
+      }
       if(ability&&max)labels.push("Level 50 ability unlocked");
       if(extra.crystal)labels.push("+"+extra.crystal+" EXP from crystals/items");
       if(extra.stat)labels.push((fx.stats[extra.stat]?.[0]||extra.stat)+" "+extra.from+" → "+extra.to+" / 10");
@@ -11335,6 +11371,8 @@ function selectBattleMode(mode) {
     }catch(error){console.warn("Progression visual unavailable",error);return false;}
   }
   function finishMonsterXP(before, monster, extra={}) {
+    // Never announce simulated levels or failed saves. This hook runs after XP commits.
+    if(globalThis.window?.ScanbornMoveStudio)window.ScanbornMoveStudio.learned(gameStorage,before,monster);
     // Levels still increase stats, but species never evolves.
     if(globalThis.window?.ScanbornProgressionFX)progressionMonster(before,monster,extra);
     rememberBestiaryProgress();
@@ -18340,7 +18378,95 @@ function selectEnemySpecialty(b,guarded,shield,normalDamage,elementalDamage,cond
   }
   return best;
 }
+// Move Studio replaces two shared slots per species. Only override the name
+// and the two values that trade off. Inherit unlocks, element, priority,
+// status and animations from the slot. Rival AI retains its existing choices.
+const studioMoveVariants=Object.freeze({
+  Emberfang:[{"key":"spark","name":"Matchstick Snap","crit":25,"power":0.59},{"key":"crash","name":"Meteor Bite","accuracy":75,"power":2.56}],
+  Blazetail:[{"key":"wave","name":"Foxfire Spit","power":0.63,"gain":5},{"key":"burst","name":"Blackwick Howl","crit":30,"power":1.32}],
+  Infernodrake:[{"key":"wave","name":"Kiln Breath","accuracy":90,"power":0.58},{"key":"rush","name":"Lava Salvo","accuracy":88,"power":0.87}],
+  Tideclaw:[{"key":"spark","name":"Foam Knuckle","power":0.63,"gain":35},{"key":"rush","name":"Skipjack Volley","power":0.8,"cost":35}],
+  Riptalon:[{"key":"spark","name":"Fin Flick","power":0.73,"gain":25},{"key":"crash","name":"Plumb Dive","accuracy":90,"power":2.13}],
+  Abyssalord:[{"key":"wave","name":"Lantern Blink","accuracy":100,"power":0.52},{"key":"burst","name":"Hadal Bellow","accuracy":90,"cost":60}],
+  Voltrix:[{"key":"wave","name":"Socket Pop","power":0.5,"gain":15},{"key":"crash","name":"Jackrabbit Drop","crit":35,"power":2.2}],
+  Stormvex:[{"key":"spark","name":"Squall Swipe","accuracy":95,"power":0.69},{"key":"burst","name":"Thunder Veil","power":1.36,"cost":50}],
+  Thundermaw:[{"key":"wave","name":"Cub Thunder","power":0.63,"gain":5},{"key":"crash","name":"Pridefall","power":2.54,"cost":70}],
+  Mossback:[{"key":"spark","name":"Fern Knuckle","power":0.63,"gain":35},{"key":"burst","name":"Bramble Bed","accuracy":95,"power":1.3}],
+  Briarhorn:[{"key":"wave","name":"Burr Sling","accuracy":100,"power":0.52},{"key":"rush","name":"Gravelthorn","power":0.9,"cost":45}],
+  Elderbloom:[{"key":"spark","name":"Willow Touch","power":0.63,"gain":35},{"key":"rush","name":"Firefly Parade","power":0.8,"cost":35}],
+  Terravex:[{"key":"wave","name":"Dust Whistle","crit":25,"power":0.5},{"key":"crash","name":"Quarry Kick","accuracy":85,"cost":70}],
+  Cragclaw:[{"key":"spark","name":"Pickaxe Hook","power":0.73,"gain":25},{"key":"burst","name":"Quarry Blast","power":1.54,"cost":60}],
+  Tremormaw:[{"key":"spark","name":"Flint Lash","crit":25,"power":0.59},{"key":"rush","name":"Viper Rattle","accuracy":85,"power":0.9}],
+  Frosthorn:[{"key":"wave","name":"Sleet Chime","accuracy":100,"power":0.52},{"key":"burst","name":"Rime Choir","power":1.36,"cost":50}],
+  Glacierfang:[{"key":"wave","name":"Icicle Yip","crit":25,"power":0.5},{"key":"rush","name":"Moonless Hunt","accuracy":95,"cost":45}],
+  Frosttitan:[{"key":"spark","name":"Glacier Fist","accuracy":95,"power":0.69},{"key":"rush","name":"Moraine Barrage","accuracy":100,"power":0.77}],
+  Gravolith:[{"key":"wave","name":"Pebble Orbit","power":0.5,"gain":15},{"key":"crash","name":"Boulder Heel","crit":35,"power":2.2}],
+  Bouldrake:[{"key":"spark","name":"Shale Scrape","power":0.73,"gain":25},{"key":"burst","name":"Scree Roar","accuracy":90,"cost":60}],
+  Monolithorn:[{"key":"wave","name":"Tusk Tuba","accuracy":90,"power":0.58},{"key":"rush","name":"Bellmetal Call","accuracy":100,"power":0.77}],
+  Zephyris:[{"key":"spark","name":"Quill Point","crit":25,"power":0.59},{"key":"burst","name":"Whistling Gyre","accuracy":80,"power":1.54}],
+  Gustrel:[{"key":"spark","name":"Kite Tap","power":0.63,"gain":35},{"key":"crash","name":"Falcon Fold","accuracy":85,"cost":70}],
+  Tempestalon:[{"key":"wave","name":"Gale Feather","accuracy":100,"power":0.52},{"key":"crash","name":"Skybreaker Dive","accuracy":75,"power":2.56}],
+  Luminala:[{"key":"spark","name":"Lantern Hoof","power":0.63,"gain":35},{"key":"crash","name":"Sunfall Bound","accuracy":90,"power":2.13}],
+  Prismwing:[{"key":"wave","name":"Glasswing Hum","accuracy":100,"power":0.52},{"key":"crash","name":"Kaleidoscope Dive","crit":35,"power":2.2}],
+  Solmystra:[{"key":"spark","name":"Solstice Turn","power":0.73,"gain":25},{"key":"rush","name":"Meridian Pulse","power":0.8,"cost":35}],
+  Ferravex:[{"key":"spark","name":"Rivet Jab","accuracy":95,"power":0.69},{"key":"crash","name":"Foundry Plunge","power":2.54,"cost":70}],
+  Gearmantis:[{"key":"wave","name":"Ratchet Drum","power":0.5,"gain":15},{"key":"burst","name":"Clockwork Chime","accuracy":95,"power":1.3}],
+  Steelarchon:[{"key":"wave","name":"Coil Discharge","accuracy":100,"power":0.52},{"key":"rush","name":"Storm Lance","power":0.8,"cost":35}],
+  Virofang:[{"key":"spark","name":"Needle Nip","crit":25,"power":0.59},{"key":"burst","name":"Bitter Howl","accuracy":90,"cost":60}],
+  Venomcoil:[{"key":"wave","name":"Rattle Sweep","accuracy":90,"power":0.58},{"key":"crash","name":"Knot Drop","accuracy":85,"cost":70}],
+  Scorpionyx:[{"key":"spark","name":"Crimp Claw","power":0.63,"gain":35},{"key":"rush","name":"Quarry Sting","crit":25,"power":0.77}],
+  Psionyx:[{"key":"wave","name":"Thought Whisk","accuracy":100,"power":0.52},{"key":"crash","name":"Comet Pounce","accuracy":75,"power":2.56}],
+  Nebuloom:[{"key":"spark","name":"Orbit Paw","power":0.73,"gain":25},{"key":"rush","name":"Crescent Sling","accuracy":95,"power":0.81}],
+  Astralume:[{"key":"spark","name":"Moonlit Brush","accuracy":95,"gain":35},{"key":"rush","name":"Dawn Skimmer","power":0.9,"cost":45}],
+  Cindercub:[{"key":"wave","name":"Coal Knuckle","power":0.63,"gain":5},{"key":"crash","name":"Furnace Hammer","power":2.54,"cost":70}],
+  Lavabastion:[{"key":"spark","name":"Boiler Snap","crit":25,"power":0.59},{"key":"burst","name":"Kiln Jet","accuracy":95,"power":1.3}],
+  Volcanox:[{"key":"wave","name":"Crater Call","power":0.5,"gain":15},{"key":"rush","name":"Fault Spur","power":0.8,"cost":35}],
+  Cindergeist:[{"key":"spark","name":"Grinning Snap","power":0.73,"gain":25},{"key":"crash","name":"Wick Dive","accuracy":75,"power":2.56}],
+  Mourveil:[{"key":"wave","name":"Mourning Bell","accuracy":100,"power":0.52},{"key":"crash","name":"Falling Shroud","power":2.26,"cost":60}],
+  Smokewraith:[{"key":"wave","name":"Soot Rings","accuracy":90,"power":0.58},{"key":"burst","name":"Cinder Rosette","accuracy":90,"cost":60}],
+  Razorfinn:[{"key":"spark","name":"Keel Cut","crit":25,"power":0.59},{"key":"crash","name":"Hull Splitter","accuracy":75,"power":2.56}],
+  Coralith:[{"key":"spark","name":"Reef Swing","accuracy":97,"power":0.71},{"key":"burst","name":"Atoll Volley","power":1.54,"cost":60}],
+  Reefrazor:[{"key":"wave","name":"Steel Spray","power":0.63,"gain":5},{"key":"rush","name":"Sawtooth Star","accuracy":95,"power":0.81}],
+  Aquavelle:[{"key":"spark","name":"Foam Skim","power":0.63,"gain":35},{"key":"burst","name":"Brine Aria","crit":30,"power":1.32}],
+  Pearlora:[{"key":"wave","name":"Shell Ripple","crit":25,"power":0.5},{"key":"crash","name":"Clamshell Dive","accuracy":90,"power":2.13}],
+  Tidalume:[{"key":"spark","name":"Bell Trot","accuracy":95,"power":0.69},{"key":"rush","name":"Beacon Gallop","power":0.8,"cost":35}],
+  Lavathan:[{"key":"wave","name":"Cinder Breath","power":0.63,"gain":5},{"key":"burst","name":"Ribcage Furnace","power":1.54,"cost":60}],
+  Krakenor:[{"key":"spark","name":"Coil Grip","power":0.63,"gain":35},{"key":"crash","name":"Keel Spinner","accuracy":90,"power":2.13}],
+  Oaklord:[{"key":"spark","name":"Root Knuckle","power":0.63,"gain":35},{"key":"rush","name":"Canopy Whisper","power":0.8,"cost":35}],
+  Thundoraptor:[{"key":"wave","name":"Turbine Flick","accuracy":100,"power":0.52},{"key":"burst","name":"Squall Engine","accuracy":90,"cost":60}],
+  Knockturn:[{"key":"spark","name":"Slip and Sting","crit":25,"power":0.59},{"key":"crash","name":"Canvas Breaker","accuracy":75,"power":2.56}],
+  Rimebell:[{"key":"wave","name":"Tuning Fork","accuracy":100,"power":0.52},{"key":"crash","name":"Bell Drop","accuracy":85,"cost":70}],
+  Frillure:[{"key":"spark","name":"Petal Feint","crit":25,"power":0.59},{"key":"rush","name":"Pollen Sneeze","power":0.8,"cost":35}],
+  Wreckhelm:[{"key":"spark","name":"Diver’s Knock","power":0.73,"gain":25},{"key":"rush","name":"All Hands","accuracy":100,"power":0.77}],
+  Hypnook:[{"key":"wave","name":"Echo Yawn","power":0.5,"gain":15},{"key":"rush","name":"Blink Thief","crit":25,"power":0.77}],
+  Sicklecap:[{"key":"spark","name":"Brim Jab","accuracy":95,"power":0.69},{"key":"crash","name":"Icicle Reap","crit":35,"power":2.2}],
+  Phantarc:[{"key":"wave","name":"Heart Static","crit":25,"power":0.5},{"key":"rush","name":"Live Wire","accuracy":85,"power":0.9}],
+  Spartant:[{"key":"spark","name":"Shield March","power":0.73,"gain":25},{"key":"crash","name":"Rampart Vault","power":2.54,"cost":70}],
+  Ginkata:[{"key":"wave","name":"Ginkgo Breeze","power":0.5,"gain":15},{"key":"rush","name":"Silk Draft","accuracy":100,"power":0.77}],
+  Wickid:[{"key":"wave","name":"Wick Flutter","accuracy":90,"power":0.58},{"key":"crash","name":"Lantern Pendulum","accuracy":75,"power":2.56}],
+  Tundrum:[{"key":"wave","name":"Belly Beat","accuracy":100,"power":0.52},{"key":"rush","name":"Double Time","power":0.8,"cost":35}],
+  Maplance:[{"key":"spark","name":"Maple Prick","crit":25,"power":0.59},{"key":"crash","name":"Autumn Joust","power":2.54,"cost":70}],
+  Galemur:[{"key":"spark","name":"Tailwind Jab","accuracy":95,"power":0.69},{"key":"burst","name":"Rascal’s Applause","crit":30,"power":1.32}],
+  Solotl:[{"key":"spark","name":"Hearthpaw","power":0.63,"gain":35},{"key":"burst","name":"Daybreak Call","accuracy":95,"power":1.3}],
+  Brontide:[{"key":"wave","name":"Surface Spark","power":0.63,"gain":5},{"key":"crash","name":"Belly Breaker","accuracy":90,"power":2.13}],
+  Spirlock:[{"key":"wave","name":"Dial Tone","accuracy":100,"power":0.52},{"key":"crash","name":"Vault Wheel","power":2.26,"cost":60}],
+  Skirmusk:[{"key":"spark","name":"Southpaw Switch","power":0.73,"gain":25},{"key":"burst","name":"Final Notice","accuracy":90,"cost":60}],
+  Orcaldera:[{"key":"spark","name":"Vent Slap","power":0.73,"gain":25},{"key":"rush","name":"Boiling Point","power":0.9,"cost":45}],
+  Pangavolt:[{"key":"wave","name":"Scale Relay","power":0.5,"gain":15},{"key":"burst","name":"Grid Surge","power":1.54,"cost":60}],
+  Aureign:[{"key":"wave","name":"Morning Veil","accuracy":100,"power":0.52},{"key":"burst","name":"Coronation","power":1.36,"cost":50}]
+});
+for(const pair of Object.values(studioMoveVariants)){
+  pair.forEach(Object.freeze);
+  Object.freeze(pair);
+}
 function moveDefinition(monster,key){
+  const name=monster?.name;
+  const variant=Object.hasOwn(studioMoveVariants,name)&&studioMoveVariants[name].find(move=>move.key===key);
+  if(!variant)return legacyMoveDefinition(monster,key);
+  const {key:slot,...changes}=variant;
+  return {...coreMoves[key],...changes};
+}
+function legacyMoveDefinition(monster,key){
   const base=coreMoves[key];
   const specialty=speciesSpecialties(monster).find(move=>move.key===key);
   if(!base||!specialty)return base;
@@ -19560,7 +19686,7 @@ function renderSecureWild({deferFinish=false}={}){
     honourEffect:(host,slot,code)=>honourBattle(host,slot,code),
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
-    moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
+    moveLabel,moveAnimationTitle,signatureLabel:combat=>surgeFor(normalize(combat)).name,
     types:combat=>combat.elements||battleElements(normalize(combat)),
     loadMotion:(name,radiant)=>window.ScanbornArtwork?.loadMotion(name,radiant),
     finishMotion:(winner,loser)=>finishNativeBattleMotion(winner,loser),
@@ -19811,6 +19937,13 @@ function onlineNativeFrame(frame,match){
     transitions?.sync(b,MAX_SIGNAL,'locked');
   });
 }
+// Server actions carry display names. The existing rigs still use the original
+// slot titles, just as they do for a locally resolved Studio attack.
+function moveAnimationTitle(actor,key,title){
+  const name=actor?.name==="Luminox"?"Luminala":actor?.name;
+  return Object.hasOwn(studioMoveVariants,name)&&studioMoveVariants[name].some(move=>move.key===key)
+    ?coreMoves[key].name:title;
+}
 // Compare confirmed server snapshots only during playback. Opening a recovered
 // battle or refreshing an unchanged HUD must never replay these secondary cues.
 function serverBattleEffects(side,actor,before,after,move,skipped){
@@ -19857,6 +19990,8 @@ async function onlineNativeAnimate(event,previous,match){
     const action=event.move||'',key=action.split(':').pop();
     const signature=action==='Signature',surge=action==='Surge',actor=b[side];
     const meta={key:surge?'surge':signature?'special':action==='Role'?'role':key};
+    const animation=moveAnimationTitle(actor,action,event.name);
+    if(animation!==event.name)meta.move=event.name;
     if(signature)meta.move=specialAbilities[actor.familyId]?.name||event.name;
     if(surge&&!cinematic)window.ScanbornBattleAudio?.play({kind:'surge',monster:actor.name,radiant:!!actor.radiant,move:event.name,
       type:moveElement(actor,surgeFor(actor).energy),side:target,delay:340,compact:true});
@@ -19871,12 +20006,12 @@ async function onlineNativeAnimate(event,previous,match){
     if(event.move==='Overload:firewall')window.ScanbornBattleAudio?.play({kind:'guard',side});
     if(event.move==='Overload:reboot'){fx?.event(side,'reboot');fx?.event(side,'cleanse');}
     if(event.move==='Overload:disrupt')fx?.event(target,'disrupt-pulse');
-    if(event.damage>0)battleEffect(target,event.damage,'hit',event.typed,event.name,event.critical,false,false,event.typed,meta);
+    if(event.damage>0)battleEffect(target,event.damage,'hit',event.typed,animation,event.critical,false,false,event.typed,meta);
     else if(newHp>priorHp)battleEffect(side,newHp-priorHp,'heal',false,event.name,false,false,false,false,meta);
     else if(event.move==='Guard'||event.move==='Item:shield'||event.name==='Fortify')battleEffect(side,null,'guard',false,event.name);
     else {
       const destination=event.targeted||event.hit===false||action==='Overload:disrupt'||action.startsWith('Field:trap:')?target:side;
-      const animated=moveVisual(destination,event.name,side);
+      const animated=moveVisual(destination,animation,side);
       if(event.firewallBlocked||event.hit===false||surge)return;
       // A team heal may restore only reserves, leaving the active HP unchanged.
       const kind=action.startsWith('Plan:')?'tactic':action.startsWith('Field:')?'field':
