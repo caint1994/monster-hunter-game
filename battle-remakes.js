@@ -92,7 +92,8 @@ function code(name){
   el.async=true;
   el.onload=()=>factories.has(name)?resolve(factories.get(name)):reject(Error('Missing battle animation: '+name));
   el.onerror=()=>{el.remove();reject(Error('Unavailable battle animation: '+name))};
-  el.src=root+name.toLowerCase()+'.js'+version;
+  const scriptVersion=name==='Thundermaw'?'?v=20270102-thundermaw1':version;
+  el.src=root+name.toLowerCase()+'.js'+scriptVersion;
   d.head.append(el);
  }).finally(()=>requests.delete(name));
  requests.set(name,job);
